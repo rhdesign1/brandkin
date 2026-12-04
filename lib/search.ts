@@ -161,6 +161,12 @@ export function textScore(ad: Ad, query: string): number {
   return score;
 }
 
+/** A direct link may open this ad. Rejected ads stay closed unless the review filter includes them. */
+export function canOpenAd(ad: Ad, filters: Pick<Filters, "review">): boolean {
+  if (ad.reviewStatus !== "rejected") return true;
+  return filters.review.includes("rejected");
+}
+
 export function matches(ad: Ad, filters: Filters): boolean {
   if (filters.review.length) {
     if (!filters.review.includes(ad.reviewStatus)) return false;

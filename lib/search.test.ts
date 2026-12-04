@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { href, parseFilters, serialize } from "./filters";
-import { briefPick, matches, queryAds, similarity } from "./search";
+import { briefPick, canOpenAd, matches, queryAds, similarity } from "./search";
 import type { Ad, Filters } from "./types";
 import { emptyAd } from "./validate";
 
@@ -181,6 +181,12 @@ assert.equal(round.visualMode, "all");
 assert.equal(round.brief, true);
 assert.equal(round.minRun, 45);
 assert.ok(href(round).startsWith("/?"));
+
+const hidden = ads.find((item) => item.id === "fx-hidden")!;
+assert.equal(canOpenAd(hidden, parseFilters({})), false);
+assert.equal(canOpenAd(hidden, parseFilters({ status: "rejected" })), true);
+assert.equal(matches(hidden, parseFilters({})), false);
+assert.equal(matches(hidden, parseFilters({ status: "rejected" })), true);
 
 const brief = briefPick(ads.filter((item) => item.reviewStatus !== "rejected"), 6);
 assert.equal(brief.length, 6);

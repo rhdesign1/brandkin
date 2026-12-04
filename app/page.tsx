@@ -1,6 +1,7 @@
 import { LibraryView } from "@/components/library-view";
 import { supabaseConfigured } from "@/lib/auth";
 import { parseFilters } from "@/lib/filters";
+import { canOpenAd } from "@/lib/search";
 import { getAd, queryLibrary } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -12,16 +13,18 @@ export default async function Page({
 }) {
   const filters = parseFilters(await searchParams);
   const result = await queryLibrary({ ...filters, page: 1 });
-  const [focus, similarTo] = await Promise.all([
+  const [loaded, similarTo] = await Promise.all([
     filters.ad ? getAd(filters.ad) : Promise.resolve(null),
     filters.similar ? getAd(filters.similar) : Promise.resolve(null),
   ]);
+  const focus = loaded && canOpenAd(loaded, filters) ? loaded : null;
+  const similar = similarTo && canOpenAd(similarTo, filters) ? similarTo : null;
   return (
     <LibraryView
       filters={filters}
       result={result}
       focus={focus}
-      similarTo={similarTo}
+      similarTo={similar}
       serveMedia={supabaseConfigured()}
     />
   );

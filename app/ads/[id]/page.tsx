@@ -2,16 +2,23 @@ import { notFound } from "next/navigation";
 import { Detail } from "@/components/library-view";
 import { AppRail } from "@/components/app-rail";
 import { supabaseConfigured } from "@/lib/auth";
-import { defaultFilters } from "@/lib/filters";
+import { parseFilters } from "@/lib/filters";
+import { canOpenAd } from "@/lib/search";
 import { getAd } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function AdPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { id } = await params;
+  const filters = { ...parseFilters(await searchParams), ad: id };
   const ad = await getAd(id);
-  if (!ad) notFound();
-  const filters = { ...defaultFilters(), ad: ad.id };
+  if (!ad || !canOpenAd(ad, filters)) notFound();
   return (
     <>
       <AppRail />
