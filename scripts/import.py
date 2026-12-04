@@ -182,6 +182,30 @@ def from_csv(row: dict) -> dict:
     return ad
 
 
+def linkedin_storage_key(raw: dict) -> str | None:
+    """Map a LinkedIn Ad Library record to the object key in bucket ads.
+
+    Prefer an explicit sidecar map (data/sources/linkedin-media-map.json), then
+    thumbnail_path (archive/li-<id>.jpg -> linkedin/li-<id>.jpg).
+    """
+    ad_id = clean(raw.get("id"))
+    map_path = ROOT / "data" / "sources" / "linkedin-media-map.json"
+    if not hasattr(linkedin_storage_key, "_map"):
+        payload = {}
+        if map_path.is_file():
+            payload = json.loads(map_path.read_text(encoding="utf-8"))
+        mapped = payload.get("mapped") if isinstance(payload, dict) else None
+        linkedin_storage_key._map = mapped if isinstance(mapped, dict) else {}
+    if ad_id and ad_id in linkedin_storage_key._map:
+        return linkedin_storage_key._map[ad_id]
+    thumb = clean(raw.get("thumbnail_path"))
+    if thumb:
+        name = Path(thumb).name
+        if name.lower().startswith("li-"):
+            return f"linkedin/{name}"
+    return None
+
+
 def from_library_json(raw: dict) -> dict:
     ad = blank_ad(str(raw["id"]))
     secondary = as_int(raw.get("secondary_archetype"))
@@ -202,6 +226,8 @@ def from_library_json(raw: dict) -> dict:
             "linkedinAdId": clean(raw.get("linkedin_ad_id")),
             "platformAdId": clean(raw.get("linkedin_ad_id")),
             "sourceFile": clean(raw.get("thumbnail_path")),
+            "storageKey": linkedin_storage_key(raw),
+            "mediaAvailable": bool(linkedin_storage_key(raw)),
             "rightsNote": "LinkedIn Ad Library reference. Rights stay with the advertiser.",
             "trainingAllowed": False,
             "company": clean(raw.get("company")) or "Unknown",

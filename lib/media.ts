@@ -6,8 +6,20 @@ import { supabaseConfigured, supabaseUrl } from "@/lib/auth";
 const MEDIA_DIR = path.join(process.cwd(), "data", "media");
 
 export function safeFilename(name: string): string {
-  const base = name.split(/[/\\]/).pop() || "creative";
-  const cleaned = base.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "");
+  // Keep a relative object key (e.g. linkedin/li-123.jpg). Strip only "." / ".." segments
+  // and replace unsafe characters inside each segment. A basename-only pop() would drop the prefix
+  // and miss objects stored under linkedin/.
+  const cleaned = name
+    .replace(/\\/g, "/")
+    .split("/")
+    .map((segment) =>
+      segment
+        .replace(/[^a-zA-Z0-9._-]+/g, "-")
+        .replace(/-+/g, "-")
+        .replace(/^-|-$/g, ""),
+    )
+    .filter((segment) => segment && segment !== "." && segment !== "..")
+    .join("/");
   return (cleaned || "creative").slice(0, 180);
 }
 
