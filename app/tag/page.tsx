@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AdEditor } from "@/components/ad-editor";
 import { Creative } from "@/components/creative";
-import { Header } from "@/components/header";
+import { AppRail } from "@/components/app-rail";
 import { supabaseConfigured } from "@/lib/auth";
 import { getAd, loadAds } from "@/lib/store";
 import { buttonVariants } from "@/components/primitives";
@@ -32,8 +32,8 @@ export default async function TagPage({
 
   return (
     <>
-      <Header />
-      <div className="mx-auto grid max-w-6xl gap-6 px-4 py-6 lg:grid-cols-[320px_minmax(0,1fr)]">
+      <AppRail />
+      <div className="mx-auto grid max-w-6xl gap-6 px-4 py-6 md:pl-20 lg:grid-cols-[320px_minmax(0,1fr)]">
         <div>
           <div className="mb-3 flex gap-2 text-sm">
             <Link href="/tag" className={cn(buttonVariants({ size: "sm", variant: queueName === "untagged" ? "default" : "outline" }))}>Untagged</Link>

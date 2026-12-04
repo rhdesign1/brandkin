@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { Detail } from "@/components/library-view";
-import { Header } from "@/components/header";
+import { AppRail } from "@/components/app-rail";
 import { supabaseConfigured } from "@/lib/auth";
 import { defaultFilters } from "@/lib/filters";
 import { getAd } from "@/lib/store";
@@ -14,8 +14,8 @@ export default async function AdPage({ params }: { params: Promise<{ id: string 
   const filters = { ...defaultFilters(), ad: ad.id };
   return (
     <>
-      <Header />
-      <div className="mx-auto max-w-3xl">
+      <AppRail />
+      <div className="mx-auto max-w-3xl md:pl-16">
         <Detail ad={ad} filters={filters} serveMedia={supabaseConfigured()} />
       </div>
     </>

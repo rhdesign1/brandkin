@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { InboxBoard } from "@/components/inbox-board";
-import { Header } from "@/components/header";
+import { AppRail } from "@/components/app-rail";
 import { buttonVariants } from "@/components/primitives";
 import { supabaseConfigured } from "@/lib/auth";
 import type { CandidateStatus } from "@/lib/candidates";
@@ -41,8 +41,8 @@ export default async function InboxPage({
 
   return (
     <>
-      <Header />
-      <div className="mx-auto max-w-6xl px-4 py-6">
+      <AppRail />
+      <div className="mx-auto max-w-6xl px-4 py-6 md:pl-20">
         <h1 className="text-3xl tracking-tight">Inbox</h1>
         <p className="mt-1 mb-4 max-w-2xl text-sm text-muted-foreground">
           Candidates waiting for the library. Approve copies the creative into the catalogue. Reject keeps it out.

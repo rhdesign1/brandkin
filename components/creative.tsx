@@ -9,19 +9,21 @@ export function Creative({
   serveMedia,
   frameClass = "aspect-[4/5]",
   fit = "natural",
+  mediaClassName,
 }: {
   ad: Ad;
   serveMedia: boolean;
   /** Aspect of a placeholder creative. Real files use their own ratio when fit is natural. */
   frameClass?: string;
-  fit?: "natural" | "fill";
+  fit?: "natural" | "fill" | "contain";
+  mediaClassName?: string;
 }) {
   const video = useRef<HTMLVideoElement>(null);
   const [failed, setFailed] = useState(false);
   const showFile = Boolean(ad.storageKey && !failed && (serveMedia || ad.mediaAvailable));
   if (!showFile || !ad.storageKey) {
     return (
-      <div className={`relative overflow-hidden ${fit === "fill" ? "h-full w-full" : frameClass}`}>
+      <div className={`relative overflow-hidden ${fit === "natural" ? frameClass : "h-full w-full"}`}>
         <div className="absolute inset-0">
           <Poster ad={ad} />
         </div>
@@ -31,7 +33,7 @@ export function Creative({
   const src = `/api/media/${encodeURIComponent(ad.storageKey)}`;
   if (ad.mediaType === "video") {
     return (
-      <div className={fit === "fill" ? "relative h-full w-full" : "relative"}>
+      <div className={fit === "natural" ? "relative" : "relative h-full w-full"}>
         <video
           ref={video}
           src={src}
@@ -39,9 +41,9 @@ export function Creative({
           playsInline
           loop
           preload="metadata"
-          controls={fit === "fill"}
-          autoPlay={fit === "fill"}
-          className={fit === "fill" ? "h-full w-full object-cover" : "block h-auto w-full"}
+          controls={fit !== "natural"}
+          autoPlay={fit !== "natural"}
+          className={mediaClassName ?? (fit === "fill" ? "h-full w-full object-cover" : fit === "contain" ? "h-full w-full object-contain" : "block h-auto w-full")}
           onError={() => setFailed(true)}
           onMouseEnter={() => void video.current?.play().catch(() => undefined)}
           onMouseLeave={() => {
@@ -60,7 +62,7 @@ export function Creative({
     <img
       src={src}
       alt=""
-      className={fit === "fill" ? "h-full w-full object-cover" : "block h-auto w-full"}
+      className={mediaClassName ?? (fit === "fill" ? "h-full w-full object-cover" : fit === "contain" ? "h-full w-full object-contain" : "block h-auto w-full")}
       onError={() => setFailed(true)}
     />
   );

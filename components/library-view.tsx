@@ -6,8 +6,9 @@ import { LibraryBrowser } from "@/components/library-browser";
 import { Hotkeys } from "@/components/hotkeys";
 import { ReferenceButton, ReferenceTray, SavedViews } from "@/components/references";
 import { SearchBox } from "@/components/search-box";
-import { Header } from "@/components/header";
 import { Badge, Separator } from "@/components/primitives";
+import { clerkConfigured } from "@/lib/auth";
+import { pendingCandidateCount } from "@/lib/inbox";
 import { clearFacet, filterKey, hiddenFields, href, toggleString } from "@/lib/filters";
 import { archetypeLabel, facetOf, FORMATS, taxonomy, valueLabel } from "@/lib/taxonomy";
 import type { Ad, FacetCount, Filters, QueryResult } from "@/lib/types";
@@ -192,7 +193,7 @@ export async function LibraryView({
   similarTo: Ad | null;
   serveMedia: boolean;
 }) {
-  const hidden = hiddenFields({ ...filters, ad: null });
+  const [hidden, pending] = [hiddenFields({ ...filters, ad: null }), await pendingCandidateCount()];
   const title = filters.brief ? "Brief" : filters.q ? `“${filters.q}”` : "All references";
 
   const groups = [
@@ -232,10 +233,9 @@ export async function LibraryView({
 
   return (
     <>
-      <Header />
       <Hotkeys />
-      <FilterRail groups={groups}>{panel}</FilterRail>
-      <main className="px-3 pt-4 pb-28 md:pl-[4.25rem]">
+      <FilterRail groups={groups} pending={pending} clerk={clerkConfigured()}>{panel}</FilterRail>
+      <main className="px-3 pt-3 pb-28 md:pl-16">
           <h1 className="sr-only">{title}</h1>
           {chips(filters).length ? (
             <div className="mb-3 flex flex-wrap gap-1.5">

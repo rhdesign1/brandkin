@@ -1,25 +1,84 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { LayoutGroup, motion, useReducedMotion } from "motion/react";
-import { AdModal } from "@/components/ad-modal";
+import { AdModal, mediaSrc } from "@/components/ad-modal";
 import { Creative } from "@/components/creative";
 import { Skeleton } from "@/components/skeleton";
-import { appendAds, cardHeadline } from "@/lib/feed";
+import { appendAds, cardHeadline, cardRatio } from "@/lib/feed";
 import { href, serialize } from "@/lib/filters";
 import { archetypeLabel } from "@/lib/taxonomy";
 import type { Ad, Filters, LibraryAd } from "@/lib/types";
 
-const numberFormat = new Intl.NumberFormat("en");
+const layoutSpring = { type: "spring" as const, visualDuration: 0.28, bounce: 0.1 };
 
-function aspectFor(id: string): string {
-  const aspects = ["aspect-[4/5]", "aspect-square", "aspect-[3/4]", "aspect-[5/4]"];
-  let hash = 0;
-  for (const char of id) hash = (hash * 33 + char.charCodeAt(0)) >>> 0;
-  return aspects[hash % aspects.length];
+function preloadMedia(ad: Ad) {
+  if (!ad.storageKey) return;
+  const image = new Image();
+  image.src = mediaSrc(ad);
 }
+
+const AdCard = memo(function AdCard({
+  ad,
+  hrefTo,
+  serveMedia,
+  held,
+  shareMotion,
+  onOpen,
+}: {
+  ad: LibraryAd;
+  hrefTo: string;
+  serveMedia: boolean;
+  held: boolean;
+  shareMotion: boolean;
+  onOpen: (ad: LibraryAd) => void;
+}) {
+  const ratio = cardRatio(ad.id);
+  const frame = (
+    <Link
+      href={hrefTo}
+      scroll={false}
+      data-card
+      data-open={held}
+      aria-label={`${ad.company}, ${cardHeadline(ad.hook, ad.format)}`}
+      onPointerEnter={() => preloadMedia(ad)}
+      onPointerDown={() => preloadMedia(ad)}
+      onClick={(event) => {
+        if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || event.button !== 0) return;
+        event.preventDefault();
+        onOpen(ad);
+      }}
+      className="group relative block h-full w-full overflow-hidden rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <Creative ad={ad} serveMedia={serveMedia} fit="contain" frameClass="h-full w-full" />
+      <div className="pointer-events-none absolute inset-0 flex flex-col justify-end bg-foreground/50 p-3 opacity-0 transition-opacity duration-150 motion-reduce:transition-none group-hover:opacity-100 group-focus-visible:opacity-100">
+        <p className="truncate text-sm font-medium text-background">{ad.company}</p>
+        <p className="truncate text-xs text-background/80">
+          {cardHeadline(ad.hook, ad.format)}
+          {ad.hook?.trim() ? ` · ${archetypeLabel(ad.archetypeNo)}` : ""}
+        </p>
+      </div>
+    </Link>
+  );
+  if (!shareMotion || held) {
+    return (
+      <div className={`mb-3 w-full break-inside-avoid ${held ? "invisible" : ""}`} style={{ aspectRatio: ratio }} aria-hidden={held}>
+        {frame}
+      </div>
+    );
+  }
+  return (
+    <motion.div
+      layoutId={`ad-thumb-${ad.id}`}
+      className="mb-3 w-full break-inside-avoid overflow-hidden rounded-xl"
+      style={{ aspectRatio: ratio }}
+      transition={{ layout: layoutSpring }}
+    >
+      {frame}
+    </motion.div>
+  );
+});
 
 export function LibraryBrowser({
   filters,
@@ -34,30 +93,71 @@ export function LibraryBrowser({
   serveMedia: boolean;
   focus: Ad | null;
 }) {
-  const router = useRouter();
   const reduce = useReducedMotion();
-  const mobile = useSyncExternalStore(
-    (onChange) => {
-      const query = window.matchMedia("(max-width: 767px)");
-      query.addEventListener("change", onChange);
-      return () => query.removeEventListener("change", onChange);
-    },
-    () => window.matchMedia("(max-width: 767px)").matches,
-    () => false,
-  );
-  const shareMotion = !reduce && !mobile;
+  const shareMotion = !reduce;
   const [ads, setAds] = useState(initialAds);
+  const [opened, setOpened] = useState<Ad | null>(focus && filters.ad === focus.id ? focus : null);
   const [loading, setLoading] = useState(false);
   const adsRef = useRef(initialAds);
   const pageRef = useRef(1);
   const loadingRef = useRef(false);
   const sentinel = useRef<HTMLDivElement>(null);
+  const pushed = useRef(false);
   const brief = filters.brief;
   const done = ads.length >= total;
 
-  const open = useCallback((id: string | null) => {
-    router.replace(href(filters, { ad: id, page: 1 }), { scroll: false });
-  }, [filters, router]);
+  const openNow = useCallback((ad: Ad) => {
+    performance.mark("modal-click");
+    setOpened(ad);
+    const url = href(filters, { ad: ad.id, page: 1 });
+    if (pushed.current) window.history.replaceState({ brandkinAd: ad.id }, "", url);
+    else {
+      window.history.pushState({ brandkinAd: ad.id }, "", url);
+      pushed.current = true;
+    }
+  }, [filters]);
+
+  const closeNow = useCallback(() => {
+    setOpened(null);
+    if (pushed.current) {
+      pushed.current = false;
+      window.history.back();
+      return;
+    }
+    window.history.replaceState(null, "", href(filters, { ad: null, page: 1 }));
+  }, [filters]);
+
+  useEffect(() => {
+    function onPop() {
+      pushed.current = false;
+      const id = new URLSearchParams(window.location.search).get("ad");
+      if (!id) {
+        setOpened(null);
+        return;
+      }
+      setOpened(adsRef.current.find((item) => item.id === id) ?? (focus?.id === id ? focus : null));
+    }
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [focus]);
+
+  useLayoutEffect(() => {
+    if (!opened || !performance.getEntriesByName("modal-click").length) return;
+    performance.mark("modal-commit");
+    const commit = performance.measure("modal-commit", "modal-click", "modal-commit");
+    (window as unknown as { __modalCommitMs?: number }).__modalCommitMs = commit.duration;
+    const frame = requestAnimationFrame(() => {
+      performance.mark("modal-frame");
+      const measured = performance.measure("modal-open", "modal-click", "modal-frame");
+      (window as unknown as { __modalOpenMs?: number }).__modalOpenMs = measured.duration;
+      performance.clearMarks("modal-click");
+      performance.clearMarks("modal-commit");
+      performance.clearMarks("modal-frame");
+      performance.clearMeasures("modal-open");
+      performance.clearMeasures("modal-commit");
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [opened]);
 
   const loadMore = useCallback(async () => {
     if (brief || loadingRef.current || adsRef.current.length >= total) return;
@@ -93,28 +193,23 @@ export function LibraryBrowser({
     return () => observer.disconnect();
   }, [brief, done, loadMore, ads.length]);
 
-  const openAd = (focus && focus.id === filters.ad ? focus : null) ?? ads.find((ad) => ad.id === filters.ad) ?? null;
+  const openAd = opened;
   const index = openAd ? ads.findIndex((ad) => ad.id === openAd.id) : -1;
 
   const step = useCallback(async (delta: number) => {
-    const current = adsRef.current.findIndex((ad) => ad.id === filters.ad);
+    if (!opened) return;
+    const current = adsRef.current.findIndex((ad) => ad.id === opened.id);
     if (current < 0) return;
     const target = current + delta;
     if (target >= adsRef.current.length && delta > 0 && adsRef.current.length < total) {
       await loadMore();
     }
     const next = adsRef.current[target];
-    if (next) open(next.id);
-  }, [filters.ad, loadMore, open, total]);
+    if (next) openNow(next);
+  }, [opened, loadMore, openNow, total]);
 
   return (
     <LayoutGroup>
-      <p className="mb-3 text-xs text-muted-foreground">
-        {total
-          ? `${numberFormat.format(ads.length)} of ${numberFormat.format(total)}`
-          : "No matches"}
-        {filters.maxPerCompany ? " · max 2 per brand" : ""}
-      </p>
       {ads.length === 0 ? (
         <div className="py-16 text-sm text-muted-foreground">
           <p>Nothing in the library matches.</p>
@@ -122,43 +217,20 @@ export function LibraryBrowser({
         </div>
       ) : (
         <div className="columns-2 gap-3 sm:columns-3 lg:columns-4 xl:columns-5 2xl:columns-6">
-          {ads.map((ad) => {
-            const held = shareMotion && filters.ad === ad.id;
-            const aspect = aspectFor(ad.id);
-            return (
-              <Link
-                key={ad.id}
-                href={href(filters, { ad: ad.id, page: 1 })}
-                scroll={false}
-                data-card
-                data-open={filters.ad === ad.id}
-                aria-label={`${ad.company}, ${cardHeadline(ad.hook, ad.format)}`}
-                className="group relative mb-3 block break-inside-avoid overflow-hidden rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <div className="relative">
-                  {held ? (
-                    <div className="invisible" aria-hidden>
-                      <Creative ad={ad} serveMedia={serveMedia} frameClass={aspect} />
-                    </div>
-                  ) : (
-                    <motion.div layoutId={shareMotion ? `ad-thumb-${ad.id}` : undefined} className="overflow-hidden rounded-xl" transition={{ layout: { type: "spring", bounce: 0.16, duration: 0.5 } }}>
-                      <Creative ad={ad} serveMedia={serveMedia} frameClass={aspect} />
-                    </motion.div>
-                  )}
-                  <div className="pointer-events-none absolute inset-0 flex flex-col justify-end bg-foreground/0 p-3 opacity-0 transition-opacity duration-200 group-hover:bg-foreground/50 group-hover:opacity-100 group-focus-visible:bg-foreground/50 group-focus-visible:opacity-100">
-                    <p className="truncate text-sm font-medium text-background">{ad.company}</p>
-                    <p className="truncate text-xs text-background/80">
-                      {cardHeadline(ad.hook, ad.format)}
-                      {ad.hook?.trim() ? ` · ${archetypeLabel(ad.archetypeNo)}` : ""}
-                    </p>
-                  </div>
-                </div>
-              </Link>
-            );
-          })}
+          {ads.map((ad) => (
+            <AdCard
+              key={ad.id}
+              ad={ad}
+              hrefTo={href(filters, { ad: ad.id, page: 1 })}
+              serveMedia={serveMedia}
+              held={shareMotion && opened?.id === ad.id}
+              shareMotion={shareMotion}
+              onOpen={openNow}
+            />
+          ))}
           {loading
             ? Array.from({ length: 4 }, (_, index) => (
-              <Skeleton key={`skeleton-${index}`} className={`mb-3 break-inside-avoid rounded-xl ${aspectFor(`skeleton-${index}`)}`} />
+              <Skeleton key={`skeleton-${index}`} className="mb-3 aspect-[4/5] break-inside-avoid rounded-xl" />
             ))
             : null}
         </div>
@@ -176,7 +248,7 @@ export function LibraryBrowser({
         total={ads.length}
         canNext={index >= 0 && (index < ads.length - 1 || ads.length < total)}
         serveMedia={serveMedia}
-        onClose={() => open(null)}
+        onClose={closeNow}
         onStep={(delta) => void step(delta)}
       />
     </LayoutGroup>

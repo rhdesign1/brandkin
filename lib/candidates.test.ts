@@ -41,4 +41,38 @@ assert.equal(ad.hookType, "promise_outcome");
 assert.deepEqual(ad.visualTags, ["typography_only"]);
 assert.equal(ad.visualElements, "not_a_tag");
 assert.equal(validateAd(ad).length, 0);
+
+const tagged = candidateToAd({
+  ...candidate,
+  id: "22222222-2222-2222-2222-222222222222",
+  hook_type: null,
+  tags: {
+    secondary_archetype: 7,
+    industry_code: "finance_spend",
+    industryCode: "ignored_when_snake_wins",
+    layout: "poster_type",
+    hook_type: "stat_number",
+    hook_type_2: "question",
+    persona_tags: ["finance_cfo", "not_a_persona"],
+    toneTags: ["calm_minimal", "calm_minimal", "warm_human", "technical_nerdy"],
+    offer_type: "demo",
+    visual_tags: ["person_single"],
+    palette_hex: ["#112233", "nope"],
+    archetype_confidence: "high",
+    advertiser_stage: "scaleup",
+  },
+});
+assert.equal(tagged.hookType, "stat_number");
+assert.equal(tagged.secondaryArchetype, 7);
+assert.equal(tagged.industryCode, "finance_spend");
+assert.equal(tagged.layout, "poster_type");
+assert.equal(tagged.hookType2, "question");
+assert.deepEqual(tagged.personaTags, ["finance_cfo"]);
+assert.deepEqual(tagged.toneTags, ["calm_minimal", "warm_human", "technical_nerdy"]);
+assert.equal(tagged.offerType, "demo");
+assert.deepEqual(tagged.visualTags, ["typography_only"]);
+assert.deepEqual(tagged.paletteHex, ["#112233"]);
+assert.equal(tagged.archetypeConfidence, "high");
+assert.equal(tagged.advertiserStage, "scaleup");
+assert.equal(validateAd(tagged).length, 0);
 console.log("candidate tests ok");
