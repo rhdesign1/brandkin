@@ -133,12 +133,16 @@ export function LibraryBrowser({
                 data-card
                 data-open={filters.ad === ad.id}
                 aria-label={`${ad.company}, ${cardHeadline(ad.hook, ad.format)}`}
-                className="group mb-3 block break-inside-avoid overflow-hidden rounded-xl bg-muted outline-none ring-foreground/10 focus-visible:ring-2 data-[open=true]:ring-2"
+                className="group relative mb-3 block break-inside-avoid overflow-hidden rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <div className={`relative ${aspect} overflow-hidden`}>
-                  {held ? <div className="absolute inset-0 bg-muted" /> : (
-                    <motion.div layoutId={shareMotion ? `ad-thumb-${ad.id}` : undefined} className="absolute inset-0 [&>div]:aspect-auto [&>div]:h-full [&>div]:w-full" transition={{ layout: { type: "spring", bounce: 0.16, duration: 0.5 } }}>
-                      <Creative ad={ad} serveMedia={serveMedia} />
+                <div className="relative">
+                  {held ? (
+                    <div className="invisible" aria-hidden>
+                      <Creative ad={ad} serveMedia={serveMedia} frameClass={aspect} />
+                    </div>
+                  ) : (
+                    <motion.div layoutId={shareMotion ? `ad-thumb-${ad.id}` : undefined} className="overflow-hidden rounded-xl" transition={{ layout: { type: "spring", bounce: 0.16, duration: 0.5 } }}>
+                      <Creative ad={ad} serveMedia={serveMedia} frameClass={aspect} />
                     </motion.div>
                   )}
                   <div className="pointer-events-none absolute inset-0 flex flex-col justify-end bg-foreground/0 p-3 opacity-0 transition-opacity duration-200 group-hover:bg-foreground/50 group-hover:opacity-100 group-focus-visible:bg-foreground/50 group-focus-visible:opacity-100">
@@ -154,9 +158,7 @@ export function LibraryBrowser({
           })}
           {loading
             ? Array.from({ length: 4 }, (_, index) => (
-              <div key={`skeleton-${index}`} className="mb-3 break-inside-avoid overflow-hidden rounded-xl" aria-hidden>
-                <Skeleton className="aspect-[4/5] rounded-xl" />
-              </div>
+              <Skeleton key={`skeleton-${index}`} className={`mb-3 break-inside-avoid rounded-xl ${aspectFor(`skeleton-${index}`)}`} />
             ))
             : null}
         </div>

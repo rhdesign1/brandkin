@@ -12,7 +12,7 @@ export function Poster({ ad }: { ad: Pick<Ad, "id" | "company" | "hook" | "platf
   const hook = ad.hook?.trim();
   return (
     <div
-      className={hook ? "flex h-full flex-col p-3" : "flex h-full flex-col p-3"}
+      className="flex h-full w-full flex-col p-3"
       style={{ background: `oklch(0.94 0.03 ${tone})`, color: `oklch(0.28 0.04 ${tone})` }}
     >
       <div className="flex justify-between font-mono text-[10px] tracking-widest uppercase opacity-70">

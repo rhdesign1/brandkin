@@ -109,21 +109,21 @@ export function AdModal({
           >
             <motion.div
               layoutId={share ? `ad-thumb-${ad.id}` : undefined}
-              className="relative aspect-[4/5] shrink-0 bg-muted md:aspect-auto md:h-full md:w-[46%] [&>div]:aspect-auto [&>div]:h-full [&>div]:w-full"
+              className="relative aspect-[4/5] shrink-0 overflow-hidden md:aspect-auto md:h-full md:w-[46%]"
               transition={{ layout: { type: "spring", bounce: 0.16, duration: reduce ? 0 : 0.5 } }}
             >
               {ad.mediaType === "video" && ad.storageKey && (serveMedia || ad.mediaAvailable) ? (
                 <video
                   key={ad.storageKey}
                   src={`/api/media/${encodeURIComponent(ad.storageKey)}`}
-                  className="h-full w-full object-contain"
+                  className="h-full w-full object-cover"
                   autoPlay
                   muted
                   controls
                   playsInline
                 />
               ) : (
-                <Creative ad={ad} serveMedia={serveMedia} />
+                <Creative ad={ad} serveMedia={serveMedia} fit="fill" />
               )}
             </motion.div>
             <motion.div
