@@ -5,7 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Creative } from "@/components/creative";
 import { ReferenceButton } from "@/components/references";
 import { Badge, Button } from "@/components/primitives";
-import { cardHeadline, cardRatio } from "@/lib/feed";
+import { creativeRatio } from "@/lib/feed";
 import { archetypeLabel, valueLabel } from "@/lib/taxonomy";
 import type { Ad } from "@/lib/types";
 
@@ -69,7 +69,7 @@ export function AdModal({
         : []
     : [];
   const source = ad?.sourceUrl || ad?.adPlatformUrl;
-  const ratio = ad ? cardRatio(ad.id) : 1;
+  const ratio = ad ? creativeRatio(ad) : 1;
   const hasHook = Boolean(ad?.hook?.trim());
 
   return (
@@ -102,14 +102,14 @@ export function AdModal({
                 <video
                   key={ad.storageKey}
                   src={mediaSrc(ad)}
-                  className="h-full w-full object-contain"
+                      className="h-full w-full object-cover"
                   autoPlay
                   muted
                   controls
                   playsInline
                 />
               ) : (
-                <Creative ad={ad} serveMedia={serveMedia} fit="contain" frameClass="h-full w-full" />
+                    <Creative ad={ad} serveMedia={serveMedia} fit="cover" />
               )}
             </motion.div>
             <motion.div

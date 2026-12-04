@@ -1,9 +1,26 @@
-const RATIOS = [4 / 5, 1, 3 / 4, 5 / 4];
+const NAMED_RATIOS: Record<string, number> = {
+  "1:1": 1,
+  "4:5": 4 / 5,
+  "1.91:1": 1.91,
+  "16:9": 16 / 9,
+  "9:16": 9 / 16,
+};
 
-export function cardRatio(id: string): number {
-  let hash = 0;
-  for (const char of id) hash = (hash * 33 + char.charCodeAt(0)) >>> 0;
-  return RATIOS[hash % RATIOS.length];
+/** Width ÷ height. Pixel size wins. A named ratio is next. Format defaults are only the last resort. */
+export function creativeRatio(ad: {
+  width?: number | null;
+  height?: number | null;
+  aspectRatio?: string | null;
+  format?: string | null;
+  mediaType?: string | null;
+}): number {
+  if (ad.width && ad.height && ad.width > 0 && ad.height > 0) return ad.width / ad.height;
+  const named = ad.aspectRatio ? NAMED_RATIOS[ad.aspectRatio] : undefined;
+  if (named) return named;
+  if (ad.mediaType === "video" || ad.format === "video") return 9 / 16;
+  if (ad.format === "document") return 1.91;
+  if (ad.format === "carousel") return 1;
+  return 4 / 5;
 }
 
 export function appendAds<T extends { id: string }>(current: T[], incoming: T[]): T[] {

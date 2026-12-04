@@ -1,12 +1,12 @@
 "use client";
 
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { AdModal, mediaSrc } from "@/components/ad-modal";
 import { Creative } from "@/components/creative";
 import { Skeleton } from "@/components/skeleton";
-import { appendAds, cardHeadline, cardRatio } from "@/lib/feed";
+import { appendAds, cardHeadline, creativeRatio } from "@/lib/feed";
 import { href, serialize } from "@/lib/filters";
 import { archetypeLabel } from "@/lib/taxonomy";
 import type { Ad, Filters, LibraryAd } from "@/lib/types";
@@ -19,22 +19,55 @@ function preloadMedia(ad: Ad) {
   image.src = mediaSrc(ad);
 }
 
+function columnCount(width: number): number {
+  if (width >= 1536) return 6;
+  if (width >= 1280) return 5;
+  if (width >= 1024) return 4;
+  if (width >= 640) return 3;
+  return 2;
+}
+
+function useColumnCount(): number {
+  return useSyncExternalStore(
+    (onChange) => {
+      window.addEventListener("resize", onChange);
+      return () => window.removeEventListener("resize", onChange);
+    },
+    () => columnCount(window.innerWidth),
+    () => 5,
+  );
+}
+
 const AdCard = memo(function AdCard({
   ad,
   hrefTo,
   serveMedia,
   held,
   shareMotion,
+  ratio,
+  reserved,
   onOpen,
+  onRatio,
 }: {
   ad: LibraryAd;
   hrefTo: string;
   serveMedia: boolean;
   held: boolean;
   shareMotion: boolean;
+  ratio: number;
+  reserved: boolean;
   onOpen: (ad: LibraryAd) => void;
+  onRatio: (id: string, ratio: number) => void;
 }) {
-  const ratio = cardRatio(ad.id);
+  const box = useRef<HTMLDivElement>(null);
+  const report = useCallback((width: number, height: number) => {
+    if (!width || !height) return;
+    const next = width / height;
+    if (Math.abs(next - ratio) / ratio < 0.01) return;
+    const top = box.current?.getBoundingClientRect().top ?? 0;
+    if (top < window.innerHeight) return;
+    onRatio(ad.id, next);
+  }, [ad.id, onRatio, ratio]);
   const frame = (
     <Link
       href={hrefTo}
@@ -49,9 +82,11 @@ const AdCard = memo(function AdCard({
         event.preventDefault();
         onOpen(ad);
       }}
-      className="group relative block h-full w-full overflow-hidden rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className={reserved
+        ? "group absolute inset-0 block overflow-hidden rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        : "group relative block overflow-hidden rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring"}
     >
-      <Creative ad={ad} serveMedia={serveMedia} fit="contain" frameClass="h-full w-full" />
+      <Creative ad={ad} serveMedia={serveMedia} fit={reserved ? "cover" : "natural"} onIntrinsic={report} />
       <div className="pointer-events-none absolute inset-0 flex flex-col justify-end bg-foreground/50 p-3 opacity-0 transition-opacity duration-150 motion-reduce:transition-none group-hover:opacity-100 group-focus-visible:opacity-100">
         <p className="truncate text-sm font-medium text-background">{ad.company}</p>
         <p className="truncate text-xs text-background/80">
@@ -61,18 +96,20 @@ const AdCard = memo(function AdCard({
       </div>
     </Link>
   );
+  const boxClass = `relative w-full overflow-hidden rounded-xl ${held ? "invisible" : ""}`;
   if (!shareMotion || held) {
     return (
-      <div className={`mb-3 w-full break-inside-avoid ${held ? "invisible" : ""}`} style={{ aspectRatio: ratio }} aria-hidden={held}>
-        {frame}
+      <div ref={box} className={boxClass} style={reserved ? { aspectRatio: ratio } : undefined} aria-hidden={held}>
+        {held ? null : frame}
       </div>
     );
   }
   return (
     <motion.div
+      ref={box}
       layoutId={`ad-thumb-${ad.id}`}
-      className="mb-3 w-full break-inside-avoid overflow-hidden rounded-xl"
-      style={{ aspectRatio: ratio }}
+      className={boxClass}
+      style={reserved ? { aspectRatio: ratio } : undefined}
       transition={{ layout: layoutSpring }}
     >
       {frame}
@@ -95,6 +132,13 @@ export function LibraryBrowser({
 }) {
   const reduce = useReducedMotion();
   const shareMotion = !reduce;
+  const columns = useColumnCount();
+  const [ratios, setRatios] = useState<Record<string, number>>({});
+  const assign = useRef<{ count: number; map: Map<string, number> }>({ count: 0, map: new Map() });
+  const onRatio = useCallback((id: string, ratio: number) => {
+    setRatios((current) => current[id] === ratio ? current : { ...current, [id]: ratio });
+  }, []);
+  const ratioOf = useCallback((ad: LibraryAd) => ratios[ad.id] ?? creativeRatio(ad), [ratios]);
   const [ads, setAds] = useState(initialAds);
   const [opened, setOpened] = useState<Ad | null>(focus && filters.ad === focus.id ? focus : null);
   const [loading, setLoading] = useState(false);
@@ -193,6 +237,30 @@ export function LibraryBrowser({
     return () => observer.disconnect();
   }, [brief, done, loadMore, ads.length]);
 
+  const packed = useMemo(() => {
+    const state = assign.current;
+    if (state.count !== columns) {
+      state.count = columns;
+      state.map = new Map();
+    }
+    const heights = Array.from({ length: columns }, () => 0);
+    const pending: LibraryAd[] = [];
+    for (const ad of ads) {
+      const column = state.map.get(ad.id);
+      if (column != null && column < columns) heights[column] += 1 / ratioOf(ad);
+      else pending.push(ad);
+    }
+    for (const ad of pending) {
+      let column = 0;
+      for (let index = 1; index < columns; index += 1) if (heights[index] < heights[column]) column = index;
+      state.map.set(ad.id, column);
+      heights[column] += 1 / ratioOf(ad);
+    }
+    const next: LibraryAd[][] = Array.from({ length: columns }, () => []);
+    for (const ad of ads) next[state.map.get(ad.id) ?? 0].push(ad);
+    return next;
+  }, [ads, columns, ratioOf]);
+
   const openAd = opened;
   const index = openAd ? ads.findIndex((ad) => ad.id === openAd.id) : -1;
 
@@ -216,23 +284,26 @@ export function LibraryBrowser({
           <Link href="/" className="mt-2 inline-block underline">Back to the full library</Link>
         </div>
       ) : (
-        <div className="columns-2 gap-3 sm:columns-3 lg:columns-4 xl:columns-5 2xl:columns-6">
-          {ads.map((ad) => (
-            <AdCard
-              key={ad.id}
-              ad={ad}
-              hrefTo={href(filters, { ad: ad.id, page: 1 })}
-              serveMedia={serveMedia}
-              held={shareMotion && opened?.id === ad.id}
-              shareMotion={shareMotion}
-              onOpen={openNow}
-            />
+        <div className="flex items-start gap-3">
+          {packed.map((column, index) => (
+            <div key={index} className="flex min-w-0 flex-1 flex-col gap-3">
+              {column.map((ad) => (
+                <AdCard
+                  key={ad.id}
+                  ad={ad}
+                  hrefTo={href(filters, { ad: ad.id, page: 1 })}
+                  serveMedia={serveMedia}
+                  held={shareMotion && opened?.id === ad.id}
+                  shareMotion={shareMotion}
+                  ratio={ratioOf(ad)}
+                  reserved={Boolean((ad.width && ad.height) || ratios[ad.id])}
+                  onOpen={openNow}
+                  onRatio={onRatio}
+                />
+              ))}
+              {loading ? <Skeleton className="aspect-[4/5] w-full rounded-xl" /> : null}
+            </div>
           ))}
-          {loading
-            ? Array.from({ length: 4 }, (_, index) => (
-              <Skeleton key={`skeleton-${index}`} className="mb-3 aspect-[4/5] break-inside-avoid rounded-xl" />
-            ))
-            : null}
         </div>
       )}
       <div ref={sentinel} className="h-px" />

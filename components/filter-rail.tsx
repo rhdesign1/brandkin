@@ -38,7 +38,6 @@ const ICONS = {
 } as const;
 
 const NAV = [
-  { href: "/", label: "Library", icon: Images },
   { href: "/inbox", label: "Inbox", icon: Inbox },
   { href: "/tag", label: "Tag", icon: Tags },
   { href: "/ads/new", label: "Add ad", icon: Plus },
@@ -81,7 +80,7 @@ export function FilterRail({
       className={list ? "flex flex-col gap-1 px-2 py-2" : "flex flex-col items-center gap-1"}
       onMouseEnter={() => { if (!list) setHover(null); }}
     >
-      {NAV.map((item) => {
+      {(list ? [{ href: "/", label: "Library", icon: Images }, ...NAV] : NAV).map((item) => {
         const Icon = item.icon;
         const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
         const control = (
@@ -141,9 +140,7 @@ export function FilterRail({
           <Link href="/" aria-label="Brandkin" className="mb-2 grid size-8 place-items-center rounded-lg bg-foreground text-[11px] font-semibold tracking-tight text-background">
             B
           </Link>
-          {nav(false)}
-          <div className="my-2 h-px w-6 bg-border" />
-          <div className="flex flex-1 flex-col items-center gap-1">
+          <div className="flex min-h-0 flex-1 flex-col items-center gap-1 overflow-auto">
             {groups.map((group) => {
               const Icon = ICONS[group.id as keyof typeof ICONS] ?? SlidersHorizontal;
               const active = pinned === group.id || hover === group.id;
@@ -184,7 +181,10 @@ export function FilterRail({
               );
             })}
           </div>
-          <div className="mt-2">{account}</div>
+          <div className="mt-2 flex flex-col items-center gap-1 border-t border-border pt-2">
+            {nav(false)}
+            {account}
+          </div>
         </div>
         <div
           className={cn(

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Poster } from "@/components/poster";
 import type { Ad } from "@/lib/types";
 
@@ -10,17 +10,89 @@ export function Creative({
   frameClass = "aspect-[4/5]",
   fit = "natural",
   mediaClassName,
+  onIntrinsic,
 }: {
   ad: Ad;
   serveMedia: boolean;
   /** Aspect of a placeholder creative. Real files use their own ratio when fit is natural. */
   frameClass?: string;
-  fit?: "natural" | "fill" | "contain";
+  fit?: "natural" | "fill" | "contain" | "cover";
   mediaClassName?: string;
+  onIntrinsic?: (width: number, height: number) => void;
 }) {
   const video = useRef<HTMLVideoElement>(null);
+  const image = useRef<HTMLImageElement>(null);
+  const report = useRef(onIntrinsic);
+  report.current = onIntrinsic;
   const [failed, setFailed] = useState(false);
+  const [ready, setReady] = useState(false);
   const showFile = Boolean(ad.storageKey && !failed && (serveMedia || ad.mediaAvailable));
+  const src = ad.storageKey ? `/api/media/${encodeURIComponent(ad.storageKey)}` : "";
+
+  useEffect(() => {
+    setReady(false);
+    setFailed(false);
+  }, [src]);
+
+  useEffect(() => {
+    if (fit !== "cover" || ad.mediaType === "video") return;
+    const el = image.current;
+    if (!el) return;
+    let cancel = false;
+    const reveal = () => {
+      if (cancel || !el.naturalWidth || !el.naturalHeight) return;
+      report.current?.(el.naturalWidth, el.naturalHeight);
+      el.decode().then(() => { if (!cancel) setReady(true); }).catch(() => { if (!cancel) setReady(true); });
+    };
+    if (el.complete) reveal();
+    else el.addEventListener("load", reveal, { once: true });
+    return () => { cancel = true; };
+  }, [fit, src, ad.mediaType]);
+
+  if (fit === "cover") {
+    return (
+      <div className="relative h-full w-full bg-muted">
+        {showFile && ad.mediaType === "video" ? (
+          <>
+            <video
+              ref={video}
+              src={src}
+              muted
+              playsInline
+              loop
+              preload="metadata"
+              className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-200 motion-reduce:transition-none ${ready ? "opacity-100" : "opacity-0"}`}
+              onLoadedData={() => {
+                const el = video.current;
+                if (el?.videoWidth && el.videoHeight) report.current?.(el.videoWidth, el.videoHeight);
+                setReady(true);
+              }}
+              onError={() => setFailed(true)}
+              onMouseEnter={() => void video.current?.play().catch(() => undefined)}
+              onMouseLeave={() => {
+                if (!video.current) return;
+                video.current.pause();
+                video.current.currentTime = 0;
+              }}
+            />
+            <span className="pointer-events-none absolute right-2.5 bottom-2.5 grid size-7 place-items-center rounded-full bg-brand text-xs text-brand-foreground">▶</span>
+          </>
+        ) : null}
+        {showFile && ad.mediaType !== "video" ? (
+          <img
+            ref={image}
+            src={src}
+            alt=""
+            width={ad.width ?? undefined}
+            height={ad.height ?? undefined}
+            className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-200 motion-reduce:transition-none ${ready ? "opacity-100" : "opacity-0"}`}
+            onError={() => setFailed(true)}
+          />
+        ) : null}
+      </div>
+    );
+  }
+
   if (!showFile || !ad.storageKey) {
     return (
       <div className={`relative overflow-hidden ${fit === "natural" ? frameClass : "h-full w-full"}`}>
@@ -30,7 +102,6 @@ export function Creative({
       </div>
     );
   }
-  const src = `/api/media/${encodeURIComponent(ad.storageKey)}`;
   if (ad.mediaType === "video") {
     return (
       <div className={fit === "natural" ? "relative" : "relative h-full w-full"}>
