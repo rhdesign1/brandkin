@@ -15,6 +15,8 @@ export type Candidate = {
   format: string | null;
   media_type: string | null;
   storage_key: string | null;
+  width: number | null;
+  height: number | null;
   hook: string | null;
   intro_text: string | null;
   cta: string | null;

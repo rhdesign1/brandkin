@@ -16,6 +16,8 @@ function asCandidate(row: Record<string, unknown>): Candidate {
     format: row.format == null ? null : String(row.format),
     media_type: row.media_type == null ? null : String(row.media_type),
     storage_key: row.storage_key == null ? null : String(row.storage_key),
+    width: row.width == null ? null : Number(row.width),
+    height: row.height == null ? null : Number(row.height),
     hook: row.hook == null ? null : String(row.hook),
     intro_text: row.intro_text == null ? null : String(row.intro_text),
     cta: row.cta == null ? null : String(row.cta),
@@ -64,13 +66,33 @@ export async function listCandidates(options: {
   return (data ?? []).map(asCandidate);
 }
 
-export async function reviewCandidates(ids: string[], action: "approve" | "reject", note: string | null): Promise<void> {
+export async function reviewCandidates(ids: string[], action: "approve" | "reject" | "restore", note: string | null): Promise<void> {
   if (!supabaseConfigured()) throw new Error("Supabase is not configured.");
   if (!ids.length) return;
   const list = ids.join(",");
   const { data } = await supabaseRest<Record<string, unknown>[]>(`ad_candidates?id=in.(${list})&select=*`);
   const candidates = (data ?? []).map(asCandidate);
   const reviewedAt = new Date().toISOString();
+  if (action === "restore") {
+    await Promise.all(candidates.map(async (item) => {
+      await supabaseRest(`ads?id=eq.${encodeURIComponent(promotedAdId(item.id))}`, {
+        method: "DELETE",
+        headers: { Prefer: "return=minimal" },
+      });
+      await supabaseRest(`ad_candidates?id=eq.${item.id}`, {
+        method: "PATCH",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({
+          status: "pending",
+          reviewed_at: null,
+          review_note: null,
+          promoted_ad_id: null,
+        }),
+      });
+    }));
+    invalidateCache();
+    return;
+  }
   if (action === "approve") {
     const fresh = candidates.filter((item) => item.status !== "approved");
     const rows = fresh.map((item) => {

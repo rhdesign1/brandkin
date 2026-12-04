@@ -13,6 +13,8 @@ const candidate: Candidate = {
   format: "single image",
   media_type: "image",
   storage_key: "candidates/northwind.jpg",
+  width: 1080,
+  height: 1080,
   hook: "Close the books without the scramble.",
   intro_text: "Finance teams ship the month-end pack the same day.",
   cta: "Book a demo",

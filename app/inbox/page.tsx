@@ -42,7 +42,7 @@ export default async function InboxPage({
   return (
     <>
       <AppRail />
-      <div className="mx-auto max-w-6xl px-4 py-6 md:pl-20">
+      <div className="px-3 py-4 md:pr-4 md:pl-20">
         <h1 className="text-3xl tracking-tight">Inbox</h1>
         <p className="mt-1 mb-4 max-w-2xl text-sm text-muted-foreground">
           Candidates waiting for the library. Approve copies the creative into the catalogue. Reject keeps it out.

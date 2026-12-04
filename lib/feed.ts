@@ -23,6 +23,13 @@ export function creativeRatio(ad: {
   return 4 / 5;
 }
 
+/** Wider than 2.2:1 or taller than 1:2.2. Stitched carousels land here. Missing sizes are not odd. */
+export function isOddAspect(width?: number | null, height?: number | null): boolean {
+  if (!width || !height || width <= 0 || height <= 0) return false;
+  const ratio = width / height;
+  return ratio > 2.2 || ratio < 1 / 2.2;
+}
+
 export function appendAds<T extends { id: string }>(current: T[], incoming: T[]): T[] {
   if (!incoming.length) return current;
   const seen = new Set(current.map((item) => item.id));
