@@ -38,3 +38,4 @@ export {
 } from "@/components/ui/select";
 export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 export { cn } from "@/lib/utils";
+export { Skeleton } from "@/components/skeleton";

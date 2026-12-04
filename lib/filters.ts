@@ -240,6 +240,11 @@ export function serialize(filters: Filters): string {
   return toSearchParams(filters).toString();
 }
 
+/** Identity of the result set. Ignores the open ad and the page so infinite scroll and the modal do not reset the grid. */
+export function filterKey(filters: Filters): string {
+  return serialize({ ...filters, ad: null, page: 1 });
+}
+
 export function href(filters: Filters, patch: Partial<Filters> = {}, path = "/"): string {
   const next: Filters = { ...filters, ...patch };
   if (patch.page == null) next.page = 1;

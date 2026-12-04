@@ -90,7 +90,8 @@
   "auto_tagged",
   "needs_review",
   "reviewed",
-  "rejected"
+  "rejected",
+  "curated"
  ],
  "sidebar_order": [
   "archetype",

@@ -7,7 +7,7 @@
     "start": "next start",
     "import": "python3 scripts/import.py --write-json data/library.json",
     "import:dry": "python3 scripts/import.py --dry-run",
-    "test": "tsx lib/search.test.ts",
+    "test": "tsx lib/search.test.ts && tsx lib/feed.test.ts && tsx lib/candidates.test.ts",
     "db:verify": "bash scripts/verify-db.sh"
   },
   "dependencies": {
@@ -20,6 +20,7 @@
     "cn": "^0.5.2",
     "geist": "^1.9.2",
     "lucide-react": "^1.87.0",
+    "motion": "^15.0.1",
     "next": "^15.5.29",
     "next-themes": "^0.4.6",
     "pg": "^8.23.1",

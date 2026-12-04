@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { Creative } from "@/components/creative";
-import { FilterDrawer } from "@/components/filter-drawer";
+import { FilterRail } from "@/components/filter-rail";
+import { GeneratePrompt } from "@/components/generate-prompt";
+import { LibraryBrowser } from "@/components/library-browser";
 import { Hotkeys } from "@/components/hotkeys";
 import { ReferenceButton, ReferenceTray, SavedViews } from "@/components/references";
 import { SearchBox } from "@/components/search-box";
 import { Header } from "@/components/header";
-import { Badge, ScrollArea, Separator } from "@/components/primitives";
-import { clearFacet, hiddenFields, href, toggleString } from "@/lib/filters";
+import { Badge, Separator } from "@/components/primitives";
+import { clearFacet, filterKey, hiddenFields, href, toggleString } from "@/lib/filters";
 import { archetypeLabel, facetOf, FORMATS, taxonomy, valueLabel } from "@/lib/taxonomy";
 import type { Ad, FacetCount, Filters, QueryResult } from "@/lib/types";
 
@@ -191,48 +193,50 @@ export async function LibraryView({
   serveMedia: boolean;
 }) {
   const hidden = hiddenFields({ ...filters, ad: null });
-  const start = result.total === 0 ? 0 : (result.page - 1) * result.pageSize + 1;
-  const end = Math.min(result.total, start + result.ads.length - 1);
   const title = filters.brief ? "Brief" : filters.q ? `“${filters.q}”` : "All references";
+
+  const groups = [
+    { id: "search", label: "Search", count: filters.q ? 1 : 0 },
+    { id: "platform", label: "Platform", count: filters.platform.length },
+    { id: "format", label: "Format", count: filters.format.length },
+    { id: "archetype", label: "Archetype", count: filters.archetype.length },
+    { id: "hook_type", label: "Hook", count: filters.hook.length },
+    { id: "industry_code", label: "Industry", count: filters.industry.length },
+    { id: "visual_tags", label: "Visual", count: filters.visual.length },
+    { id: "saved", label: "Saved", count: 0 },
+    { id: "more", label: "More", count: filters.offer.length + filters.persona.length + filters.proof.length + filters.layout.length + filters.background.length + filters.color.length + filters.tone.length },
+  ];
+  const panel = (
+    <div className="pb-8">
+      <div id="filter-search" className="px-3 py-3">
+        <SearchBox q={filters.q} hidden={hidden} />
+        <div className="mt-3 flex flex-wrap gap-1">
+          {([
+            ["relevance", "Relevance"],
+            ["quality", "Quality"],
+            ["run_days", "Longest"],
+            ["newest", "Newest"],
+          ] as const).map(([value, label]) => (
+            <Link key={value} href={href(filters, { sort: value, ad: null })} data-on={filters.sort === value} className="rounded-full px-2.5 py-1 text-xs text-muted-foreground hover:bg-muted data-[on=true]:bg-primary data-[on=true]:text-primary-foreground">
+              {label}
+            </Link>
+          ))}
+        </div>
+      </div>
+      <FacetSidebar filters={filters} result={result} />
+      <div id="filter-saved">
+        <SavedViews />
+      </div>
+    </div>
+  );
 
   return (
     <>
-      <Header search={<SearchBox q={filters.q} hidden={hidden} />} />
+      <Header />
       <Hotkeys />
-      <div className={focus ? "lg:grid lg:grid-cols-[18rem_minmax(0,1fr)] xl:grid-cols-[18rem_minmax(0,1fr)_26rem]" : "lg:grid lg:grid-cols-[18rem_minmax(0,1fr)]"}>
-        <div className="hidden border-r border-border lg:block">
-          <ScrollArea className="h-[calc(100vh-3.5rem)]"><FacetSidebar filters={filters} result={result} /></ScrollArea>
-        </div>
-        <main className="min-w-0 px-4 py-4 md:px-5">
-          <div className="mb-3 md:hidden">
-            <SearchBox q={filters.q} hidden={hidden} />
-          </div>
-          <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h1 className="text-base font-medium tracking-tight">{title}</h1>
-              <p className="text-xs text-muted-foreground">
-                {filters.brief
-                  ? `${result.ads.length} contrasting references from ${numberFormat.format(result.matchCount)} matches`
-                  : result.total
-                    ? `${numberFormat.format(start)}–${numberFormat.format(end)} of ${numberFormat.format(result.total)}`
-                    : "No matches"}
-                {filters.maxPerCompany && result.total < result.matchCount ? ` · capped from ${numberFormat.format(result.matchCount)}` : ""}
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-1">
-              <FilterDrawer><FacetSidebar filters={filters} result={result} /></FilterDrawer>
-              {([
-                ["relevance", "Relevance"],
-                ["quality", "Quality"],
-                ["run_days", "Longest running"],
-                ["newest", "Newest"],
-              ] as const).map(([value, label]) => (
-                <Link key={value} href={href(filters, { sort: value, ad: null })} data-on={filters.sort === value} className="rounded-full px-2.5 py-1 text-xs text-muted-foreground hover:bg-muted data-[on=true]:bg-primary data-[on=true]:text-primary-foreground">
-                  {label}
-                </Link>
-              ))}
-            </div>
-          </div>
+      <FilterRail groups={groups}>{panel}</FilterRail>
+      <main className="px-3 pt-4 pb-28 md:pl-[4.25rem]">
+          <h1 className="sr-only">{title}</h1>
           {chips(filters).length ? (
             <div className="mb-3 flex flex-wrap gap-1.5">
               {chips(filters).map((chip) => (
@@ -255,46 +259,16 @@ export async function LibraryView({
             </div>
           ) : null}
           <ReferenceTray />
-          {result.ads.length === 0 ? (
-            <div className="py-16 text-sm text-muted-foreground">
-              <p>Nothing in the library matches.</p>
-              <Link href="/" className="mt-2 inline-block underline">Back to the full library</Link>
-            </div>
-          ) : (
-            <div className={filters.brief ? "grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3" : "grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3"}>
-              {result.ads.map((ad) => (
-                <Link key={ad.id} href={href(filters, { ad: ad.id, page: filters.page })} data-card data-open={filters.ad === ad.id} className="flex min-w-0 flex-col overflow-hidden rounded-xl bg-card text-card-foreground ring-1 ring-foreground/10 outline-none hover:ring-foreground focus-visible:ring-foreground data-[open=true]:ring-foreground">
-                  <Creative ad={ad} serveMedia={serveMedia} />
-                  <div className="flex flex-col gap-1 px-3 py-2.5">
-                    <div className="flex items-baseline justify-between gap-2 text-xs">
-                      <b className="truncate tracking-tight">{ad.company}</b>
-                      <span className="text-muted-foreground">{ad.platform}</span>
-                    </div>
-                    <p className="line-clamp-3 text-sm leading-snug tracking-tight">{ad.hook || "No hook yet"}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {archetypeLabel(ad.archetypeNo)}
-                      {ad.layout ? ` · ${valueLabel("layout", ad.layout)}` : ""}
-                      {ad.runDays != null ? ` · ${ad.runDays}d` : ""}
-                      {ad.variantCount ? ` · +${ad.variantCount} variant${ad.variantCount === 1 ? "" : "s"}` : ""}
-                    </p>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          )}
-          {!filters.brief && result.total > result.pageSize ? (
-            <div className="mt-4 flex gap-4 text-sm font-medium">
-              {result.page > 1 ? <Link href={href(filters, { page: result.page - 1 })}>Previous</Link> : null}
-              {result.page * result.pageSize < result.total ? <Link href={href(filters, { page: result.page + 1 })}>Next</Link> : null}
-            </div>
-          ) : null}
-        </main>
-        {focus ? (
-          <aside className="border-t border-border bg-card xl:border-t-0 xl:border-l">
-            <Detail ad={focus} filters={filters} serveMedia={serveMedia} />
-          </aside>
-        ) : null}
-      </div>
+          <LibraryBrowser
+            key={filterKey(filters)}
+            filters={filters}
+            initialAds={result.ads}
+            total={result.total}
+            serveMedia={serveMedia}
+            focus={focus}
+          />
+      </main>
+      <GeneratePrompt />
     </>
   );
 }
@@ -312,7 +286,7 @@ function FacetSidebar({ filters, result }: { filters: Filters; result: QueryResu
         const quiet = options.filter((option) => countOf(counts, option.code) === 0);
         const modes = facet.multi ? ["any", "all", "none"] : ["any", "none"];
         return (
-          <details key={facet.key} open={facet.open || chosen.length > 0} className="border-t border-border py-1">
+          <details id={`filter-${facet.key}`} key={facet.key} open={facet.open || chosen.length > 0} className="border-t border-border py-1">
             <summary className="flex cursor-pointer list-none items-center justify-between px-2 py-2 text-[11px] font-semibold tracking-wide uppercase">
               {facet.label}
               <span className="font-mono text-[10px] font-medium tracking-normal text-muted-foreground normal-case">{chosen.length || ""}</span>

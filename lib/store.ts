@@ -1,5 +1,7 @@
 import { readFile, writeFile, mkdir, stat } from "node:fs/promises";
 import path from "node:path";
+import { supabaseConfigured } from "@/lib/auth";
+import { fetchAllAds } from "@/lib/supabase-rest";
 import { queryAds } from "@/lib/search";
 import type { Ad, Filters, QueryResult } from "@/lib/types";
 import { normalizeAd, validateAd } from "@/lib/validate";
@@ -178,15 +180,33 @@ async function markLocalMedia(ads: Ad[]): Promise<void> {
   );
 }
 
+function mergeAds(base: Ad[], extra: Ad[]): Ad[] {
+  const byId = new Map(base.map((ad) => [ad.id, ad]));
+  for (const ad of extra) byId.set(ad.id, ad);
+  return [...byId.values()];
+}
+
 export async function loadAds(): Promise<{ ads: Ad[]; mode: QueryResult["mode"] }> {
-  const mode: QueryResult["mode"] = databaseUrl() ? "postgres" : "json";
+  const mode: QueryResult["mode"] = databaseUrl() ? "postgres" : supabaseConfigured() ? "supabase" : "json";
   const stamp = mode === "postgres"
     ? `pg:${databaseUrl()}`
-    : `json:${await mtime(LIBRARY)}:${await mtime(ADDED)}:${await mtime(OVERRIDES)}`;
+    : mode === "supabase"
+      ? `supabase:${Math.floor(Date.now() / 15_000)}:${await mtime(LIBRARY)}`
+      : `json:${await mtime(LIBRARY)}:${await mtime(ADDED)}:${await mtime(OVERRIDES)}`;
   if (globalCache.__brandkinCache?.stamp === stamp) {
     return { ads: globalCache.__brandkinCache.ads, mode };
   }
-  const ads = mode === "postgres" ? await loadFromPostgres() : await loadFromJson();
+  let ads: Ad[];
+  if (mode === "postgres") ads = await loadFromPostgres();
+  else if (mode === "supabase") {
+    const seed = await loadFromJson();
+    try {
+      const remote = (await fetchAllAds()).map(rowToAd);
+      ads = remote.length ? mergeAds(seed, remote) : seed;
+    } catch {
+      ads = seed;
+    }
+  } else ads = await loadFromJson();
   globalCache.__brandkinCache = { stamp, ads, mode };
   return { ads, mode };
 }
@@ -195,9 +215,9 @@ export function invalidateCache(): void {
   globalCache.__brandkinCache = undefined;
 }
 
-export async function queryLibrary(filters: Filters): Promise<QueryResult> {
+export async function queryLibrary(filters: Filters, options?: { counts?: boolean }): Promise<QueryResult> {
   const { ads, mode } = await loadAds();
-  return queryAds(ads, filters, mode);
+  return queryAds(ads, filters, mode, options);
 }
 
 export async function getAd(id: string): Promise<Ad | null> {
@@ -349,5 +369,7 @@ export async function saveAd(input: Partial<Ad> & { id: string }, isNew: boolean
 }
 
 export async function storageMode(): Promise<QueryResult["mode"]> {
-  return databaseUrl() ? "postgres" : "json";
+  if (databaseUrl()) return "postgres";
+  if (supabaseConfigured()) return "supabase";
+  return "json";
 }

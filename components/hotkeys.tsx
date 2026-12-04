@@ -13,6 +13,7 @@ export function Hotkeys() {
         return;
       }
       if (typing) return;
+      if (document.querySelector("[role=dialog]")) return;
       if (event.key === "Escape") {
         const close = document.querySelector<HTMLAnchorElement>("[data-close-detail]");
         close?.click();

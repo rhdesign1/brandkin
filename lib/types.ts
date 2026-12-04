@@ -137,7 +137,7 @@ export type QueryResult = {
   ads: LibraryAd[];
   counts: Record<string, FacetCount[]>;
   untagged: Record<string, number>;
-  mode: "json" | "postgres";
+  mode: "json" | "postgres" | "supabase";
 };
 
 export const PAGE_SIZE = 36;

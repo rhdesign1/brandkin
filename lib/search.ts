@@ -351,7 +351,12 @@ function countFacet(ads: Ad[], filters: Filters, facet: FacetKey): { values: Fac
   };
 }
 
-export function queryAds(ads: Ad[], filters: Filters, mode: QueryResult["mode"] = "json"): QueryResult {
+export function queryAds(
+  ads: Ad[],
+  filters: Filters,
+  mode: QueryResult["mode"] = "json",
+  options?: { counts?: boolean },
+): QueryResult {
   const filtered = ads
     .filter((ad) => matches(ad, filters))
     .map((ad) => ({ ad, textScore: filters.q ? textScore(ad, filters.q) : 0 }));
@@ -377,10 +382,12 @@ export function queryAds(ads: Ad[], filters: Filters, mode: QueryResult["mode"] 
 
   const counts: Record<string, FacetCount[]> = {};
   const untagged: Record<string, number> = {};
-  for (const facet of FACET_KEYS) {
-    const counted = countFacet(ads, filters, facet);
-    counts[facet] = counted.values;
-    untagged[facet] = counted.untagged;
+  if (options?.counts !== false) {
+    for (const facet of FACET_KEYS) {
+      const counted = countFacet(ads, filters, facet);
+      counts[facet] = counted.values;
+      untagged[facet] = counted.untagged;
+    }
   }
 
   return { total, matchCount, page, pageSize, ads: pageRows, counts, untagged, mode };

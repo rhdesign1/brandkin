@@ -53,9 +53,9 @@
 
 :root {
     /* Brandkin tokens. Change the product look here; screens use these names. */
-    --background: oklch(0.962 0.008 95);
-    --foreground: oklch(0.23 0.012 75);
-    --card: oklch(0.992 0.004 95);
+    --background: oklch(0.985 0.002 95);
+    --foreground: oklch(0.22 0.01 75);
+    --card: oklch(1 0 0);
     --card-foreground: oklch(0.23 0.012 75);
     --popover: oklch(0.992 0.004 95);
     --popover-foreground: oklch(0.23 0.012 75);

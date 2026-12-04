@@ -1,0 +1,81 @@
+import Link from "next/link";
+import { InboxBoard } from "@/components/inbox-board";
+import { Header } from "@/components/header";
+import { buttonVariants } from "@/components/primitives";
+import { supabaseConfigured } from "@/lib/auth";
+import type { CandidateStatus } from "@/lib/candidates";
+import { candidateCounts, listCandidates } from "@/lib/inbox";
+import { ARCHETYPE_EN } from "@/lib/taxonomy";
+import { cn } from "@/lib/utils";
+
+export const dynamic = "force-dynamic";
+
+const STATUSES: CandidateStatus[] = ["pending", "approved", "rejected"];
+
+export default async function InboxPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = await searchParams;
+  const status: CandidateStatus = params.status === "approved" || params.status === "rejected" ? params.status : "pending";
+  const platform = typeof params.plat === "string" && (params.plat === "LinkedIn" || params.plat === "Meta") ? params.plat : null;
+  const archetype = typeof params.arch === "string" && Number.isInteger(Number(params.arch)) ? Number(params.arch) : null;
+  const configured = supabaseConfigured();
+  const counts = configured ? await candidateCounts().catch(() => ({ pending: 0, approved: 0, rejected: 0 })) : null;
+  const candidates = configured
+    ? await listCandidates({ status, platform, archetype }).catch(() => [])
+    : [];
+
+  function href(next: { status?: CandidateStatus; plat?: string | null; arch?: number | null }) {
+    const search = new URLSearchParams();
+    const nextStatus = next.status ?? status;
+    if (nextStatus !== "pending") search.set("status", nextStatus);
+    const nextPlatform = next.plat === undefined ? platform : next.plat;
+    const nextArchetype = next.arch === undefined ? archetype : next.arch;
+    if (nextPlatform) search.set("plat", nextPlatform);
+    if (nextArchetype) search.set("arch", String(nextArchetype));
+    const query = search.toString();
+    return query ? `/inbox?${query}` : "/inbox";
+  }
+
+  return (
+    <>
+      <Header />
+      <div className="mx-auto max-w-6xl px-4 py-6">
+        <h1 className="text-3xl tracking-tight">Inbox</h1>
+        <p className="mt-1 mb-4 max-w-2xl text-sm text-muted-foreground">
+          Candidates waiting for the library. Approve copies the creative into the catalogue. Reject keeps it out.
+        </p>
+        {!configured ? (
+          <p className="rounded-xl bg-card px-4 py-3 text-sm ring-1 ring-foreground/10">
+            The inbox reads Supabase with the service role key. Add <span className="font-mono">SUPABASE_SERVICE_ROLE_KEY</span> and reload.
+          </p>
+        ) : (
+          <>
+            <div className="mb-3 flex flex-wrap gap-1.5">
+              {STATUSES.map((item) => (
+                <Link key={item} href={href({ status: item })} data-on={status === item} className="rounded-full px-2.5 py-1 text-xs text-muted-foreground data-[on=true]:bg-primary data-[on=true]:text-primary-foreground">
+                  {item} {counts ? counts[item] : ""}
+                </Link>
+              ))}
+              <Link href={href({ plat: null })} data-on={!platform} className="rounded-full px-2.5 py-1 text-xs text-muted-foreground data-[on=true]:bg-primary data-[on=true]:text-primary-foreground">Any platform</Link>
+              {(["LinkedIn", "Meta"] as const).map((item) => (
+                <Link key={item} href={href({ plat: item })} data-on={platform === item} className="rounded-full px-2.5 py-1 text-xs text-muted-foreground data-[on=true]:bg-primary data-[on=true]:text-primary-foreground">{item}</Link>
+              ))}
+            </div>
+            <div className="mb-4 flex flex-wrap gap-1.5">
+              <Link href={href({ arch: null })} className={cn(buttonVariants({ size: "sm", variant: archetype ? "outline" : "secondary" }))}>Any archetype</Link>
+              {Object.entries(ARCHETYPE_EN).map(([no, label]) => (
+                <Link key={no} href={href({ arch: Number(no) })} className={cn(buttonVariants({ size: "sm", variant: archetype === Number(no) ? "default" : "outline" }))}>
+                  {label}
+                </Link>
+              ))}
+            </div>
+            <InboxBoard candidates={candidates} status={status} serveMedia={configured} />
+          </>
+        )}
+      </div>
+    </>
+  );
+}
