@@ -103,6 +103,7 @@ export function InboxBoard({
   const [view, setView] = useState<"brands" | "cards">("brands");
   const [brandFilter, setBrandFilter] = useState<string | null>(null);
   const [brandMarks, setBrandMarks] = useState<Record<string, "allow" | "block">>({});
+  const [suggested, setSuggested] = useState<Record<string, number>>({});
   const [focus, setFocus] = useState(0);
   const [anchor, setAnchor] = useState(0);
   const [selected, setSelected] = useState<string[]>([]);
@@ -209,6 +210,24 @@ export function InboxBoard({
     void router.refresh();
   }, [note, router]);
 
+  const suggestFor = useCallback(async (ids: string[]) => {
+    if (!ids.length) return;
+    const response = await fetch("/api/inbox/similar", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids }),
+    });
+    if (!response.ok) return;
+    const payload = (await response.json()) as { matches?: { id: string; similarity: number }[] };
+    setSuggested((current) => {
+      const next = { ...current };
+      for (const match of payload.matches ?? []) {
+        if (!ids.includes(match.id)) next[match.id] = match.similarity;
+      }
+      return next;
+    });
+  }, []);
+
   const snapshotsFor = useCallback((ids: string[]): Snap[] => {
     const idSet = new Set(ids);
     const snapshots: Snap[] = [];
@@ -250,20 +269,25 @@ export function InboxBoard({
   }, [busy, finishPass, postInbox, selected, snapshotsFor, status, visualIds]);
 
   const confirmBad = useCallback(async (action: "approve" | "reject") => {
-    if (!selected.length || status !== "pending" || busy) return;
-    const snaps = snapshotsFor(selected);
+    const ids = action === "reject" ? [...new Set([...selected, ...Object.keys(suggested)])] : selected;
+    if (!ids.length || status !== "pending" || busy) return;
+    const snaps = snapshotsFor(ids);
     if (!snaps.length) return;
     setBusy(true);
     setError(null);
     try {
-      await postInbox({ action, ids: selected });
+      await postInbox({ action, ids });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not update.");
       setBusy(false);
       return;
     }
-    await finishPass(selected, action === "approve" ? { approve: snaps, reject: [] } : { approve: [], reject: snaps });
-  }, [busy, finishPass, postInbox, selected, snapshotsFor, status]);
+    await finishPass(ids, action === "approve" ? { approve: snaps, reject: [] } : { approve: [], reject: snaps });
+    if (action === "reject") {
+      setSuggested({});
+      await suggestFor(ids);
+    }
+  }, [busy, finishPass, postInbox, selected, snapshotsFor, status, suggestFor, suggested]);
 
   const confirmBrands = useCallback(async () => {
     if (status !== "pending" || busy) return;
@@ -375,6 +399,16 @@ export function InboxBoard({
       setFocus(index);
       return;
     }
+    if (!event.shiftKey && suggested[id] != null && !selected.includes(id)) {
+      setSuggested((current) => {
+        const next = { ...current };
+        delete next[id];
+        return next;
+      });
+      setFocus(index);
+      setAnchor(index);
+      return;
+    }
     if (event.shiftKey) {
       setSelected(idsBetween(visualIds, anchor, index));
     } else {
@@ -437,9 +471,14 @@ export function InboxBoard({
               Low quality{lowIds.length ? ` (${lowIds.length})` : ""}
             </Button>
             {pick === "bad" ? (
-              <Button type="button" size="sm" variant="outline" disabled={!pending || oddIds.length === 0} onClick={() => setSelected((current) => unionIds(current, oddIds))}>
-                Odd formats{oddIds.length ? ` (${oddIds.length})` : ""}
-              </Button>
+              <>
+                <Button type="button" size="sm" variant="outline" disabled={!selected.length} onClick={() => void suggestFor(selected)}>
+                  Mark similar
+                </Button>
+                <Button type="button" size="sm" variant="outline" disabled={!pending || oddIds.length === 0} onClick={() => setSelected((current) => unionIds(current, oddIds))}>
+                  Odd formats{oddIds.length ? ` (${oddIds.length})` : ""}
+                </Button>
+              </>
             ) : null}
             {pick === "good" ? (
               <Button type="button" size="sm" data-confirm="keep" disabled={!pending || selected.length === 0 || busy} onClick={() => void confirmGood()}>
@@ -447,7 +486,7 @@ export function InboxBoard({
               </Button>
             ) : (
               <>
-                <Button type="button" size="sm" data-confirm="reject" disabled={!pending || selected.length === 0 || busy} onClick={() => void confirmBad("reject")}>
+                <Button type="button" size="sm" data-confirm="reject" disabled={!pending || (selected.length === 0 && Object.keys(suggested).length === 0) || busy} onClick={() => void confirmBad("reject")}>
                   Confirm reject
                 </Button>
                 <Button type="button" size="sm" variant="outline" data-confirm="approve" disabled={!pending || selected.length === 0 || busy} onClick={() => void confirmBad("approve")}>
@@ -512,6 +551,8 @@ export function InboxBoard({
               const kept = pick === "good" && marked;
               const dropped = pick === "bad" && marked;
               const queuedBlock = advertiserStatus(candidate.company) === "block" && !kept;
+              const hint = suggested[candidate.id];
+              const hinted = hint != null && !marked;
               const odd = isOddAspect(candidate.width, candidate.height);
               const ratio = thumbRatio(candidate);
               const leaving = passIds.includes(candidate.id);
@@ -522,16 +563,18 @@ export function InboxBoard({
                   data-inbox-focus={on}
                   data-marked={dropped || queuedBlock}
                   data-kept={kept}
+                  data-suggested={hinted}
                   className="group relative"
                   animate={leaving && !reduce ? { opacity: 0, scale: 0.96 } : { opacity: 1, scale: 1 }}
                   transition={reduce ? { duration: 0 } : { duration: 0.16 }}
                   onClick={(event) => selectAt(index, event)}
                 >
                   <div
-                    className="relative overflow-hidden rounded-lg bg-muted ring-1 ring-transparent data-[kept=true]:ring-2 data-[kept=true]:ring-emerald-400 data-[marked=true]:opacity-50 data-[marked=true]:ring-2 data-[marked=true]:ring-red-500 data-[on=true]:ring-foreground"
-                    data-on={on && !marked && !queuedBlock}
+                    className="relative overflow-hidden rounded-lg bg-muted ring-1 ring-transparent data-[kept=true]:ring-2 data-[kept=true]:ring-emerald-400 data-[marked=true]:opacity-50 data-[marked=true]:ring-2 data-[marked=true]:ring-red-500 data-[suggested=true]:ring-2 data-[suggested=true]:ring-amber-400 data-[on=true]:ring-foreground"
+                    data-on={on && !marked && !queuedBlock && !hinted}
                     data-marked={dropped || queuedBlock}
                     data-kept={kept}
+                    data-suggested={hinted}
                   >
                     <div className="relative w-full" style={{ aspectRatio: ratio }}>
                       <div className="absolute inset-0">
@@ -551,7 +594,11 @@ export function InboxBoard({
                           Fast track
                         </span>
                       ) : null}
-                      {advertiserStatus(candidate.company) === "block" && !(pick === "good" && marked) ? (
+                      {hinted ? (
+                        <span className="absolute bottom-1 right-1 rounded-full bg-amber-400 px-1.5 py-0.5 text-[9px] font-medium text-black">
+                          {Math.round(hint * 100)}%
+                        </span>
+                      ) : advertiserStatus(candidate.company) === "block" && !(pick === "good" && marked) ? (
                         <span className="absolute bottom-1 right-1 rounded-full bg-red-500/90 px-1.5 py-0.5 text-[9px] font-medium tracking-wide text-white uppercase">
                           Blocked
                         </span>
