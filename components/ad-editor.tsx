@@ -129,14 +129,19 @@ export function AdEditor({
       method: mode === "create" ? "POST" : "PATCH",
       body,
     });
-    const payload = (await response.json()) as { error?: string; ad?: Ad; nextId?: string | null };
+    const payload = (await response.json()) as { error?: string; ad?: Ad; nextId?: string | null; queued?: boolean };
     setSaving(false);
-    if (!response.ok || !payload.ad) {
+    if (!response.ok || (!payload.ad && !payload.queued)) {
       setError(payload.error || "Could not save.");
       return;
     }
+    if (payload.queued) {
+      router.push("/inbox");
+      router.refresh();
+      return;
+    }
     if (mode === "queue") router.push(payload.nextId ? `/tag?id=${payload.nextId}` : "/tag");
-    else router.push(`/?ad=${payload.ad.id}`);
+    else if (payload.ad) router.push(`/?ad=${payload.ad.id}`);
     router.refresh();
   }
 

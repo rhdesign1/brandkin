@@ -130,6 +130,8 @@ function rowToAd(row: Record<string, unknown>): Ad {
     verifiedVisually: Boolean(row.verified_visually),
     qualityScore: asNumber(row.quality_score),
     reviewStatus: asString(row.review_status) ?? "untagged",
+    approvedBy: asString(row.approved_by),
+    approvedAt: asString(row.approved_at),
     taggedBy: asString(row.tagged_by),
     variantOf: asString(row.variant_of),
     dateAdded: asString(row.date_added) ?? "2026-12-04",
@@ -362,6 +364,9 @@ async function saveJson(ad: Ad, isNew: boolean): Promise<void> {
 }
 
 export async function saveAd(input: Partial<Ad> & { id: string }, isNew: boolean): Promise<Ad> {
+  if (isNew) {
+    throw new StoreError("New ads join the inbox first. Approve them there to publish.");
+  }
   if (!isNew) {
     const existing = await getAd(input.id);
     if (!existing) throw new StoreError("Ad not found.", 404);

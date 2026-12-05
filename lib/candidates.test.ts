@@ -28,6 +28,8 @@ const candidate: Candidate = {
   visual_elements: ["typography_only", "not_a_tag"],
   tags: {},
   quality_score: 4,
+  taste_score: null,
+  fast_track: false,
   why_good: "One idea, readable type.",
   b2b_saas_evidence: "Sells to finance teams.",
   found_by: "scout",

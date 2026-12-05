@@ -34,6 +34,7 @@ const AD_COLUMNS = [
   "typography_style", "text_density", "cta_type", "industry_code", "advertiser_stage", "video_style",
   "aspect_ratio", "persona_tags", "proof_tags", "visual_tags", "color_tags", "tone_tags", "quality_flags",
   "palette_hex", "first_seen", "last_seen", "verified_visually", "quality_score", "review_status",
+  "approved_by", "approved_at",
   "tagged_by", "variant_of", "date_added",
 ].join(",");
 

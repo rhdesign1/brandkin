@@ -5,7 +5,14 @@ import type { Ad, Filters } from "./types";
 import { emptyAd } from "./validate";
 
 function ad(partial: Partial<Ad> & { id: string }): Ad {
-  return { ...emptyAd(partial.id), reviewStatus: "reviewed", dateAdded: "2026-12-01", ...partial };
+  return {
+    ...emptyAd(partial.id),
+    source: "adsboard export",
+    sourceOrigin: "adsboard_export",
+    reviewStatus: "reviewed",
+    dateAdded: "2026-12-01",
+    ...partial,
+  };
 }
 
 const ads: Ad[] = [
@@ -187,6 +194,27 @@ assert.equal(canOpenAd(hidden, parseFilters({})), false);
 assert.equal(canOpenAd(hidden, parseFilters({ status: "rejected" })), true);
 assert.equal(matches(hidden, parseFilters({})), false);
 assert.equal(matches(hidden, parseFilters({ status: "rejected" })), true);
+
+const stray = ad({
+  id: "fx-stray",
+  source: "linkedin ad library",
+  sourceOrigin: "linkedin_ad_library",
+  company: "Stray",
+  hook: "Inserted directly",
+});
+assert.equal(matches(stray, parseFilters({})), false);
+assert.equal(canOpenAd(stray, parseFilters({})), false);
+const signed = ad({
+  id: "fx-signed",
+  source: "ad-scout",
+  sourceOrigin: "linkedin_ad_library",
+  approvedBy: "robin@example.com",
+  approvedAt: "2026-12-05T00:00:00Z",
+  company: "Signed",
+  hook: "Approved in the inbox",
+});
+assert.equal(matches(signed, parseFilters({})), true);
+assert.equal(canOpenAd(signed, parseFilters({})), true);
 
 const brief = briefPick(ads.filter((item) => item.reviewStatus !== "rejected"), 6);
 assert.equal(brief.length, 6);

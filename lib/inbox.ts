@@ -2,6 +2,7 @@ import { adToRow, candidateToAd, promotedAdId, type Candidate, type CandidateSta
 import { supabaseConfigured } from "@/lib/auth";
 import { restCount, supabaseRest } from "@/lib/supabase-rest";
 import { invalidateCache } from "@/lib/store";
+import { tasteReady } from "@/lib/taste";
 import { validateAd } from "@/lib/validate";
 
 function asCandidate(row: Record<string, unknown>): Candidate {
@@ -31,6 +32,8 @@ function asCandidate(row: Record<string, unknown>): Candidate {
     visual_elements: Array.isArray(row.visual_elements) ? row.visual_elements.map(String) : [],
     tags: row.tags && typeof row.tags === "object" ? row.tags as Record<string, unknown> : {},
     quality_score: row.quality_score == null ? null : Number(row.quality_score),
+    taste_score: row.taste_score == null ? null : Number(row.taste_score),
+    fast_track: row.fast_track === true,
     why_good: row.why_good == null ? null : String(row.why_good),
     b2b_saas_evidence: row.b2b_saas_evidence == null ? null : String(row.b2b_saas_evidence),
     found_by: row.found_by == null ? null : String(row.found_by),
@@ -62,28 +65,81 @@ export async function listCandidates(options: {
   const params = new URLSearchParams();
   params.set("select", "*");
   params.set("status", `eq.${options.status}`);
-  params.set("order", "found_at.desc");
-  params.set("limit", "500");
+  const [positive, negative] = await Promise.all([
+    restCount("taste_examples", "polarity=eq.positive"),
+    restCount("taste_examples", "polarity=eq.negative"),
+  ]);
+  const ranked = tasteReady(positive ?? 0, negative ?? 0);
+  params.set(
+    "order",
+    ranked ? "fast_track.desc,taste_score.desc.nullslast,found_at.desc" : "fast_track.desc,found_at.desc",
+  );
+  params.set("limit", "2000");
   if (options.platform) params.set("platform", `eq.${options.platform}`);
   if (options.archetype) params.set("archetype_no", `eq.${options.archetype}`);
   const { data } = await supabaseRest<Record<string, unknown>[]>(`ad_candidates?${params.toString()}`);
   return (data ?? []).map(asCandidate);
 }
 
-export async function reviewCandidates(ids: string[], action: "approve" | "reject" | "restore", note: string | null): Promise<void> {
+function chunks<T>(values: T[], size: number): T[][] {
+  const groups: T[][] = [];
+  for (let offset = 0; offset < values.length; offset += size) groups.push(values.slice(offset, offset + size));
+  return groups;
+}
+
+async function loadCandidates(ids: string[]): Promise<Candidate[]> {
+  const rows: Candidate[] = [];
+  for (const group of chunks(ids, 80)) {
+    const list = group.join(",");
+    const { data } = await supabaseRest<Record<string, unknown>[]>(`ad_candidates?id=in.(${list})&select=*`);
+    rows.push(...(data ?? []).map(asCandidate));
+  }
+  return rows;
+}
+
+async function rememberTaste(items: Candidate[], polarity: "positive" | "negative"): Promise<void> {
+  const rows = items.map((item) => ({ candidate_id: item.id, polarity, company: item.company }));
+  for (const group of chunks(rows, 100)) {
+    await supabaseRest("taste_examples?on_conflict=candidate_id", {
+      method: "POST",
+      headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify(group),
+    });
+  }
+}
+
+async function forgetTaste(ids: string[]): Promise<void> {
+  for (const group of chunks(ids, 80)) {
+    await supabaseRest(`taste_examples?candidate_id=in.(${group.join(",")})`, {
+      method: "DELETE",
+      headers: { Prefer: "return=minimal" },
+    });
+  }
+}
+
+async function refreshTaste(): Promise<void> {
+  await supabaseRest("rpc/refresh_taste_scores", { method: "POST", body: "{}" });
+}
+
+export async function reviewCandidates(
+  ids: string[],
+  action: "approve" | "reject" | "restore",
+  note: string | null,
+  refresh = true,
+  approver: string | null = null,
+): Promise<void> {
   if (!supabaseConfigured()) throw new Error("Supabase is not configured.");
   if (!ids.length) return;
-  const list = ids.join(",");
-  const { data } = await supabaseRest<Record<string, unknown>[]>(`ad_candidates?id=in.(${list})&select=*`);
-  const candidates = (data ?? []).map(asCandidate);
+  const candidates = await loadCandidates(ids);
   const reviewedAt = new Date().toISOString();
   if (action === "restore") {
-    await Promise.all(candidates.map(async (item) => {
-      await supabaseRest(`ads?id=eq.${encodeURIComponent(promotedAdId(item.id))}`, {
+    for (const group of chunks(candidates, 80)) {
+      const promoted = group.map((item) => promotedAdId(item.id)).join(",");
+      await supabaseRest(`ads?id=in.(${promoted})`, {
         method: "DELETE",
         headers: { Prefer: "return=minimal" },
       });
-      await supabaseRest(`ad_candidates?id=eq.${item.id}`, {
+      await supabaseRest(`ad_candidates?id=in.(${group.map((item) => item.id).join(",")})`, {
         method: "PATCH",
         headers: { Prefer: "return=minimal" },
         body: JSON.stringify({
@@ -93,45 +149,56 @@ export async function reviewCandidates(ids: string[], action: "approve" | "rejec
           promoted_ad_id: null,
         }),
       });
-    }));
+    }
+    await forgetTaste(candidates.map((item) => item.id));
+    if (refresh) await refreshTaste();
     invalidateCache();
     return;
   }
   if (action === "approve") {
+    if (!approver?.trim()) throw new Error("Sign in is required to publish an ad.");
     const fresh = candidates.filter((item) => item.status !== "approved");
-    const rows = fresh.map((item) => {
+    for (const item of fresh) {
       const ad = candidateToAd(item);
       const errors = validateAd(ad);
       if (errors.length) throw new Error(errors.join(" "));
-      return adToRow(ad);
-    });
-    if (rows.length) {
-      await supabaseRest("ads", {
+      await supabaseRest("rpc/publish_inbox_approval", {
         method: "POST",
-        headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-        body: JSON.stringify(rows),
+        body: JSON.stringify({
+          candidate_id: item.id,
+          ad: { ...adToRow(ad), approved_by: approver.trim(), approved_at: reviewedAt },
+          approver: approver.trim(),
+          note,
+        }),
       });
     }
-    await Promise.all(fresh.map((item) => supabaseRest(`ad_candidates?id=eq.${item.id}`, {
-      method: "PATCH",
-      headers: { Prefer: "return=minimal" },
-      body: JSON.stringify({
-        status: "approved",
-        reviewed_at: reviewedAt,
-        review_note: note,
-        promoted_ad_id: promotedAdId(item.id),
-      }),
-    })));
+    await rememberTaste(fresh, "positive");
   } else {
-    await Promise.all(candidates.filter((item) => item.status !== "rejected").map((item) => supabaseRest(`ad_candidates?id=eq.${item.id}`, {
-      method: "PATCH",
-      headers: { Prefer: "return=minimal" },
-      body: JSON.stringify({
-        status: "rejected",
-        reviewed_at: reviewedAt,
-        review_note: note,
-      }),
-    })));
+    const fresh = candidates.filter((item) => item.status !== "rejected");
+    for (const group of chunks(fresh, 100)) {
+      const list = group.map((item) => item.id).join(",");
+      if (!list) continue;
+      await supabaseRest(`ad_candidates?id=in.(${list})`, {
+        method: "PATCH",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({
+          status: "rejected",
+          reviewed_at: reviewedAt,
+          review_note: note,
+        }),
+      });
+    }
+    await rememberTaste(fresh, "negative");
   }
+  if (refresh) await refreshTaste();
+  invalidateCache();
+}
+
+/** One request from the inbox: approve keepers and reject the rest, then refresh taste once. */
+export async function triageCandidates(approve: string[], reject: string[], note: string | null, approver: string | null = null): Promise<void> {
+  if (!approve.length && !reject.length) return;
+  if (approve.length) await reviewCandidates(approve, "approve", note, false, approver);
+  if (reject.length) await reviewCandidates(reject, "reject", note, false);
+  await refreshTaste();
   invalidateCache();
 }

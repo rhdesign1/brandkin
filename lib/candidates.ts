@@ -30,6 +30,8 @@ export type Candidate = {
   visual_elements: string[] | null;
   tags: Record<string, unknown> | null;
   quality_score: number | null;
+  taste_score: number | null;
+  fast_track: boolean;
   why_good: string | null;
   b2b_saas_evidence: string | null;
   found_by: string | null;

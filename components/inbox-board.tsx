@@ -1,17 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
+import { Check } from "lucide-react";
 import { Creative } from "@/components/creative";
 import { Button } from "@/components/primitives";
+import { advertiserStatus } from "@/lib/advertisers";
+import { isPositiveBenchmark } from "@/lib/benchmarks";
 import type { Candidate, CandidateStatus } from "@/lib/candidates";
 import { cardHeadline, creativeRatio, isOddAspect } from "@/lib/feed";
+import { idsBetween, toggleId, triageSplit, unionIds } from "@/lib/inbox-select";
 import { archetypeLabel, ARCHETYPE_FULL, valueLabel, valueTitle } from "@/lib/taxonomy";
 import type { Ad } from "@/lib/types";
 import { normalizeAd } from "@/lib/validate";
 
-const spring = { type: "spring" as const, visualDuration: 0.22, bounce: 0.08 };
 const BATCH = 50;
 
 function asPreview(candidate: Candidate): Ad {
@@ -62,7 +65,21 @@ function buildBatches(items: Candidate[]): Batch[] {
   return batches;
 }
 
-type Undo = { action: "approve" | "reject"; items: { candidate: Candidate; index: number }[] };
+type Snap = { candidate: Candidate; index: number };
+type Undo = { approve: Snap[]; reject: Snap[] };
+type ScrollAnchor = { id: string | null; offset: number; y: number };
+
+function captureAnchor(removing: Set<string>): ScrollAnchor {
+  const y = window.scrollY;
+  const nodes = document.querySelectorAll<HTMLElement>("[data-candidate-id]");
+  for (const el of nodes) {
+    const id = el.dataset.candidateId ?? "";
+    if (!id || removing.has(id)) continue;
+    const top = el.getBoundingClientRect().top + window.scrollY;
+    if (top + el.offsetHeight > y + 4) return { id, offset: top - y, y };
+  }
+  return { id: null, offset: 0, y };
+}
 
 export function InboxBoard({
   candidates,
@@ -77,14 +94,19 @@ export function InboxBoard({
   const reduce = useReducedMotion();
   const [items, setItems] = useState(candidates);
   const [mode, setMode] = useState<"compact" | "detailed">("compact");
+  const [pick, setPick] = useState<"good" | "bad">("good");
   const [focus, setFocus] = useState(0);
   const [anchor, setAnchor] = useState(0);
   const [selected, setSelected] = useState<string[]>([]);
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [undo, setUndo] = useState<Undo[]>([]);
+  const [undo, setUndo] = useState<Undo | null>(null);
+  const [passIds, setPassIds] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
   const grid = useRef<HTMLDivElement>(null);
   const [columns, setColumns] = useState(8);
+  const pendingScroll = useRef<ScrollAnchor | null>(null);
+  const skipFocusScroll = useRef(false);
 
   useEffect(() => {
     setItems(candidates);
@@ -94,7 +116,13 @@ export function InboxBoard({
     setFocus(0);
     setAnchor(0);
     setSelected([]);
+    setUndo(null);
+    setPick("good");
   }, [status]);
+
+  const batches = useMemo(() => buildBatches(items), [items]);
+  const visual = useMemo(() => batches.flatMap((batch) => batch.items), [batches]);
+  const visualIds = useMemo(() => visual.map((item) => item.id), [visual]);
 
   useEffect(() => {
     const node = grid.current;
@@ -110,133 +138,196 @@ export function InboxBoard({
   }, [mode, items.length]);
 
   const selectedIds = useMemo(() => new Set(selected), [selected]);
-  const oddIds = useMemo(() => items.filter((item) => isOddAspect(item.width, item.height)).map((item) => item.id), [items]);
+  const benchmarkIds = useMemo(
+    () => visual.filter((item) => isPositiveBenchmark(item.company)).map((item) => item.id),
+    [visual],
+  );
+  const goodSplit = useMemo(
+    () => triageSplit(visualIds, selected, benchmarkIds),
+    [benchmarkIds, selected, visualIds],
+  );
+  const oddIds = useMemo(
+    () => items.filter((item) => isOddAspect(item.width, item.height)).map((item) => item.id),
+    [items],
+  );
 
-  const review = useCallback(async (action: "approve" | "reject" | "restore", ids: string[], snapshots?: Undo["items"]) => {
-    if (!ids.length) return;
+  useLayoutEffect(() => {
+    const saved = pendingScroll.current;
+    if (!saved) return;
+    pendingScroll.current = null;
+    if (saved.id) {
+      const el = document.querySelector<HTMLElement>(`[data-candidate-id="${CSS.escape(saved.id)}"]`);
+      if (el) {
+        const top = el.getBoundingClientRect().top + window.scrollY;
+        window.scrollTo(0, Math.max(0, top - saved.offset));
+        return;
+      }
+    }
+    window.scrollTo(0, saved.y);
+  }, [items]);
+
+  useEffect(() => {
+    if (skipFocusScroll.current) {
+      skipFocusScroll.current = false;
+      return;
+    }
+    document.querySelector<HTMLElement>("[data-inbox-focus='true']")?.scrollIntoView({ block: "nearest" });
+  }, [focus]);
+
+  const postInbox = useCallback(async (body: Record<string, unknown>) => {
     const response = await fetch("/api/inbox", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ids, action, note: note.trim() || null }),
+      body: JSON.stringify({ ...body, note: note.trim() || null }),
     });
     const payload = (await response.json().catch(() => ({}))) as { error?: string };
-    if (!response.ok) {
-      if (snapshots) {
-        setItems((current) => {
-          const next = current.slice();
-          for (const entry of [...snapshots].sort((a, b) => a.index - b.index)) {
-            next.splice(Math.min(entry.index, next.length), 0, entry.candidate);
-          }
-          return next;
-        });
-        setUndo((current) => current.slice(0, -1));
-      }
-      setError(payload.error || "Could not update.");
-      return;
-    }
+    if (!response.ok) throw new Error(payload.error || "Could not update.");
     setError(null);
     router.refresh();
   }, [note, router]);
 
-  const apply = useCallback((action: "approve" | "reject", ids: string[]) => {
-    if (!ids.length || status !== "pending") return;
+  const snapshotsFor = useCallback((ids: string[]): Snap[] => {
     const idSet = new Set(ids);
-    const snapshots: Undo["items"] = [];
-    stateRef.current.items.forEach((candidate, index) => {
+    const snapshots: Snap[] = [];
+    items.forEach((candidate, index) => {
       if (idSet.has(candidate.id)) snapshots.push({ candidate, index });
     });
-    if (!snapshots.length) return;
+    return snapshots;
+  }, [items]);
+
+  const finishPass = useCallback(async (removing: string[], nextUndo: Undo) => {
+    const idSet = new Set(removing);
+    pendingScroll.current = captureAnchor(idSet);
+    skipFocusScroll.current = true;
+    setPassIds(removing);
+    await new Promise((resolve) => window.setTimeout(resolve, reduce ? 0 : 180));
     setItems((current) => current.filter((candidate) => !idSet.has(candidate.id)));
-    setSelected((current) => current.filter((id) => !idSet.has(id)));
-    setUndo((current) => [...current, { action, items: snapshots }]);
-    void review(action, ids, snapshots);
-  }, [review, status]);
+    setSelected([]);
+    setUndo(nextUndo);
+    setPassIds([]);
+    setBusy(false);
+  }, [reduce]);
 
-  const undoLast = useCallback(() => {
-    setUndo((current) => {
-      const last = current[current.length - 1];
-      if (!last) return current;
-      setItems((itemsNow) => {
-        const next = itemsNow.slice();
-        for (const entry of [...last.items].sort((a, b) => a.index - b.index)) {
-          next.splice(Math.min(entry.index, next.length), 0, entry.candidate);
-        }
-        return next;
-      });
-      void review("restore", last.items.map((entry) => entry.candidate.id));
-      return current.slice(0, -1);
+  const confirmGood = useCallback(async () => {
+    if (status !== "pending" || busy || !selected.length) return;
+    const split = triageSplit(visualIds, selected, benchmarkIds);
+    const approve = snapshotsFor(split.approve);
+    const reject = snapshotsFor(split.reject);
+    if (!approve.length) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await postInbox({ action: "triage", approve: split.approve, reject: split.reject });
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not update.");
+      setBusy(false);
+      return;
+    }
+    await finishPass([...split.approve, ...split.reject], { approve, reject });
+  }, [benchmarkIds, busy, finishPass, postInbox, selected, snapshotsFor, status, visualIds]);
+
+  const confirmBad = useCallback(async (action: "approve" | "reject") => {
+    if (!selected.length || status !== "pending" || busy) return;
+    const snaps = snapshotsFor(selected);
+    if (!snaps.length) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await postInbox({ action, ids: selected });
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not update.");
+      setBusy(false);
+      return;
+    }
+    await finishPass(selected, action === "approve" ? { approve: snaps, reject: [] } : { approve: [], reject: snaps });
+  }, [busy, finishPass, postInbox, selected, snapshotsFor, status]);
+
+  const undoLast = useCallback(async () => {
+    if (!undo) return;
+    const last = undo;
+    const snaps = [...last.approve, ...last.reject];
+    setUndo(null);
+    setItems((current) => {
+      const next = current.slice();
+      for (const entry of [...snaps].sort((a, b) => a.index - b.index)) {
+        next.splice(Math.min(entry.index, next.length), 0, entry.candidate);
+      }
+      return next;
     });
-  }, [review]);
+    try {
+      await postInbox({ action: "restore", ids: snaps.map((entry) => entry.candidate.id) });
+    } catch (caught) {
+      const ids = new Set(snaps.map((entry) => entry.candidate.id));
+      setItems((current) => current.filter((candidate) => !ids.has(candidate.id)));
+      setUndo(last);
+      setError(caught instanceof Error ? caught.message : "Could not undo.");
+    }
+  }, [postInbox, undo]);
 
-  const applyRef = useRef(apply);
   const undoRef = useRef(undoLast);
-  const stateRef = useRef({ items, focus, selected, columns });
-  applyRef.current = apply;
+  const stateRef = useRef({ visualIds, focus, selected, columns, status });
   undoRef.current = undoLast;
-  stateRef.current = { items, focus, selected, columns };
-
-  useEffect(() => {
-    const node = document.querySelector<HTMLElement>("[data-inbox-focus='true']");
-    node?.scrollIntoView({ block: "nearest" });
-  }, [focus, items.length]);
+  stateRef.current = { visualIds, focus, selected, columns, status };
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
       if (target?.closest("input, textarea, select")) return;
-      const { items: list, focus: index, selected: picked, columns: cols } = stateRef.current;
-      const current = list[Math.min(index, Math.max(list.length - 1, 0))];
-      const ids = picked.length ? picked : current ? [current.id] : [];
+      const { visualIds: ids, focus: index, columns: cols, status: queue } = stateRef.current;
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z") {
         event.preventDefault();
-        undoRef.current();
+        void undoRef.current();
+        return;
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setSelected([]);
         return;
       }
       if (event.key === "ArrowRight") {
         event.preventDefault();
-        setFocus((value) => Math.min(list.length - 1, value + 1));
+        setFocus((value) => Math.min(ids.length - 1, value + 1));
       } else if (event.key === "ArrowLeft") {
         event.preventDefault();
         setFocus((value) => Math.max(0, value - 1));
       } else if (event.key === "ArrowDown") {
         event.preventDefault();
-        setFocus((value) => Math.min(list.length - 1, value + cols));
+        setFocus((value) => Math.min(ids.length - 1, value + cols));
       } else if (event.key === "ArrowUp") {
         event.preventDefault();
         setFocus((value) => Math.max(0, value - cols));
-      } else if (event.key === "x" || event.key === "X" || event.key === "Backspace") {
+      } else if (queue === "pending" && (event.key === "x" || event.key === "X" || event.key === "Backspace")) {
         event.preventDefault();
-        applyRef.current("reject", ids);
-      } else if (event.key === "a" || event.key === "A" || event.key === "Enter") {
-        event.preventDefault();
-        applyRef.current("approve", ids);
+        const id = ids[Math.min(index, Math.max(ids.length - 1, 0))];
+        if (!id) return;
+        setSelected((current) => toggleId(current, id));
+        setAnchor(index);
       } else if (event.key === "z" || event.key === "Z") {
         event.preventDefault();
-        undoRef.current();
+        void undoRef.current();
       }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const batches = useMemo(() => buildBatches(items), [items]);
-  let flatIndex = 0;
-
   function selectAt(index: number, event: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }) {
+    const id = visual[index]?.id;
+    if (!id || status !== "pending") {
+      setFocus(index);
+      return;
+    }
     if (event.shiftKey) {
-      const start = Math.min(anchor, index);
-      const end = Math.max(anchor, index);
-      setSelected(items.slice(start, end + 1).map((item) => item.id));
-    } else if (event.metaKey || event.ctrlKey) {
-      const id = items[index]?.id;
-      if (!id) return;
-      setSelected((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
-      setAnchor(index);
+      setSelected(idsBetween(visualIds, anchor, index));
     } else {
+      setSelected((current) => toggleId(current, id));
       setAnchor(index);
     }
     setFocus(index);
   }
+
+  let flatIndex = 0;
+  const pending = status === "pending";
 
   if (!items.length) {
     return <p className="py-16 text-sm text-muted-foreground">Nothing in this queue.</p>;
@@ -244,7 +335,14 @@ export function InboxBoard({
 
   return (
     <div>
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+      <div
+        data-inbox-bar
+        className="sticky top-0 z-30 mb-3 flex flex-wrap items-center gap-2 bg-background/90 py-2 backdrop-blur-md"
+      >
+        <div className="flex rounded-full bg-muted p-0.5 text-xs" data-pick={pick}>
+          <button type="button" data-pick-mode="good" data-on={pick === "good"} className="rounded-full px-2.5 py-1 data-[on=true]:bg-card" onClick={() => { setPick("good"); setSelected([]); }}>Pick good</button>
+          <button type="button" data-pick-mode="bad" data-on={pick === "bad"} className="rounded-full px-2.5 py-1 data-[on=true]:bg-card" onClick={() => { setPick("bad"); setSelected([]); }}>Pick bad</button>
+        </div>
         <div className="flex rounded-full bg-muted p-0.5 text-xs">
           <button type="button" data-on={mode === "compact"} className="rounded-full px-2.5 py-1 data-[on=true]:bg-card" onClick={() => setMode("compact")}>Compact</button>
           <button type="button" data-on={mode === "detailed"} className="rounded-full px-2.5 py-1 data-[on=true]:bg-card" onClick={() => setMode("detailed")}>Detailed</button>
@@ -256,24 +354,43 @@ export function InboxBoard({
           aria-label="Review note"
           className="h-8 w-40 rounded-lg border border-input bg-card px-2 text-sm"
         />
-        <Button type="button" size="sm" variant="outline" disabled={status !== "pending" || selected.length === 0} onClick={() => apply("reject", selected)}>
-          Reject selected{selected.length ? ` ${selected.length}` : ""}
+        <p data-selected-count className="text-sm tabular-nums">{selected.length} {pick === "good" ? "keepers" : "selected"}</p>
+        <Button type="button" size="sm" variant="outline" disabled={!pending || visualIds.length === 0} onClick={() => setSelected(visualIds)}>
+          Select all
         </Button>
-        <Button type="button" size="sm" variant="outline" disabled={status !== "pending" || oddIds.length === 0} onClick={() => apply("reject", oddIds)}>
-          Reject all odd formats{oddIds.length ? ` (${oddIds.length})` : ""}
+        <Button type="button" size="sm" variant="outline" disabled={selected.length === 0} onClick={() => setSelected([])}>
+          Clear
         </Button>
+        {pick === "bad" ? (
+          <Button type="button" size="sm" variant="outline" disabled={!pending || oddIds.length === 0} onClick={() => setSelected((current) => unionIds(current, oddIds))}>
+            Odd formats{oddIds.length ? ` (${oddIds.length})` : ""}
+          </Button>
+        ) : null}
+        {pick === "good" ? (
+          <Button type="button" size="sm" data-confirm="keep" disabled={!pending || selected.length === 0 || busy} onClick={() => void confirmGood()}>
+            Approve {goodSplit.approve.length}, reject {goodSplit.reject.length} in this batch
+          </Button>
+        ) : (
+          <>
+            <Button type="button" size="sm" data-confirm="reject" disabled={!pending || selected.length === 0 || busy} onClick={() => void confirmBad("reject")}>
+              Confirm reject
+            </Button>
+            <Button type="button" size="sm" variant="outline" data-confirm="approve" disabled={!pending || selected.length === 0 || busy} onClick={() => void confirmBad("approve")}>
+              Approve selected
+            </Button>
+          </>
+        )}
         {error ? <p className="text-sm text-destructive">{error}</p> : null}
-        <p className="text-xs text-muted-foreground">Arrows move · A/Enter approve · X/Backspace reject · Z undo · Shift-click selects</p>
+        <p className="text-xs text-muted-foreground">
+          {pick === "good"
+            ? "Clicks mark keepers. Confirm approves them and rejects every other ad loaded on this page."
+            : "Clicks mark rejects. Confirm writes that set. Esc clears."}
+        </p>
       </div>
       {batches.map((batch) => (
         <section key={batch.id} className="mb-6">
-          <div className="sticky top-0 z-20 mb-2 flex items-center justify-between gap-3 bg-background/90 py-2 backdrop-blur-md">
+          <div className="sticky top-12 z-20 mb-2 flex items-center justify-between gap-3 bg-background/90 py-2 backdrop-blur-md">
             <h2 className="text-xs tracking-widest text-muted-foreground uppercase">{batch.title}</h2>
-            {status === "pending" ? (
-              <Button type="button" size="sm" variant="outline" onClick={() => apply("approve", batch.items.map((item) => item.id))}>
-                Approve remaining
-              </Button>
-            ) : null}
           </div>
           <div
             ref={batch.id === batches[0]?.id ? grid : undefined}
@@ -281,71 +398,110 @@ export function InboxBoard({
               ? "grid grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10"
               : "grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3"}
           >
-            <AnimatePresence mode="popLayout" initial={false}>
-              {batch.items.map((candidate) => {
-                const index = flatIndex;
-                flatIndex += 1;
-                const on = index === focus;
-                const odd = isOddAspect(candidate.width, candidate.height);
-                const ratio = thumbRatio(candidate);
-                return (
-                  <motion.article
-                    layout
-                    key={candidate.id}
-                    data-inbox-focus={on}
-                    data-on={on}
-                    className="group relative"
-                    initial={false}
-                    exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
-                    transition={reduce ? { duration: 0 } : { layout: spring, opacity: { duration: 0.16 } }}
-                    onClick={(event) => selectAt(index, event)}
+            {batch.items.map((candidate) => {
+              const index = flatIndex;
+              flatIndex += 1;
+              const on = index === focus;
+              const marked = selectedIds.has(candidate.id);
+              const kept = pick === "good" && marked;
+              const dropped = pick === "bad" && marked;
+              const queuedBlock = advertiserStatus(candidate.company) === "block" && !kept;
+              const odd = isOddAspect(candidate.width, candidate.height);
+              const ratio = thumbRatio(candidate);
+              const leaving = passIds.includes(candidate.id);
+              return (
+                <motion.article
+                  key={candidate.id}
+                  data-candidate-id={candidate.id}
+                  data-inbox-focus={on}
+                  data-marked={dropped || queuedBlock}
+                  data-kept={kept}
+                  className="group relative"
+                  animate={leaving && !reduce ? { opacity: 0, scale: 0.96 } : { opacity: 1, scale: 1 }}
+                  transition={reduce ? { duration: 0 } : { duration: 0.16 }}
+                  onClick={(event) => selectAt(index, event)}
+                >
+                  <div
+                    className="relative overflow-hidden rounded-lg bg-muted ring-1 ring-transparent data-[kept=true]:ring-2 data-[kept=true]:ring-emerald-400 data-[marked=true]:opacity-50 data-[marked=true]:ring-2 data-[marked=true]:ring-red-500 data-[on=true]:ring-foreground"
+                    data-on={on && !marked && !queuedBlock}
+                    data-marked={dropped || queuedBlock}
+                    data-kept={kept}
                   >
-                    <div className="relative overflow-hidden rounded-lg bg-muted ring-1 ring-transparent data-[on=true]:ring-foreground" data-on={on || selectedIds.has(candidate.id)}>
-                      <div className="relative w-full" style={{ aspectRatio: ratio }}>
-                        <div className="absolute inset-0">
-                          <Creative ad={asPreview(candidate)} serveMedia={serveMedia} fit="cover" />
-                        </div>
-                        {odd ? (
-                          <span className="absolute top-1 left-1 rounded-full bg-foreground/85 px-1.5 py-0.5 text-[9px] font-medium tracking-wide text-background uppercase">
-                            Odd format
-                          </span>
-                        ) : null}
-                        {status === "pending" ? (
-                          <button
-                            type="button"
-                            aria-label={`Reject ${candidate.company}`}
-                            className="absolute top-1 right-1 grid size-6 place-items-center rounded-full bg-foreground/80 text-xs text-background opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-visible:opacity-100"
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              apply("reject", [candidate.id]);
-                            }}
-                          >
-                            ×
-                          </button>
-                        ) : null}
+                    <div className="relative w-full" style={{ aspectRatio: ratio }}>
+                      <div className="absolute inset-0">
+                        <Creative ad={asPreview(candidate)} serveMedia={serveMedia} fit="cover" />
                       </div>
+                      {odd ? (
+                        <span className="absolute top-1 left-1 rounded-full bg-foreground/85 px-1.5 py-0.5 text-[9px] font-medium tracking-wide text-background uppercase">
+                          Odd format
+                        </span>
+                      ) : null}
+                      {isPositiveBenchmark(candidate.company) ? (
+                        <span className="absolute bottom-1 left-1 rounded-full bg-emerald-500/90 px-1.5 py-0.5 text-[9px] font-medium tracking-wide text-white uppercase">
+                          Fast track
+                        </span>
+                      ) : null}
+                      {advertiserStatus(candidate.company) === "block" && !(pick === "good" && marked) ? (
+                        <span className="absolute bottom-1 right-1 rounded-full bg-red-500/90 px-1.5 py-0.5 text-[9px] font-medium tracking-wide text-white uppercase">
+                          Blocked
+                        </span>
+                      ) : null}
+                      {marked ? (
+                        <span className={`absolute top-1 right-1 grid size-6 place-items-center rounded-full text-white ${kept ? "bg-emerald-500" : "bg-red-500"}`}>
+                          <Check className="size-3.5" strokeWidth={2.5} />
+                        </span>
+                      ) : pending ? (
+                        <button
+                          type="button"
+                          aria-label={pick === "good" ? `Keep ${candidate.company}` : `Mark ${candidate.company}`}
+                          className="absolute top-1 right-1 grid size-6 place-items-center rounded-full bg-foreground/80 text-xs text-background opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-visible:opacity-100"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setSelected((current) => toggleId(current, candidate.id));
+                            setAnchor(index);
+                            setFocus(index);
+                          }}
+                        >
+                          {pick === "good" ? "+" : "×"}
+                        </button>
+                      ) : null}
                     </div>
-                    {mode === "compact" ? (
-                      <p className="mt-1 truncate text-[10px] text-muted-foreground">{candidate.company}</p>
-                    ) : (
-                      <div className="mt-2 flex flex-col gap-2">
-                        <p className="text-sm font-medium tracking-tight">{candidate.company}</p>
-                        <p className="line-clamp-3 text-sm leading-snug">{cardHeadline(candidate.hook, candidate.format)}</p>
-                        <div className="flex flex-wrap gap-1 text-[10px]">
-                          <span className="rounded-full bg-muted px-1.5 py-0.5" title={candidate.archetype_no ? ARCHETYPE_FULL[candidate.archetype_no] : "Untagged"}>{archetypeLabel(candidate.archetype_no)}</span>
-                          {candidate.hook_type ? <span className="rounded-full bg-muted px-1.5 py-0.5" title={valueTitle("hook_type", candidate.hook_type)}>{valueLabel("hook_type", candidate.hook_type)}</span> : null}
-                        </div>
-                        {candidate.why_good ? <p className="text-xs text-muted-foreground">{candidate.why_good}</p> : null}
-                        <a className="text-xs underline" href={candidate.source_url} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()}>Source</a>
+                  </div>
+                  {mode === "compact" ? (
+                    <p className="mt-1 truncate text-[10px] text-muted-foreground">{candidate.company}</p>
+                  ) : (
+                    <div className="mt-2 flex flex-col gap-2">
+                      <p className="text-sm font-medium tracking-tight">{candidate.company}</p>
+                      <p className="line-clamp-3 text-sm leading-snug">{cardHeadline(candidate.hook, candidate.format)}</p>
+                      <div className="flex flex-wrap gap-1 text-[10px]">
+                        <span className="rounded-full bg-muted px-1.5 py-0.5" title={candidate.archetype_no ? ARCHETYPE_FULL[candidate.archetype_no] : "Untagged"}>{archetypeLabel(candidate.archetype_no)}</span>
+                        {candidate.hook_type ? <span className="rounded-full bg-muted px-1.5 py-0.5" title={valueTitle("hook_type", candidate.hook_type)}>{valueLabel("hook_type", candidate.hook_type)}</span> : null}
                       </div>
-                    )}
-                  </motion.article>
-                );
-              })}
-            </AnimatePresence>
+                      {candidate.why_good ? <p className="text-xs text-muted-foreground">{candidate.why_good}</p> : null}
+                      <a className="text-xs underline" href={candidate.source_url} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()}>Source</a>
+                    </div>
+                  )}
+                </motion.article>
+              );
+            })}
           </div>
         </section>
       ))}
+      {undo ? (
+        <div
+          role="status"
+          data-undo-toast
+          className="fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-full bg-card px-4 py-2 text-sm shadow-lg ring-1 ring-foreground/15"
+        >
+          <span>
+            {[
+              undo.approve.length ? `Approved ${undo.approve.length}` : "",
+              undo.reject.length ? `Rejected ${undo.reject.length}` : "",
+            ].filter(Boolean).join(", ")}
+          </span>
+          <button type="button" className="font-medium underline" onClick={() => void undoLast()}>Undo</button>
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -98,6 +98,8 @@ export function emptyAd(id: string): Ad {
     verifiedVisually: false,
     qualityScore: null,
     reviewStatus: "untagged",
+    approvedBy: null,
+    approvedAt: null,
     taggedBy: "human",
     variantOf: null,
     dateAdded: new Date().toISOString().slice(0, 10),

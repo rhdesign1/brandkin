@@ -64,6 +64,9 @@ export type Ad = {
   verifiedVisually: boolean;
   qualityScore: number | null;
   reviewStatus: string;
+  /** Set only by an inbox approval. Empty for the original adsboard export. */
+  approvedBy: string | null;
+  approvedAt: string | null;
   taggedBy: string | null;
   variantOf: string | null;
   dateAdded: string;

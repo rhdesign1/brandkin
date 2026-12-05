@@ -45,7 +45,7 @@ export default async function InboxPage({
       <div className="px-3 py-4 md:pr-4 md:pl-20">
         <h1 className="text-3xl tracking-tight">Inbox</h1>
         <p className="mt-1 mb-4 max-w-2xl text-sm text-muted-foreground">
-          Candidates waiting for the library. Approve copies the creative into the catalogue. Reject keeps it out.
+          Candidates waiting for the library. Pick good marks keepers, then approves them and rejects the rest of this page. Pick bad marks rejects only.
         </p>
         {!configured ? (
           <p className="rounded-xl bg-card px-4 py-3 text-sm ring-1 ring-foreground/10">
