@@ -1,12 +1,20 @@
 import { NextResponse } from "next/server";
 import { contentTypeFor, readLocalMedia, safeFilename, signedMediaUrl } from "@/lib/media";
+import { tooMany } from "@/lib/rate-limit";
 import { sessionUserId } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(_request: Request, context: { params: Promise<{ key: string }> }) {
-  if (!(await sessionUserId())) {
-    return NextResponse.json({ error: "Sign in is required." }, { status: 401 });
+function caller(request: Request, userId: string): string {
+  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+  return `${userId}:${ip}`;
+}
+
+export async function GET(request: Request, context: { params: Promise<{ key: string }> }) {
+  const userId = await sessionUserId();
+  if (!userId) return NextResponse.json({ error: "Sign in is required." }, { status: 401 });
+  if (tooMany(`media:${caller(request, userId)}`, 120, 60_000)) {
+    return NextResponse.json({ error: "Too many media requests." }, { status: 429 });
   }
   const { key } = await context.params;
   const objectKey = safeFilename(decodeURIComponent(key));
@@ -15,7 +23,7 @@ export async function GET(_request: Request, context: { params: Promise<{ key: s
     return new NextResponse(new Uint8Array(local), {
       headers: {
         "Content-Type": contentTypeFor(objectKey),
-        "Cache-Control": "private, max-age=3600",
+        "Cache-Control": "private, max-age=60",
       },
     });
   }

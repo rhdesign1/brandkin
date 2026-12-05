@@ -177,7 +177,10 @@ export function AdModal({
                       <video
                         key={ad.storageKey}
                         src={mediaSrc(ad)}
-                        className="hdr-limit block h-full w-full"
+                        draggable={false}
+                        onContextMenu={(event) => event.preventDefault()}
+                        onDragStart={(event) => event.preventDefault()}
+                        className="hdr-limit block h-full w-full select-none"
                         style={{ objectFit: "fill" }}
                         autoPlay
                         muted
@@ -194,7 +197,10 @@ export function AdModal({
                         key={ad.storageKey}
                         src={mediaSrc(ad)}
                         alt=""
-                        className="hdr-limit block h-full w-full"
+                        draggable={false}
+                        onContextMenu={(event) => event.preventDefault()}
+                        onDragStart={(event) => event.preventDefault()}
+                        className="hdr-limit block h-full w-full select-none"
                         style={{ objectFit: "fill" }}
                         onLoad={(event) => {
                           const el = event.currentTarget;
@@ -283,7 +289,10 @@ function TrimmedImage({ ad, crop }: { ad: Ad; crop: { top: number; right: number
       <img
         src={mediaSrc(ad)}
         alt=""
-        className="hdr-limit block max-w-none"
+        draggable={false}
+        onContextMenu={(event) => event.preventDefault()}
+        onDragStart={(event) => event.preventDefault()}
+        className="hdr-limit block max-w-none select-none"
         style={{
           width: `${(fullW / viewW) * 100}%`,
           height: "auto",

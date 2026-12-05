@@ -27,7 +27,13 @@ export function Creative({
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
   const showFile = Boolean(ad.storageKey && !failed && (serveMedia || ad.mediaAvailable));
-  const src = ad.storageKey ? `/api/media/${encodeURIComponent(ad.storageKey)}` : "";
+  const encoded = ad.storageKey ? encodeURIComponent(ad.storageKey) : "";
+  const src = !encoded ? "" : ad.mediaType === "video" ? `/api/media/${encoded}` : `/api/media/preview/${encoded}`;
+  const shield = {
+    draggable: false as const,
+    onContextMenu: (event: React.MouseEvent) => event.preventDefault(),
+    onDragStart: (event: React.DragEvent) => event.preventDefault(),
+  };
 
   useEffect(() => {
     setReady(false);
@@ -62,7 +68,8 @@ export function Creative({
               playsInline
               loop
               preload="metadata"
-              className={`hdr-limit absolute inset-0 h-full w-full object-cover transition-opacity duration-200 motion-reduce:transition-none ${ready ? "opacity-100" : "opacity-0"}`}
+              {...shield}
+              className={`hdr-limit absolute inset-0 h-full w-full object-cover select-none transition-opacity duration-200 motion-reduce:transition-none ${ready ? "opacity-100" : "opacity-0"}`}
               onLoadedData={() => {
                 const el = video.current;
                 if (el?.videoWidth && el.videoHeight) report.current?.(el.videoWidth, el.videoHeight);
@@ -86,7 +93,8 @@ export function Creative({
             alt=""
             width={ad.width ?? undefined}
             height={ad.height ?? undefined}
-            className={`hdr-limit absolute inset-0 h-full w-full object-cover transition-opacity duration-200 motion-reduce:transition-none ${ready ? "opacity-100" : "opacity-0"}`}
+            {...shield}
+            className={`hdr-limit absolute inset-0 h-full w-full object-cover select-none transition-opacity duration-200 motion-reduce:transition-none ${ready ? "opacity-100" : "opacity-0"}`}
             onError={() => setFailed(true)}
           />
         ) : null}
@@ -115,7 +123,8 @@ export function Creative({
           preload="metadata"
           controls={fit !== "natural"}
           autoPlay={fit !== "natural"}
-          className={`hdr-limit ${mediaClassName ?? (fit === "fill" ? "h-full w-full object-cover" : fit === "contain" ? "h-full w-full object-contain" : "block h-auto w-full")}`}
+          {...shield}
+          className={`hdr-limit select-none ${mediaClassName ?? (fit === "fill" ? "h-full w-full object-cover" : fit === "contain" ? "h-full w-full object-contain" : "block h-auto w-full")}`}
           onError={() => setFailed(true)}
           onMouseEnter={() => void video.current?.play().catch(() => undefined)}
           onMouseLeave={() => {
@@ -134,7 +143,8 @@ export function Creative({
     <img
       src={src}
       alt=""
-      className={`hdr-limit ${mediaClassName ?? (fit === "fill" ? "h-full w-full object-cover" : fit === "contain" ? "h-full w-full object-contain" : "block h-auto w-full")}`}
+      {...shield}
+      className={`hdr-limit select-none ${mediaClassName ?? (fit === "fill" ? "h-full w-full object-cover" : fit === "contain" ? "h-full w-full object-contain" : "block h-auto w-full")}`}
       onError={() => setFailed(true)}
     />
   );

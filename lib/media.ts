@@ -98,14 +98,15 @@ function serviceClient(): SupabaseClient | null {
 }
 
 /** Short-lived signed URL for a private object in the `ads` bucket. The browser loads the file from Storage; the service role never reaches the client. */
-export async function signedMediaUrl(key: string, expiresIn = 60 * 30): Promise<string | null> {
+export async function signedMediaUrl(key: string, expiresIn = 180): Promise<string | null> {
   const objectKey = safeFilename(key);
-  const cached = signedCache.get(objectKey);
+  const cacheKey = `${objectKey}:${expiresIn}`;
+  const cached = signedCache.get(cacheKey);
   if (cached && cached.exp > Date.now() + 15_000) return cached.url;
   const supabase = serviceClient();
   if (!supabase) return null;
   const { data, error } = await supabase.storage.from("ads").createSignedUrl(objectKey, expiresIn);
   if (error || !data?.signedUrl) return null;
-  signedCache.set(objectKey, { url: data.signedUrl, exp: Date.now() + expiresIn * 1000 });
+  signedCache.set(cacheKey, { url: data.signedUrl, exp: Date.now() + expiresIn * 1000 });
   return data.signedUrl;
 }
