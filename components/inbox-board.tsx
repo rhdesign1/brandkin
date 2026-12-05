@@ -4,9 +4,11 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
 import { Check } from "lucide-react";
+import { InboxBrands } from "@/components/inbox-brands";
 import { Creative } from "@/components/creative";
 import { Button } from "@/components/primitives";
-import { advertiserStatus } from "@/lib/advertisers";
+import { advertiserStatus, companyKey, type AdvertiserReview } from "@/lib/advertisers";
+import { blockedBrandMarks, groupBrands } from "@/lib/brand-groups";
 import { isPositiveBenchmark } from "@/lib/benchmarks";
 import type { Candidate, CandidateStatus } from "@/lib/candidates";
 import { cardHeadline, creativeRatio, isOddAspect } from "@/lib/feed";
@@ -66,7 +68,7 @@ function buildBatches(items: Candidate[]): Batch[] {
 }
 
 type Snap = { candidate: Candidate; index: number };
-type Undo = { approve: Snap[]; reject: Snap[] };
+type Undo = { approve: Snap[]; reject: Snap[]; reviews?: AdvertiserReview[] };
 type ScrollAnchor = { id: string | null; offset: number; y: number };
 
 function captureAnchor(removing: Set<string>): ScrollAnchor {
@@ -83,10 +85,12 @@ function captureAnchor(removing: Set<string>): ScrollAnchor {
 
 export function InboxBoard({
   candidates,
+  reviews = [],
   status,
   serveMedia,
 }: {
   candidates: Candidate[];
+  reviews?: AdvertiserReview[];
   status: CandidateStatus;
   serveMedia: boolean;
 }) {
@@ -95,6 +99,9 @@ export function InboxBoard({
   const [items, setItems] = useState(candidates);
   const [mode, setMode] = useState<"compact" | "detailed">("compact");
   const [pick, setPick] = useState<"good" | "bad">("good");
+  const [view, setView] = useState<"brands" | "cards">("brands");
+  const [brandFilter, setBrandFilter] = useState<string | null>(null);
+  const [brandMarks, setBrandMarks] = useState<Record<string, "allow" | "block">>({});
   const [focus, setFocus] = useState(0);
   const [anchor, setAnchor] = useState(0);
   const [selected, setSelected] = useState<string[]>([]);
@@ -109,11 +116,18 @@ export function InboxBoard({
   const skipFocusScroll = useRef(false);
 
   const seenCandidates = useRef(candidates);
+  const seededMarks = useRef(false);
   useEffect(() => {
     if (seenCandidates.current === candidates) return;
     seenCandidates.current = candidates;
     setItems(candidates);
   }, [candidates]);
+
+  useEffect(() => {
+    if (seededMarks.current || !reviews.length) return;
+    seededMarks.current = true;
+    setBrandMarks(blockedBrandMarks(reviews));
+  }, [reviews]);
 
   useEffect(() => {
     setFocus(0);
@@ -123,7 +137,12 @@ export function InboxBoard({
     setPick("good");
   }, [status]);
 
-  const batches = useMemo(() => buildBatches(items), [items]);
+  const scoped = useMemo(
+    () => (brandFilter ? items.filter((item) => companyKey(item.company) === brandFilter) : items),
+    [brandFilter, items],
+  );
+  const batches = useMemo(() => buildBatches(scoped), [scoped]);
+  const groups = useMemo(() => groupBrands(items, reviews), [items, reviews]);
   const visual = useMemo(() => batches.flatMap((batch) => batch.items), [batches]);
   const visualIds = useMemo(() => visual.map((item) => item.id), [visual]);
 
@@ -241,11 +260,46 @@ export function InboxBoard({
     await finishPass(selected, action === "approve" ? { approve: snaps, reject: [] } : { approve: [], reject: snaps });
   }, [busy, finishPass, postInbox, selected, snapshotsFor, status]);
 
+  const confirmBrands = useCallback(async () => {
+    if (status !== "pending" || busy) return;
+    const allow = groups.filter((group) => brandMarks[group.key] === "allow");
+    const block = groups.filter((group) => brandMarks[group.key] === "block");
+    if (!allow.length && !block.length) return;
+    const approveIds = allow.flatMap((group) => group.items.map((item) => item.id));
+    const rejectIds = block.flatMap((group) => group.items.map((item) => item.id));
+    setBusy(true);
+    setError(null);
+    try {
+      await postInbox({
+        action: "brands",
+        allow: allow.map((group) => ({ company_key: group.key, company: group.company, status: "allow" as const })),
+        block: block.map((group) => ({ company_key: group.key, company: group.company, status: "block" as const })),
+      });
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not update.");
+      setBusy(false);
+      return;
+    }
+    await finishPass([...approveIds, ...rejectIds], {
+      approve: snapshotsFor(approveIds),
+      reject: snapshotsFor(rejectIds),
+      reviews: [...allow, ...block].map((group) => ({ company_key: group.key, company: group.company, status: group.status })),
+    });
+  }, [brandMarks, busy, finishPass, groups, postInbox, snapshotsFor, status]);
+
   const undoLast = useCallback(async () => {
     if (!undo) return;
     const last = undo;
     const snaps = [...last.approve, ...last.reject];
     setUndo(null);
+    setBrandMarks((current) => {
+      const next = { ...current };
+      for (const review of last.reviews ?? []) {
+        if (review.status === "allow" || review.status === "block") next[review.company_key] = review.status;
+        else delete next[review.company_key];
+      }
+      return next;
+    });
     setItems((current) => {
       const next = current.slice();
       for (const entry of [...snaps].sort((a, b) => a.index - b.index)) {
@@ -254,7 +308,7 @@ export function InboxBoard({
       return next;
     });
     try {
-      await postInbox({ action: "restore", ids: snaps.map((entry) => entry.candidate.id) });
+      await postInbox({ action: "restore", ids: snaps.map((entry) => entry.candidate.id), reviews: last.reviews ?? [] });
     } catch (caught) {
       const ids = new Set(snaps.map((entry) => entry.candidate.id));
       setItems((current) => current.filter((candidate) => !ids.has(candidate.id)));
@@ -327,6 +381,11 @@ export function InboxBoard({
 
   let flatIndex = 0;
   const pending = status === "pending";
+  const showCards = view === "cards" || Boolean(brandFilter);
+  const allowGroups = groups.filter((group) => brandMarks[group.key] === "allow");
+  const blockGroups = groups.filter((group) => brandMarks[group.key] === "block");
+  const allowAds = allowGroups.reduce((sum, group) => sum + group.items.length, 0);
+  const blockAds = blockGroups.reduce((sum, group) => sum + group.items.length, 0);
 
   return (
     <div>
@@ -334,14 +393,25 @@ export function InboxBoard({
         data-inbox-bar
         className="sticky top-0 z-30 mb-3 flex flex-wrap items-center gap-2 bg-background/90 py-2 backdrop-blur-md"
       >
-        <div className="flex rounded-full bg-muted p-0.5 text-xs" data-pick={pick}>
-          <button type="button" data-pick-mode="good" data-on={pick === "good"} className="rounded-full px-2.5 py-1 data-[on=true]:bg-card" onClick={() => { setPick("good"); setSelected([]); }}>Pick good</button>
-          <button type="button" data-pick-mode="bad" data-on={pick === "bad"} className="rounded-full px-2.5 py-1 data-[on=true]:bg-card" onClick={() => { setPick("bad"); setSelected([]); }}>Pick bad</button>
+        <div className="flex rounded-full bg-muted p-0.5 text-xs" data-view={view}>
+          <button type="button" data-view-mode="brands" data-on={view === "brands" && !brandFilter} className="rounded-full px-2.5 py-1 data-[on=true]:bg-card" onClick={() => { setView("brands"); setBrandFilter(null); }}>Brands</button>
+          <button type="button" data-view-mode="cards" data-on={view === "cards" || Boolean(brandFilter)} className="rounded-full px-2.5 py-1 data-[on=true]:bg-card" onClick={() => { setView("cards"); setBrandFilter(null); }}>Cards</button>
         </div>
-        <div className="flex rounded-full bg-muted p-0.5 text-xs">
-          <button type="button" data-on={mode === "compact"} className="rounded-full px-2.5 py-1 data-[on=true]:bg-card" onClick={() => setMode("compact")}>Compact</button>
-          <button type="button" data-on={mode === "detailed"} className="rounded-full px-2.5 py-1 data-[on=true]:bg-card" onClick={() => setMode("detailed")}>Detailed</button>
-        </div>
+        {brandFilter ? (
+          <Button type="button" size="sm" variant="outline" onClick={() => { setBrandFilter(null); setView("brands"); }}>All brands</Button>
+        ) : null}
+        {showCards ? (
+          <div className="flex rounded-full bg-muted p-0.5 text-xs" data-pick={pick}>
+            <button type="button" data-pick-mode="good" data-on={pick === "good"} className="rounded-full px-2.5 py-1 data-[on=true]:bg-card" onClick={() => { setPick("good"); setSelected([]); }}>Pick good</button>
+            <button type="button" data-pick-mode="bad" data-on={pick === "bad"} className="rounded-full px-2.5 py-1 data-[on=true]:bg-card" onClick={() => { setPick("bad"); setSelected([]); }}>Pick bad</button>
+          </div>
+        ) : null}
+        {showCards ? (
+          <div className="flex rounded-full bg-muted p-0.5 text-xs">
+            <button type="button" data-on={mode === "compact"} className="rounded-full px-2.5 py-1 data-[on=true]:bg-card" onClick={() => setMode("compact")}>Compact</button>
+            <button type="button" data-on={mode === "detailed"} className="rounded-full px-2.5 py-1 data-[on=true]:bg-card" onClick={() => setMode("detailed")}>Detailed</button>
+          </div>
+        ) : null}
         <input
           value={note}
           onChange={(event) => setNote(event.target.value)}
@@ -349,43 +419,73 @@ export function InboxBoard({
           aria-label="Review note"
           className="h-8 w-40 rounded-lg border border-input bg-card px-2 text-sm"
         />
-        <p data-selected-count className="text-sm tabular-nums">{selected.length} {pick === "good" ? "keepers" : "selected"}</p>
-        <Button type="button" size="sm" variant="outline" disabled={!pending || visualIds.length === 0} onClick={() => setSelected(visualIds)}>
-          Select all
-        </Button>
-        <Button type="button" size="sm" variant="outline" disabled={selected.length === 0} onClick={() => setSelected([])}>
-          Clear
-        </Button>
-        {pick === "bad" ? (
-          <Button type="button" size="sm" variant="outline" disabled={!pending || oddIds.length === 0} onClick={() => setSelected((current) => unionIds(current, oddIds))}>
-            Odd formats{oddIds.length ? ` (${oddIds.length})` : ""}
-          </Button>
-        ) : null}
-        {pick === "good" ? (
-          <Button type="button" size="sm" data-confirm="keep" disabled={!pending || selected.length === 0 || busy} onClick={() => void confirmGood()}>
-            Approve {goodSplit.approve.length}, reject {goodSplit.reject.length} in this batch
-          </Button>
+        {showCards ? (
+          <>
+            <p data-selected-count className="text-sm tabular-nums">{selected.length} {pick === "good" ? "keepers" : "selected"}</p>
+            <Button type="button" size="sm" variant="outline" disabled={!pending || visualIds.length === 0} onClick={() => setSelected(visualIds)}>
+              Select all
+            </Button>
+            <Button type="button" size="sm" variant="outline" disabled={selected.length === 0} onClick={() => setSelected([])}>
+              Clear
+            </Button>
+            {pick === "bad" ? (
+              <Button type="button" size="sm" variant="outline" disabled={!pending || oddIds.length === 0} onClick={() => setSelected((current) => unionIds(current, oddIds))}>
+                Odd formats{oddIds.length ? ` (${oddIds.length})` : ""}
+              </Button>
+            ) : null}
+            {pick === "good" ? (
+              <Button type="button" size="sm" data-confirm="keep" disabled={!pending || selected.length === 0 || busy} onClick={() => void confirmGood()}>
+                Approve {goodSplit.approve.length}, reject {goodSplit.reject.length} in this batch
+              </Button>
+            ) : (
+              <>
+                <Button type="button" size="sm" data-confirm="reject" disabled={!pending || selected.length === 0 || busy} onClick={() => void confirmBad("reject")}>
+                  Confirm reject
+                </Button>
+                <Button type="button" size="sm" variant="outline" data-confirm="approve" disabled={!pending || selected.length === 0 || busy} onClick={() => void confirmBad("approve")}>
+                  Approve selected
+                </Button>
+              </>
+            )}
+            <p className="text-xs text-muted-foreground">
+              {pick === "good"
+                ? "Clicks mark keepers. Confirm approves them and rejects every other ad loaded on this page."
+                : "Clicks mark rejects. Confirm writes that set. Esc clears."}
+            </p>
+          </>
         ) : (
           <>
-            <Button type="button" size="sm" data-confirm="reject" disabled={!pending || selected.length === 0 || busy} onClick={() => void confirmBad("reject")}>
-              Confirm reject
+            <p className="text-sm tabular-nums">{allowGroups.length + blockGroups.length} brands</p>
+            <Button type="button" size="sm" variant="outline" disabled={!allowGroups.length && !blockGroups.length} onClick={() => setBrandMarks({})}>
+              Clear
             </Button>
-            <Button type="button" size="sm" variant="outline" data-confirm="approve" disabled={!pending || selected.length === 0 || busy} onClick={() => void confirmBad("approve")}>
-              Approve selected
+            <Button type="button" size="sm" data-confirm="brands" disabled={(!allowAds && !blockAds && !allowGroups.length && !blockGroups.length) || busy || !pending} onClick={() => void confirmBrands()}>
+              Approve {allowAds}, reject {blockAds}
             </Button>
+            <p className="text-xs text-muted-foreground">Allow publishes through your approval. Block rejects that brand&apos;s pending ads. Nothing is written until confirm.</p>
           </>
         )}
         {error ? <p className="text-sm text-destructive">{error}</p> : null}
-        <p className="text-xs text-muted-foreground">
-          {pick === "good"
-            ? "Clicks mark keepers. Confirm approves them and rejects every other ad loaded on this page."
-            : "Clicks mark rejects. Confirm writes that set. Esc clears."}
-        </p>
       </div>
-      {items.length === 0 ? (
+      {showCards ? null : (
+        <InboxBrands
+          groups={groups}
+          marks={brandMarks}
+          serveMedia={serveMedia}
+          busy={busy}
+          onMark={(key, mark) => setBrandMarks((current) => {
+            const next = { ...current };
+            if (next[key] === mark) delete next[key];
+            else next[key] = mark;
+            return next;
+          })}
+          onReview={(key) => { setBrandFilter(key); setView("cards"); setSelected([]); }}
+        />
+      )}
+      {showCards && items.length === 0 ? (
         <p className="py-16 text-sm text-muted-foreground">Nothing in this queue.</p>
       ) : null}
-      {batches.map((batch) => (
+      {showCards ? batches.map((batch) => (
         <section key={batch.id} className="mb-6">
           <div className="sticky top-12 z-20 mb-2 flex items-center justify-between gap-3 bg-background/90 py-2 backdrop-blur-md">
             <h2 className="text-xs tracking-widest text-muted-foreground uppercase">{batch.title}</h2>
@@ -484,7 +584,7 @@ export function InboxBoard({
             })}
           </div>
         </section>
-      ))}
+      )) : null}
       {undo ? (
         <div
           role="status"

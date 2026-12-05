@@ -4,7 +4,7 @@ import { AppRail } from "@/components/app-rail";
 import { buttonVariants } from "@/components/primitives";
 import { supabaseConfigured } from "@/lib/auth";
 import type { CandidateStatus } from "@/lib/candidates";
-import { candidateCounts, listCandidates } from "@/lib/inbox";
+import { candidateCounts, listAdvertiserReviews, listCandidates } from "@/lib/inbox";
 import { ARCHETYPE_EN, ARCHETYPE_FULL } from "@/lib/taxonomy";
 import { cn } from "@/lib/utils";
 
@@ -26,6 +26,7 @@ export default async function InboxPage({
   const candidates = configured
     ? await listCandidates({ status, platform, archetype }).catch(() => [])
     : [];
+  const reviews = configured ? await listAdvertiserReviews().catch(() => []) : [];
 
   function href(next: { status?: CandidateStatus; plat?: string | null; arch?: number | null }) {
     const search = new URLSearchParams();
@@ -72,7 +73,7 @@ export default async function InboxPage({
                 </Link>
               ))}
             </div>
-            <InboxBoard candidates={candidates} status={status} serveMedia={configured} />
+            <InboxBoard candidates={candidates} reviews={reviews} status={status} serveMedia={configured} />
           </>
         )}
       </div>

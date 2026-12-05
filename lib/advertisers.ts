@@ -1,11 +1,16 @@
 import { POSITIVE_BENCHMARKS, isPositiveBenchmark } from "./benchmarks";
 
-/** Brands whose future candidates are dropped. Nothing is rejected until Robin confirms. */
-export const BLOCKED_ADVERTISERS = ["GitGuardian", "SS&C Blue Prism", "MoEngage"] as const;
+export type AdvertiserStatus = "allow" | "block" | "unknown";
+
+export type AdvertiserReview = {
+  company_key: string;
+  company: string;
+  status: AdvertiserStatus;
+};
+
+const BLOCKED_ADVERTISERS = ["GitGuardian", "SS&C Blue Prism", "MoEngage"] as const;
 
 const BLOCKED_KEYS = new Set(BLOCKED_ADVERTISERS.map((name) => name.toLowerCase()));
-
-export type AdvertiserStatus = "allow" | "block" | "unknown";
 
 export function companyKey(company: string | null | undefined): string {
   return (company ?? "").trim().toLowerCase().replace(/\s+/g, " ");

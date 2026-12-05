@@ -1,3 +1,4 @@
+import { companyKey, type AdvertiserReview } from "@/lib/advertisers";
 import { adToRow, candidateToAd, promotedAdId, type Candidate, type CandidateStatus } from "@/lib/candidates";
 import { supabaseConfigured } from "@/lib/auth";
 import { restCount, supabaseRest } from "@/lib/supabase-rest";
@@ -201,4 +202,62 @@ export async function triageCandidates(approve: string[], reject: string[], note
   if (reject.length) await reviewCandidates(reject, "reject", note, false);
   await refreshTaste();
   invalidateCache();
+}
+
+export async function listAdvertiserReviews(): Promise<AdvertiserReview[]> {
+  if (!supabaseConfigured()) return [];
+  const { data } = await supabaseRest<AdvertiserReview[]>(
+    "advertiser_reviews?select=company_key,company,status&order=company.asc&limit=2000",
+  );
+  return data ?? [];
+}
+
+async function pendingByCompany(): Promise<{ id: string; company: string }[]> {
+  const rows: { id: string; company: string }[] = [];
+  for (let offset = 0; offset < 5000; offset += 1000) {
+    const { data } = await supabaseRest<{ id: string; company: string }[]>(
+      `ad_candidates?status=eq.pending&select=id,company&order=found_at.desc&limit=1000&offset=${offset}`,
+    );
+    const batch = data ?? [];
+    rows.push(...batch);
+    if (batch.length < 1000) break;
+  }
+  return rows;
+}
+
+async function saveAdvertiserReviews(rows: AdvertiserReview[]): Promise<void> {
+  if (!rows.length) return;
+  await supabaseRest("advertiser_reviews?on_conflict=company_key", {
+    method: "POST",
+    headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+    body: JSON.stringify(rows.map((row) => ({
+      company_key: row.company_key,
+      company: row.company,
+      status: row.status,
+      reviewed_at: new Date().toISOString(),
+    }))),
+  });
+}
+
+/** Allow publishes through the inbox approval path. Block rejects pending ads and records the brand. */
+export async function reviewBrands(
+  allow: AdvertiserReview[],
+  block: AdvertiserReview[],
+  note: string | null,
+  approver: string | null,
+): Promise<void> {
+  const allowKeys = new Set(allow.map((row) => row.company_key));
+  const blockKeys = new Set(block.map((row) => row.company_key));
+  const pending = await pendingByCompany();
+  const allowIds = pending.filter((row) => allowKeys.has(companyKey(row.company))).map((row) => row.id);
+  const blockIds = pending.filter((row) => blockKeys.has(companyKey(row.company))).map((row) => row.id);
+  if (allowIds.length) await reviewCandidates(allowIds, "approve", note, false, approver);
+  if (blockIds.length) await reviewCandidates(blockIds, "reject", note, false);
+  await saveAdvertiserReviews([...allow, ...block]);
+  await refreshTaste();
+  invalidateCache();
+}
+
+export async function restoreAdvertiserReviews(rows: AdvertiserReview[]): Promise<void> {
+  await saveAdvertiserReviews(rows);
 }
