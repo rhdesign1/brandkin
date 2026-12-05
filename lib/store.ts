@@ -223,7 +223,7 @@ export function invalidateCache(): void {
   globalCache.__brandkinCache = undefined;
 }
 
-export async function queryLibrary(filters: Filters, options?: { counts?: boolean }): Promise<QueryResult> {
+export async function queryLibrary(filters: Filters, options?: { counts?: boolean; pageSize?: number }): Promise<QueryResult> {
   const { ads, mode } = await loadAds();
   return queryAds(ads, filters, mode, options);
 }

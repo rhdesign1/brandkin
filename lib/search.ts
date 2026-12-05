@@ -367,7 +367,7 @@ export function queryAds(
   ads: Ad[],
   filters: Filters,
   mode: QueryResult["mode"] = "json",
-  options?: { counts?: boolean },
+  options?: { counts?: boolean; pageSize?: number },
 ): QueryResult {
   const filtered = ads
     .filter((ad) => matches(ad, filters))
@@ -388,7 +388,7 @@ export function queryAds(
 
   const total = rows.length;
   const page = filters.brief ? 1 : Math.max(1, filters.page);
-  const pageSize = filters.brief ? 6 : PAGE_SIZE;
+  const pageSize = filters.brief ? 6 : (options?.pageSize ? Math.min(Math.max(1, options.pageSize), 24) : PAGE_SIZE);
   const start = filters.brief ? 0 : (page - 1) * pageSize;
   const pageRows = rows.slice(start, start + pageSize);
 
