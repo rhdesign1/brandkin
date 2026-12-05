@@ -106,6 +106,7 @@ export function InboxBoard({
   const [brandMarks, setBrandMarks] = useState<Record<string, "allow" | "block">>({});
   const [brandPick, setBrandPick] = useState<string[]>([]);
   const [brandAnchor, setBrandAnchor] = useState(0);
+  const [adAnchor, setAdAnchor] = useState<{ key: string; index: number }>({ key: "", index: 0 });
   const [suggested, setSuggested] = useState<Record<string, number>>({});
   const [focus, setFocus] = useState(0);
   const [anchor, setAnchor] = useState(0);
@@ -385,6 +386,7 @@ export function InboxBoard({
         void undoRef.current();
         return;
       }
+      if (document.querySelector("[role='dialog']")) return;
       if (event.key === "Escape") {
         event.preventDefault();
         setSelected([]);
@@ -544,7 +546,10 @@ export function InboxBoard({
           </>
         ) : (
           <>
-            <p className="text-sm tabular-nums">{brandPick.length} brands</p>
+            <p className="text-sm tabular-nums">{brandPick.length} brands{selected.length ? ` · ${selected.length} ads` : ""}</p>
+            <Button type="button" size="sm" data-confirm="approve" disabled={!pending || selected.length === 0 || busy} onClick={() => void confirmApproveOnly(selected)}>
+              Approve {selected.length}
+            </Button>
             <Button type="button" size="sm" data-confirm="brands-approve" disabled={!pending || pickedBrandAds.length === 0 || busy} onClick={() => void confirmApproveOnly(pickedBrandAds)}>
               Approve {pickedBrandAds.length}
             </Button>
@@ -554,7 +559,7 @@ export function InboxBoard({
             <Button type="button" size="sm" variant="outline" data-confirm="brands" disabled={(!allowAds && !blockAds) || busy || !pending} onClick={() => void confirmBrands()}>
               Approve {allowAds}, reject {blockAds}
             </Button>
-            <p className="text-xs text-muted-foreground">Approve publishes only the checked brands. Allow and Block stay a separate confirm.</p>
+            <p className="text-xs text-muted-foreground">The check on a card marks that ad. Approve publishes only those ads, or every pending ad of the checked brands. Allow and Block stay a separate confirm.</p>
           </>
         )}
         {error ? <p className="text-sm text-destructive">{error}</p> : null}
@@ -564,6 +569,8 @@ export function InboxBoard({
           groups={groups}
           marks={brandMarks}
           picked={brandPick}
+          selected={selected}
+          pending={pending}
           serveMedia={serveMedia}
           busy={busy}
           onMark={(key, mark) => setBrandMarks((current) => {
@@ -577,6 +584,14 @@ export function InboxBoard({
             else {
               setBrandPick((current) => toggleId(current, key));
               setBrandAnchor(index);
+            }
+          }}
+          onToggleAd={(id, brandKey, index, shift) => {
+            const ids = groups.find((group) => group.key === brandKey)?.items.map((item) => item.id) ?? [];
+            if (shift && adAnchor.key === brandKey) setSelected(idsBetween(ids, adAnchor.index, index));
+            else {
+              setSelected((current) => toggleId(current, id));
+              setAdAnchor({ key: brandKey, index });
             }
           }}
           onReview={(key) => { setBrandFilter(key); setView("cards"); setSelected([]); }}
