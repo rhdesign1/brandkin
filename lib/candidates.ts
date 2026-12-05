@@ -34,6 +34,8 @@ export type Candidate = {
   fast_track: boolean;
   image_quality_score: number | null;
   image_quality_flags: string[];
+  slop_score: number | null;
+  slop_traits: string[];
   why_good: string | null;
   b2b_saas_evidence: string | null;
   found_by: string | null;

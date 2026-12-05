@@ -132,6 +132,8 @@ function rowToAd(row: Record<string, unknown>): Ad {
     reviewStatus: asString(row.review_status) ?? "untagged",
     approvedBy: asString(row.approved_by),
     approvedAt: asString(row.approved_at),
+    slopScore: asNumber(row.slop_score),
+    slopTraits: asArray(row.slop_traits),
     taggedBy: asString(row.tagged_by),
     variantOf: asString(row.variant_of),
     dateAdded: asString(row.date_added) ?? "2026-12-04",

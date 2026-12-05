@@ -32,6 +32,8 @@ const candidate: Candidate = {
   fast_track: false,
   image_quality_score: null,
   image_quality_flags: [],
+  slop_score: null,
+  slop_traits: [],
   why_good: "One idea, readable type.",
   b2b_saas_evidence: "Sells to finance teams.",
   found_by: "scout",

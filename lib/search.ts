@@ -1,4 +1,5 @@
 import { admittedToLibrary } from "@/lib/approval";
+import { isSlop } from "@/lib/slop";
 import { clearFacet } from "@/lib/filters";
 import { FACET_KEYS, PAGE_SIZE, type Ad, type FacetCount, type FacetKey, type Filters, type LibraryAd, type QueryResult } from "@/lib/types";
 
@@ -163,14 +164,16 @@ export function textScore(ad: Ad, query: string): number {
 }
 
 /** A direct link may open this ad. Rejected ads stay closed unless the review filter includes them. */
-export function canOpenAd(ad: Ad, filters: Pick<Filters, "review">): boolean {
+export function canOpenAd(ad: Ad, filters: Pick<Filters, "review" | "includeSlop">): boolean {
   if (!admittedToLibrary(ad)) return false;
+  if (!filters.includeSlop && isSlop(ad.slopScore)) return false;
   if (ad.reviewStatus !== "rejected") return true;
   return filters.review.includes("rejected");
 }
 
 export function matches(ad: Ad, filters: Filters): boolean {
   if (!admittedToLibrary(ad)) return false;
+  if (!filters.includeSlop && isSlop(ad.slopScore)) return false;
   if (filters.review.length) {
     if (!filters.review.includes(ad.reviewStatus)) return false;
   } else if (ad.reviewStatus === "rejected") {

@@ -67,6 +67,8 @@ export type Ad = {
   /** Set only by an inbox approval. Empty for the original adsboard export. */
   approvedBy: string | null;
   approvedAt: string | null;
+  slopScore: number | null;
+  slopTraits: string[];
   taggedBy: string | null;
   variantOf: string | null;
   dateAdded: string;
@@ -123,6 +125,8 @@ export type Filters = {
   minQuality: number | null;
   company: string;
   includeFlagged: boolean;
+  /** When true, ads at or above the slop threshold stay in the gallery. */
+  includeSlop: boolean;
   untagged: string | null;
   review: string[];
   sort: SortKey;

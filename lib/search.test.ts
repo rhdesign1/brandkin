@@ -215,6 +215,15 @@ const signed = ad({
 });
 assert.equal(matches(signed, parseFilters({})), true);
 assert.equal(canOpenAd(signed, parseFilters({})), true);
+const sloppy = ad({
+  id: "fx-slop",
+  company: "Template Co",
+  hook: "Generic",
+  slopScore: 0.8,
+  slopTraits: ["pill_badge"],
+});
+assert.equal(matches(sloppy, parseFilters({})), false);
+assert.equal(matches(sloppy, parseFilters({ slop: "1" })), true);
 
 const brief = briefPick(ads.filter((item) => item.reviewStatus !== "rejected"), 6);
 assert.equal(brief.length, 6);

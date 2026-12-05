@@ -100,6 +100,8 @@ export function emptyAd(id: string): Ad {
     reviewStatus: "untagged",
     approvedBy: null,
     approvedAt: null,
+    slopScore: null,
+    slopTraits: [],
     taggedBy: "human",
     variantOf: null,
     dateAdded: new Date().toISOString().slice(0, 10),

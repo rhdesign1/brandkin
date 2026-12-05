@@ -49,6 +49,7 @@ export function defaultFilters(): Filters {
     minQuality: null,
     company: "",
     includeFlagged: false,
+    includeSlop: false,
     untagged: null,
     review: [],
     sort: "relevance",
@@ -151,6 +152,7 @@ export function parseFilters(input: URLSearchParams | Record<string, string | st
   filters.minQuality = positiveInt(sp.get("minQ"));
   filters.company = (sp.get("company") ?? "").trim();
   filters.includeFlagged = sp.get("flagged") === "1";
+  filters.includeSlop = sp.get("slop") === "1";
   filters.untagged = sp.get("untagged") || null;
   filters.review = strings(sp, "status");
   const sort = sp.get("sort") as SortKey | null;
@@ -223,6 +225,7 @@ export function toSearchParams(filters: Filters): URLSearchParams {
   if (filters.minQuality) sp.set("minQ", String(filters.minQuality));
   if (filters.company) sp.set("company", filters.company);
   if (filters.includeFlagged) sp.set("flagged", "1");
+  if (filters.includeSlop) sp.set("slop", "1");
   if (filters.untagged) sp.set("untagged", filters.untagged);
   addList(sp, "status", filters.review);
   if (filters.sort !== "relevance") sp.set("sort", filters.sort);
