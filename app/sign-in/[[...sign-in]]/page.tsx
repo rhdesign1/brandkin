@@ -12,6 +12,9 @@ export default async function SignInPage() {
             <p className="mt-2 text-sm text-muted-foreground">
               The library is not public. Add <span className="font-mono">NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY</span> and <span className="font-mono">CLERK_SECRET_KEY</span>, then sign in. There is no open gallery and no public media URL.
             </p>
+            <p className="mt-4 text-sm">
+              <a href="/terms" className="underline underline-offset-4">Terms of use</a>
+            </p>
           </div>
         </div>
       </>
@@ -20,7 +23,10 @@ export default async function SignInPage() {
   const { SignIn } = await import("@clerk/nextjs");
   return (
     <div className="grid min-h-screen place-items-center px-4">
-      <SignIn />
+      <div className="flex flex-col items-center gap-4">
+        <SignIn />
+        <a href="/terms" className="text-sm underline underline-offset-4">Terms of use</a>
+      </div>
     </div>
   );
 }
