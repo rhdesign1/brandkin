@@ -1,9 +1,12 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { notFound } from "next/navigation";
 import { AdEditor } from "@/components/ad-editor";
 import { Creative } from "@/components/creative";
 import { AppRail } from "@/components/app-rail";
+import { currentActor } from "@/lib/actor";
 import { supabaseConfigured } from "@/lib/auth";
+import { capabilities } from "@/lib/plan";
 import { getAd, loadAds } from "@/lib/store";
 import { buttonVariants } from "@/components/primitives";
 import { cn } from "@/lib/utils";
@@ -15,6 +18,8 @@ export default async function TagPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const actor = await currentActor();
+  if (!actor || !capabilities(actor.plan).inbox) redirect("/");
   const params = await searchParams;
   const queueName = params.queue === "review" ? "review" : "untagged";
   const requested = typeof params.id === "string" ? params.id : Array.isArray(params.id) ? params.id[0] : "";

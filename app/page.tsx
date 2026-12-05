@@ -1,8 +1,11 @@
 import { LibraryView } from "@/components/library-view";
+import { currentActor } from "@/lib/actor";
 import { supabaseConfigured } from "@/lib/auth";
-import { parseFilters } from "@/lib/filters";
+import { defaultFilters, parseFilters } from "@/lib/filters";
+import { capabilities } from "@/lib/plan";
 import { canOpenAd } from "@/lib/search";
 import { getAd, queryLibrary } from "@/lib/store";
+import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +14,11 @@ export default async function Page({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const filters = parseFilters(await searchParams);
+  const actor = await currentActor();
+  if (!actor) redirect("/sign-in");
+  const caps = capabilities(actor.plan);
+  const requested = parseFilters(await searchParams);
+  const filters = caps.filters && caps.search ? requested : { ...defaultFilters(), ad: requested.ad };
   const result = await queryLibrary({ ...filters, page: 1 });
   const [loaded, similarTo] = await Promise.all([
     filters.ad ? getAd(filters.ad) : Promise.resolve(null),
@@ -26,6 +33,7 @@ export default async function Page({
       focus={focus}
       similarTo={similar}
       serveMedia={supabaseConfigured()}
+      plan={actor.plan}
     />
   );
 }

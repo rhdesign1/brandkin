@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { currentActor } from "@/lib/actor";
+import { capabilities } from "@/lib/plan";
+import { redirect } from "next/navigation";
 import { InboxBoard } from "@/components/inbox-board";
 import { AppRail } from "@/components/app-rail";
 import { buttonVariants } from "@/components/primitives";
@@ -17,6 +20,8 @@ export default async function InboxPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const actor = await currentActor();
+  if (!actor || !capabilities(actor.plan).inbox) redirect("/");
   const params = await searchParams;
   const status: CandidateStatus = params.status === "approved" || params.status === "rejected" ? params.status : "pending";
   const platform = typeof params.plat === "string" && (params.plat === "LinkedIn" || params.plat === "Meta") ? params.plat : null;

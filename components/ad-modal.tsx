@@ -46,6 +46,7 @@ export function AdModal({
   ad,
   index,
   serveMedia,
+  allowSimilar = true,
   canNext,
   onClose,
   onStep,
@@ -54,6 +55,7 @@ export function AdModal({
   index: number;
   total: number;
   serveMedia: boolean;
+  allowSimilar?: boolean;
   canNext: boolean;
   onClose: () => void;
   onStep: (delta: number) => void;
@@ -226,6 +228,7 @@ export function AdModal({
                     ))}
                   </div>
                   <div className="ml-auto flex items-center gap-1.5">
+                    {allowSimilar ? (
                     <button
                       type="button"
                       className="h-8 rounded-full bg-foreground px-3 text-xs font-medium text-background"
@@ -233,6 +236,7 @@ export function AdModal({
                     >
                       Create similar
                     </button>
+                    ) : null}
                     <button
                       type="button"
                       aria-pressed={saved}

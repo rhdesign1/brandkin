@@ -1,16 +1,19 @@
 import { NextResponse } from "next/server";
-import { parseFilters } from "@/lib/filters";
-import { sessionUserId } from "@/lib/session";
+import { currentActor } from "@/lib/actor";
+import { defaultFilters, parseFilters } from "@/lib/filters";
+import { capabilities } from "@/lib/plan";
 import { queryLibrary } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  if (!(await sessionUserId())) {
-    return NextResponse.json({ error: "Sign in is required." }, { status: 401 });
-  }
+  const actor = await currentActor();
+  if (!actor) return NextResponse.json({ error: "Sign in is required." }, { status: 401 });
   const url = new URL(request.url);
-  const result = await queryLibrary(parseFilters(url.searchParams), {
+  const requested = parseFilters(url.searchParams);
+  const caps = capabilities(actor.plan);
+  const filters = caps.filters && caps.search ? requested : { ...defaultFilters(), page: requested.page };
+  const result = await queryLibrary(filters, {
     counts: url.searchParams.get("counts") !== "0",
   });
   return NextResponse.json(result);

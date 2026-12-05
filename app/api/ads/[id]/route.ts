@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
+import { currentActor } from "@/lib/actor";
 import { supabaseConfigured } from "@/lib/auth";
 import { mediaTypeFor, safeFilename, saveLocalMedia, saveRemoteMedia } from "@/lib/media";
+import { capabilities } from "@/lib/plan";
 import { getAd, loadAds, saveAd, StoreError } from "@/lib/store";
 import type { Ad } from "@/lib/types";
 
@@ -8,6 +10,7 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
+  if (!(await currentActor())) return NextResponse.json({ error: "Sign in is required." }, { status: 401 });
   const { id } = await context.params;
   const ad = await getAd(id);
   if (!ad) return NextResponse.json({ error: "Ad not found." }, { status: 404 });
@@ -16,6 +19,10 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
 
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
   try {
+    const actor = await currentActor();
+    if (!actor || !capabilities(actor.plan).inbox) {
+      return NextResponse.json({ error: "Admin plan is required." }, { status: 403 });
+    }
     const { id } = await context.params;
     const existing = await getAd(id);
     if (!existing) throw new StoreError("Ad not found.", 404);

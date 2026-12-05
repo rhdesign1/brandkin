@@ -14,6 +14,7 @@ import { clearFacet, filterKey, hiddenFields, href, toggleString } from "@/lib/f
 import { FACET_ICON, ICON_STROKE } from "@/components/facet-icons";
 import { archetypeLabel, ARCHETYPE_FULL, facetOf, FORMATS, taxonomy, valueLabel, valueTitle } from "@/lib/taxonomy";
 import type { Ad, FacetCount, Filters, QueryResult } from "@/lib/types";
+import { capabilities, type Plan } from "@/lib/plan";
 
 const SIDEBAR: { key: string; label: string; open: boolean; multi: boolean }[] = [
   { key: "industry_code", label: "Industry", open: true, multi: false },
@@ -170,13 +171,16 @@ export async function LibraryView({
   focus,
   similarTo,
   serveMedia,
+  plan = "pro",
 }: {
   filters: Filters;
   result: QueryResult;
   focus: Ad | null;
   similarTo: Ad | null;
   serveMedia: boolean;
+  plan?: Plan;
 }) {
+  const caps = capabilities(plan);
   const [hidden, pending] = [hiddenFields({ ...filters, ad: null }), await pendingCandidateCount()];
   const title = filters.brief ? "Brief" : filters.q ? `“${filters.q}”` : "All references";
 
@@ -209,7 +213,7 @@ export async function LibraryView({
   return (
     <>
       <Hotkeys />
-      <FilterRail groups={groups} pending={pending} clerk={clerkConfigured()}>{panel}</FilterRail>
+      <FilterRail groups={caps.filters ? groups : []} pending={caps.inbox ? pending : null} clerk={clerkConfigured()} admin={caps.inbox}>{caps.filters ? panel : <div />}</FilterRail>
       <main className="px-3 pt-3 pb-28 md:pl-16">
           <h1 className="sr-only">{title}</h1>
           {chips(filters).length ? (
@@ -236,9 +240,10 @@ export async function LibraryView({
             total={result.total}
             serveMedia={serveMedia}
             focus={focus}
+            allowSimilar={caps.similar}
           />
       </main>
-      <GeneratePrompt />
+      {caps.generate ? <GeneratePrompt /> : null}
     </>
   );
 }

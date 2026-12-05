@@ -1,10 +1,15 @@
+import { redirect } from "next/navigation";
 import { AdEditor } from "@/components/ad-editor";
 import { AppRail } from "@/components/app-rail";
+import { currentActor } from "@/lib/actor";
+import { capabilities } from "@/lib/plan";
 import { emptyAd } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
 
-export default function NewAdPage() {
+export default async function NewAdPage() {
+  const actor = await currentActor();
+  if (!actor || !capabilities(actor.plan).inbox) redirect("/");
   const starter = emptyAd("new");
   starter.reviewStatus = "needs_review";
   starter.taggedBy = "human";

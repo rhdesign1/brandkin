@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
+import { currentActor } from "@/lib/actor";
 import { requireApprover } from "@/lib/approver";
 import type { AdvertiserReview } from "@/lib/advertisers";
 import { restoreAdvertiserReviews, reviewBrands, reviewCandidates, triageCandidates } from "@/lib/inbox";
+import { capabilities } from "@/lib/plan";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -22,6 +24,10 @@ function reviewsOf(value: unknown): AdvertiserReview[] {
 
 export async function POST(request: Request) {
   try {
+    const actor = await currentActor();
+    if (!actor || !capabilities(actor.plan).inbox) {
+      return NextResponse.json({ error: "Admin plan is required." }, { status: 403 });
+    }
     const body = (await request.json()) as {
       ids?: string[];
       approve?: string[];

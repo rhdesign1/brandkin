@@ -50,6 +50,7 @@ const AdCard = memo(function AdCard({
   shareMotion,
   ratio,
   reserved,
+  allowSimilar = true,
   onOpen,
   onRatio,
 }: {
@@ -62,6 +63,7 @@ const AdCard = memo(function AdCard({
   reserved: boolean;
   onOpen: (ad: LibraryAd) => void;
   onRatio: (id: string, ratio: number) => void;
+  allowSimilar?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [revealed, setRevealed] = useState(false);
@@ -119,6 +121,7 @@ const AdCard = memo(function AdCard({
         >
           <Bookmark className="size-3.5" fill={saved ? "currentColor" : "none"} />
         </button>
+        {allowSimilar ? (
         <button
           type="button"
           aria-label="Create similar"
@@ -132,6 +135,7 @@ const AdCard = memo(function AdCard({
         >
           <Sparkles className="size-3.5" />
         </button>
+        ) : null}
       </div>
     </Link>
   );
@@ -162,12 +166,14 @@ export function LibraryBrowser({
   total,
   serveMedia,
   focus,
+  allowSimilar = true,
 }: {
   filters: Filters;
   initialAds: LibraryAd[];
   total: number;
   serveMedia: boolean;
   focus: Ad | null;
+  allowSimilar?: boolean;
 }) {
   const reduce = useReducedMotion();
   const shareMotion = !reduce;
@@ -338,6 +344,7 @@ export function LibraryBrowser({
                   reserved={Boolean((ad.width && ad.height) || ratios[ad.id])}
                   onOpen={openNow}
                   onRatio={onRatio}
+                  allowSimilar={allowSimilar}
                 />
               ))}
               {loading ? [0, 1].map((ghost) => (
@@ -360,6 +367,7 @@ export function LibraryBrowser({
         total={ads.length}
         canNext={index >= 0 && (index < ads.length - 1 || ads.length < total)}
         serveMedia={serveMedia}
+        allowSimilar={allowSimilar}
         onClose={closeNow}
         onStep={(delta) => void step(delta)}
       />

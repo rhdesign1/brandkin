@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { ingestDecision } from "@/lib/advertisers";
+import { currentActor } from "@/lib/actor";
+import { capabilities } from "@/lib/plan";
 import { hdrReason } from "@/lib/hdr";
 import { mediaTypeFor, safeFilename, saveLocalMedia, saveRemoteMedia } from "@/lib/media";
 import { loadAds, saveAd, StoreError } from "@/lib/store";
@@ -27,6 +29,10 @@ async function readBody(request: Request): Promise<{ patch: Partial<Ad>; file: F
 
 export async function POST(request: Request) {
   try {
+    const actor = await currentActor();
+    if (!actor || !capabilities(actor.plan).inbox) {
+      return NextResponse.json({ error: "Admin plan is required." }, { status: 403 });
+    }
     const { patch, file } = await readBody(request);
     if (!file) throw new StoreError("Choose a creative file.");
     if (file.size > 80 * 1024 * 1024) throw new StoreError("File is larger than 80MB.", 413);

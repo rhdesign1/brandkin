@@ -22,11 +22,13 @@ export function FilterRail({
   children,
   pending,
   clerk,
+  admin = false,
 }: {
   groups: RailGroup[];
   children: ReactNode;
   pending: number | null;
   clerk: boolean;
+  admin?: boolean;
 }) {
   const [hover, setHover] = useState<string | null>(null);
   const [pinned, setPinned] = useState<string | null>(null);
@@ -49,12 +51,16 @@ export function FilterRail({
     document.getElementById(`filter-${id}`)?.scrollIntoView({ block: "start" });
   }
 
-  const nav = (list: boolean) => (
+  const nav = (list: boolean) => {
+    const entries = list
+      ? [{ href: "/", label: "Library", icon: Images }, ...(admin ? NAV : [])]
+      : (admin ? NAV : []);
+    return (
     <nav
       className={list ? "flex flex-col gap-1 px-2 py-2" : "flex flex-col items-center gap-1"}
       onMouseEnter={() => { if (!list) setHover(null); }}
     >
-      {(list ? [{ href: "/", label: "Library", icon: Images }, ...NAV] : NAV).map((item) => {
+      {entries.map((item) => {
         const Icon = item.icon;
         const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
         const control = (
@@ -89,7 +95,8 @@ export function FilterRail({
         );
       })}
     </nav>
-  );
+    );
+  };
 
   const account = clerk ? <RailAccount /> : (
     <Tooltip>
