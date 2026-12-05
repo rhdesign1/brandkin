@@ -28,7 +28,7 @@ export async function supabaseRest<T>(path: string, init: RequestInit = {}): Pro
 const AD_COLUMNS = [
   "id", "source", "source_origin", "source_url", "ad_platform_url", "linkedin_ad_id", "platform_ad_id",
   "source_file", "storage_key", "media_available", "rights_note", "training_allowed", "company", "platform",
-  "format", "media_type", "width", "height", "duration_s", "archetype_no", "archetype_confidence",
+  "format", "media_type", "width", "height", "crop_top", "crop_right", "crop_bottom", "crop_left", "duration_s", "archetype_no", "archetype_confidence",
   "secondary_archetype", "hook", "intro_text", "cta", "ocr_text", "visual_description", "visual_elements",
   "industry", "notes", "hook_type", "hook_type_2", "offer_type", "funnel_stage", "layout", "background_style",
   "typography_style", "text_density", "cta_type", "industry_code", "advertiser_stage", "video_style",

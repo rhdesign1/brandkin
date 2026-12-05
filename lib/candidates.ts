@@ -17,6 +17,10 @@ export type Candidate = {
   storage_key: string | null;
   width: number | null;
   height: number | null;
+  crop_top: number | null;
+  crop_right: number | null;
+  crop_bottom: number | null;
+  crop_left: number | null;
   hook: string | null;
   intro_text: string | null;
   cta: string | null;
@@ -157,6 +161,12 @@ export function candidateToAd(candidate: Candidate): Ad {
     format: formatFor(candidate),
     mediaType: candidate.media_type,
     storageKey: candidate.storage_key,
+    width: candidate.width,
+    height: candidate.height,
+    cropTop: candidate.crop_top,
+    cropRight: candidate.crop_right,
+    cropBottom: candidate.crop_bottom,
+    cropLeft: candidate.crop_left,
     mediaAvailable: true,
     hook: candidate.hook,
     introText: candidate.intro_text,
@@ -217,6 +227,12 @@ export function adToRow(ad: Ad): Record<string, unknown> {
     platform: ad.platform,
     format: ad.format,
     media_type: ad.mediaType,
+    width: ad.width,
+    height: ad.height,
+    crop_top: ad.cropTop ?? 0,
+    crop_right: ad.cropRight ?? 0,
+    crop_bottom: ad.cropBottom ?? 0,
+    crop_left: ad.cropLeft ?? 0,
     archetype_no: ad.archetypeNo,
     secondary_archetype: ad.secondaryArchetype,
     archetype_confidence: ad.archetypeConfidence,

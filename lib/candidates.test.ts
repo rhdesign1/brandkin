@@ -15,6 +15,10 @@ const candidate: Candidate = {
   storage_key: "candidates/northwind.jpg",
   width: 1080,
   height: 1080,
+  crop_top: 0,
+  crop_right: 12,
+  crop_bottom: 0,
+  crop_left: 12,
   hook: "Close the books without the scramble.",
   intro_text: "Finance teams ship the month-end pack the same day.",
   cta: "Book a demo",
@@ -39,6 +43,8 @@ assert.equal(ad.source, "ad-scout");
 assert.equal(ad.reviewStatus, "curated");
 assert.equal(ad.mediaAvailable, true);
 assert.equal(ad.storageKey, "candidates/northwind.jpg");
+assert.equal(ad.cropLeft, 12);
+assert.equal(ad.cropRight, 12);
 assert.equal(ad.hookType, "promise_outcome");
 assert.deepEqual(ad.visualTags, ["typography_only"]);
 assert.equal(ad.visualElements, "not_a_tag");

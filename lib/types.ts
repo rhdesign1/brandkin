@@ -21,6 +21,11 @@ export type Ad = {
   mediaType: string | null;
   width: number | null;
   height: number | null;
+  /** Source pixels of a uniform solid border, trimmed in the detail card. */
+  cropTop?: number | null;
+  cropRight?: number | null;
+  cropBottom?: number | null;
+  cropLeft?: number | null;
   durationS: number | null;
   archetypeNo: number | null;
   archetypeConfidence: string | null;
