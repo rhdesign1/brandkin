@@ -63,6 +63,75 @@ function iccHdr(profile: Uint8Array): string | null {
   return null;
 }
 
+/** Wide-gamut profile that is not HDR. Display P3 PQ stays an HDR reason. */
+function iccWide(profile: Uint8Array): string | null {
+  if (iccHdr(profile)) return null;
+  const text = textOf(profile);
+  if (/display\s*p3|dci-?p3/i.test(text)) return "icc Display P3";
+  if (/adobe\s*rgb/i.test(text)) return "icc Adobe RGB";
+  if (/prophoto|romm\s*rgb/i.test(text)) return "icc ProPhoto";
+  if (/rec\.?\s*2020|bt\.?\s*2020/i.test(text)) return "icc Rec.2020";
+  return null;
+}
+
+function pngWide(bytes: Uint8Array): string | null {
+  if (bytes.length < 26 || bytes[0] !== 0x89 || bytes[1] !== 0x50) return null;
+  const reasons: string[] = [];
+  let offset = 8;
+  while (offset + 8 <= bytes.length) {
+    const length = ((bytes[offset] << 24) | (bytes[offset + 1] << 16) | (bytes[offset + 2] << 8) | bytes[offset + 3]) >>> 0;
+    const type = textOf(bytes.subarray(offset + 4, offset + 8));
+    const data = bytes.subarray(offset + 8, offset + 8 + length);
+    if (type === "IHDR" && data.length >= 9 && data[8] === 16) reasons.push("png 16-bit");
+    if (type === "iCCP") {
+      const split = data.indexOf(0);
+      if (split >= 0 && split + 2 < data.length) {
+        try {
+          const wide = iccWide(inflateSync(data.subarray(split + 2)));
+          if (wide) reasons.push(wide);
+        } catch {
+          // A broken profile is not evidence of a wide gamut.
+        }
+      }
+    }
+    if (type === "IEND") break;
+    offset += 12 + length;
+  }
+  return reasons.length ? reasons.join("; ") : null;
+}
+
+function jpegWide(bytes: Uint8Array): string | null {
+  if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
+  const parts: Uint8Array[] = [];
+  let offset = 2;
+  while (offset + 4 < bytes.length) {
+    if (bytes[offset] !== 0xff) {
+      offset += 1;
+      continue;
+    }
+    const marker = bytes[offset + 1];
+    if (marker === 0xd9 || marker === 0xda) break;
+    if (marker === 0x00 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+      offset += 2;
+      continue;
+    }
+    const length = (bytes[offset + 2] << 8) | bytes[offset + 3];
+    if (length < 2 || offset + 2 + length > bytes.length) break;
+    const payload = bytes.subarray(offset + 4, offset + 2 + length);
+    if (marker === 0xe2 && textOf(payload.subarray(0, 11)) === "ICC_PROFILE") parts.push(payload.subarray(14));
+    offset += 2 + length;
+  }
+  if (!parts.length) return null;
+  const size = parts.reduce((sum, part) => sum + part.length, 0);
+  const profile = new Uint8Array(size);
+  let cursor = 0;
+  for (const part of parts) {
+    profile.set(part, cursor);
+    cursor += part.length;
+  }
+  return iccWide(profile);
+}
+
 function jpegHdr(bytes: Uint8Array): string | null {
   if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
   let offset = 2;
@@ -109,5 +178,13 @@ export function hdrReason(bytes: Uint8Array, name = ""): string | null {
     if (text.includes("smpte2084")) return "video PQ";
     if (text.includes("arib-std-b67")) return "video HLG";
   }
+  return null;
+}
+
+/** Display P3 / other wide-gamut ICC, or a 16-bit PNG. Null when the file is HDR or ordinary. */
+export function wideReason(bytes: Uint8Array, name = ""): string | null {
+  const ext = name.split(".").pop()?.toLowerCase() ?? "";
+  if (ext === "png" || (bytes[0] === 0x89 && bytes[1] === 0x50)) return pngWide(bytes);
+  if (ext === "jpg" || ext === "jpeg" || (bytes[0] === 0xff && bytes[1] === 0xd8)) return jpegWide(bytes);
   return null;
 }

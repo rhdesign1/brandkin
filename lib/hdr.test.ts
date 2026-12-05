@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { deflateSync } from "node:zlib";
-import { hdrReason } from "./hdr";
+import { hdrReason, wideReason } from "./hdr";
 
 function png(chunks: { type: string; data: Buffer }[]): Buffer {
   const parts: Uint8Array[] = [Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])];
@@ -59,5 +59,31 @@ const sdrMp4 = Buffer.concat([
 ]);
 assert.equal(hdrReason(sdrMp4, "sdr.mp4"), null);
 assert.equal(hdrReason(Buffer.from("moov smpte2084"), "clip.mp4"), "video PQ");
+
+const ihdr = Buffer.alloc(13);
+ihdr[8] = 16;
+const deep = png([{ type: "IHDR", data: ihdr }, { type: "IEND", data: Buffer.alloc(0) }]);
+assert.equal(hdrReason(deep, "deep.png"), null);
+assert.equal(wideReason(deep, "deep.png"), "png 16-bit");
+
+const p3 = png([{
+  type: "iCCP",
+  data: Buffer.concat([Buffer.from("p3\0\0"), deflateSync(Buffer.from("display profile Display P3"))]),
+}, { type: "IEND", data: Buffer.alloc(0) }]);
+assert.equal(hdrReason(p3, "p3.png"), null);
+assert.equal(wideReason(p3, "p3.png"), "icc Display P3");
+assert.equal(wideReason(srgb, "plain.png"), null);
+
+const adobeProfile = Buffer.concat([Buffer.from("ICC_PROFILE\0\x01\x01Adobe RGB (1998)")]);
+const adobeLength = Buffer.alloc(2);
+adobeLength.writeUInt16BE(2 + adobeProfile.length);
+const adobe = Buffer.concat([
+  Buffer.from([0xff, 0xd8, 0xff, 0xe2]),
+  adobeLength,
+  adobeProfile,
+  Buffer.from([0xff, 0xd9]),
+]);
+assert.equal(wideReason(adobe, "adobe.jpg"), "icc Adobe RGB");
+assert.equal(hdrReason(adobe, "adobe.jpg"), null);
 
 console.log("hdr tests ok");

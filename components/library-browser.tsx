@@ -2,16 +2,29 @@
 
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { Bookmark, Sparkles } from "lucide-react";
 import { LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { AdModal, mediaSrc } from "@/components/ad-modal";
+import { BrandMark } from "@/components/brand-mark";
 import { Creative } from "@/components/creative";
-import { Skeleton } from "@/components/skeleton";
+import { GhostCard } from "@/components/ghost-card";
+import { openSimilarPrompt } from "@/components/generate-prompt";
 import { appendAds, cardHeadline, creativeRatio } from "@/lib/feed";
 import { href, serialize } from "@/lib/filters";
-import { archetypeLabel } from "@/lib/taxonomy";
 import type { Ad, Filters, LibraryAd } from "@/lib/types";
 
 const layoutSpring = { type: "spring" as const, visualDuration: 0.28, bounce: 0.1 };
+const GHOST_RATIOS = [1, 4 / 5, 1.91];
+const SHORTLIST_KEY = "brandkin.shortlist";
+
+function readShortlist(): Set<string> {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(SHORTLIST_KEY) || "[]") as unknown;
+    return new Set(Array.isArray(parsed) ? parsed.filter((item) => typeof item === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
 
 function preloadMedia(ad: Ad) {
   if (!ad.storageKey) return;
@@ -60,6 +73,14 @@ const AdCard = memo(function AdCard({
   onRatio: (id: string, ratio: number) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
+  const [revealed, setRevealed] = useState(false);
+  const [saved, setSaved] = useState(false);
+  useEffect(() => {
+    const sync = () => setSaved(readShortlist().has(ad.id));
+    sync();
+    window.addEventListener("brandkin-shortlist", sync);
+    return () => window.removeEventListener("brandkin-shortlist", sync);
+  }, [ad.id]);
   const report = useCallback((width: number, height: number) => {
     if (!width || !height) return;
     const next = width / height;
@@ -79,6 +100,12 @@ const AdCard = memo(function AdCard({
       onPointerDown={() => preloadMedia(ad)}
       onClick={(event) => {
         if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || event.button !== 0) return;
+        const coarse = window.matchMedia("(hover: none)").matches;
+        if (coarse && !revealed) {
+          event.preventDefault();
+          setRevealed(true);
+          return;
+        }
         event.preventDefault();
         onOpen(ad);
       }}
@@ -87,12 +114,43 @@ const AdCard = memo(function AdCard({
         : "group relative block overflow-hidden rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring"}
     >
       <Creative ad={ad} serveMedia={serveMedia} fit={reserved ? "cover" : "natural"} onIntrinsic={report} />
-      <div className="pointer-events-none absolute inset-0 flex flex-col justify-end bg-foreground/50 p-3 opacity-0 transition-opacity duration-150 motion-reduce:transition-none group-hover:opacity-100 group-focus-visible:opacity-100">
-        <p className="truncate text-sm font-medium text-background">{ad.company}</p>
-        <p className="truncate text-xs text-background/80">
-          {cardHeadline(ad.hook, ad.format)}
-          {ad.hook?.trim() ? ` · ${archetypeLabel(ad.archetypeNo)}` : ""}
-        </p>
+      <div
+        data-revealed={revealed}
+        className="pointer-events-none absolute inset-x-0 bottom-0 flex translate-y-1 items-center gap-2 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-2.5 pt-8 opacity-0 transition duration-150 motion-reduce:transition-none group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100 data-[revealed=true]:translate-y-0 data-[revealed=true]:opacity-100"
+      >
+        <BrandMark company={ad.company} />
+        <p className="min-w-0 flex-1 truncate text-sm font-medium text-white">{ad.company}</p>
+        <button
+          type="button"
+          aria-pressed={saved}
+          aria-label={saved ? "Saved to shortlist" : "Save to shortlist"}
+          title={saved ? "Saved to shortlist" : "Save to shortlist"}
+          className="pointer-events-auto grid size-7 place-items-center rounded-full bg-white/15 text-white"
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            const next = readShortlist();
+            if (next.has(ad.id)) next.delete(ad.id);
+            else next.add(ad.id);
+            localStorage.setItem(SHORTLIST_KEY, JSON.stringify([...next]));
+            window.dispatchEvent(new Event("brandkin-shortlist"));
+          }}
+        >
+          <Bookmark className="size-3.5" fill={saved ? "currentColor" : "none"} />
+        </button>
+        <button
+          type="button"
+          aria-label="Create similar"
+          title="Create similar"
+          className="pointer-events-auto grid size-7 place-items-center rounded-full bg-white/15 text-white"
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            openSimilarPrompt(ad);
+          }}
+        >
+          <Sparkles className="size-3.5" />
+        </button>
       </div>
     </Link>
   );
@@ -231,7 +289,7 @@ export function LibraryBrowser({
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) void loadMore();
       },
-      { rootMargin: "720px 0px" },
+      { rootMargin: "1200px 0px" },
     );
     observer.observe(node);
     return () => observer.disconnect();
@@ -301,7 +359,9 @@ export function LibraryBrowser({
                   onRatio={onRatio}
                 />
               ))}
-              {loading ? <Skeleton className="aspect-[4/5] w-full rounded-xl" /> : null}
+              {loading ? [0, 1].map((ghost) => (
+                <GhostCard key={ghost} ratio={GHOST_RATIOS[(index + ghost) % GHOST_RATIOS.length]} />
+              )) : null}
             </div>
           ))}
         </div>
