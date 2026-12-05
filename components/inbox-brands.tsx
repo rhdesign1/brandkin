@@ -134,7 +134,7 @@ export function InboxBrands({
   const openAd = openCandidate ? preview(openCandidate) : null;
   if (!groups.length) return <p className="py-16 text-sm text-muted-foreground">Nothing in this queue.</p>;
   return (
-    <div className="flex flex-col gap-3">
+    <div data-brand-grid className="brand-grid">
       {groups.map((group, index) => {
         const mark = marks[group.key];
         const chosen = picked.includes(group.key);
@@ -144,13 +144,13 @@ export function InboxBrands({
             data-brand={group.key}
             data-brand-mark={mark ?? ""}
             data-brand-picked={chosen}
-            className="rounded-2xl bg-card p-3 ring-1 ring-foreground/10 data-[brand-mark=allow]:ring-2 data-[brand-mark=allow]:ring-emerald-400 data-[brand-mark=block]:ring-2 data-[brand-mark=block]:ring-red-500 data-[brand-picked=true]:ring-2 data-[brand-picked=true]:ring-foreground"
+            className="min-w-0 rounded-2xl bg-card p-2.5 ring-1 ring-foreground/10 data-[brand-mark=allow]:ring-2 data-[brand-mark=allow]:ring-emerald-400 data-[brand-mark=block]:ring-2 data-[brand-mark=block]:ring-red-500 data-[brand-picked=true]:ring-2 data-[brand-picked=true]:ring-foreground"
           >
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <label className="flex items-center gap-2 text-sm font-medium tracking-tight">
+            <div className="mb-2 flex items-center gap-2">
+              <label className="flex min-w-0 items-center gap-2 text-sm font-medium tracking-tight">
                 <input
                   type="checkbox"
-                  className="size-4 accent-foreground"
+                  className="size-4 shrink-0 accent-foreground"
                   checked={chosen}
                   readOnly
                   aria-label={`Select ${group.company}`}
@@ -159,15 +159,15 @@ export function InboxBrands({
                     onPick(group.key, index, event.shiftKey);
                   }}
                 />
-                {group.company}
+                <span className="truncate">{group.company}</span>
               </label>
-              <p className="text-xs text-muted-foreground tabular-nums">
-                {group.items.length} pending
+              <p className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">
+                {group.items.length}
                 {" · "}
-                Taste {group.taste == null ? "none" : group.taste.toFixed(2)}
+                {group.taste == null ? "no taste" : `taste ${group.taste.toFixed(2)}`}
               </p>
             </div>
-            <div data-brand-strip className="mb-3 flex gap-3 overflow-x-auto pb-1">
+            <div data-brand-strip className="mb-2 flex gap-2 overflow-x-auto pb-1">
               {group.items.map((candidate, adIndex) => {
                 const marked = selected.includes(candidate.id);
                 const ad = preview(candidate);
