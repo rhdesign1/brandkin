@@ -48,8 +48,10 @@ export function AdModal({
   serveMedia,
   allowSimilar = true,
   canNext,
+  removing = false,
   onClose,
   onStep,
+  onRemove,
 }: {
   ad: Ad | null;
   index: number;
@@ -57,8 +59,10 @@ export function AdModal({
   serveMedia: boolean;
   allowSimilar?: boolean;
   canNext: boolean;
+  removing?: boolean;
   onClose: () => void;
   onStep: (delta: number) => void;
+  onRemove?: (ad: Ad) => void;
 }) {
   const reduce = useReducedMotion();
   const saved = useShortlisted(ad?.id ?? "");
@@ -234,6 +238,17 @@ export function AdModal({
                     ))}
                   </div>
                   <div className="ml-auto flex items-center gap-1.5">
+                    {onRemove && ad.reviewStatus !== "rejected" ? (
+                      <button
+                        type="button"
+                        data-remove-one
+                        disabled={removing}
+                        className="h-8 rounded-full bg-muted px-3 text-xs font-medium disabled:opacity-50"
+                        onClick={() => onRemove(ad)}
+                      >
+                        Remove from library
+                      </button>
+                    ) : null}
                     {allowSimilar ? (
                     <button
                       type="button"

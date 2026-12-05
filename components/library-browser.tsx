@@ -10,6 +10,7 @@ import { Creative } from "@/components/creative";
 import { GhostCard } from "@/components/ghost-card";
 import { openSimilarPrompt } from "@/components/generate-prompt";
 import { appendAds, cardHeadline, creativeRatio } from "@/lib/feed";
+import { idsBetween, toggleId } from "@/lib/inbox-select";
 import { toggleShortlist, useShortlisted } from "@/lib/shortlist";
 import { href, serialize } from "@/lib/filters";
 import type { Ad, Filters, LibraryAd } from "@/lib/types";
@@ -51,7 +52,10 @@ const AdCard = memo(function AdCard({
   ratio,
   reserved,
   allowSimilar = true,
+  selecting = false,
+  selected = false,
   onOpen,
+  onSelect,
   onRatio,
 }: {
   ad: LibraryAd;
@@ -62,8 +66,11 @@ const AdCard = memo(function AdCard({
   ratio: number;
   reserved: boolean;
   onOpen: (ad: LibraryAd) => void;
+  onSelect: (ad: LibraryAd, shift: boolean) => void;
   onRatio: (id: string, ratio: number) => void;
   allowSimilar?: boolean;
+  selecting?: boolean;
+  selected?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [revealed, setRevealed] = useState(false);
@@ -86,6 +93,11 @@ const AdCard = memo(function AdCard({
       onPointerEnter={() => preloadMedia(ad)}
       onPointerDown={() => preloadMedia(ad)}
       onClick={(event) => {
+        if (selecting) {
+          event.preventDefault();
+          onSelect(ad, event.shiftKey);
+          return;
+        }
         if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || event.button !== 0) return;
         const coarse = window.matchMedia("(hover: none)").matches;
         if (coarse && !revealed) {
@@ -96,11 +108,20 @@ const AdCard = memo(function AdCard({
         event.preventDefault();
         onOpen(ad);
       }}
-      className={reserved
+      data-selected={selected}
+      className={`${reserved
         ? "group absolute inset-0 block overflow-hidden rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        : "group relative block overflow-hidden rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring"}
+        : "group relative block overflow-hidden rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring"} ${selected ? "ring-2 ring-foreground" : ""}`}
     >
       <Creative ad={ad} serveMedia={serveMedia} fit={reserved ? "cover" : "natural"} onIntrinsic={report} />
+      {selecting ? (
+        <span
+          aria-hidden
+          className={`absolute top-2 left-2 z-10 grid size-6 place-items-center rounded-full text-xs ring-1 ring-white/80 ${selected ? "bg-foreground text-background" : "bg-black/45 text-transparent"}`}
+        >
+          ✓
+        </span>
+      ) : null}
       <div
         data-revealed={revealed}
         className="pointer-events-none absolute inset-x-0 bottom-0 flex translate-y-1 items-center gap-2 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-2.5 pt-8 opacity-0 transition duration-150 motion-reduce:transition-none group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100 data-[revealed=true]:translate-y-0 data-[revealed=true]:opacity-100"
@@ -167,6 +188,7 @@ export function LibraryBrowser({
   serveMedia,
   focus,
   allowSimilar = true,
+  canRemove = false,
 }: {
   filters: Filters;
   initialAds: LibraryAd[];
@@ -174,6 +196,7 @@ export function LibraryBrowser({
   serveMedia: boolean;
   focus: Ad | null;
   allowSimilar?: boolean;
+  canRemove?: boolean;
 }) {
   const reduce = useReducedMotion();
   const shareMotion = !reduce;
@@ -187,6 +210,12 @@ export function LibraryBrowser({
   const [ads, setAds] = useState(initialAds);
   const [opened, setOpened] = useState<Ad | null>(focus && filters.ad === focus.id ? focus : null);
   const [loading, setLoading] = useState(false);
+  const [selecting, setSelecting] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [removing, setRemoving] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
+  const [undo, setUndo] = useState<{ removalId: string; previous: LibraryAd[]; count: number } | null>(null);
+  const pickAnchor = useRef(0);
   const adsRef = useRef(initialAds);
   const pageRef = useRef(1);
   const loadingRef = useRef(false);
@@ -194,6 +223,88 @@ export function LibraryBrowser({
   const pushed = useRef(false);
   const brief = filters.brief;
   const done = ads.length >= total;
+
+  const choose = useCallback((ad: LibraryAd, shift: boolean) => {
+    const ids = adsRef.current.map((item) => item.id);
+    const index = ids.indexOf(ad.id);
+    if (index < 0) return;
+    if (shift) setPicked(idsBetween(ids, pickAnchor.current, index));
+    else {
+      setPicked((current) => toggleId(current, ad.id));
+      pickAnchor.current = index;
+    }
+  }, []);
+
+  const dropRemoved = useCallback((ids: string[]) => {
+    const gone = new Set(ids);
+    const next = adsRef.current.filter((item) => !gone.has(item.id));
+    adsRef.current = next;
+    setAds(next);
+    setPicked((current) => current.filter((id) => !gone.has(id)));
+    setOpened((current) => {
+      if (current && gone.has(current.id)) {
+        window.history.replaceState(null, "", href(filters, { ad: null, page: 1 }));
+        return null;
+      }
+      return current;
+    });
+  }, [filters]);
+
+  const removeAds = useCallback(async (targets: { id: string }[]) => {
+    if (!targets.length || removing) return;
+    setRemoving(true);
+    setRemoveError(null);
+    const previous = adsRef.current;
+    try {
+      const response = await fetch("/api/library/remove", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: targets.map((item) => item.id) }),
+      });
+      const payload = (await response.json().catch(() => ({}))) as { removalId?: string; error?: string };
+      if (!response.ok || !payload.removalId) throw new Error(payload.error || "Could not remove the ads.");
+      dropRemoved(targets.map((item) => item.id));
+      setUndo({ removalId: payload.removalId, previous, count: targets.length });
+    } catch (error) {
+      setRemoveError(error instanceof Error ? error.message : "Could not remove the ads.");
+    } finally {
+      setRemoving(false);
+    }
+  }, [dropRemoved, removing]);
+
+  const undoLast = useCallback(async () => {
+    if (!undo) return;
+    const last = undo;
+    setUndo(null);
+    setRemoveError(null);
+    try {
+      const response = await fetch("/api/library/remove", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ undo: last.removalId }),
+      });
+      const payload = (await response.json().catch(() => ({}))) as { error?: string };
+      if (!response.ok) throw new Error(payload.error || "Could not undo.");
+      adsRef.current = last.previous;
+      setAds(last.previous);
+    } catch (error) {
+      setUndo(last);
+      setRemoveError(error instanceof Error ? error.message : "Could not undo.");
+    }
+  }, [undo]);
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== "Escape" || !selecting) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select")) return;
+      event.preventDefault();
+      if (picked.length) setPicked([]);
+      else setSelecting(false);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [picked.length, selecting]);
 
   const openNow = useCallback((ad: Ad) => {
     performance.mark("modal-click");
@@ -323,6 +434,24 @@ export function LibraryBrowser({
 
   return (
     <LayoutGroup>
+      {canRemove && ads.length > 0 ? (
+        <div className="mb-3 flex justify-end">
+          <button
+            type="button"
+            data-select-mode
+            aria-pressed={selecting}
+            data-pressed={selecting}
+            className="h-8 rounded-full bg-card px-3 text-xs ring-1 ring-border data-[pressed=true]:bg-foreground data-[pressed=true]:text-background"
+            onClick={() => {
+              setSelecting((current) => !current);
+              setPicked([]);
+              setRemoveError(null);
+            }}
+          >
+            {selecting ? "Cancel" : "Select"}
+          </button>
+        </div>
+      ) : null}
       {ads.length === 0 ? (
         <div className="py-16 text-sm text-muted-foreground">
           <p>Nothing in the library matches.</p>
@@ -343,8 +472,11 @@ export function LibraryBrowser({
                   ratio={ratioOf(ad)}
                   reserved={Boolean((ad.width && ad.height) || ratios[ad.id])}
                   onOpen={openNow}
+                  onSelect={choose}
                   onRatio={onRatio}
                   allowSimilar={allowSimilar}
+                  selecting={selecting}
+                  selected={picked.includes(ad.id)}
                 />
               ))}
               {loading ? [0, 1].map((ghost) => (
@@ -368,9 +500,39 @@ export function LibraryBrowser({
         canNext={index >= 0 && (index < ads.length - 1 || ads.length < total)}
         serveMedia={serveMedia}
         allowSimilar={allowSimilar}
+        removing={removing}
+        onRemove={canRemove ? (ad) => void removeAds([ad]) : undefined}
         onClose={closeNow}
         onStep={(delta) => void step(delta)}
       />
+      {removeError ? <p className="pb-2 text-sm text-destructive">{removeError}</p> : null}
+      {undo ? (
+        <div
+          role="status"
+          data-undo-toast
+          className="fixed bottom-24 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-full bg-card px-4 py-2 text-sm shadow-lg ring-1 ring-foreground/15"
+        >
+          <span>{undo.count === 1 ? "Removed from the library" : `Removed ${undo.count} from the library`}</span>
+          <button type="button" className="font-medium underline" onClick={() => void undoLast()}>Undo</button>
+        </div>
+      ) : null}
+      {selecting && !undo ? (
+        <div
+          data-remove-bar
+          className="fixed bottom-24 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-full bg-card px-4 py-2 text-sm shadow-lg ring-1 ring-foreground/15"
+        >
+          <span>{picked.length} selected</span>
+          <button
+            type="button"
+            data-remove-library
+            disabled={!picked.length || removing}
+            className="h-8 rounded-full bg-foreground px-3 text-xs font-medium text-background disabled:opacity-40"
+            onClick={() => void removeAds(ads.filter((item) => picked.includes(item.id)))}
+          >
+            Remove from library
+          </button>
+        </div>
+      ) : null}
     </LayoutGroup>
   );
 }

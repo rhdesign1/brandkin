@@ -7,7 +7,7 @@
     "start": "next start",
     "import": "python3 scripts/import.py --write-json data/library.json",
     "import:dry": "python3 scripts/import.py --dry-run",
-    "test": "tsx lib/search.test.ts && tsx lib/feed.test.ts && tsx lib/candidates.test.ts && tsx lib/hdr.test.ts && tsx lib/inbox-select.test.ts && tsx lib/taste.test.ts && tsx lib/benchmarks.test.ts && tsx lib/brand-groups.test.ts && tsx lib/advertisers.test.ts && tsx lib/api-access.test.ts && tsx lib/plan.test.ts && tsx lib/slop.test.ts && tsx lib/similarity.test.ts && tsx lib/image-quality.test.ts && tsx lib/approval.test.ts",
+    "test": "tsx lib/search.test.ts && tsx lib/feed.test.ts && tsx lib/candidates.test.ts && tsx lib/hdr.test.ts && tsx lib/inbox-select.test.ts && tsx lib/taste.test.ts && tsx lib/benchmarks.test.ts && tsx lib/brand-groups.test.ts && tsx lib/advertisers.test.ts && tsx lib/api-access.test.ts && tsx lib/library-removal.test.ts && tsx lib/plan.test.ts && tsx lib/slop.test.ts && tsx lib/similarity.test.ts && tsx lib/image-quality.test.ts && tsx lib/approval.test.ts",
     "db:verify": "bash scripts/verify-db.sh"
   },
   "dependencies": {
