@@ -4,17 +4,16 @@ import { FilterRail } from "@/components/filter-rail";
 import { GeneratePrompt } from "@/components/generate-prompt";
 import { LibraryBrowser } from "@/components/library-browser";
 import { Hotkeys } from "@/components/hotkeys";
-import { ReferenceButton, ReferenceTray, SavedViews } from "@/components/references";
+import { ReferenceButton, ReferenceTray } from "@/components/references";
+import { FacetValueList } from "@/components/facet-values";
 import { SearchBox } from "@/components/search-box";
-import { Badge, Separator } from "@/components/primitives";
+import { Badge } from "@/components/primitives";
 import { clerkConfigured } from "@/lib/auth";
 import { pendingCandidateCount } from "@/lib/inbox";
 import { clearFacet, filterKey, hiddenFields, href, toggleString } from "@/lib/filters";
-import { FACET_ICON, FORMAT_ICON, ICON_STROKE, LinkedInMark, MetaMark, SWATCH } from "@/components/facet-icons";
+import { FACET_ICON, ICON_STROKE } from "@/components/facet-icons";
 import { archetypeLabel, ARCHETYPE_FULL, facetOf, FORMATS, taxonomy, valueLabel, valueTitle } from "@/lib/taxonomy";
 import type { Ad, FacetCount, Filters, QueryResult } from "@/lib/types";
-
-const numberFormat = new Intl.NumberFormat("en");
 
 const SIDEBAR: { key: string; label: string; open: boolean; multi: boolean }[] = [
   { key: "industry_code", label: "Industry", open: true, multi: false },
@@ -149,7 +148,6 @@ function chips(filters: Filters): { label: string; title?: string; patch: Partia
     const facet = SIDEBAR.find((item) => item.key === filters.untagged);
     items.push({ label: `Untagged ${facet?.label ?? filters.untagged}`, patch: { untagged: null } });
   }
-  if (filters.minRun) items.push({ label: `Running ${filters.minRun}d+`, patch: { minRun: null } });
   if (filters.company) items.push({ label: filters.company, patch: { company: "" } });
   for (const facet of SIDEBAR) {
     const mode = modeOf(filters, facet.key);
@@ -224,11 +222,6 @@ export async function LibraryView({
               <Link href="/" className="inline-flex items-center rounded-full px-2.5 py-1 text-xs text-muted-foreground hover:bg-muted">Clear all</Link>
             </div>
           ) : null}
-          {filters.brief ? (
-            <div className="mb-3 rounded-xl bg-brand px-3 py-2 text-sm text-brand-foreground">
-              Six references chosen to differ in archetype, background, and brand.
-            </div>
-          ) : null}
           {similarTo ? (
             <div className="mb-3 rounded-xl bg-card px-3 py-2 text-sm ring-1 ring-border">
               More like <b>{similarTo.company}</b> by {filters.axis}. Similarity only reorders what the filters already kept.{" "}
@@ -256,31 +249,23 @@ function FacetGlyph({ facet }: { facet: string }) {
   return <Icon className="size-4 shrink-0" strokeWidth={ICON_STROKE} />;
 }
 
-function ValueMark({ facet, code }: { facet: string; code: string }) {
-  if (facet === "color_tags") {
-    return <span aria-hidden className="size-3 shrink-0 rounded-full ring-1 ring-foreground/15" style={{ background: SWATCH[code] ?? "#a1a1aa" }} />;
-  }
-  if (facet === "platform" && code === "LinkedIn") return <LinkedInMark />;
-  if (facet === "platform" && code === "Meta") return <MetaMark />;
-  if (facet === "format") {
-    const Icon = FORMAT_ICON[code];
-    if (Icon) return <Icon className="size-4 shrink-0" strokeWidth={ICON_STROKE} />;
-  }
-  return null;
-}
-
 function FacetSidebar({ filters, result }: { filters: Filters; result: QueryResult }) {
   return (
     <div className="px-2 py-3">
-      <p className="px-2 pb-2 text-xs text-muted-foreground">Counts ignore the selection in that facet, so the alternatives stay visible.</p>
       {SIDEBAR.map((facet) => {
         const options = valuesFor(facet.key);
         const counts = result.counts[facet.key] ?? [];
         const chosen = selected(filters, facet.key);
         const mode = modeOf(filters, facet.key);
-        const active = options.filter((option) => countOf(counts, option.code) > 0);
-        const quiet = options.filter((option) => countOf(counts, option.code) === 0);
         const modes = facet.multi ? ["any", "all", "none"] : ["any", "none"];
+        const rows = options.map((option) => ({
+          code: option.code,
+          label: option.label,
+          title: option.title,
+          count: countOf(counts, option.code),
+          href: href(filters, { ...toggled(filters, facet.key, option.code), ad: null }),
+          selected: chosen.includes(option.code),
+        }));
         return (
           <details id={`filter-${facet.key}`} key={facet.key} open={facet.open || chosen.length > 0} className="border-t border-border py-1">
             <summary className="flex cursor-pointer list-none items-center gap-2 px-2 py-2 text-sm font-medium">
@@ -293,7 +278,7 @@ function FacetSidebar({ filters, result }: { filters: Filters; result: QueryResu
                 Reset
               </Link>
             ) : null}
-            {(chosen.length > 0 || facet.multi) && (
+            {facet.multi ? (
               <div className="flex gap-1 px-2 pb-1">
                 {modes.map((item) => (
                   <Link key={item} href={href(filters, { ...withMode(facet.key, item), ad: null })} data-on={mode === item} className="rounded-full px-2 py-0.5 text-xs text-muted-foreground data-[on=true]:bg-primary data-[on=true]:text-primary-foreground">
@@ -301,59 +286,20 @@ function FacetSidebar({ filters, result }: { filters: Filters; result: QueryResu
                   </Link>
                 ))}
               </div>
-            )}
-            {active.map((option) => (
-              <Link key={option.code} href={href(filters, { ...toggled(filters, facet.key, option.code), ad: null })} title={option.title} data-on={chosen.includes(option.code)} className="flex items-center justify-between gap-2 rounded-lg px-2 py-1 text-sm hover:bg-muted data-[on=true]:bg-primary data-[on=true]:text-primary-foreground">
-                <span className="flex min-w-0 items-center gap-2 truncate"><ValueMark facet={facet.key} code={option.code} />{option.label}</span>
-                <span className="font-mono text-[11px] text-muted-foreground data-[on=true]:text-primary-foreground/70">{numberFormat.format(countOf(counts, option.code))}</span>
-              </Link>
-            ))}
-            {!active.length ? <p className="px-2 py-1 text-xs text-muted-foreground">Nothing tagged in this set yet.</p> : null}
-            <Link href={href(clearFacet(filters, facet.key), { untagged: filters.untagged === facet.key ? null : facet.key, ad: null })} data-on={filters.untagged === facet.key} className="flex items-center justify-between rounded-lg px-2 py-1 text-sm hover:bg-muted data-[on=true]:bg-primary data-[on=true]:text-primary-foreground">
-              <span>Untagged</span>
-              <span className="font-mono text-[11px] text-muted-foreground">{numberFormat.format(result.untagged[facet.key] ?? 0)}</span>
-            </Link>
-            {quiet.length ? (
-              <details className="px-2 pb-1">
-                <summary className="cursor-pointer py-1 text-xs text-muted-foreground">Unused values ({quiet.length})</summary>
-                {quiet.map((option) => (
-                  <Link key={option.code} href={href(filters, { ...toggled(filters, facet.key, option.code), ad: null })} title={option.title} className="flex items-center justify-between rounded-lg px-2 py-1 text-sm text-muted-foreground hover:bg-muted">
-                    <span className="flex min-w-0 items-center gap-2"><ValueMark facet={facet.key} code={option.code} />{option.label}</span><span className="font-mono text-[11px]">0</span>
-                  </Link>
-                ))}
-              </details>
             ) : null}
+            <FacetValueList
+              facet={facet.key}
+              rows={rows}
+              untagged={{
+                href: href(clearFacet(filters, facet.key), { untagged: filters.untagged === facet.key ? null : facet.key, ad: null }),
+                count: result.untagged[facet.key] ?? 0,
+                selected: filters.untagged === facet.key,
+              }}
+            />
           </details>
         );
       })}
-      <Separator className="my-2" />
-      <div className="px-2">
-        <p className="py-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Still running</p>
-        <div className="flex flex-wrap gap-1">
-          {[null, 30, 45, 60, 90].map((days) => (
-            <Link key={String(days)} href={href(filters, { minRun: days, ad: null })} data-on={filters.minRun === days} className="rounded-full px-2 py-0.5 text-xs text-muted-foreground data-[on=true]:bg-primary data-[on=true]:text-primary-foreground">
-              {days == null ? "Any" : `${days}d+`}
-            </Link>
-          ))}
-        </div>
-      </div>
-      <div className="mt-2 px-2 text-sm">
-        <ToggleRow href={href(filters, { collapse: !filters.collapse, ad: null })} label="Collapse variants" on={filters.collapse} />
-        <ToggleRow href={href(filters, { maxPerCompany: filters.maxPerCompany ? null : 2, ad: null })} label="Max 2 per brand" on={Boolean(filters.maxPerCompany)} />
-        <ToggleRow href={href(filters, { includeFlagged: !filters.includeFlagged, ad: null })} label="Include flagged" on={filters.includeFlagged} />
-        <ToggleRow href={href(filters, { brief: !filters.brief, similar: null, ad: null })} label="Brief mode" on={filters.brief} />
-      </div>
-      <SavedViews />
     </div>
-  );
-}
-
-function ToggleRow({ href: to, label, on }: { href: string; label: string; on: boolean }) {
-  return (
-    <Link href={to} className="flex items-center justify-between border-t border-border py-2">
-      <span>{label}</span>
-      <Badge variant={on ? "default" : "secondary"}>{on ? "On" : "Off"}</Badge>
-    </Link>
   );
 }
 

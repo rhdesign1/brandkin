@@ -10,21 +10,12 @@ import { Creative } from "@/components/creative";
 import { GhostCard } from "@/components/ghost-card";
 import { openSimilarPrompt } from "@/components/generate-prompt";
 import { appendAds, cardHeadline, creativeRatio } from "@/lib/feed";
+import { toggleShortlist, useShortlisted } from "@/lib/shortlist";
 import { href, serialize } from "@/lib/filters";
 import type { Ad, Filters, LibraryAd } from "@/lib/types";
 
 const layoutSpring = { type: "spring" as const, visualDuration: 0.28, bounce: 0.1 };
 const GHOST_RATIOS = [1, 4 / 5, 1.91];
-const SHORTLIST_KEY = "brandkin.shortlist";
-
-function readShortlist(): Set<string> {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(SHORTLIST_KEY) || "[]") as unknown;
-    return new Set(Array.isArray(parsed) ? parsed.filter((item) => typeof item === "string") : []);
-  } catch {
-    return new Set();
-  }
-}
 
 function preloadMedia(ad: Ad) {
   if (!ad.storageKey) return;
@@ -74,13 +65,7 @@ const AdCard = memo(function AdCard({
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [revealed, setRevealed] = useState(false);
-  const [saved, setSaved] = useState(false);
-  useEffect(() => {
-    const sync = () => setSaved(readShortlist().has(ad.id));
-    sync();
-    window.addEventListener("brandkin-shortlist", sync);
-    return () => window.removeEventListener("brandkin-shortlist", sync);
-  }, [ad.id]);
+  const saved = useShortlisted(ad.id);
   const report = useCallback((width: number, height: number) => {
     if (!width || !height) return;
     const next = width / height;
@@ -129,11 +114,7 @@ const AdCard = memo(function AdCard({
           onClick={(event) => {
             event.preventDefault();
             event.stopPropagation();
-            const next = readShortlist();
-            if (next.has(ad.id)) next.delete(ad.id);
-            else next.add(ad.id);
-            localStorage.setItem(SHORTLIST_KEY, JSON.stringify([...next]));
-            window.dispatchEvent(new Event("brandkin-shortlist"));
+            toggleShortlist(ad.id);
           }}
         >
           <Bookmark className="size-3.5" fill={saved ? "currentColor" : "none"} />
