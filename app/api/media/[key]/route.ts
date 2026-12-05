@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
 import { contentTypeFor, readLocalMedia, safeFilename, signedMediaUrl } from "@/lib/media";
+import { sessionUserId } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(_request: Request, context: { params: Promise<{ key: string }> }) {
+  if (!(await sessionUserId())) {
+    return NextResponse.json({ error: "Sign in is required." }, { status: 401 });
+  }
   const { key } = await context.params;
   const objectKey = safeFilename(decodeURIComponent(key));
   const local = await readLocalMedia(objectKey);
