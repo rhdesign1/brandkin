@@ -45,7 +45,6 @@ function insets(ad: Ad) {
 export function AdModal({
   ad,
   index,
-  total,
   serveMedia,
   canNext,
   onClose,
@@ -62,8 +61,9 @@ export function AdModal({
   const reduce = useReducedMotion();
   const saved = useShortlisted(ad?.id ?? "");
   const [mediaHeight, setMediaHeight] = useState(0);
+  const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
   const observer = useRef<ResizeObserver | null>(null);
-  const watchMedia = (node: HTMLImageElement | HTMLVideoElement | null) => {
+  const watchMedia = (node: HTMLElement | null) => {
     observer.current?.disconnect();
     if (!node) return;
     const read = () => setMediaHeight(node.getBoundingClientRect().height);
@@ -97,16 +97,25 @@ export function AdModal({
     };
   }, [ad, onClose, onStep]);
 
+  useEffect(() => {
+    setNatural(null);
+  }, [ad?.id]);
 
   const showFile = Boolean(ad?.storageKey && (serveMedia || ad?.mediaAvailable));
   const source = ad?.sourceUrl || ad?.adPlatformUrl;
   const chips = ad ? chipsFor(ad) : [];
   const crop = ad ? insets(ad) : { top: 0, right: 0, bottom: 0, left: 0 };
-  const trimmed = crop.top + crop.right + crop.bottom + crop.left > 0 && ad?.width && ad?.height;
-  const mediaLimit = {
-    maxHeight: "calc(100vh - 11.25rem)",
-    maxWidth: "min(90vw, 1040px)",
-  };
+  const trimmed = crop.top + crop.right + crop.bottom + crop.left > 0;
+  const storedW = ad?.width && ad?.height ? Math.max(1, ad.width - crop.left - crop.right) : null;
+  const storedH = ad?.width && ad?.height ? Math.max(1, ad.height - crop.top - crop.bottom) : null;
+  const ratio = natural
+    ? natural.w / natural.h
+    : storedW && storedH
+      ? storedW / storedH
+      : ad
+        ? creativeRatio(ad)
+        : 1;
+  const mediaWidth = `min(70vw, calc((100vh - 12rem) * ${ratio}))`;
 
   return (
     <AnimatePresence>
@@ -133,8 +142,8 @@ export function AdModal({
               <button
                 type="button"
                 aria-label="Previous"
-                className="grid size-11 shrink-0 place-items-center rounded-full bg-card text-foreground shadow-md ring-1 ring-border disabled:opacity-40"
-                style={{ marginTop: Math.max(0, mediaHeight / 2 - 22) }}
+                className="grid size-11 shrink-0 place-items-center rounded-full border border-white/45 bg-transparent text-white hover:bg-white/15 disabled:opacity-35"
+                style={{ marginTop: Math.max(0, 12 + mediaHeight / 2 - 22) }}
                 onClick={() => onStep(-1)}
                 disabled={index <= 0}
               >
@@ -144,8 +153,8 @@ export function AdModal({
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="ad-modal-title"
-                className="relative w-max max-w-[min(90vw,1040px)] overflow-hidden bg-card text-card-foreground shadow-xl"
-                style={{ borderRadius: 10 }}
+                className="relative overflow-hidden bg-card text-card-foreground shadow-xl"
+                style={{ borderRadius: 20, width: `calc(${mediaWidth} + 24px)` }}
               >
                 <button
                   type="button"
@@ -156,38 +165,48 @@ export function AdModal({
                 >
                   <X className="size-4" />
                 </button>
-                {showFile && ad.mediaType === "video" ? (
-                  <video
-                    key={ad.storageKey}
-                    src={mediaSrc(ad)}
+                <div className="px-3 pt-3">
+                  <div
                     ref={watchMedia}
-                    className="hdr-limit block h-auto w-auto max-w-full"
-                    style={mediaLimit}
-                    autoPlay
-                    muted
-                    controls
-                    playsInline
-                  />
-                ) : null}
-                {showFile && ad.mediaType !== "video" && !trimmed ? (
-                  <img
-                    key={ad.storageKey}
-                    src={mediaSrc(ad)}
-                    alt=""
-                    ref={watchMedia}
-                    className="hdr-limit block h-auto w-auto max-w-full"
-                    style={mediaLimit}
-                  />
-                ) : null}
-                {showFile && ad.mediaType !== "video" && trimmed && ad.width && ad.height ? (
-                  <TrimmedImage ad={ad} crop={crop} />
-                ) : null}
-                {!showFile ? (
-                  <div className="bg-muted" style={{ width: "min(70vw, 420px)", aspectRatio: creativeRatio(ad) }}>
-                    <Poster ad={ad} />
+                    className="overflow-hidden"
+                    style={{ width: "100%", aspectRatio: ratio, borderRadius: 8 }}
+                  >
+                    {showFile && ad.mediaType === "video" ? (
+                      <video
+                        key={ad.storageKey}
+                        src={mediaSrc(ad)}
+                        className="hdr-limit block h-full w-full"
+                        style={{ objectFit: "fill" }}
+                        autoPlay
+                        muted
+                        controls
+                        playsInline
+                        onLoadedMetadata={(event) => {
+                          const el = event.currentTarget;
+                          if (el.videoWidth && el.videoHeight) setNatural({ w: el.videoWidth, h: el.videoHeight });
+                        }}
+                      />
+                    ) : null}
+                    {showFile && ad.mediaType !== "video" && !trimmed ? (
+                      <img
+                        key={ad.storageKey}
+                        src={mediaSrc(ad)}
+                        alt=""
+                        className="hdr-limit block h-full w-full"
+                        style={{ objectFit: "fill" }}
+                        onLoad={(event) => {
+                          const el = event.currentTarget;
+                          if (el.naturalWidth && el.naturalHeight) setNatural({ w: el.naturalWidth, h: el.naturalHeight });
+                        }}
+                      />
+                    ) : null}
+                    {showFile && ad.mediaType !== "video" && trimmed && ad.width && ad.height ? (
+                      <TrimmedImage ad={ad} crop={crop} />
+                    ) : null}
+                    {!showFile ? <Poster ad={ad} /> : null}
                   </div>
-                ) : null}
-                <div className="flex w-full min-w-0 flex-wrap items-center gap-2 px-3 py-2.5" style={{ width: 0, minWidth: "100%" }}>
+                </div>
+                <div className="flex w-full min-w-0 flex-wrap items-center gap-2 px-3 py-3.5" style={{ width: 0, minWidth: "100%" }}>
                   <div className="flex min-w-0 items-center gap-2">
                     <BrandMark company={ad.company} />
                     <div className="min-w-0">
@@ -229,15 +248,14 @@ export function AdModal({
                         <ExternalLink className="size-3.5" />
                       </a>
                     ) : null}
-                    <span className="pl-1 text-[11px] text-muted-foreground tabular-nums">{index >= 0 ? `${index + 1} of ${total}` : ""}</span>
                   </div>
                 </div>
               </div>
               <button
                 type="button"
                 aria-label="Next"
-                className="grid size-11 shrink-0 place-items-center rounded-full bg-card text-foreground shadow-md ring-1 ring-border disabled:opacity-40"
-                style={{ marginTop: Math.max(0, mediaHeight / 2 - 22) }}
+                className="grid size-11 shrink-0 place-items-center rounded-full border border-white/45 bg-transparent text-white hover:bg-white/15 disabled:opacity-35"
+                style={{ marginTop: Math.max(0, 12 + mediaHeight / 2 - 22) }}
                 onClick={() => onStep(1)}
                 disabled={!canNext}
               >
@@ -257,7 +275,7 @@ function TrimmedImage({ ad, crop }: { ad: Ad; crop: { top: number; right: number
   const viewW = Math.max(1, fullW - crop.left - crop.right);
   const viewH = Math.max(1, fullH - crop.top - crop.bottom);
   return (
-    <div className="overflow-hidden" style={{ aspectRatio: viewW / viewH, width: `min(90vw, 1040px, calc((100vh - 11.25rem) * ${viewW / viewH}))` }}>
+    <div className="h-full w-full overflow-hidden">
       <img
         src={mediaSrc(ad)}
         alt=""
