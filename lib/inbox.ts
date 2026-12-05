@@ -35,6 +35,8 @@ function asCandidate(row: Record<string, unknown>): Candidate {
     quality_score: row.quality_score == null ? null : Number(row.quality_score),
     taste_score: row.taste_score == null ? null : Number(row.taste_score),
     fast_track: row.fast_track === true,
+    image_quality_score: row.image_quality_score == null ? null : Number(row.image_quality_score),
+    image_quality_flags: Array.isArray(row.image_quality_flags) ? row.image_quality_flags.map(String) : [],
     why_good: row.why_good == null ? null : String(row.why_good),
     b2b_saas_evidence: row.b2b_saas_evidence == null ? null : String(row.b2b_saas_evidence),
     found_by: row.found_by == null ? null : String(row.found_by),

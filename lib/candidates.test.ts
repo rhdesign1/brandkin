@@ -30,6 +30,8 @@ const candidate: Candidate = {
   quality_score: 4,
   taste_score: null,
   fast_track: false,
+  image_quality_score: null,
+  image_quality_flags: [],
   why_good: "One idea, readable type.",
   b2b_saas_evidence: "Sells to finance teams.",
   found_by: "scout",

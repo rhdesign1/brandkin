@@ -8,6 +8,7 @@ import { InboxBrands } from "@/components/inbox-brands";
 import { Creative } from "@/components/creative";
 import { Button } from "@/components/primitives";
 import { advertiserStatus, companyKey, type AdvertiserReview } from "@/lib/advertisers";
+import { isLowQuality } from "@/lib/image-quality";
 import { blockedBrandMarks, groupBrands } from "@/lib/brand-groups";
 import { isPositiveBenchmark } from "@/lib/benchmarks";
 import type { Candidate, CandidateStatus } from "@/lib/candidates";
@@ -166,6 +167,10 @@ export function InboxBoard({
   );
   const oddIds = useMemo(
     () => items.filter((item) => isOddAspect(item.width, item.height)).map((item) => item.id),
+    [items],
+  );
+  const lowIds = useMemo(
+    () => items.filter((item) => isLowQuality(item.image_quality_flags ?? [])).map((item) => item.id),
     [items],
   );
 
@@ -428,6 +433,9 @@ export function InboxBoard({
             <Button type="button" size="sm" variant="outline" disabled={selected.length === 0} onClick={() => setSelected([])}>
               Clear
             </Button>
+            <Button type="button" size="sm" variant="outline" disabled={lowIds.length === 0} onClick={() => { setView("cards"); setBrandFilter(null); setPick("bad"); setSelected(lowIds); }}>
+              Low quality{lowIds.length ? ` (${lowIds.length})` : ""}
+            </Button>
             {pick === "bad" ? (
               <Button type="button" size="sm" variant="outline" disabled={!pending || oddIds.length === 0} onClick={() => setSelected((current) => unionIds(current, oddIds))}>
                 Odd formats{oddIds.length ? ` (${oddIds.length})` : ""}
@@ -529,7 +537,11 @@ export function InboxBoard({
                       <div className="absolute inset-0">
                         <Creative ad={asPreview(candidate)} serveMedia={serveMedia} fit="cover" />
                       </div>
-                      {odd ? (
+                      {isLowQuality(candidate.image_quality_flags ?? []) ? (
+                        <span className="absolute top-1 left-1 rounded-full bg-amber-500/90 px-1.5 py-0.5 text-[9px] font-medium tracking-wide text-white uppercase">
+                          Low quality
+                        </span>
+                      ) : odd ? (
                         <span className="absolute top-1 left-1 rounded-full bg-foreground/85 px-1.5 py-0.5 text-[9px] font-medium tracking-wide text-background uppercase">
                           Odd format
                         </span>
