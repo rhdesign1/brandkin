@@ -108,7 +108,10 @@ export function InboxBoard({
   const pendingScroll = useRef<ScrollAnchor | null>(null);
   const skipFocusScroll = useRef(false);
 
+  const seenCandidates = useRef(candidates);
   useEffect(() => {
+    if (seenCandidates.current === candidates) return;
+    seenCandidates.current = candidates;
     setItems(candidates);
   }, [candidates]);
 
@@ -138,13 +141,9 @@ export function InboxBoard({
   }, [mode, items.length]);
 
   const selectedIds = useMemo(() => new Set(selected), [selected]);
-  const benchmarkIds = useMemo(
-    () => visual.filter((item) => isPositiveBenchmark(item.company)).map((item) => item.id),
-    [visual],
-  );
   const goodSplit = useMemo(
-    () => triageSplit(visualIds, selected, benchmarkIds),
-    [benchmarkIds, selected, visualIds],
+    () => triageSplit(visualIds, selected),
+    [selected, visualIds],
   );
   const oddIds = useMemo(
     () => items.filter((item) => isOddAspect(item.width, item.height)).map((item) => item.id),
@@ -183,7 +182,7 @@ export function InboxBoard({
     const payload = (await response.json().catch(() => ({}))) as { error?: string };
     if (!response.ok) throw new Error(payload.error || "Could not update.");
     setError(null);
-    router.refresh();
+    void router.refresh();
   }, [note, router]);
 
   const snapshotsFor = useCallback((ids: string[]): Snap[] => {
@@ -210,7 +209,7 @@ export function InboxBoard({
 
   const confirmGood = useCallback(async () => {
     if (status !== "pending" || busy || !selected.length) return;
-    const split = triageSplit(visualIds, selected, benchmarkIds);
+    const split = triageSplit(visualIds, selected);
     const approve = snapshotsFor(split.approve);
     const reject = snapshotsFor(split.reject);
     if (!approve.length) return;
@@ -224,7 +223,7 @@ export function InboxBoard({
       return;
     }
     await finishPass([...split.approve, ...split.reject], { approve, reject });
-  }, [benchmarkIds, busy, finishPass, postInbox, selected, snapshotsFor, status, visualIds]);
+  }, [busy, finishPass, postInbox, selected, snapshotsFor, status, visualIds]);
 
   const confirmBad = useCallback(async (action: "approve" | "reject") => {
     if (!selected.length || status !== "pending" || busy) return;
@@ -329,10 +328,6 @@ export function InboxBoard({
   let flatIndex = 0;
   const pending = status === "pending";
 
-  if (!items.length) {
-    return <p className="py-16 text-sm text-muted-foreground">Nothing in this queue.</p>;
-  }
-
   return (
     <div>
       <div
@@ -387,6 +382,9 @@ export function InboxBoard({
             : "Clicks mark rejects. Confirm writes that set. Esc clears."}
         </p>
       </div>
+      {items.length === 0 ? (
+        <p className="py-16 text-sm text-muted-foreground">Nothing in this queue.</p>
+      ) : null}
       {batches.map((batch) => (
         <section key={batch.id} className="mb-6">
           <div className="sticky top-12 z-20 mb-2 flex items-center justify-between gap-3 bg-background/90 py-2 backdrop-blur-md">
