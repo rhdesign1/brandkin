@@ -1,4 +1,5 @@
 import type { Ad } from "@/lib/types";
+import { valueLabel, valueTitle } from "@/lib/taxonomy";
 
 function hue(seed: string): number {
   let hash = 0;
@@ -16,8 +17,8 @@ export function Poster({ ad }: { ad: Pick<Ad, "id" | "company" | "hook" | "platf
       style={{ background: `oklch(0.94 0.03 ${tone})`, color: `oklch(0.28 0.04 ${tone})` }}
     >
       <div className="flex justify-between font-mono text-[10px] tracking-widest uppercase opacity-70">
-        <span>{ad.platform}</span>
-        <span>{ad.mediaType === "video" ? "Video" : ad.format}</span>
+        <span title={valueTitle("platform", ad.platform)}>{valueLabel("platform", ad.platform)}</span>
+        <span title={ad.mediaType === "video" ? "video" : valueTitle("format", ad.format)}>{ad.mediaType === "video" ? "Video" : valueLabel("format", ad.format)}</span>
       </div>
       {hook ? (
         <p className="my-auto font-serif text-[1.35rem] leading-none tracking-tight">{hook}</p>

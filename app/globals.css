@@ -140,3 +140,9 @@
     scroll-behavior: auto;
   }
 }
+
+@supports (dynamic-range-limit: standard) {
+  .hdr-limit {
+    dynamic-range-limit: standard;
+  }
+}

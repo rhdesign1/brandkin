@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { hdrReason } from "@/lib/hdr";
 import { mediaTypeFor, safeFilename, saveLocalMedia, saveRemoteMedia } from "@/lib/media";
 import { loadAds, saveAd, StoreError } from "@/lib/store";
 import { supabaseConfigured } from "@/lib/auth";
@@ -28,6 +29,8 @@ export async function POST(request: Request) {
     if (file.size > 80 * 1024 * 1024) throw new StoreError("File is larger than 80MB.", 413);
     const key = safeFilename(file.name);
     const bytes = Buffer.from(await file.arrayBuffer());
+    const hdr = hdrReason(bytes, key);
+    if (hdr) throw new StoreError(`HDR creative (${hdr}). Upload a standard-range file.`);
     let stored = false;
     try {
       await saveLocalMedia(key, bytes);

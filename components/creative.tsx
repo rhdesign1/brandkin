@@ -61,7 +61,7 @@ export function Creative({
               playsInline
               loop
               preload="metadata"
-              className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-200 motion-reduce:transition-none ${ready ? "opacity-100" : "opacity-0"}`}
+              className={`hdr-limit absolute inset-0 h-full w-full object-cover transition-opacity duration-200 motion-reduce:transition-none ${ready ? "opacity-100" : "opacity-0"}`}
               onLoadedData={() => {
                 const el = video.current;
                 if (el?.videoWidth && el.videoHeight) report.current?.(el.videoWidth, el.videoHeight);
@@ -85,7 +85,7 @@ export function Creative({
             alt=""
             width={ad.width ?? undefined}
             height={ad.height ?? undefined}
-            className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-200 motion-reduce:transition-none ${ready ? "opacity-100" : "opacity-0"}`}
+            className={`hdr-limit absolute inset-0 h-full w-full object-cover transition-opacity duration-200 motion-reduce:transition-none ${ready ? "opacity-100" : "opacity-0"}`}
             onError={() => setFailed(true)}
           />
         ) : null}
@@ -114,7 +114,7 @@ export function Creative({
           preload="metadata"
           controls={fit !== "natural"}
           autoPlay={fit !== "natural"}
-          className={mediaClassName ?? (fit === "fill" ? "h-full w-full object-cover" : fit === "contain" ? "h-full w-full object-contain" : "block h-auto w-full")}
+          className={`hdr-limit ${mediaClassName ?? (fit === "fill" ? "h-full w-full object-cover" : fit === "contain" ? "h-full w-full object-contain" : "block h-auto w-full")}`}
           onError={() => setFailed(true)}
           onMouseEnter={() => void video.current?.play().catch(() => undefined)}
           onMouseLeave={() => {
@@ -133,7 +133,7 @@ export function Creative({
     <img
       src={src}
       alt=""
-      className={mediaClassName ?? (fit === "fill" ? "h-full w-full object-cover" : fit === "contain" ? "h-full w-full object-contain" : "block h-auto w-full")}
+      className={`hdr-limit ${mediaClassName ?? (fit === "fill" ? "h-full w-full object-cover" : fit === "contain" ? "h-full w-full object-contain" : "block h-auto w-full")}`}
       onError={() => setFailed(true)}
     />
   );

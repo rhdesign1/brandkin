@@ -5,7 +5,7 @@ import { buttonVariants } from "@/components/primitives";
 import { supabaseConfigured } from "@/lib/auth";
 import type { CandidateStatus } from "@/lib/candidates";
 import { candidateCounts, listCandidates } from "@/lib/inbox";
-import { ARCHETYPE_EN } from "@/lib/taxonomy";
+import { ARCHETYPE_EN, ARCHETYPE_FULL } from "@/lib/taxonomy";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -67,7 +67,7 @@ export default async function InboxPage({
             <div className="mb-4 flex flex-wrap gap-1.5">
               <Link href={href({ arch: null })} className={cn(buttonVariants({ size: "sm", variant: archetype ? "outline" : "secondary" }))}>Any archetype</Link>
               {Object.entries(ARCHETYPE_EN).map(([no, label]) => (
-                <Link key={no} href={href({ arch: Number(no) })} className={cn(buttonVariants({ size: "sm", variant: archetype === Number(no) ? "default" : "outline" }))}>
+                <Link key={no} href={href({ arch: Number(no) })} title={ARCHETYPE_FULL[Number(no)]} className={cn(buttonVariants({ size: "sm", variant: archetype === Number(no) ? "default" : "outline" }))}>
                   {label}
                 </Link>
               ))}

@@ -1,3 +1,5 @@
+import { valueLabel } from "./taxonomy";
+
 const NAMED_RATIOS: Record<string, number> = {
   "1:1": 1,
   "4:5": 4 / 5,
@@ -43,5 +45,5 @@ export function cardHeadline(hook: string | null | undefined, format: string | n
   if (text) return text;
   const label = format?.trim();
   if (!label) return "Ad";
-  return label.charAt(0).toUpperCase() + label.slice(1);
+  return valueLabel("format", label);
 }

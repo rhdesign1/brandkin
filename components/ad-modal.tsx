@@ -6,7 +6,7 @@ import { Creative } from "@/components/creative";
 import { ReferenceButton } from "@/components/references";
 import { Badge, Button } from "@/components/primitives";
 import { creativeRatio } from "@/lib/feed";
-import { archetypeLabel, valueLabel } from "@/lib/taxonomy";
+import { archetypeLabel, ARCHETYPE_FULL, valueLabel, valueTitle } from "@/lib/taxonomy";
 import type { Ad } from "@/lib/types";
 
 const spring = { type: "spring" as const, visualDuration: 0.28, bounce: 0.1 };
@@ -60,14 +60,7 @@ export function AdModal({
     hidden: { opacity: reduce ? 1 : 0, y: reduce ? 0 : 6 },
     show: { opacity: 1, y: 0, transition: reduce ? { duration: 0 } : spring },
   };
-  const industry = ad?.industry?.trim() || (ad?.industryCode ? valueLabel("industry_code", ad.industryCode) : "");
-  const visuals = ad
-    ? ad.visualTags.length
-      ? ad.visualTags.map((tag) => valueLabel("visual_tags", tag))
-      : ad.visualElements
-        ? [ad.visualElements]
-        : []
-    : [];
+  const industry = ad?.industryCode ? valueLabel("industry_code", ad.industryCode) : (ad?.industry?.trim() || "");
   const source = ad?.sourceUrl || ad?.adPlatformUrl;
   const ratio = ad ? creativeRatio(ad) : 1;
   const hasHook = Boolean(ad?.hook?.trim());
@@ -102,7 +95,7 @@ export function AdModal({
                 <video
                   key={ad.storageKey}
                   src={mediaSrc(ad)}
-                      className="h-full w-full object-cover"
+                      className="hdr-limit h-full w-full object-cover"
                   autoPlay
                   muted
                   controls
@@ -124,7 +117,7 @@ export function AdModal({
             >
               <motion.div variants={fade} className="flex items-start justify-between gap-3">
                 <p className="text-[11px] tracking-widest text-muted-foreground uppercase">
-                  {ad.company} · {ad.platform} · {ad.format}
+                  {ad.company} · <span title={valueTitle("platform", ad.platform)}>{valueLabel("platform", ad.platform)}</span> · <span title={valueTitle("format", ad.format)}>{valueLabel("format", ad.format)}</span>
                 </p>
                 <Button type="button" variant="secondary" size="sm" data-close-detail onClick={onClose} aria-label="Close">
                   Close
@@ -134,10 +127,11 @@ export function AdModal({
                 {hasHook ? ad.hook : ad.company}
               </motion.h2>
               <motion.div variants={fade} className="mt-2 flex flex-wrap gap-1.5">
-                {ad.archetypeNo != null ? <Badge variant="secondary">{archetypeLabel(ad.archetypeNo)}</Badge> : null}
-                {ad.hookType ? <Badge variant="secondary">{valueLabel("hook_type", ad.hookType)}</Badge> : null}
-                {industry ? <Badge variant="outline">{industry}</Badge> : null}
-                {visuals.map((item) => <Badge key={item} variant="secondary">{item}</Badge>)}
+                {ad.archetypeNo != null ? <Badge variant="secondary" title={ARCHETYPE_FULL[ad.archetypeNo]}>{archetypeLabel(ad.archetypeNo)}</Badge> : null}
+                {ad.hookType ? <Badge variant="secondary" title={valueTitle("hook_type", ad.hookType)}>{valueLabel("hook_type", ad.hookType)}</Badge> : null}
+                {industry ? <Badge variant="outline" title={ad.industryCode ? valueTitle("industry_code", ad.industryCode) : industry}>{industry}</Badge> : null}
+                {ad.visualTags.map((tag) => <Badge key={tag} variant="secondary" title={valueTitle("visual_tags", tag)}>{valueLabel("visual_tags", tag)}</Badge>)}
+                {!ad.visualTags.length && ad.visualElements ? <Badge variant="secondary" title={ad.visualElements}>{ad.visualElements}</Badge> : null}
               </motion.div>
               {ad.introText ? <motion.p variants={fade} className="mt-2 line-clamp-3 text-sm leading-snug">{ad.introText}</motion.p> : null}
               <motion.div variants={fade} className="mt-3 flex flex-wrap items-center gap-2">

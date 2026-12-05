@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Badge, Button, Input, Textarea } from "@/components/primitives";
-import { ARCHETYPE_EN, ARCHETYPE_NOTE, facetOf, FORMATS, PLATFORMS, REVIEW_STATUSES, taxonomy } from "@/lib/taxonomy";
+import { ARCHETYPE_EN, ARCHETYPE_FULL, ARCHETYPE_NOTE, facetOf, FORMATS, PLATFORMS, REVIEW_STATUSES, taxonomy, valueLabel, valueTitle } from "@/lib/taxonomy";
 import type { Ad } from "@/lib/types";
 
 type Mode = "create" | "edit" | "queue";
@@ -172,17 +172,17 @@ export function AdEditor({
           </Field>
           <Field label="Platform">
             <select className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm" value={current.platform} onChange={(event) => patch({ platform: event.target.value })}>
-              {PLATFORMS.map((item) => <option key={item}>{item}</option>)}
+              {PLATFORMS.map((item) => <option key={item} value={item} title={valueTitle("platform", item)}>{valueLabel("platform", item)}</option>)}
             </select>
           </Field>
           <Field label="Format">
             <select className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm" value={current.format} onChange={(event) => patch({ format: event.target.value })}>
-              {FORMATS.map((item) => <option key={item}>{item}</option>)}
+              {FORMATS.map((item) => <option key={item} value={item} title={valueTitle("format", item)}>{valueLabel("format", item)}</option>)}
             </select>
           </Field>
           <Field label="Review">
             <select className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm" value={current.reviewStatus} onChange={(event) => patch({ reviewStatus: event.target.value })}>
-              {REVIEW_STATUSES.map((item) => <option key={item}>{item}</option>)}
+              {REVIEW_STATUSES.map((item) => <option key={item} value={item} title={valueTitle("review_status", item)}>{valueLabel("review_status", item)}</option>)}
             </select>
           </Field>
           <Field label="Hook" wide>
@@ -213,10 +213,10 @@ export function AdEditor({
               size="sm"
               variant={current.archetypeNo === item.no ? "default" : "secondary"}
               data-label={ARCHETYPE_EN[item.no]}
-              title={ARCHETYPE_NOTE[item.no]}
+              title={`${ARCHETYPE_FULL[item.no]}. ${ARCHETYPE_NOTE[item.no]}`}
               onClick={() => patch({ archetypeNo: current.archetypeNo === item.no ? null : item.no })}
             >
-              {item.no}. {ARCHETYPE_EN[item.no]}
+              {ARCHETYPE_EN[item.no]}
             </Button>
           ))}
         </div>
@@ -224,7 +224,7 @@ export function AdEditor({
           <Field label="Secondary">
             <select className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm" value={current.secondaryArchetype ?? ""} onChange={(event) => patch({ secondaryArchetype: event.target.value ? Number(event.target.value) : null })}>
               <option value="">None</option>
-              {taxonomy.archetypes.map((item) => <option key={item.no} value={item.no}>{ARCHETYPE_EN[item.no]}</option>)}
+              {taxonomy.archetypes.map((item) => <option key={item.no} value={item.no} title={ARCHETYPE_FULL[item.no]}>{ARCHETYPE_EN[item.no]}</option>)}
             </select>
           </Field>
           <Field label="Confidence">
@@ -246,8 +246,8 @@ export function AdEditor({
             <h2 className="mb-2 text-[11px] font-semibold tracking-widest text-muted-foreground uppercase">{field.label}</h2>
             <div className="flex flex-wrap gap-1.5">
               {(facet?.values ?? []).map((option) => (
-                <Button key={option.code} type="button" size="sm" variant={value === option.code ? "default" : "secondary"} data-label={option.label_en} title={option.definition ?? undefined} onClick={() => patch({ [field.key]: value === option.code ? null : option.code } as Partial<Ad>)}>
-                  {option.label_en}
+                <Button key={option.code} type="button" size="sm" variant={value === option.code ? "default" : "secondary"} data-label={option.label_en} title={valueTitle(field.facet, option.code)} onClick={() => patch({ [field.key]: value === option.code ? null : option.code } as Partial<Ad>)}>
+                  {valueLabel(field.facet, option.code)}
                 </Button>
               ))}
             </div>
@@ -266,8 +266,8 @@ export function AdEditor({
             </h2>
             <div className="flex flex-wrap gap-1.5">
               {(facet?.values ?? []).map((option) => (
-                <Button key={option.code} type="button" size="sm" variant={values.includes(option.code) ? "default" : "secondary"} aria-pressed={values.includes(option.code)} data-label={option.label_en} title={option.definition ?? undefined} onClick={() => toggleMulti(field.key, option.code, facet?.max_select ?? null)}>
-                  {option.label_en}
+                <Button key={option.code} type="button" size="sm" variant={values.includes(option.code) ? "default" : "secondary"} aria-pressed={values.includes(option.code)} data-label={option.label_en} title={valueTitle(field.facet, option.code)} onClick={() => toggleMulti(field.key, option.code, facet?.max_select ?? null)}>
+                  {valueLabel(field.facet, option.code)}
                 </Button>
               ))}
             </div>

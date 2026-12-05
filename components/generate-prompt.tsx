@@ -73,8 +73,8 @@ export function GeneratePrompt() {
           size="md"
           colorVariant="colorful"
           theme="dark"
-          strength={open ? 0.9 : 0}
-          active={open}
+          strength={open ? 0.9 : 0.6}
+          active={reduce !== true}
           borderRadius={RADIUS}
           className="h-full w-full"
           style={{ display: "block", width: "100%", height: "100%" }}
@@ -92,8 +92,8 @@ export function GeneratePrompt() {
           `}
         >
           <form
-            className="flex h-full w-full flex-col border border-[rgba(44,47,54,0.52)] bg-[rgba(29,29,29,0.7)] text-white shadow-lg backdrop-blur-md"
-            style={{ borderRadius: RADIUS, padding: open ? "15px 16px 16px 14px" : "0 8px 0 16px" }}
+            className="flex h-full w-full flex-col border border-[rgba(44,47,54,0.52)] bg-[rgba(29,29,29,0.7)] text-white shadow-lg backdrop-blur-md [color-scheme:dark]"
+            style={{ borderRadius: RADIUS, padding: open ? "15px 16px 16px 14px" : "0 8px 0 16px", colorScheme: "dark" }}
             onSubmit={(event) => {
               event.preventDefault();
               submit();
@@ -109,7 +109,7 @@ export function GeneratePrompt() {
                   value={value}
                   rows={1}
                   placeholder="Describe an ad to generate..."
-                  className="mt-[13px] ml-0.5 min-h-4 w-[calc(100%-2px)] resize-none bg-transparent text-sm leading-4 text-[#d8d8d8] outline-none placeholder:text-[#d8d8d8]/45"
+                  className="prompt-field mt-[13px] ml-0.5 max-h-20 min-h-4 w-full resize-none overflow-y-hidden bg-transparent text-sm leading-4 text-[#d8d8d8] outline-none [scrollbar-width:none] placeholder:text-[#d8d8d8]/45 [&::-webkit-scrollbar]:hidden"
                   onChange={(event) => setValue(event.target.value)}
                   onKeyDown={(event) => {
                     if (event.key === "Enter" && !event.shiftKey) {

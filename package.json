@@ -7,7 +7,7 @@
     "start": "next start",
     "import": "python3 scripts/import.py --write-json data/library.json",
     "import:dry": "python3 scripts/import.py --dry-run",
-    "test": "tsx lib/search.test.ts && tsx lib/feed.test.ts && tsx lib/candidates.test.ts",
+    "test": "tsx lib/search.test.ts && tsx lib/feed.test.ts && tsx lib/candidates.test.ts && tsx lib/hdr.test.ts",
     "db:verify": "bash scripts/verify-db.sh"
   },
   "dependencies": {

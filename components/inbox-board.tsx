@@ -7,7 +7,7 @@ import { Creative } from "@/components/creative";
 import { Button } from "@/components/primitives";
 import type { Candidate, CandidateStatus } from "@/lib/candidates";
 import { cardHeadline, creativeRatio, isOddAspect } from "@/lib/feed";
-import { archetypeLabel, valueLabel } from "@/lib/taxonomy";
+import { archetypeLabel, ARCHETYPE_FULL, valueLabel, valueTitle } from "@/lib/taxonomy";
 import type { Ad } from "@/lib/types";
 import { normalizeAd } from "@/lib/validate";
 
@@ -332,8 +332,8 @@ export function InboxBoard({
                         <p className="text-sm font-medium tracking-tight">{candidate.company}</p>
                         <p className="line-clamp-3 text-sm leading-snug">{cardHeadline(candidate.hook, candidate.format)}</p>
                         <div className="flex flex-wrap gap-1 text-[10px]">
-                          <span className="rounded-full bg-muted px-1.5 py-0.5">{archetypeLabel(candidate.archetype_no)}</span>
-                          {candidate.hook_type ? <span className="rounded-full bg-muted px-1.5 py-0.5">{valueLabel("hook_type", candidate.hook_type)}</span> : null}
+                          <span className="rounded-full bg-muted px-1.5 py-0.5" title={candidate.archetype_no ? ARCHETYPE_FULL[candidate.archetype_no] : "Untagged"}>{archetypeLabel(candidate.archetype_no)}</span>
+                          {candidate.hook_type ? <span className="rounded-full bg-muted px-1.5 py-0.5" title={valueTitle("hook_type", candidate.hook_type)}>{valueLabel("hook_type", candidate.hook_type)}</span> : null}
                         </div>
                         {candidate.why_good ? <p className="text-xs text-muted-foreground">{candidate.why_good}</p> : null}
                         <a className="text-xs underline" href={candidate.source_url} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()}>Source</a>

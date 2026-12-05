@@ -10,7 +10,7 @@ import { Badge, Separator } from "@/components/primitives";
 import { clerkConfigured } from "@/lib/auth";
 import { pendingCandidateCount } from "@/lib/inbox";
 import { clearFacet, filterKey, hiddenFields, href, toggleString } from "@/lib/filters";
-import { archetypeLabel, facetOf, FORMATS, taxonomy, valueLabel } from "@/lib/taxonomy";
+import { archetypeLabel, ARCHETYPE_FULL, facetOf, FORMATS, taxonomy, valueLabel, valueTitle } from "@/lib/taxonomy";
 import type { Ad, FacetCount, Filters, QueryResult } from "@/lib/types";
 
 const numberFormat = new Intl.NumberFormat("en");
@@ -39,10 +39,10 @@ const SIDEBAR: { key: string; label: string; open: boolean; multi: boolean }[] =
   { key: "quality_flags", label: "Quality flags", open: false, multi: true },
 ];
 
-function valuesFor(key: string): { code: string; label: string }[] {
-  if (key === "archetype") return taxonomy.archetypes.map((item) => ({ code: String(item.no), label: archetypeLabel(item.no) }));
-  if (key === "format") return FORMATS.map((format) => ({ code: format, label: valueLabel("format", format) }));
-  return (facetOf(key)?.values ?? []).map((value) => ({ code: value.code, label: value.label_en }));
+function valuesFor(key: string): { code: string; label: string; title: string }[] {
+  if (key === "archetype") return taxonomy.archetypes.map((item) => ({ code: String(item.no), label: archetypeLabel(item.no), title: ARCHETYPE_FULL[item.no] ?? archetypeLabel(item.no) }));
+  if (key === "format") return FORMATS.map((format) => ({ code: format, label: valueLabel("format", format), title: valueTitle("format", format) }));
+  return (facetOf(key)?.values ?? []).map((value) => ({ code: value.code, label: valueLabel(key, value.code), title: valueTitle(key, value.code) }));
 }
 
 function selected(filters: Filters, key: string): string[] {
@@ -155,8 +155,8 @@ function withMode(key: string, mode: string): Partial<Filters> {
   }
 }
 
-function chips(filters: Filters): { label: string; patch: Partial<Filters> }[] {
-  const items: { label: string; patch: Partial<Filters> }[] = [];
+function chips(filters: Filters): { label: string; title?: string; patch: Partial<Filters> }[] {
+  const items: { label: string; title?: string; patch: Partial<Filters> }[] = [];
   if (filters.q) items.push({ label: `“${filters.q}”`, patch: { q: "" } });
   if (filters.similar) items.push({ label: `Similar · ${filters.axis}`, patch: { similar: null } });
   if (filters.untagged) {
@@ -170,7 +170,7 @@ function chips(filters: Filters): { label: string; patch: Partial<Filters> }[] {
     for (const value of selected(filters, facet.key)) {
       const name = valueLabel(facet.key, value);
       const prefix = mode === "none" ? "Not " : mode === "all" ? "All · " : "";
-      items.push({ label: `${prefix}${facet.label}: ${name}`, patch: toggled(filters, facet.key, value) });
+      items.push({ label: `${prefix}${facet.label}: ${name}`, title: valueTitle(facet.key, value), patch: toggled(filters, facet.key, value) });
     }
   }
   return items;
@@ -240,7 +240,7 @@ export async function LibraryView({
           {chips(filters).length ? (
             <div className="mb-3 flex flex-wrap gap-1.5">
               {chips(filters).map((chip) => (
-                <Link key={chip.label} href={href(filters, { ...chip.patch, ad: null })} className="inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-1 text-xs ring-1 ring-border">
+                <Link key={chip.label} href={href(filters, { ...chip.patch, ad: null })} title={chip.title} className="inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-1 text-xs ring-1 ring-border">
                   {chip.label} <span aria-hidden>×</span>
                 </Link>
               ))}
@@ -302,7 +302,7 @@ function FacetSidebar({ filters, result }: { filters: Filters; result: QueryResu
               </div>
             )}
             {active.map((option) => (
-              <Link key={option.code} href={href(filters, { ...toggled(filters, facet.key, option.code), ad: null })} data-on={chosen.includes(option.code)} className="flex items-center justify-between gap-2 rounded-lg px-2 py-1 text-sm hover:bg-muted data-[on=true]:bg-primary data-[on=true]:text-primary-foreground">
+              <Link key={option.code} href={href(filters, { ...toggled(filters, facet.key, option.code), ad: null })} title={option.title} data-on={chosen.includes(option.code)} className="flex items-center justify-between gap-2 rounded-lg px-2 py-1 text-sm hover:bg-muted data-[on=true]:bg-primary data-[on=true]:text-primary-foreground">
                 <span className="truncate">{option.label}</span>
                 <span className="font-mono text-[11px] text-muted-foreground data-[on=true]:text-primary-foreground/70">{numberFormat.format(countOf(counts, option.code))}</span>
               </Link>
@@ -316,7 +316,7 @@ function FacetSidebar({ filters, result }: { filters: Filters; result: QueryResu
               <details className="px-2 pb-1">
                 <summary className="cursor-pointer py-1 text-xs text-muted-foreground">Unused values ({quiet.length})</summary>
                 {quiet.map((option) => (
-                  <Link key={option.code} href={href(filters, { ...toggled(filters, facet.key, option.code), ad: null })} className="flex items-center justify-between rounded-lg px-2 py-1 text-sm text-muted-foreground hover:bg-muted">
+                  <Link key={option.code} href={href(filters, { ...toggled(filters, facet.key, option.code), ad: null })} title={option.title} className="flex items-center justify-between rounded-lg px-2 py-1 text-sm text-muted-foreground hover:bg-muted">
                     <span>{option.label}</span><span className="font-mono text-[11px]">0</span>
                   </Link>
                 ))}
@@ -357,26 +357,30 @@ function ToggleRow({ href: to, label, on }: { href: string; label: string; on: b
 }
 
 export function Detail({ ad, filters, serveMedia }: { ad: Ad; filters: Filters; serveMedia: boolean }) {
-  const groups: [string, string[]][] = [
-    ["Archetype", [ad.archetypeNo ? archetypeLabel(ad.archetypeNo) : "", ad.secondaryArchetype ? `Also ${archetypeLabel(ad.secondaryArchetype)}` : ""].filter(Boolean)],
-    ["Hook", [ad.hookType, ad.hookType2].filter((value): value is string => Boolean(value)).map((value) => valueLabel("hook_type", value))],
-    ["Offer", ad.offerType ? [valueLabel("offer_type", ad.offerType)] : []],
-    ["Persona", ad.personaTags.map((value) => valueLabel("persona_tags", value))],
-    ["Proof", ad.proofTags.map((value) => valueLabel("proof_tags", value))],
-    ["Layout", ad.layout ? [valueLabel("layout", ad.layout)] : []],
-    ["Visual", ad.visualTags.map((value) => valueLabel("visual_tags", value))],
-    ["Background", ad.backgroundStyle ? [valueLabel("background_style", ad.backgroundStyle)] : []],
-    ["Colour", ad.colorTags.map((value) => valueLabel("color_tags", value))],
-    ["Type", ad.typographyStyle ? [valueLabel("typography_style", ad.typographyStyle)] : []],
-    ["Tone", ad.toneTags.map((value) => valueLabel("tone_tags", value))],
-    ["CTA", [ad.ctaType ? valueLabel("cta_type", ad.ctaType) : "", ad.cta ?? ""].filter(Boolean)],
-    ["Industry", [ad.industryCode ? valueLabel("industry_code", ad.industryCode) : "", ad.industry ?? ""].filter(Boolean)],
+  const chip = (facet: string, code: string) => ({ text: valueLabel(facet, code), title: valueTitle(facet, code) });
+  const groups: [string, { text: string; title: string }[]][] = [
+    ["Archetype", [
+      ad.archetypeNo ? { text: archetypeLabel(ad.archetypeNo), title: ARCHETYPE_FULL[ad.archetypeNo] ?? "" } : null,
+      ad.secondaryArchetype ? { text: archetypeLabel(ad.secondaryArchetype), title: ARCHETYPE_FULL[ad.secondaryArchetype] ?? "" } : null,
+    ].filter((item): item is { text: string; title: string } => Boolean(item))],
+    ["Hook", [ad.hookType, ad.hookType2].filter((value): value is string => Boolean(value)).map((value) => chip("hook_type", value))],
+    ["Offer", ad.offerType ? [chip("offer_type", ad.offerType)] : []],
+    ["Persona", ad.personaTags.map((value) => chip("persona_tags", value))],
+    ["Proof", ad.proofTags.map((value) => chip("proof_tags", value))],
+    ["Layout", ad.layout ? [chip("layout", ad.layout)] : []],
+    ["Visual", ad.visualTags.map((value) => chip("visual_tags", value))],
+    ["Background", ad.backgroundStyle ? [chip("background_style", ad.backgroundStyle)] : []],
+    ["Colour", ad.colorTags.map((value) => chip("color_tags", value))],
+    ["Type", ad.typographyStyle ? [chip("typography_style", ad.typographyStyle)] : []],
+    ["Tone", ad.toneTags.map((value) => chip("tone_tags", value))],
+    ["CTA", [ad.ctaType ? chip("cta_type", ad.ctaType) : null, ad.cta ? { text: ad.cta, title: ad.cta } : null].filter((item): item is { text: string; title: string } => Boolean(item))],
+    ["Industry", [ad.industryCode ? chip("industry_code", ad.industryCode) : (ad.industry ? { text: ad.industry, title: ad.industry } : null)].filter((item): item is { text: string; title: string } => Boolean(item))],
   ];
   return (
     <div className="xl:max-h-[calc(100vh-3.5rem)] xl:overflow-auto">
       <Creative ad={ad} serveMedia={serveMedia} />
       <div className="px-4 py-4">
-        <p className="text-[11px] tracking-widest text-muted-foreground uppercase">{ad.company} · {ad.platform} · {ad.format}</p>
+        <p className="text-[11px] tracking-widest text-muted-foreground uppercase">{ad.company} · <span title={valueTitle("platform", ad.platform)}>{valueLabel("platform", ad.platform)}</span> · <span title={valueTitle("format", ad.format)}>{valueLabel("format", ad.format)}</span></p>
         <h2 className="mt-1 font-serif text-3xl leading-none tracking-tight">{ad.hook || ad.company}</h2>
         <div className="mt-3 flex flex-wrap gap-1.5">
           <Link data-close-detail href={href(filters, { ad: null, page: filters.page })} className="rounded-full bg-muted px-2.5 py-1 text-xs">Close</Link>
@@ -393,7 +397,7 @@ export function Detail({ ad, filters, serveMedia }: { ad: Ad; filters: Filters; 
           {ad.visualElements ? <p>{ad.visualElements}</p> : null}
           {ad.notes ? <p>{ad.notes}</p> : null}
           <p className="text-xs text-muted-foreground">
-            {ad.reviewStatus.replaceAll("_", " ")}
+            <span title={valueTitle("review_status", ad.reviewStatus)}>{valueLabel("review_status", ad.reviewStatus)}</span>
             {ad.qualityScore ? ` · quality ${ad.qualityScore}/5` : ""}
             {ad.runDays != null ? ` · running ${ad.runDays} days` : ""}
             {ad.storageKey ? ` · ${ad.storageKey}` : ""}
@@ -402,7 +406,7 @@ export function Detail({ ad, filters, serveMedia }: { ad: Ad; filters: Filters; 
         {groups.filter(([, values]) => values.length).map(([label, values]) => (
           <div key={label} className="mt-4">
             <h3 className="mb-1 text-[11px] font-semibold tracking-widest text-muted-foreground uppercase">{label}</h3>
-            <div className="flex flex-wrap gap-1.5">{values.map((value) => <Badge key={value} variant="secondary">{value}</Badge>)}</div>
+            <div className="flex flex-wrap gap-1.5">{values.map((value) => <Badge key={value.text} variant="secondary" title={value.title}>{value.text}</Badge>)}</div>
           </div>
         ))}
       </div>
