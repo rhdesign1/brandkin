@@ -170,3 +170,8 @@
     animation: none;
   }
 }
+
+[data-morphing] .prompt-body {
+  opacity: 0 !important;
+  transition: none !important;
+}
