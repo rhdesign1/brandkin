@@ -29,33 +29,52 @@ function preview(candidate: Candidate): Ad {
 export function InboxBrands({
   groups,
   marks,
+  picked,
   serveMedia,
   busy,
   onMark,
+  onPick,
   onReview,
 }: {
   groups: BrandGroup<Candidate>[];
   marks: Record<string, "allow" | "block" | undefined>;
+  picked: string[];
   serveMedia: boolean;
   busy: boolean;
   onMark: (key: string, mark: "allow" | "block") => void;
+  onPick: (key: string, index: number, shift: boolean) => void;
   onReview: (key: string) => void;
 }) {
   if (!groups.length) return <p className="py-16 text-sm text-muted-foreground">Nothing in this queue.</p>;
   return (
     <div className="flex flex-col gap-3">
-      {groups.map((group) => {
+      {groups.map((group, index) => {
         const mark = marks[group.key];
+        const chosen = picked.includes(group.key);
         const extra = Math.max(group.items.length - 8, 0);
         return (
           <article
             key={group.key}
             data-brand={group.key}
             data-brand-mark={mark ?? ""}
-            className="rounded-2xl bg-card p-3 ring-1 ring-foreground/10 data-[brand-mark=allow]:ring-2 data-[brand-mark=allow]:ring-emerald-400 data-[brand-mark=block]:ring-2 data-[brand-mark=block]:ring-red-500"
+            data-brand-picked={chosen}
+            className="rounded-2xl bg-card p-3 ring-1 ring-foreground/10 data-[brand-mark=allow]:ring-2 data-[brand-mark=allow]:ring-emerald-400 data-[brand-mark=block]:ring-2 data-[brand-mark=block]:ring-red-500 data-[brand-picked=true]:ring-2 data-[brand-picked=true]:ring-foreground"
           >
-            <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="text-sm font-medium tracking-tight">{group.company}</h2>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <label className="flex items-center gap-2 text-sm font-medium tracking-tight">
+                <input
+                  type="checkbox"
+                  className="size-4 accent-foreground"
+                  checked={chosen}
+                  readOnly
+                  aria-label={`Select ${group.company}`}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    onPick(group.key, index, event.shiftKey);
+                  }}
+                />
+                {group.company}
+              </label>
               <p className="text-xs text-muted-foreground tabular-nums">
                 {group.items.length} pending
                 {" · "}

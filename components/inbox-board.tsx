@@ -104,6 +104,8 @@ export function InboxBoard({
   const [view, setView] = useState<"brands" | "cards">("brands");
   const [brandFilter, setBrandFilter] = useState<string | null>(null);
   const [brandMarks, setBrandMarks] = useState<Record<string, "allow" | "block">>({});
+  const [brandPick, setBrandPick] = useState<string[]>([]);
+  const [brandAnchor, setBrandAnchor] = useState(0);
   const [suggested, setSuggested] = useState<Record<string, number>>({});
   const [focus, setFocus] = useState(0);
   const [anchor, setAnchor] = useState(0);
@@ -255,6 +257,23 @@ export function InboxBoard({
     setBusy(false);
   }, [reduce]);
 
+  const confirmApproveOnly = useCallback(async (ids: string[]) => {
+    if (!ids.length || status !== "pending" || busy) return;
+    const snaps = snapshotsFor(ids);
+    if (!snaps.length) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await postInbox({ action: "approve", ids });
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not update.");
+      setBusy(false);
+      return;
+    }
+    setBrandPick([]);
+    await finishPass(ids, { approve: snaps, reject: [] });
+  }, [busy, finishPass, postInbox, snapshotsFor, status]);
+
   const confirmGood = useCallback(async () => {
     if (status !== "pending" || busy || !selected.length) return;
     const split = triageSplit(visualIds, selected);
@@ -369,6 +388,7 @@ export function InboxBoard({
       if (event.key === "Escape") {
         event.preventDefault();
         setSelected([]);
+        setBrandPick([]);
         return;
       }
       if (event.key === "ArrowRight") {
@@ -430,6 +450,7 @@ export function InboxBoard({
   const blockGroups = groups.filter((group) => brandMarks[group.key] === "block");
   const allowAds = allowGroups.reduce((sum, group) => sum + group.items.length, 0);
   const blockAds = blockGroups.reduce((sum, group) => sum + group.items.length, 0);
+  const pickedBrandAds = groups.filter((group) => brandPick.includes(group.key)).flatMap((group) => group.items.map((item) => item.id));
 
   return (
     <div>
@@ -469,6 +490,14 @@ export function InboxBoard({
             <Button type="button" size="sm" variant="outline" disabled={!pending || visualIds.length === 0} onClick={() => setSelected(visualIds)}>
               Select all
             </Button>
+            <Button type="button" size="sm" variant="outline" disabled={!pending || visualIds.length === 0 || !visual[focus]?.company} onClick={() => {
+              const company = visual.find((item) => item.id === (selected[0] ?? visual[focus]?.id))?.company;
+              if (!company) return;
+              const key = companyKey(company);
+              setSelected((current) => unionIds(current, visual.filter((item) => companyKey(item.company) === key).map((item) => item.id)));
+            }}>
+              Select all from this brand
+            </Button>
             <Button type="button" size="sm" variant="outline" disabled={selected.length === 0} onClick={() => setSelected([])}>
               Clear
             </Button>
@@ -489,9 +518,14 @@ export function InboxBoard({
               </>
             ) : null}
             {pick === "good" ? (
-              <Button type="button" size="sm" data-confirm="keep" disabled={!pending || selected.length === 0 || busy} onClick={() => void confirmGood()}>
-                Approve {goodSplit.approve.length}, reject {goodSplit.reject.length} in this batch
-              </Button>
+              <>
+                <Button type="button" size="sm" data-confirm="approve" disabled={!pending || selected.length === 0 || busy} onClick={() => void confirmApproveOnly(selected)}>
+                  Approve {selected.length}
+                </Button>
+                <Button type="button" size="sm" variant="outline" data-confirm="reject-rest" disabled={!pending || selected.length === 0 || busy} onClick={() => void confirmGood()}>
+                  Approve {selected.length}, reject {goodSplit.reject.length}
+                </Button>
+              </>
             ) : (
               <>
                 <Button type="button" size="sm" data-confirm="reject" disabled={!pending || (selected.length === 0 && Object.keys(suggested).length === 0) || busy} onClick={() => void confirmBad("reject")}>
@@ -504,20 +538,23 @@ export function InboxBoard({
             )}
             <p className="text-xs text-muted-foreground">
               {pick === "good"
-                ? "Clicks mark keepers. Confirm approves them and rejects every other ad loaded on this page."
+                ? "Approve selected publishes only the marked cards. The other button also rejects the rest."
                 : "Clicks mark rejects. Confirm writes that set. Esc clears."}
             </p>
           </>
         ) : (
           <>
-            <p className="text-sm tabular-nums">{allowGroups.length + blockGroups.length} brands</p>
+            <p className="text-sm tabular-nums">{brandPick.length} brands</p>
+            <Button type="button" size="sm" data-confirm="brands-approve" disabled={!pending || pickedBrandAds.length === 0 || busy} onClick={() => void confirmApproveOnly(pickedBrandAds)}>
+              Approve {pickedBrandAds.length}
+            </Button>
             <Button type="button" size="sm" variant="outline" disabled={!allowGroups.length && !blockGroups.length} onClick={() => setBrandMarks({})}>
               Clear
             </Button>
-            <Button type="button" size="sm" data-confirm="brands" disabled={(!allowAds && !blockAds && !allowGroups.length && !blockGroups.length) || busy || !pending} onClick={() => void confirmBrands()}>
+            <Button type="button" size="sm" variant="outline" data-confirm="brands" disabled={(!allowAds && !blockAds) || busy || !pending} onClick={() => void confirmBrands()}>
               Approve {allowAds}, reject {blockAds}
             </Button>
-            <p className="text-xs text-muted-foreground">Allow publishes through your approval. Block rejects that brand&apos;s pending ads. Nothing is written until confirm.</p>
+            <p className="text-xs text-muted-foreground">Approve publishes only the checked brands. Allow and Block stay a separate confirm.</p>
           </>
         )}
         {error ? <p className="text-sm text-destructive">{error}</p> : null}
@@ -526,6 +563,7 @@ export function InboxBoard({
         <InboxBrands
           groups={groups}
           marks={brandMarks}
+          picked={brandPick}
           serveMedia={serveMedia}
           busy={busy}
           onMark={(key, mark) => setBrandMarks((current) => {
@@ -534,6 +572,13 @@ export function InboxBoard({
             else next[key] = mark;
             return next;
           })}
+          onPick={(key, index, shift) => {
+            if (shift) setBrandPick(idsBetween(groups.map((group) => group.key), brandAnchor, index));
+            else {
+              setBrandPick((current) => toggleId(current, key));
+              setBrandAnchor(index);
+            }
+          }}
           onReview={(key) => { setBrandFilter(key); setView("cards"); setSelected([]); }}
         />
       )}
