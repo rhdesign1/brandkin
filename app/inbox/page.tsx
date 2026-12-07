@@ -8,6 +8,7 @@ import { buttonVariants } from "@/components/primitives";
 import { supabaseConfigured } from "@/lib/auth";
 import type { CandidateStatus } from "@/lib/candidates";
 import { candidateCounts, listAdvertiserReviews, listCandidates } from "@/lib/inbox";
+import type { ActiveFilter } from "@/components/active-filters";
 import { ARCHETYPE_EN, ARCHETYPE_FULL } from "@/lib/taxonomy";
 import { cn } from "@/lib/utils";
 
@@ -78,7 +79,18 @@ export default async function InboxPage({
                 </Link>
               ))}
             </div>
-            <InboxBoard candidates={candidates} reviews={reviews} status={status} serveMedia={configured} />
+            <InboxBoard
+              candidates={candidates}
+              reviews={reviews}
+              status={status}
+              serveMedia={configured}
+              clearFiltersHref="/inbox"
+              filterChips={[
+                ...(status !== "pending" ? [{ key: "status", label: status === "approved" ? "Approved" : "Rejected", href: href({ status: "pending" }) }] : []),
+                ...(platform ? [{ key: "platform", label: `Platform: ${platform}`, href: href({ plat: null }) }] : []),
+                ...(archetype ? [{ key: "archetype", label: `Archetype: ${ARCHETYPE_EN[archetype] ?? archetype}`, href: href({ arch: null }) }] : []),
+              ] satisfies ActiveFilter[]}
+            />
           </>
         )}
       </div>

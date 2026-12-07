@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
 import { Check } from "lucide-react";
+import { ActiveFilterBar, type ActiveFilter } from "@/components/active-filters";
 import { Creative } from "@/components/creative";
 import { Button } from "@/components/primitives";
 import { advertiserStatus, companyKey, type AdvertiserReview } from "@/lib/advertisers";
@@ -89,11 +90,15 @@ export function InboxBoard({
   reviews = [],
   status,
   serveMedia,
+  filterChips = [],
+  clearFiltersHref = "/inbox",
 }: {
   candidates: Candidate[];
   reviews?: AdvertiserReview[];
   status: CandidateStatus;
   serveMedia: boolean;
+  filterChips?: ActiveFilter[];
+  clearFiltersHref?: string;
 }) {
   const router = useRouter();
   const reduce = useReducedMotion();
@@ -112,6 +117,7 @@ export function InboxBoard({
   const [passIds, setPassIds] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const grid = useRef<HTMLDivElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
   const [columns, setColumns] = useState(8);
   const pendingScroll = useRef<ScrollAnchor | null>(null);
   const skipFocusScroll = useRef(false);
@@ -143,6 +149,17 @@ export function InboxBoard({
     [batches, groups, showBrandGrid],
   );
   const visualIds = useMemo(() => visual.map((item) => item.id), [visual]);
+
+  useEffect(() => {
+    const node = bar.current;
+    const root = node?.parentElement;
+    if (!node || !root) return;
+    const apply = () => root.style.setProperty("--inbox-bar", `${node.offsetHeight}px`);
+    apply();
+    const observer = new ResizeObserver(apply);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [filterChips.length]);
 
   useEffect(() => {
     const node = grid.current;
@@ -430,9 +447,12 @@ export function InboxBoard({
   return (
     <div>
       <div
+        ref={bar}
         data-inbox-bar
-        className="sticky top-0 z-30 mb-3 flex flex-wrap items-center gap-2 bg-background/90 py-2 backdrop-blur-md"
+        className="sticky top-0 z-30 mb-3 border-b border-foreground/10 bg-background/70 backdrop-blur-md"
       >
+        <ActiveFilterBar chips={filterChips} clearHref={clearFiltersHref} sticky={false} />
+        <div className="flex flex-wrap items-center gap-2 py-2">
         <div className="flex rounded-full bg-muted p-0.5 text-xs" data-view={view}>
           <button type="button" data-view-mode="brands" data-on={view === "brands" && !brandFilter} className="rounded-full px-2.5 py-1 data-[on=true]:bg-card" onClick={() => { setView("brands"); setBrandFilter(null); }}>Brands</button>
           <button type="button" data-view-mode="cards" data-on={view === "cards" || Boolean(brandFilter)} className="rounded-full px-2.5 py-1 data-[on=true]:bg-card" onClick={() => { setView("cards"); setBrandFilter(null); }}>Cards</button>
@@ -533,6 +553,7 @@ export function InboxBoard({
           </>
         )}
         {error ? <p className="text-sm text-destructive">{error}</p> : null}
+        </div>
       </div>
       {showCards ? null : (
         <div
@@ -616,7 +637,7 @@ export function InboxBoard({
       ) : null}
       {showCards ? batches.map((batch) => (
         <section key={batch.id} className="mb-6">
-          <div className="sticky top-12 z-20 mb-2 flex items-center justify-between gap-3 bg-background/90 py-2 backdrop-blur-md">
+          <div className="sticky top-[var(--inbox-bar,3rem)] z-20 mb-2 flex items-center justify-between gap-3 border-b border-foreground/10 bg-background/70 py-2 backdrop-blur-md">
             <h2 className="text-xs tracking-widest text-muted-foreground uppercase">{batch.title}</h2>
           </div>
           <div

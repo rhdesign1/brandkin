@@ -10,6 +10,7 @@ import { SearchBox } from "@/components/search-box";
 import { Badge } from "@/components/primitives";
 import { clerkConfigured } from "@/lib/auth";
 import { pendingCandidateCount } from "@/lib/inbox";
+import { ActiveFilterBar } from "@/components/active-filters";
 import { clearFacet, filterKey, hiddenFields, href, toggleString } from "@/lib/filters";
 import { FACET_ICON, ICON_STROKE } from "@/components/facet-icons";
 import { archetypeLabel, ARCHETYPE_FULL, facetOf, FORMATS, taxonomy, valueLabel, valueTitle } from "@/lib/taxonomy";
@@ -145,6 +146,17 @@ function chips(filters: Filters): { label: string; title?: string; patch: Partia
   const items: { label: string; title?: string; patch: Partial<Filters> }[] = [];
   if (filters.q) items.push({ label: `“${filters.q}”`, patch: { q: "" } });
   if (filters.similar) items.push({ label: `Similar · ${filters.axis}`, patch: { similar: null } });
+  if (filters.includeSlop) items.push({ label: "Slop included", patch: { includeSlop: false } });
+  if (filters.includeFlagged) items.push({ label: "Flagged included", patch: { includeFlagged: false } });
+  if (filters.brief) items.push({ label: "Brief", patch: { brief: false } });
+  if (filters.sort !== "relevance") items.push({ label: `Sort: ${filters.sort}`, patch: { sort: "relevance" } });
+  if (filters.minQuality) items.push({ label: `Quality ≥ ${filters.minQuality}`, patch: { minQuality: null } });
+  if (filters.minRun) items.push({ label: `Running ≥ ${filters.minRun} days`, patch: { minRun: null } });
+  if (filters.collapse) items.push({ label: "One per variant", patch: { collapse: false } });
+  if (filters.maxPerCompany) items.push({ label: `Max ${filters.maxPerCompany} per brand`, patch: { maxPerCompany: null } });
+  for (const status of filters.review) {
+    items.push({ label: `Status: ${valueLabel("review_status", status)}`, patch: { review: filters.review.filter((item) => item !== status) } });
+  }
   if (filters.untagged) {
     const facet = SIDEBAR.find((item) => item.key === filters.untagged);
     items.push({ label: `Untagged ${facet?.label ?? filters.untagged}`, patch: { untagged: null } });
@@ -216,16 +228,15 @@ export async function LibraryView({
       <FilterRail groups={caps.filters ? groups : []} pending={caps.inbox ? pending : null} clerk={clerkConfigured()} admin={caps.inbox}>{caps.filters ? panel : <div />}</FilterRail>
       <main className="px-3 pt-3 pb-28 md:pl-16">
           <h1 className="sr-only">{title}</h1>
-          {chips(filters).length ? (
-            <div className="mb-3 flex flex-wrap gap-1.5">
-              {chips(filters).map((chip) => (
-                <Link key={chip.label} href={href(filters, { ...chip.patch, ad: null })} title={chip.title} className="inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-1 text-xs ring-1 ring-border">
-                  {chip.label} <span aria-hidden>×</span>
-                </Link>
-              ))}
-              <Link href="/" className="inline-flex items-center rounded-full px-2.5 py-1 text-xs text-muted-foreground hover:bg-muted">Clear all</Link>
-            </div>
-          ) : null}
+          <ActiveFilterBar
+            chips={chips(filters).map((chip) => ({
+              key: chip.label,
+              label: chip.label,
+              title: chip.title,
+              href: href(filters, { ...chip.patch, ad: null }),
+            }))}
+            clearHref="/"
+          />
           {similarTo ? (
             <div className="mb-3 rounded-xl bg-card px-3 py-2 text-sm ring-1 ring-border">
               More like <b>{similarTo.company}</b> by {filters.axis}. Similarity only reorders what the filters already kept.{" "}
