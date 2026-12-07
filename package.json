@@ -7,12 +7,13 @@
     "start": "next start",
     "import": "python3 scripts/import.py --write-json data/library.json",
     "import:dry": "python3 scripts/import.py --dry-run",
-    "test": "tsx lib/search.test.ts && tsx lib/feed.test.ts && tsx lib/candidates.test.ts && tsx lib/hdr.test.ts && tsx lib/inbox-select.test.ts && tsx lib/taste.test.ts && tsx lib/benchmarks.test.ts && tsx lib/brand-groups.test.ts && tsx lib/advertisers.test.ts && tsx lib/api-access.test.ts && tsx lib/admin-env.test.ts && tsx lib/generate/quota.test.ts && tsx lib/generate/credit.test.ts && tsx lib/library-removal.test.ts && tsx lib/plan.test.ts && tsx lib/slop.test.ts && tsx lib/similarity.test.ts && tsx lib/image-quality.test.ts && tsx lib/approval.test.ts",
+    "test": "tsx lib/search.test.ts && tsx lib/feed.test.ts && tsx lib/candidates.test.ts && tsx lib/hdr.test.ts && tsx lib/inbox-select.test.ts && tsx lib/taste.test.ts && tsx lib/benchmarks.test.ts && tsx lib/brand-groups.test.ts && tsx lib/advertisers.test.ts && tsx lib/api-access.test.ts && tsx lib/admin-env.test.ts && tsx lib/generate/quota.test.ts && tsx lib/generate/credit.test.ts && tsx lib/generate/intent.test.ts && tsx lib/library-removal.test.ts && tsx lib/plan.test.ts && tsx lib/slop.test.ts && tsx lib/similarity.test.ts && tsx lib/image-quality.test.ts && tsx lib/approval.test.ts",
     "db:verify": "bash scripts/verify-db.sh"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
     "@clerk/nextjs": "^7.11.0",
+    "@sparticuz/chromium": "^158.0.1",
     "@supabase/supabase-js": "^2.120.0",
     "@tailwindcss/postcss": "^4.3.5",
     "border-beam": "^1.4.1",
@@ -26,6 +27,7 @@
     "next": "^15.5.29",
     "next-themes": "^0.4.6",
     "pg": "^8.23.1",
+    "playwright-core": "^1.65.2",
     "postcss": "^8.5.34",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

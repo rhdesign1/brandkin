@@ -2,22 +2,29 @@
 
 import { useEffect, useRef, useState } from "react";
 import { BorderBeam } from "border-beam";
-import { Plus } from "lucide-react";
-import { animate, motion, useMotionValue, useTransform } from "motion/react";
-import { GeneratePanels } from "@/components/generate-panels";
+import { motion } from "motion/react";
+import { OnboardingKit } from "@/components/onboarding-kit";
+import { VariantEditor } from "@/components/variant-editor";
 import type { Reference } from "@/components/references";
+import {
+  beginRun,
+  hydrateStudio,
+  pushChat,
+  readyVariants,
+  revealSlot,
+  setEditing,
+  setOnboarding,
+  useChatItems,
+  useEditingId,
+  useOnboardingOpen,
+} from "@/lib/generate/canvas-store";
+import { needsQuestion, readFollowUp } from "@/lib/generate/intent";
+import { panelCredit } from "@/lib/generate/types";
 import type { BrandKit, GeneratedVariant, HookIdea, ProviderStatus } from "@/lib/generate/types";
 import { AD_FORMATS } from "@/lib/generate/types";
-import { archetypeHtml } from "@/lib/generate/templates";
 import { ARCHETYPE_FULL, valueLabel } from "@/lib/taxonomy";
 
-const spring = { type: "spring" as const, visualDuration: 0.3, bounce: 0.1 };
-const CARD_W = 376;
-const IDLE_H = 48;
-const OPEN_H = 148;
-/** Half the idle height. On a 48px bar this is a capsule, the same shape as 9999px. */
-const IDLE_RADIUS = IDLE_H / 2;
-const OPEN_RADIUS = 20;
+const spring = { type: "spring" as const, visualDuration: 0.35, bounce: 0.08 };
 
 export function openSimilarPrompt(ad: {
   id: string;
@@ -33,14 +40,7 @@ export function openSimilarPrompt(ad: {
   const text = hook
     ? `Create an ad like ${ad.company}'s "${hook}" (${name}) for my brand`
     : `Create an ad like ${ad.company}'s ${valueLabel("format", ad.format)} (${name}) for my brand`;
-  const reference: Reference = {
-    id: ad.id,
-    company: ad.company,
-    hook: ad.hook,
-    archetypeNo: ad.archetypeNo,
-    hookType: ad.hookType,
-    layout: ad.layout,
-  };
+  const reference: Reference = { id: ad.id, company: ad.company, hook: ad.hook, archetypeNo: ad.archetypeNo, hookType: ad.hookType, layout: ad.layout };
   window.dispatchEvent(new CustomEvent("brandkin-prompt", { detail: { text, reference } }));
 }
 
@@ -57,492 +57,289 @@ export function openUseForBrand(ad: {
   const text = hook
     ? `Make an ad for my brand using ${ad.company}'s "${hook}" as the reference`
     : `Make an ad for my brand using ${ad.company}'s ${valueLabel("format", ad.format)} as the reference`;
-  const reference: Reference = {
-    id: ad.id,
-    company: ad.company,
-    hook: ad.hook,
-    archetypeNo: ad.archetypeNo,
-    hookType: ad.hookType,
-    layout: ad.layout,
-  };
+  const reference: Reference = { id: ad.id, company: ad.company, hook: ad.hook, archetypeNo: ad.archetypeNo, hookType: ad.hookType, layout: ad.layout };
   window.dispatchEvent(new CustomEvent("brandkin-prompt", { detail: { text, reference, useForBrand: true } }));
 }
 
-function useCardWidth(): number {
-  const [width, setWidth] = useState(CARD_W);
-  useEffect(() => {
-    const read = () => setWidth(Math.min(CARD_W, window.innerWidth - 24));
-    read();
-    window.addEventListener("resize", read);
-    return () => window.removeEventListener("resize", read);
-  }, []);
-  return width;
+function readKit(): BrandKit | null {
+  try {
+    const parsed = JSON.parse(localStorage.getItem("brandkin.kit") || "null") as BrandKit | null;
+    return parsed?.name ? parsed : null;
+  } catch {
+    return null;
+  }
 }
 
-/** Bottom composer. Generation stays in this bar: kit, hooks, then a variant grid. */
+async function readLines(response: Response, onLine: (line: string) => void) {
+  if (!response.body) return;
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  while (true) {
+    const step = await reader.read();
+    if (step.done) break;
+    buffer += decoder.decode(step.value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() || "";
+    for (const line of lines) if (line.trim()) onLine(line);
+  }
+}
+
+/** Bottom composer. A submitted prompt grows this bar into the chat. */
 export function GeneratePrompt() {
-  const width = useCardWidth();
-  const shell = useRef<HTMLDivElement>(null);
-  const field = useRef<HTMLTextAreaElement>(null);
-  const valueRef = useRef("");
-  const [value, setValue] = useState("");
+  const items = useChatItems();
+  const editing = useEditingId();
+  const onboarding = useOnboardingOpen();
+  const [draft, setDraft] = useState("");
   const [open, setOpen] = useState(false);
-  const [settled, setSettled] = useState(true);
-  const [attached, setAttached] = useState<Reference | null>(null);
-  const [references, setReferences] = useState<Reference[]>([]);
-  const [stage, setStage] = useState<"kit" | "options" | "hooks" | "results" | "editor" | null>(null);
-  const [kit, setKit] = useState<BrandKit | null>(null);
-  const [website, setWebsite] = useState("");
-  const [figma, setFigma] = useState("");
-  const [platform, setPlatform] = useState<"Meta" | "LinkedIn">("Meta");
-  const [formatId, setFormatId] = useState("meta-1-1");
-  const [ideas, setIdeas] = useState<HookIdea[]>([]);
-  const [variants, setVariants] = useState<GeneratedVariant[]>([]);
-  const [editing, setEditing] = useState<GeneratedVariant | null>(null);
+  const [height, setHeight] = useState(480);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [formatId, setFormatId] = useState("meta-1-1");
   const [providers, setProviders] = useState<ProviderStatus>({ copy: "mock", image: "mock", critic: "mock", missing: [] });
-  const progress = useMotionValue(0);
-  const height = useTransform(progress, [0, 1], [IDLE_H, OPEN_H]);
-  const radius = useTransform(progress, [0, 1], [IDLE_RADIUS, OPEN_RADIUS]);
-  const radiusCss = useTransform(radius, (next) => `${next}px`);
+  const briefRef = useRef("");
+  const hookRef = useRef<HookIdea | null>(null);
+  const waitingRef = useRef<"question" | "hooks" | "done">("question");
+  const scroller = useRef<HTMLDivElement>(null);
 
-  function setText(next: string) {
-    valueRef.current = next;
-    setValue(next);
-  }
-
-  function readKit(): BrandKit | null {
-    try {
-      const parsed = JSON.parse(localStorage.getItem("brandkin.kit") || "null") as BrandKit | null;
-      return parsed?.name ? parsed : null;
-    } catch {
-      return null;
-    }
-  }
-
-  function submit() {
-    void begin();
-  }
-
-  async function begin(override?: BrandKit | null) {
-    const brief = valueRef.current.trim();
-    if (!brief) {
-      setExpanded(true);
-      return;
-    }
-    setError(null);
+  useEffect(() => {
+    hydrateStudio();
     const saved = readKit();
-    const current = override ?? kit ?? saved;
-    if (!current) {
-      setStage("kit");
-      setExpanded(true);
-      return;
+    if (!saved && !sessionStorage.getItem("brandkin.onboarding.seen")) {
+      sessionStorage.setItem("brandkin.onboarding.seen", "1");
+      setOnboarding(true);
     }
-    setBusy(true);
-    try {
-      const response = await fetch("/api/generate/hooks", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ brief, kit: current }),
-      });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error || "Could not suggest hooks.");
-      setIdeas(payload.ideas ?? []);
-      setProviders((current) => ({ ...current, copy: payload.provider === "anthropic" ? "anthropic" : "mock" }));
-      setStage("hooks");
-      setExpanded(true);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not suggest hooks.");
-      setStage("hooks");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function scrape() {
-    setBusy(true);
-    setError(null);
-    try {
-      const response = await fetch("/api/generate/kit", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ website, figmaUrl: figma || null }),
-      });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error || "Could not read the site.");
-      setKit(payload.kit);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not read the site.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function confirmKit() {
-    if (!kit) return;
-    const next = { ...kit, figmaUrl: figma.trim() || kit.figmaUrl };
-    setKit(next);
-    localStorage.setItem("brandkin.kit", JSON.stringify(next));
-    void fetch("/api/generate/kit", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kit: next }),
+    void fetch("/api/generate/status").then(async (response) => {
+      if (!response.ok) return;
+      const payload = await response.json() as { providers?: ProviderStatus; kit?: BrandKit | null };
+      if (payload.providers) setProviders(payload.providers);
+      if (payload.kit?.name && !readKit()) localStorage.setItem("brandkin.kit", JSON.stringify(payload.kit));
     }).catch(() => undefined);
-    void begin(next);
-  }
-
-  async function generate(idea: HookIdea) {
-    const current = kit ?? readKit();
-    setBusy(true);
-    setError(null);
-    try {
-      const response = await fetch("/api/generate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ brief: valueRef.current, kit: current, hook: idea, formatId }),
-      });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error || "Could not generate.");
-      setVariants(payload.variants ?? []);
-      const first = (payload.variants ?? [])[0] as GeneratedVariant | undefined;
-      if (first) {
-        setProviders((current) => ({
-          ...current,
-          copy: first.providers.copy === "anthropic" ? "anthropic" : "mock",
-          image: (payload.variants as GeneratedVariant[]).some((item) => item.providers.image === "higgsfield") ? "higgsfield" : current.image,
-        }));
-      }
-      setStage("results");
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not generate.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function setExpanded(next: boolean) {
-    if (next === open) return;
-    shell.current?.setAttribute("data-morphing", "");
-    setSettled(false);
-    setOpen(next);
-  }
+  }, []);
 
   useEffect(() => {
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let alive = true;
-    const controls = animate(progress, open ? 1 : 0, {
-      ...(reduce ? { duration: 0 } : spring),
-      onComplete: () => {
-        if (!alive) return;
-        shell.current?.removeAttribute("data-morphing");
-        setSettled(true);
-      },
-    });
-    return () => {
-      alive = false;
-      controls.stop();
-    };
-  }, [open, progress]);
-
-  useEffect(() => {
-    if (open && settled) field.current?.focus();
-  }, [open, settled]);
-
-  useEffect(() => {
-    shell.current?.style.setProperty("--prompt-r", radiusCss.get());
-    return radiusCss.on("change", (next) => {
-      shell.current?.style.setProperty("--prompt-r", next);
-    });
-  }, [radiusCss]);
+    if (items.length) setOpen(true);
+    scroller.current?.scrollTo({ top: scroller.current.scrollHeight });
+  }, [items.length]);
 
   useEffect(() => {
     function onPrompt(event: Event) {
       const detail = (event as CustomEvent<{ text?: string; reference?: Reference }>).detail;
       if (!detail?.text) return;
-      setText(detail.text);
-      setAttached(detail.reference ?? null);
-      if (detail.reference) setReferences((current) => [detail.reference!, ...current.filter((item) => item.id !== detail.reference?.id)].slice(0, 6));
-      setSettled(false);
+      setDraft(detail.text);
       setOpen(true);
-      if (detail.reference) {
-        try {
-          const current = JSON.parse(localStorage.getItem("brandkin.references") || "[]") as Reference[];
-          const next = [detail.reference, ...(Array.isArray(current) ? current : []).filter((item) => item.id !== detail.reference?.id)].slice(0, 12);
-          localStorage.setItem("brandkin.references", JSON.stringify(next));
-          window.dispatchEvent(new Event("brandkin-refs"));
-        } catch {
-          // A private-mode storage failure still opens the prompt.
-        }
-      }
+    }
+    function onGenerate(event: Event) {
+      const detail = (event as CustomEvent<{ hook: HookIdea; direction?: string; note: string }>).detail;
+      if (!detail?.hook) return;
+      void generate(detail.hook, detail.direction, detail.note);
     }
     window.addEventListener("brandkin-prompt", onPrompt);
-    return () => window.removeEventListener("brandkin-prompt", onPrompt);
-  }, []);
+    window.addEventListener("brandkin-generate", onGenerate);
+    return () => {
+      window.removeEventListener("brandkin-prompt", onPrompt);
+      window.removeEventListener("brandkin-generate", onGenerate);
+    };
+  }, [formatId, providers.copy]);
 
-  useEffect(() => {
-    const saved = readKit();
-    if (saved) setKit(saved);
-    void fetch("/api/generate/status").then(async (response) => {
-      if (!response.ok) return;
-      const payload = await response.json() as { providers?: ProviderStatus; kit?: BrandKit | null };
-      if (payload.providers) setProviders(payload.providers);
-      if (payload.kit?.name && !readKit()) {
-        setKit(payload.kit);
-        localStorage.setItem("brandkin.kit", JSON.stringify(payload.kit));
+  async function showHooks(brief: string, kit: BrandKit) {
+    pushChat({ id: `s-${Date.now()}`, role: "status", text: "Looking for hooks." });
+    const response = await fetch("/api/generate/hooks", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ brief, kit }),
+    });
+    const payload = await response.json() as { ideas?: HookIdea[]; provider?: string; error?: string };
+    if (!response.ok) throw new Error(payload.error || "Could not suggest hooks.");
+    setProviders((current) => ({ ...current, copy: payload.provider === "anthropic" ? "anthropic" : "mock" }));
+    pushChat({ id: `h-${Date.now()}`, role: "hooks", ideas: payload.ideas ?? [] });
+    waitingRef.current = "done";
+  }
+
+  async function generate(hook: HookIdea, direction?: string, note?: string) {
+    const kit = readKit();
+    if (!kit) {
+      setOnboarding(true);
+      return;
+    }
+    hookRef.current = hook;
+    setBusy(true);
+    setOpen(true);
+    if (note) pushChat({ id: `a-${Date.now()}`, role: "assistant", text: note });
+    const credit = panelCredit("results", { copy: providers.copy, image: providers.image });
+    pushChat({ id: `s-${Date.now()}`, role: "status", text: `Generating 4 variants. ${credit}.` });
+    const ids = beginRun(4);
+    try {
+      const response = await fetch("/api/generate/stream", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ brief: briefRef.current || hook.hook, kit, hook, formatId, direction }),
+      });
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({})) as { error?: string };
+        throw new Error(payload.error || "Could not generate.");
       }
-    }).catch(() => undefined);
-  }, []);
+      let index = 0;
+      await readLines(response, (line) => {
+        const event = JSON.parse(line) as { variant?: GeneratedVariant; error?: string };
+        if (event.error) throw new Error(event.error);
+        if (!event.variant || !ids[index]) return;
+        revealSlot(ids[index], event.variant);
+        index += 1;
+        pushChat({ id: `v-${event.variant.id}`, role: "status", text: `Variant ${index} is in the grid.` });
+      });
+    } catch (caught) {
+      pushChat({ id: `e-${Date.now()}`, role: "assistant", text: caught instanceof Error ? caught.message : "Could not generate." });
+    } finally {
+      setBusy(false);
+    }
+  }
 
-  const content = (
-    <div
-      className="prompt-body h-full w-full"
-      style={{ opacity: settled ? 1 : 0, transition: "opacity 160ms ease" }}
-      aria-hidden={!settled}
-    >
+  async function submit() {
+    const text = draft.trim();
+    if (!text || busy) return;
+    setDraft("");
+    setOpen(true);
+    pushChat({ id: `u-${Date.now()}`, role: "user", text });
+    const kit = readKit();
+    if (!kit) {
+      briefRef.current = text;
+      setOnboarding(true);
+      pushChat({ id: `a-${Date.now()}`, role: "assistant", text: "I need a brand kit before I can write. Paste the website in the window that just opened." });
+      return;
+    }
+    try {
+      if (waitingRef.current === "done") {
+        if (readyVariants().length) {
+          const intent = readFollowUp(text);
+          const previous = hookRef.current;
+          if (intent.kind === "like" && previous) {
+            const match = readyVariants()[intent.index - 1];
+            await generate({ ...previous, hook: match?.headline || previous.hook }, undefined, `Making four more like variant ${intent.index}.`);
+            return;
+          }
+          if (intent.kind === "stat" && previous) {
+            await generate({ ...previous, hook: "The number customers repeat", archetypeNo: 3, archetype: ARCHETYPE_FULL[3] ?? "Number" }, "stat", "Trying a stat hook.");
+            return;
+          }
+          if (intent.kind === "bolder" && previous) {
+            await generate(previous, "bolder", "Making the next set bolder.");
+            return;
+          }
+        }
+        briefRef.current = `${briefRef.current} ${text}`.trim();
+        await showHooks(briefRef.current, kit);
+        return;
+      }
+      if (waitingRef.current === "question") {
+        briefRef.current = briefRef.current ? `${briefRef.current} ${text}` : text;
+        if (needsQuestion(text) && !briefRef.current.includes("?")) {
+          const response = await fetch("/api/generate/hooks", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ brief: text, kit, mode: "clarify" }),
+          });
+          const payload = await response.json() as { question?: string; provider?: string };
+          pushChat({ id: `q-${Date.now()}`, role: "assistant", text: payload.question || "Who is this for, and what should they do next?" });
+          if (payload.provider === "mock") pushChat({ id: `m-${Date.now()}`, role: "status", text: "Mock copy. The question is a stand-in until ANTHROPIC_API_KEY is set." });
+          waitingRef.current = "hooks";
+          return;
+        }
+      }
+      if (!briefRef.current) briefRef.current = text;
+      else if (waitingRef.current === "hooks") briefRef.current = `${briefRef.current} ${text}`.trim();
+      await showHooks(briefRef.current, kit);
+    } catch (caught) {
+      pushChat({ id: `e-${Date.now()}`, role: "assistant", text: caught instanceof Error ? caught.message : "Something went wrong." });
+    }
+  }
+
+  const credit = panelCredit(open ? "hooks" : "kit", providers);
+  const shell = (
+    <div className="flex h-full flex-col">
       {open ? (
-        <div className="flex h-full flex-col" style={{ padding: "15px 16px 16px 14px" }}>
-          <textarea
-            ref={field}
-            id="generate-prompt"
-            aria-label="Prompt"
-            value={value}
-            rows={1}
-            placeholder="Describe an ad to generate..."
-            className="mt-0.5 min-h-0 w-full flex-1 resize-none overflow-y-hidden bg-transparent text-sm leading-4 text-[#d8d8d8] outline-none [scrollbar-width:none] placeholder:text-[#d8d8d8]/45 [&::-webkit-scrollbar]:hidden"
-            onChange={(event) => setText(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.shiftKey) {
-                event.preventDefault();
-                submit();
+        <>
+          <div
+            className="flex h-8 shrink-0 cursor-ns-resize items-center justify-between px-4 text-[11px] tracking-[0.14em] text-white/70 uppercase"
+            onPointerDown={(event) => {
+              const start = event.clientY;
+              const initial = height;
+              function move(next: PointerEvent) {
+                setHeight(Math.min(window.innerHeight * 0.74, Math.max(300, initial + start - next.clientY)));
               }
+              function up() {
+                window.removeEventListener("pointermove", move);
+                window.removeEventListener("pointerup", up);
+              }
+              window.addEventListener("pointermove", move);
+              window.addEventListener("pointerup", up);
             }}
-          />
-          <div className="flex h-9 items-center justify-between gap-2">
-            <button type="button" aria-label="Add a reference" className="grid size-9 shrink-0 place-items-center rounded-full bg-white/[0.06] text-white" onClick={() => { setStage((current) => current === "options" ? null : "options"); setExpanded(true); }}>
-              <Plus className="size-4" />
-            </button>
-            {attached ? <span className="min-w-0 flex-1 truncate text-[12px] text-[#d8d8d8]/80">{attached.company}</span> : <span className="flex-1" />}
-            <button type="submit" className="h-9 rounded-full bg-white/[0.06] px-4 text-[13px] leading-[14px] font-medium text-[#efefef]">
-              Generate
-            </button>
+          >
+            <span>Chat{credit ? ` · ${credit}` : ""}</span>
+            <button type="button" className="underline" onClick={() => setOpen(false)}>Collapse</button>
           </div>
-        </div>
-      ) : (
-        <div className="flex h-full items-center gap-2" style={{ padding: "0 8px 0 16px" }}>
-          <input
-            aria-label="Prompt"
-            value={value}
-            placeholder="Describe an ad to generate..."
-            className="h-full min-w-0 flex-1 bg-transparent text-[15px] text-[#d8d8d8] outline-none placeholder:text-[#d8d8d8]/50"
-            onChange={(event) => setText(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                submit();
-              }
-            }}
-          />
-          <button type="submit" className="h-8 shrink-0 rounded-full border-0 bg-white/[0.06] px-4 text-[13px] font-medium text-[#efefef] shadow-none outline-none">
-            Generate
-          </button>
-        </div>
-      )}
+          <div ref={scroller} className="min-h-0 flex-1 space-y-3 overflow-auto px-4 pb-2">
+            {items.map((item) => item.role === "hooks" ? (
+              <div key={item.id} className="flex flex-wrap gap-2" data-hooks>
+                {item.ideas.map((idea) => (
+                  <button key={idea.id} type="button" disabled={busy} data-hook={idea.id} className="max-w-xs rounded-2xl border border-white/20 bg-white/15 px-3 py-2 text-left text-sm disabled:opacity-50" onClick={() => {
+                    const hook = idea as HookIdea;
+                    pushChat({ id: `u-${idea.id}`, role: "user", text: idea.hook });
+                    void generate(hook, undefined, "Using that hook.");
+                  }}>
+                    <span className="block font-medium">{idea.hook}</span>
+                    <span className="mt-1 block text-xs text-white/75">{idea.archetype}{idea.example ? ` · like ${idea.example.company}: ${idea.example.hook}` : ""}</span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p key={item.id} data-role={item.role} className={item.role === "user" ? "ml-8 rounded-2xl bg-white px-3 py-2 text-sm text-neutral-950" : item.role === "status" ? "text-xs text-white/70" : "mr-6 text-sm text-white/90"}>{item.text}</p>
+            ))}
+          </div>
+          <div className="flex gap-1 overflow-auto px-4 pb-2">
+            {AD_FORMATS.map((item) => (
+              <button key={item.id} type="button" data-on={formatId === item.id} className="h-7 shrink-0 rounded-full border border-white/20 px-2 text-[11px] text-white data-[on=true]:bg-white data-[on=true]:text-neutral-950" onClick={() => setFormatId(item.id)}>{item.platform} {item.label}</button>
+            ))}
+          </div>
+        </>
+      ) : null}
+      <form
+        className={open ? "flex items-center gap-2 px-3 pb-3" : "flex h-full items-center gap-2 px-4"}
+        onSubmit={(event) => { event.preventDefault(); void submit(); }}
+      >
+        <input
+          aria-label="Prompt"
+          value={draft}
+          placeholder={open ? "Reply, or say make it bolder" : "Describe an ad to generate..."}
+          className="h-9 min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-white/50"
+          onChange={(event) => setDraft(event.target.value)}
+          onFocus={() => { if (items.length) setOpen(true); }}
+        />
+        <button type="submit" className="h-8 shrink-0 rounded-full bg-white px-4 text-[13px] font-semibold text-neutral-950">{open ? "Send" : "Generate"}</button>
+      </form>
     </div>
   );
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-5 z-30 flex flex-col items-center gap-2 px-3">
-      <GeneratePanels
-        stage={stage}
-        busy={busy}
-        error={error}
-        providers={providers}
-        kit={kit}
-        website={website}
-        figma={figma}
-        platform={platform}
-        formatId={formatId}
-        references={references.length ? references : attached ? [attached] : []}
-        ideas={ideas}
-        variants={variants}
-        editing={editing}
-        onWebsite={setWebsite}
-        onFigma={setFigma}
-        onScrape={() => void scrape()}
-        onConfirmKit={confirmKit}
-        onKitChange={(patch) => setKit((current) => current ? { ...current, ...patch } : current)}
-        onPlatform={(value) => {
-          setPlatform(value);
-          setFormatId(AD_FORMATS.find((item) => item.platform === value)?.id ?? "meta-1-1");
-        }}
-        onFormat={setFormatId}
-        onUpload={(file) => {
-          if (file.size > 2_000_000) {
-            setError("Upload something under 2MB.");
-            return;
-          }
-          const reader = new FileReader();
-          reader.onload = () => {
-            setReferences((current) => [{ id: `upload-${Date.now()}`, company: file.name, hook: "Uploaded asset", archetypeNo: null, hookType: null, layout: null }, ...current].slice(0, 6));
-            if (typeof reader.result === "string" && kit) setKit({ ...kit, screenshots: [reader.result, ...kit.screenshots].slice(0, 4) });
-          };
-          reader.readAsDataURL(file);
-        }}
-        onEditKit={() => setStage("kit")}
-        onPickHook={(idea) => void generate(idea)}
-        onOpen={(variant) => { setEditing(variant); setStage("editor"); }}
-        onEdit={(patch) => setEditing((current) => current ? { ...current, ...patch } : current)}
-        onMore={() => {
-          if (!editing) return;
-          void generate({
-            id: "more",
-            hook: editing.headline,
-            archetypeNo: editing.archetypeNo,
-            archetype: editing.archetype,
-            example: null,
-          });
-        }}
-        onRegenerateCopy={() => {
-          if (!editing) return;
-          setBusy(true);
-          void fetch("/api/generate/copy", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ headline: editing.headline, body: editing.body, cta: editing.cta, kit }),
-          }).then(async (response) => {
-            const payload = await response.json() as { headline?: string; body?: string; cta?: string };
-            if (response.ok && payload.headline) {
-              setEditing((current) => current ? { ...current, headline: payload.headline!, body: payload.body || current.body, cta: payload.cta || current.cta } : current);
-            }
-          }).finally(() => setBusy(false));
-        }}
-        onPng={() => { if (editing) downloadPng(editing); }}
-        onHtml={() => { if (editing) downloadHtml(editing); }}
-        onClose={() => setStage(null)}
-      />
+    <>
       <motion.div
-        ref={shell}
-        className="pointer-events-auto shadow-[0_18px_48px_-12px_rgba(0,0,0,0.55)]"
+        data-chat={open ? "open" : "closed"}
+        className="fixed inset-x-0 bottom-5 z-30 mx-auto overflow-hidden border border-white/25 text-white shadow-[0_18px_48px_-12px_rgba(0,0,0,0.55)] backdrop-blur-md"
         initial={false}
-        style={{ width, height, borderRadius: radius, overflow: "hidden", ["--prompt-r" as string]: `${IDLE_RADIUS}px` }}
-        onFocus={() => setExpanded(true)}
-        onBlur={(event) => {
-          const next = event.relatedTarget;
-          if (next instanceof Node && shell.current?.contains(next)) return;
-          window.setTimeout(() => {
-            if (shell.current?.contains(document.activeElement)) return;
-            if (!valueRef.current.trim()) setExpanded(false);
-          }, 0);
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") {
-            event.preventDefault();
-            field.current?.blur();
-            setExpanded(false);
-          }
-        }}
+        animate={{ height: open ? height : 48, width: open ? 480 : 376, borderRadius: open ? 24 : 999 }}
+        transition={spring}
+        style={{ maxWidth: "calc(100vw - 24px)", background: "rgba(18,18,18,0.94)" }}
       >
-        <BorderBeam
-          size="md"
-          colorVariant="colorful"
-          theme="dark"
-          strength={open ? 0.9 : 0.6}
-          active
-          borderRadius={OPEN_RADIUS}
-          className="h-full w-full"
-          style={{ display: "block", width: "100%", height: "100%" }}
-          css={`
-            [data-beam="{id}"],
-            [data-beam="{id}"]::before,
-            [data-beam="{id}"]::after,
-            [data-beam="{id}"] [data-beam-bloom] {
-              border-radius: var(--prompt-r) !important;
-              clip-path: inset(0 round var(--prompt-r)) !important;
-            }
-            [data-beam="{id}"] {
-              display: block;
-              width: 100%;
-              height: 100%;
-              box-sizing: border-box;
-              overflow: clip;
-            }
-            [data-beam="{id}"] [data-beam-bloom] {
-              position: absolute;
-              inset: 0;
-            }
-          `}
-        >
-          <form
-            className="h-full w-full border border-white/25 bg-[rgba(18,18,18,0.94)] text-white shadow-none backdrop-blur-md [color-scheme:dark]"
-            style={{ borderRadius: "var(--prompt-r)", colorScheme: "dark", boxShadow: "none" }}
-            onSubmit={(event) => {
-              event.preventDefault();
-              submit();
-            }}
-          >
-            {content}
-          </form>
-        </BorderBeam>
+        {open ? shell : (
+          <BorderBeam size="md" colorVariant="colorful" theme="dark" strength={0.6} active borderRadius={24} className="h-full w-full">
+            {shell}
+          </BorderBeam>
+        )}
       </motion.div>
-    </div>
+      <OnboardingKit open={onboarding} onClose={() => setOnboarding(false)} onSaved={() => setOnboarding(false)} />
+      {editing ? <VariantEditor id={editing} busy={busy} onMore={(variant) => {
+        window.dispatchEvent(new CustomEvent("brandkin-generate", { detail: { hook: { id: "more", hook: variant.headline, archetypeNo: variant.archetypeNo, archetype: variant.archetype, example: null }, note: "Making four more like this one." } }));
+        setEditing(null);
+      }} /> : null}
+    </>
   );
-}
-
-function downloadHtml(variant: GeneratedVariant) {
-  for (const format of AD_FORMATS) {
-    const html = archetypeHtml({ archetypeNo: variant.archetypeNo, copy: variant, format, colors: variant.colors, imageUrl: variant.imageUrl });
-    const blob = new Blob([html], { type: "text/html" });
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = `${variant.id}-${format.id}.html`;
-    link.click();
-    URL.revokeObjectURL(link.href);
-  }
-}
-
-function downloadPng(variant: GeneratedVariant) {
-  for (const format of AD_FORMATS) {
-    const canvas = document.createElement("canvas");
-    const width = Math.min(format.width, 1080);
-    const height = Math.round(width * (format.height / format.width));
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) continue;
-    ctx.fillStyle = variant.colors.bg;
-    ctx.fillRect(0, 0, width, height);
-    ctx.fillStyle = variant.colors.fg;
-    ctx.font = `${Math.round(width / 14)}px Georgia`;
-    wrapText(ctx, variant.headline, width * 0.08, height * 0.2, width * 0.84, Math.round(width / 12));
-    ctx.font = `${Math.round(width / 32)}px Arial`;
-    wrapText(ctx, variant.body, width * 0.08, height * 0.48, width * 0.84, Math.round(width / 22));
-    ctx.fillStyle = variant.colors.accent;
-    const ctaWidth = ctx.measureText(variant.cta).width + 48;
-    ctx.beginPath();
-    ctx.roundRect(width * 0.08, height * 0.78, ctaWidth, Math.round(width / 16), 999);
-    ctx.fill();
-    ctx.fillStyle = variant.colors.bg;
-    ctx.font = `${Math.round(width / 36)}px Arial`;
-    ctx.fillText(variant.cta, width * 0.08 + 24, height * 0.78 + Math.round(width / 22));
-    const link = document.createElement("a");
-    link.href = canvas.toDataURL("image/png");
-    link.download = `${variant.id}-${format.id}.png`;
-    link.click();
-  }
-}
-
-function wrapText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, max: number, line: number) {
-  const words = text.split(" ");
-  let row = "";
-  let top = y;
-  for (const word of words) {
-    const next = row ? `${row} ${word}` : word;
-    if (ctx.measureText(next).width > max) {
-      ctx.fillText(row, x, top);
-      row = word;
-      top += line;
-    } else row = next;
-  }
-  if (row) ctx.fillText(row, x, top);
 }

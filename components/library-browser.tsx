@@ -7,11 +7,14 @@ import { LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { AdModal, mediaSrc } from "@/components/ad-modal";
 import { BrandMark } from "@/components/brand-mark";
 import { Creative } from "@/components/creative";
+import { GeneratedCard } from "@/components/generated-card";
 import { GhostCard } from "@/components/ghost-card";
 import { openSimilarPrompt, openUseForBrand } from "@/components/generate-prompt";
+import { clearCanvas, setEditing, useCanvasSlots } from "@/lib/generate/canvas-store";
 import { appendAds, cardHeadline, creativeRatio } from "@/lib/feed";
 import { idsBetween, toggleId } from "@/lib/inbox-select";
 import { toggleShortlist, useShortlisted } from "@/lib/shortlist";
+import { emptyAd } from "@/lib/validate";
 import { href, serialize } from "@/lib/filters";
 import type { Ad, Filters, LibraryAd } from "@/lib/types";
 
@@ -227,6 +230,28 @@ export function LibraryBrowser({
   }, []);
   const ratioOf = useCallback((ad: LibraryAd) => ratios[ad.id] ?? creativeRatio(ad), [ratios]);
   const [ads, setAds] = useState(initialAds);
+  const slots = useCanvasSlots();
+  const shown = useMemo(() => {
+    const lead = slots.map((slot) => {
+      const ad = emptyAd(slot.id);
+      if (slot.variant) {
+        ad.company = slot.variant.headline.slice(0, 48);
+        ad.hook = slot.variant.headline;
+        ad.introText = slot.variant.body;
+        ad.cta = slot.variant.cta;
+        ad.width = slot.variant.format.width;
+        ad.height = slot.variant.format.height;
+        ad.platform = slot.variant.format.platform;
+        ad.archetypeNo = slot.variant.archetypeNo;
+      } else {
+        ad.company = "Generating";
+        ad.width = 1080;
+        ad.height = 1350;
+      }
+      return ad;
+    });
+    return [...lead, ...ads];
+  }, [ads, slots]);
   const [opened, setOpened] = useState<Ad | null>(focus && filters.ad === focus.id ? focus : null);
   const [loading, setLoading] = useState(false);
   const [selecting, setSelecting] = useState(false);
@@ -413,6 +438,17 @@ export function LibraryBrowser({
   }, [brief, done, loadMore, ads.length]);
 
   const packed = useMemo(() => {
+    if (slots.length) {
+      const heights = Array.from({ length: columns }, () => 0);
+      const next: LibraryAd[][] = Array.from({ length: columns }, () => []);
+      for (const ad of shown) {
+        let column = 0;
+        for (let index = 1; index < columns; index += 1) if (heights[index] < heights[column]) column = index;
+        next[column].push(ad);
+        heights[column] += 1 / ratioOf(ad);
+      }
+      return next;
+    }
     const state = assign.current;
     if (state.count !== columns) {
       state.count = columns;
@@ -420,7 +456,7 @@ export function LibraryBrowser({
     }
     const heights = Array.from({ length: columns }, () => 0);
     const pending: LibraryAd[] = [];
-    for (const ad of ads) {
+    for (const ad of shown) {
       const column = state.map.get(ad.id);
       if (column != null && column < columns) heights[column] += 1 / ratioOf(ad);
       else pending.push(ad);
@@ -432,9 +468,9 @@ export function LibraryBrowser({
       heights[column] += 1 / ratioOf(ad);
     }
     const next: LibraryAd[][] = Array.from({ length: columns }, () => []);
-    for (const ad of ads) next[state.map.get(ad.id) ?? 0].push(ad);
+    for (const ad of shown) next[state.map.get(ad.id) ?? 0].push(ad);
     return next;
-  }, [ads, columns, ratioOf]);
+  }, [shown, columns, ratioOf]);
 
   const openAd = opened;
   const index = openAd ? ads.findIndex((ad) => ad.id === openAd.id) : -1;
@@ -471,16 +507,28 @@ export function LibraryBrowser({
           </button>
         </div>
       ) : null}
-      {ads.length === 0 ? (
+      {shown.length === 0 ? (
         <div className="py-16 text-sm text-muted-foreground">
           <p>Nothing in the library matches.</p>
           <Link href="/" className="mt-2 inline-block underline">Back to the full library</Link>
         </div>
       ) : (
+        <div>
+          {slots.length ? (
+            <div className="mb-3 flex items-center justify-between text-sm">
+              <p>{slots.filter((slot) => slot.state === "ready").length} generated in the grid</p>
+              <button type="button" className="underline" onClick={() => clearCanvas()}>Clear generated</button>
+            </div>
+          ) : null}
         <div className="flex items-start gap-3">
           {packed.map((column, index) => (
             <div key={index} className="flex min-w-0 flex-1 flex-col gap-3">
-              {column.map((ad) => (
+              {column.map((ad) => {
+                const slot = slots.find((item) => item.id === ad.id);
+                if (slot) {
+                  return <GeneratedCard key={ad.id} pending={slot.state === "pending"} variant={slot.variant} onOpen={() => setEditing(ad.id)} />;
+                }
+                return (
                 <AdCard
                   key={ad.id}
                   ad={ad}
@@ -498,12 +546,14 @@ export function LibraryBrowser({
                   selecting={selecting}
                   selected={picked.includes(ad.id)}
                 />
-              ))}
+                );
+              })}
               {loading ? [0, 1].map((ghost) => (
                 <GhostCard key={ghost} ratio={GHOST_RATIOS[(index + ghost) % GHOST_RATIOS.length]} />
               )) : null}
             </div>
           ))}
+        </div>
         </div>
       )}
       <div ref={sentinel} className="h-px" />

@@ -20,6 +20,12 @@ export function formatById(id: string): AdFormat {
   return AD_FORMATS.find((item) => item.id === id) ?? AD_FORMATS[0];
 }
 
+export type PaletteStop = {
+  hex: string;
+  role: "primary" | "accent" | "background" | "text" | "other";
+  count: number;
+};
+
 export type BrandKit = {
   brandId: string;
   name: string;
@@ -27,12 +33,37 @@ export type BrandKit = {
   figmaUrl: string | null;
   logoUrl: string | null;
   colors: string[];
+  palette: PaletteStop[];
   fonts: string[];
   screenshots: string[];
+  headlines: string[];
+  tagline: string;
+  ctas: string[];
+  audience: string;
+  category: string;
+  claims: string[];
+  proof: string[];
+  pages: string[];
   voice: string;
-  source: "scraped" | "mock";
+  summaryProvider: "anthropic" | "extracted";
+  source: "extracted" | "scraped" | "mock";
   notes: string[];
 };
+
+export function blankKitFields(): Pick<BrandKit, "palette" | "headlines" | "tagline" | "ctas" | "audience" | "category" | "claims" | "proof" | "pages" | "summaryProvider"> {
+  return {
+    palette: [],
+    headlines: [],
+    tagline: "",
+    ctas: [],
+    audience: "",
+    category: "",
+    claims: [],
+    proof: [],
+    pages: [],
+    summaryProvider: "extracted",
+  };
+}
 
 export type HookIdea = {
   id: string;

@@ -37,6 +37,7 @@ export async function anthropicText(system: string, user: string): Promise<strin
       "x-api-key": key,
       "anthropic-version": "2023-06-01",
       "content-type": "application/json",
+      ...(process.env.ANTHROPIC_WORKSPACE_ID?.trim() ? { "anthropic-workspace-id": process.env.ANTHROPIC_WORKSPACE_ID.trim() } : {}),
     },
     body: JSON.stringify({
       model,

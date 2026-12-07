@@ -1,12 +1,12 @@
 # Generation prototype
 
-The composer at the bottom of the library is the generator. There is no separate page.
+The composer at the bottom of the library is a chat. Submitting a prompt grows the bar into the thread: a clarifying question, hook chips, then status lines while four variants appear in the top of the library grid. Further messages stay in that thread. The brand kit is a separate onboarding window that renders the site in a headless browser.
 
 ## What runs today
 
-Without API keys the whole flow still works. Each panel names the provider that step actually uses. Hooks say Claude or Mock copy. Variants say Higgsfield image or Mock visual, and Claude or Mock copy, separately. The brand kit step is a page read, so it carries no model label. A missing color or logo on that page is marked Mock fill. The critic score stays a stand-in. The website step still fetches a public page and reads the title, description, theme color, icon, and Open Graph image.
+Each chat step names its provider. Hooks say Claude or Mock copy. Variants say Higgsfield image or Mock visual, and Claude or Mock copy, separately. The critic score stays a stand-in. Extraction of the logo, computed colors, fonts, screenshots, headlines, and calls to action does not need a model key. A Claude summary of voice and audience is added only when `ANTHROPIC_API_KEY` is set. Optional `ANTHROPIC_WORKSPACE_ID` is sent as `anthropic-workspace-id` when a workspace-scoped key needs it.
 
-The kit is stored on the account in `brand_kits` (one row per Clerk user, written with the service role) and also in the browser under `brandkin.kit` so the composer can reopen it. A local session without a Clerk user only keeps the browser copy.
+The kit is stored on the account in `brand_kits` (one row per Clerk user, written with the service role) and in the browser under `brandkin.kit`. A local session without a Clerk user only keeps the browser copy. The chat and the generated cards live in the browser session.
 
 The critic score is a deterministic stand-in. A Claude vision pass is not wired, because the mock path has no generated image to send. When Higgsfield returns an image, the template uses it as a background only.
 

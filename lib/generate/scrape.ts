@@ -1,4 +1,5 @@
 import type { BrandKit } from "@/lib/generate/types";
+import { blankKitFields } from "@/lib/generate/types";
 
 export function publicSiteUrl(raw: string): URL | null {
   try {
@@ -41,6 +42,8 @@ export function kitFromHtml(url: URL, html: string): BrandKit {
     fonts: fonts.length ? fonts : ["Georgia", "Arial"],
     screenshots: [absolute(image)].filter((item): item is string => Boolean(item)),
     voice: description.slice(0, 240) || "Clear, specific, and concrete.",
+    ...blankKitFields(),
+    tagline: description.slice(0, 180),
     source: "scraped",
     notes: ["Colors, logo, and a screenshot were read from the public page.", "Type in the ad stays in the HTML template."],
   };
@@ -60,6 +63,7 @@ export function mockKit(website: string, figmaUrl: string | null): BrandKit {
     fonts: ["Georgia", "Arial"],
     screenshots: [],
     voice: "Direct, specific, and free of filler.",
+    ...blankKitFields(),
     source: "mock",
     notes: [
       "Mock kit. The page could not be read, or no scraper result was available.",

@@ -1,0 +1,125 @@
+"use client";
+
+import { archetypeHtml } from "@/lib/generate/templates";
+import { AD_FORMATS, type GeneratedVariant } from "@/lib/generate/types";
+import { setEditing, updateVariant, useCanvasSlots, variantById } from "@/lib/generate/canvas-store";
+
+const glass = "border border-white/20 bg-[rgba(18,18,18,0.95)] text-white shadow-[0_24px_70px_-16px_rgba(0,0,0,0.6)] backdrop-blur-md";
+const field = "h-9 w-full rounded-lg border border-white/25 bg-black/55 px-3 text-white outline-none";
+
+export function VariantEditor({ id, busy, onMore }: { id: string; busy: boolean; onMore: (variant: GeneratedVariant) => void }) {
+  useCanvasSlots();
+  const variant = variantById(id);
+  if (!variant) return null;
+  function patch(next: Partial<GeneratedVariant>) {
+    updateVariant(id, next);
+  }
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/55 p-4" role="dialog" aria-label="Edit variant">
+      <div className={`max-h-[86vh] w-[min(860px,calc(100vw-32px))] overflow-auto rounded-2xl p-4 ${glass}`}>
+        <div className="mb-3 flex items-center justify-between">
+          <p className="text-xs tracking-[0.14em] text-white/80 uppercase">Edit variant · {variant.providers.copy === "anthropic" ? "Claude" : "Mock copy"}</p>
+          <button type="button" className="text-xs text-white/80 underline" onClick={() => setEditing(null)}>Close</button>
+        </div>
+        <div className="grid gap-3 md:grid-cols-[240px_1fr]">
+          <div className="rounded-xl p-3" style={{ background: variant.colors.bg, color: variant.colors.fg }}>
+            <p className="font-serif text-2xl leading-none">{variant.headline}</p>
+            <p className="mt-2 text-xs">{variant.body}</p>
+            <span className="mt-3 inline-block rounded-full px-2 py-1 text-[11px]" style={{ background: variant.colors.accent, color: variant.colors.bg }}>{variant.cta}</span>
+          </div>
+          <div className="space-y-2 text-sm">
+            <input aria-label="Headline" value={variant.headline} onChange={(event) => patch({ headline: event.target.value })} className={field} />
+            <textarea aria-label="Body" value={variant.body} onChange={(event) => patch({ body: event.target.value })} className={`${field} h-20 py-2`} />
+            <input aria-label="CTA" value={variant.cta} onChange={(event) => patch({ cta: event.target.value })} className={field} />
+            <div className="flex gap-3">
+              {(["bg", "fg", "accent"] as const).map((key) => (
+                <label key={key} className="flex items-center gap-1 text-[11px] text-white/75">
+                  {key}
+                  <input aria-label={`Color ${key}`} type="color" value={toHex(variant.colors[key])} onChange={(event) => patch({ colors: { ...variant.colors, [key]: event.target.value } })} className="h-7 w-8 bg-transparent" />
+                </label>
+              ))}
+            </div>
+            <p className="text-xs text-white/70">{variant.critique}</p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" disabled={busy} className="h-9 rounded-full bg-white px-4 text-xs font-semibold text-neutral-950 disabled:opacity-50" onClick={() => onMore(variantById(id) || variant)}>More like this</button>
+              <button type="button" disabled={busy} className="h-8 rounded-full border border-white/20 bg-white/15 px-3 text-xs" onClick={() => void rewrite(id)}>Regenerate copy</button>
+              <button type="button" className="h-8 rounded-full border border-white/20 bg-white/15 px-3 text-xs" onClick={() => downloadHtml(variantById(id) || variant)}>Export HTML, all sizes</button>
+              <button type="button" className="h-8 rounded-full border border-white/20 bg-white/15 px-3 text-xs" onClick={() => downloadPng(variantById(id) || variant)}>Export PNG, all sizes</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+async function rewrite(id: string) {
+  const variant = variantById(id);
+  if (!variant) return;
+  const response = await fetch("/api/generate/copy", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ headline: variant.headline, body: variant.body, cta: variant.cta }),
+  });
+  const payload = await response.json() as { headline?: string; body?: string; cta?: string };
+  if (response.ok && payload.headline) updateVariant(id, { headline: payload.headline, body: payload.body || variant.body, cta: payload.cta || variant.cta });
+}
+
+function downloadHtml(variant: GeneratedVariant) {
+  for (const format of AD_FORMATS) {
+    const html = archetypeHtml({ archetypeNo: variant.archetypeNo, copy: variant, format, colors: variant.colors, imageUrl: variant.imageUrl });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+    link.download = `${variant.id}-${format.id}.html`;
+    link.click();
+  }
+}
+
+function downloadPng(variant: GeneratedVariant) {
+  for (const format of AD_FORMATS) {
+    const canvas = document.createElement("canvas");
+    const width = Math.min(format.width, 1080);
+    const height = Math.round(width * (format.height / format.width));
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) continue;
+    ctx.fillStyle = variant.colors.bg;
+    ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = variant.colors.fg;
+    ctx.font = `${Math.round(width / 14)}px Georgia`;
+    wrapText(ctx, variant.headline, width * 0.08, height * 0.22, width * 0.84, Math.round(width / 12));
+    ctx.font = `${Math.round(width / 32)}px Arial`;
+    wrapText(ctx, variant.body, width * 0.08, height * 0.5, width * 0.84, Math.round(width / 22));
+    ctx.fillStyle = variant.colors.accent;
+    const ctaWidth = ctx.measureText(variant.cta).width + 48;
+    ctx.beginPath();
+    ctx.roundRect(width * 0.08, height * 0.78, ctaWidth, Math.round(width / 16), 999);
+    ctx.fill();
+    ctx.fillStyle = variant.colors.bg;
+    ctx.fillText(variant.cta, width * 0.08 + 24, height * 0.78 + Math.round(width / 22));
+    const link = document.createElement("a");
+    link.href = canvas.toDataURL("image/png");
+    link.download = `${variant.id}-${format.id}.png`;
+    link.click();
+  }
+}
+
+function wrapText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, max: number, line: number) {
+  const words = text.split(" ");
+  let row = "";
+  let top = y;
+  for (const word of words) {
+    const next = row ? `${row} ${word}` : word;
+    if (ctx.measureText(next).width > max) {
+      ctx.fillText(row, x, top);
+      row = word;
+      top += line;
+    } else row = next;
+  }
+  if (row) ctx.fillText(row, x, top);
+}
+
+function toHex(color: string): string {
+  return /^#[0-9a-fA-F]{6}$/.test(color) ? color : "#111111";
+}

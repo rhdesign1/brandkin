@@ -64,23 +64,29 @@ function mockCopy(hook: string, kit: BrandKit | null, index: number): { headline
   };
 }
 
-export async function buildVariants(input: {
+export async function* eachVariant(input: {
   brief: string;
   hook: HookIdea;
   format: AdFormat;
   kit: BrandKit | null;
   count?: number;
-}): Promise<GeneratedVariant[]> {
-  const count = Math.min(12, Math.max(6, input.count ?? 6));
+  direction?: string;
+  runId?: string;
+}): AsyncGenerator<GeneratedVariant> {
+  const count = Math.min(8, Math.max(1, input.count ?? 4));
   const status = providerStatus();
-  const variants: GeneratedVariant[] = [];
+  const runId = input.runId || Date.now().toString(36);
   for (let index = 0; index < count; index += 1) {
-    const archetypeNo = ARCHETYPES[index % ARCHETYPES.length] ?? input.hook.archetypeNo;
+    const archetypeNo = input.direction?.includes("stat") ? 3 : (ARCHETYPES[index % ARCHETYPES.length] ?? input.hook.archetypeNo);
     const copy = mockCopy(input.hook.hook, input.kit, index);
+    if (input.direction === "bolder") {
+      copy.body = "Say the outcome in fewer words, and make the claim harder to ignore.";
+      copy.cta = "Start now";
+    }
     if (status.copy === "anthropic" && index < 3) {
       const text = await anthropicText(
         "Write one B2B ad. JSON only: {\"headline\":\"\",\"body\":\"\",\"cta\":\"\"}. Headline is the hook. No hashtags.",
-        `Hook: ${input.hook.hook}. Brand: ${input.kit?.name}. Brief: ${input.brief}. Variation ${index + 1}.`,
+        `Hook: ${input.hook.hook}. Brand: ${input.kit?.name}. Brief: ${input.brief}. Direction: ${input.direction || "none"}. Variation ${index + 1}.`,
       ).catch(() => null);
       if (text) {
         try {
@@ -94,14 +100,14 @@ export async function buildVariants(input: {
     const imagePrompt = `Abstract product photograph for ${input.kit?.name || "a B2B product"}, ${input.hook.archetype}, quiet lighting, no text`;
     const imageUrl = status.image === "higgsfield" && index === 0 ? await higgsfieldImage(imagePrompt).catch(() => null) : null;
     const score = Math.round((0.92 - (hash(`${copy.headline}${index}`) % 28) / 100) * 100) / 100;
-    variants.push({
-      id: `var-${index + 1}`,
+    yield {
+      id: `gen-${runId}-${index + 1}`,
       hook: input.hook.hook,
       archetypeNo,
       archetype: ARCHETYPE_FULL[archetypeNo] ?? input.hook.archetype,
       ...copy,
       score,
-      critique: status.critic === "anthropic" ? "Ranked by the model when a key is set. This score is a stand-in until a vision pass runs." : "Mock critic. Scores are deterministic stand-ins, highest first.",
+      critique: "Mock critic. Scores are deterministic stand-ins, highest first.",
       format: input.format,
       colors: palette(input.kit, index),
       imagePrompt,
@@ -111,8 +117,19 @@ export async function buildVariants(input: {
         image: imageUrl ? "higgsfield" : "mock",
         critic: "mock",
       },
-    });
+    };
   }
+}
+
+export async function buildVariants(input: {
+  brief: string;
+  hook: HookIdea;
+  format: AdFormat;
+  kit: BrandKit | null;
+  count?: number;
+}): Promise<GeneratedVariant[]> {
+  const variants: GeneratedVariant[] = [];
+  for await (const variant of eachVariant(input)) variants.push(variant);
   return variants.sort((a, b) => b.score - a.score);
 }
 
@@ -134,4 +151,13 @@ export async function rewriteCopy(current: { headline: string; body: string; cta
     cta: current.cta === "See it live" ? "Book a walkthrough" : "See it live",
     provider: "mock",
   };
+}
+
+export async function clarify(brief: string, kit: BrandKit | null): Promise<{ question: string; provider: string }> {
+  const text = await anthropicText(
+    "Ask one short clarifying question before writing ads. One sentence. No preamble.",
+    `Brand: ${kit?.name ?? "unknown"}. Brief: ${brief}`,
+  ).catch(() => null);
+  if (text?.trim()) return { question: text.trim().slice(0, 280), provider: "anthropic" };
+  return { question: "Who is this for, and what should they do next?", provider: "mock" };
 }

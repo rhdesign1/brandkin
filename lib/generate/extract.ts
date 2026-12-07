@@ -1,0 +1,310 @@
+import sharp from "sharp";
+import { classifyPalette } from "@/lib/generate/intent";
+import { anthropicText } from "@/lib/generate/providers";
+import { mockKit, publicSiteUrl } from "@/lib/generate/scrape";
+import { blankKitFields, type BrandKit } from "@/lib/generate/types";
+
+export type ExtractEvent = { stage: string } | { kit: BrandKit } | { error: string };
+
+type PageFacts = {
+  title: string;
+  description: string;
+  headings: string[];
+  paragraphs: string[];
+  ctas: string[];
+  fonts: string[];
+  fontLinks: string[];
+  colors: { hex: string; count: number }[];
+  logoUrl: string | null;
+  logoSvg: string | null;
+  icons: string[];
+  ogImage: string | null;
+  links: string[];
+};
+
+const CHROME = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+
+async function launchBrowser() {
+  try {
+    const { chromium } = await import("playwright");
+    return await chromium.launch({ headless: true });
+  } catch {
+    // Playwright's browser binary is not on Vercel. The Sparticuz build is.
+  }
+  const pack = await import("@sparticuz/chromium");
+  const { chromium: core } = await import("playwright-core");
+  const chromium = pack.default;
+  return core.launch({
+    args: chromium.args,
+    executablePath: await chromium.executablePath(),
+    headless: true,
+  });
+}
+
+async function jpegData(buffer: Buffer, height?: number): Promise<string> {
+  try {
+    const meta = await sharp(buffer).rotate().metadata();
+    let image = sharp(buffer).rotate();
+    if (height && meta.height && meta.width) {
+      image = sharp(buffer).rotate().extract({ left: 0, top: 0, width: meta.width, height: Math.min(height, meta.height) });
+    }
+    const out = await image.resize({ width: 960, withoutEnlargement: true }).jpeg({ quality: 58 }).toBuffer();
+    return `data:image/jpeg;base64,${out.toString("base64")}`;
+  } catch {
+    return `data:image/jpeg;base64,${buffer.toString("base64")}`;
+  }
+}
+
+function uniqueTexts(values: string[]): string[] {
+  const out: string[] = [];
+  for (const value of values) {
+    const text = value.replace(/\s+/g, " ").trim();
+    if (text.length < 2) continue;
+    const half = Math.floor(text.length / 2);
+    const left = text.slice(0, half).trim();
+    const cleaned = left.length > 18 && text.slice(half).includes(left.slice(0, 18)) ? left : text;
+    if (out.some((item) => item === cleaned || (cleaned.length > 24 && item.startsWith(cleaned.slice(0, 24))))) continue;
+    out.push(cleaned);
+  }
+  return out;
+}
+
+function sameSite(from: string, to: string): boolean {
+  try {
+    const a = new URL(from);
+    const b = new URL(to);
+    return a.hostname.replace(/^www\./, "") === b.hostname.replace(/^www\./, "");
+  } catch {
+    return false;
+  }
+}
+
+async function dismissCookies(page: import("playwright").Page) {
+  const selectors = ["#onetrust-accept-btn-handler", "button[id*='accept' i]", "button[data-testid*='accept' i]"];
+  for (const selector of selectors) {
+    const node = page.locator(selector).first();
+    if (await node.isVisible().catch(() => false)) {
+      await node.click({ timeout: 1000 }).catch(() => undefined);
+      await page.waitForTimeout(400);
+      return;
+    }
+  }
+}
+
+async function readPage(page: import("playwright").Page): Promise<PageFacts> {
+  return page.evaluate(new Function(`
+    function hexOf(input) {
+      const match = String(input).match(/rgba?\\(([^)]+)\\)/);
+      if (!match) return null;
+      const parts = match[1].split(",").map((item) => Number.parseFloat(item.trim()));
+      if (parts.length < 3 || parts.some((item) => Number.isNaN(item))) return null;
+      const alpha = parts[3] ?? 1;
+      if (alpha < 0.45) return null;
+      const hex = parts.slice(0, 3).map((item) => Math.max(0, Math.min(255, Math.round(item))).toString(16).padStart(2, "0")).join("");
+      return "#" + hex;
+    }
+    function abs(value) {
+      if (!value) return null;
+      try { return new URL(value, location.href).href; } catch (error) { return null; }
+    }
+    const colors = new Map();
+    const nodes = document.querySelectorAll("body, header, nav, main, section, a, button, h1, h2, h3, p");
+    const sample = nodes.length > 500 ? Array.from(nodes).slice(0, 500) : Array.from(nodes);
+    for (const node of sample) {
+      const style = getComputedStyle(node);
+      for (const prop of [style.backgroundColor, style.color, style.borderTopColor]) {
+        const hex = hexOf(prop);
+        if (!hex) continue;
+        colors.set(hex, (colors.get(hex) || 0) + 1);
+      }
+    }
+    function family(node) {
+      if (!node) return "";
+      return (getComputedStyle(node).fontFamily.split(",")[0] || "").replace(/["']/g, "").trim();
+    }
+    const fonts = [family(document.body), family(document.querySelector("h1")), family(document.querySelector("p")), family(document.querySelector("button"))].filter((item) => item && !/inherit|initial/i.test(item));
+    const fontLinks = Array.from(document.querySelectorAll("link[href]")).map((node) => node.href).filter((href) => /fonts\\.google|use\\.typekit|fonts\\.adobe|fontshare/i.test(href));
+    for (const sheet of Array.from(document.styleSheets)) {
+      let rules;
+      try { rules = sheet.cssRules; } catch (error) { continue; }
+      for (const rule of Array.from(rules)) {
+        const face = rule.cssText.match(/font-family:\\s*["']?([^;"']+)/i);
+        if (rule.cssText.includes("@font-face") && face) fonts.push(face[1].trim());
+      }
+    }
+    function textOf(node) { return (node.textContent || "").replace(/\\s+/g, " ").trim(); }
+    const headings = Array.from(document.querySelectorAll("h1, h2, p, div")).map((node) => ({ text: textOf(node), size: Number.parseFloat(getComputedStyle(node).fontSize) || 0, kids: node.querySelectorAll("h1, h2, p").length })).filter((item) => item.kids === 0 && item.size >= 32 && item.text.length > 12 && item.text.length < 140).sort((a, b) => b.size - a.size).slice(0, 4).map((item) => item.text).concat(Array.from(document.querySelectorAll("h1, h2")).map(textOf).filter((item) => item.length > 8 && item.length < 160)).slice(0, 8);
+    const paragraphs = Array.from(document.querySelectorAll("main p, header p, section p, p")).map(textOf).filter((item) => item.length > 40 && item.length < 280).slice(0, 6);
+    const ctas = Array.from(new Set(Array.from(document.querySelectorAll("button, a")).filter((node) => { const text = textOf(node); const weight = Number.parseFloat(getComputedStyle(node).fontWeight) || 400; return text.length > 2 && text.length < 36 && (node.tagName === "BUTTON" || weight >= 600 || /button|btn|cta/i.test(String(node.className))); }).map(textOf))).slice(0, 8);
+    const logoImg = document.querySelector("header img, nav img, a[href='/'] img, [class*='logo' i] img");
+    const logoSvg = document.querySelector("header svg, nav svg, a[href='/'] svg, [class*='logo' i] svg");
+    const icons = Array.from(document.querySelectorAll("link[rel]")).flatMap((node) => {
+      const href = abs(node.getAttribute("href"));
+      if (!href) return [];
+      if (/apple-touch-icon|icon|mask-icon/i.test(node.rel)) return [href];
+      return [];
+    });
+    const description = (document.querySelector("meta[name='description']") || {}).content
+      || (document.querySelector("meta[property='og:description']") || {}).content
+      || "";
+    const og = document.querySelector("meta[property='og:image']");
+    return {
+      title: document.title || "",
+      description: description || "",
+      headings,
+      paragraphs,
+      ctas,
+      fonts: Array.from(new Set(fonts)).slice(0, 6),
+      fontLinks,
+      colors: Array.from(colors.entries()).map(([hex, count]) => ({ hex, count })).sort((a, b) => b.count - a.count).slice(0, 24),
+      logoUrl: abs((logoImg && (logoImg.currentSrc || logoImg.getAttribute("src"))) || null),
+      logoSvg: logoSvg && logoSvg.outerHTML.length < 20000 ? logoSvg.outerHTML : null,
+      icons,
+      ogImage: abs(og ? og.getAttribute("content") : null),
+      links: Array.from(document.querySelectorAll("a[href]")).map((node) => node.href),
+    };
+  `) as () => PageFacts);
+}
+
+function pickPages(home: string, links: string[]): string[] {
+  const want = [/pricing/i, /product|features|platform|solutions/i];
+  const found: string[] = [];
+  for (const pattern of want) {
+    const match = links.find((href) => sameSite(home, href) && pattern.test(href) && href !== home && !found.includes(href));
+    if (match) found.push(match.split("#")[0]);
+  }
+  return found.slice(0, 2);
+}
+
+async function summarize(kit: BrandKit, notes: string): Promise<void> {
+  const text = await anthropicText(
+    "Summarize a brand from crawled homepage copy. JSON only: {\"voice\":\"\",\"audience\":\"\",\"category\":\"\",\"claims\":[\"\"],\"proof\":[\"\"]}. No markdown.",
+    notes,
+  ).catch(() => null);
+  if (!text) return;
+  try {
+    const parsed = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as {
+      voice?: string; audience?: string; category?: string; claims?: string[]; proof?: string[];
+    };
+    if (parsed.voice) kit.voice = parsed.voice.slice(0, 320);
+    if (parsed.audience) kit.audience = parsed.audience.slice(0, 200);
+    if (parsed.category) kit.category = parsed.category.slice(0, 120);
+    if (parsed.claims?.length) kit.claims = parsed.claims.map(String).slice(0, 5);
+    if (parsed.proof?.length) kit.proof = parsed.proof.map(String).slice(0, 5);
+    kit.summaryProvider = "anthropic";
+    kit.notes.push("Voice, audience, and claims were summarized by Claude from the crawled pages.");
+  } catch {
+    // The extracted lines stay in the kit.
+  }
+}
+
+/** Crawl a public site in a headless browser and return a reviewable brand kit. */
+export async function* extractBrandKit(website: string, figmaUrl: string | null): AsyncGenerator<ExtractEvent> {
+  const url = publicSiteUrl(website);
+  if (!url) {
+    yield { error: "Use a public http(s) website." };
+    return;
+  }
+  yield { stage: "Opening the homepage" };
+  const browser = await launchBrowser();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, userAgent: CHROME });
+    await page.goto(url.toString(), { waitUntil: "domcontentloaded", timeout: 25000 });
+    await page.waitForTimeout(1200);
+    await dismissCookies(page);
+    yield { stage: "Reading color, type, and the logo" };
+    const home = await readPage(page);
+    yield { stage: "Photographing the page" };
+    const heroShot = await page.screenshot({ type: "jpeg", quality: 60 });
+    const fullShot = await page.screenshot({ type: "jpeg", quality: 40, fullPage: true }).catch(() => heroShot);
+    const scrollHeight = await page.evaluate(() => document.body.scrollHeight);
+    let productShot: Buffer | null = null;
+    if (scrollHeight > 1100) {
+      await page.evaluate((y) => window.scrollTo(0, y), Math.min(900, Math.round(scrollHeight * 0.35)));
+      await page.waitForTimeout(300);
+      productShot = await page.screenshot({ type: "jpeg", quality: 55 });
+    }
+    const extraPages: { url: string; facts: PageFacts }[] = [];
+    const nextUrls = pickPages(page.url(), home.links);
+    if (nextUrls.length) yield { stage: "Opening pricing and product pages" };
+    for (const next of nextUrls) {
+      try {
+        await page.goto(next, { waitUntil: "domcontentloaded", timeout: 20000 });
+        await page.waitForTimeout(700);
+        extraPages.push({ url: page.url(), facts: await readPage(page) });
+      } catch {
+        // A missing pricing page does not drop the homepage kit.
+      }
+    }
+    const palette = classifyPalette(home.colors);
+    const colors = palette.map((item) => item.hex);
+    const headings = uniqueTexts([...home.headings, ...extraPages.flatMap((item) => item.facts.headings)]).slice(0, 8);
+    const rawCtas = [...home.ctas, ...extraPages.flatMap((item) => item.facts.ctas)];
+    const preferred = rawCtas.filter((item) => /get started|start |sign up|book|try |contact|request|join|open |demo/i.test(item));
+    const ctas = uniqueTexts(preferred.length ? preferred : rawCtas.filter((item) => !/^(product|resources|customers|pricing|now|changelog|skip to content|login|log in)$/i.test(item))).slice(0, 6);
+    const logoUrl = home.logoSvg
+      ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(home.logoSvg)}`
+      : home.logoUrl || home.icons[0] || home.ogImage;
+    const screenshots = [await jpegData(heroShot)];
+    if (productShot) screenshots.push(await jpegData(productShot));
+    screenshots.push(await jpegData(fullShot, 1700));
+    const name = (home.title || url.hostname).replace(/\s+[|–—-].*$/, "").trim().slice(0, 80) || url.hostname;
+    const tagline = home.headings[0] || home.description.slice(0, 180);
+    const kit: BrandKit = {
+      ...blankKitFields(),
+      brandId: url.hostname.replace(/^www\./, ""),
+      name,
+      website: url.toString(),
+      figmaUrl,
+      logoUrl,
+      colors: colors.length ? colors : ["#123047", "#f4efe6"],
+      palette,
+      fonts: [...new Set([...home.fonts, ...extraPages.flatMap((item) => item.facts.fonts)])].slice(0, 6),
+    screenshots: screenshots.slice(0, 3),
+    headlines: headings,
+    tagline,
+    ctas,
+    pages: [url.toString(), ...extraPages.map((item) => item.url)],
+      voice: home.paragraphs[0] || home.description.slice(0, 280) || tagline,
+      summaryProvider: "extracted",
+      source: "extracted",
+    notes: [
+      logoUrl ? "Logo from the header, icon, or social image." : "No logo was found in the header.",
+      palette.length ? "Colors were counted from computed styles on the homepage." : "The page did not expose a stable color.",
+      "Screenshots are the hero, a lower section, and the top of the full page.",
+      figmaUrl ? "The Figma link is saved. Reading the file needs a Figma token, which is not set." : "No Figma link.",
+    ],
+  };
+    yield { stage: "Summarizing the brand" };
+    const corpus = [
+      `Title: ${home.title}`,
+      `Description: ${home.description}`,
+      `Headlines: ${headings.join(" | ")}`,
+      `Paragraphs: ${[...home.paragraphs, ...extraPages.flatMap((item) => item.facts.paragraphs)].slice(0, 8).join(" | ")}`,
+      `CTAs: ${ctas.join(" | ")}`,
+    ].join("\n");
+    await summarize(kit, corpus);
+    if (home.headings.length === 0 && home.colors.length < 3) {
+      kit.notes.unshift("The site returned almost no page content. It may be parked, blocked, or still loading.");
+    }
+    if (kit.summaryProvider === "extracted") {
+      kit.claims = headings.slice(0, 4);
+      kit.notes.push("Voice is a line from the site. A Claude summary needs ANTHROPIC_API_KEY.");
+    }
+    yield { kit };
+  } finally {
+    await browser.close().catch(() => undefined);
+  }
+}
+
+export async function extractBrandKitOnce(website: string, figmaUrl: string | null): Promise<BrandKit> {
+  let kit: BrandKit | null = null;
+  let error = "";
+  for await (const event of extractBrandKit(website, figmaUrl)) {
+    if ("kit" in event) kit = event.kit;
+    if ("error" in event) error = event.error;
+  }
+  if (kit) return kit;
+  if (error) throw new Error(error);
+  return mockKit(website, figmaUrl);
+}
