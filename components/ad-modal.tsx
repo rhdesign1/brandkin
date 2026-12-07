@@ -5,7 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Bookmark, ChevronLeft, ChevronRight, ExternalLink, X } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
 import { Poster } from "@/components/poster";
-import { openSimilarPrompt, openUseForBrand } from "@/components/generate-prompt";
+import { openGenerateSimilar, openSimilarPrompt } from "@/components/generate-prompt";
 import { creativeRatio } from "@/lib/feed";
 import { toggleShortlist, useShortlisted } from "@/lib/shortlist";
 import { archetypeLabel, ARCHETYPE_FULL, valueLabel, valueTitle } from "@/lib/taxonomy";
@@ -254,16 +254,20 @@ export function AdModal({
                     {allowGenerate ? (
                       <button
                         type="button"
-                        className="h-8 rounded-full bg-muted px-3 text-xs font-medium"
-                        onClick={() => openUseForBrand(ad)}
+                        data-generate-similar
+                        className="h-8 rounded-full bg-foreground px-3 text-xs font-medium text-background"
+                        onClick={() => {
+                          openGenerateSimilar(ad);
+                          onClose();
+                        }}
                       >
-                        Use for my brand
+                        Generate similar
                       </button>
                     ) : null}
                     {allowSimilar ? (
                     <button
                       type="button"
-                      className="h-8 rounded-full bg-foreground px-3 text-xs font-medium text-background"
+                      className="h-8 rounded-full bg-muted px-3 text-xs font-medium"
                       onClick={() => openSimilarPrompt(ad)}
                     >
                       Create similar

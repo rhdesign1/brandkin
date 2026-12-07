@@ -9,7 +9,7 @@ import { BrandMark } from "@/components/brand-mark";
 import { Creative } from "@/components/creative";
 import { GeneratedCard } from "@/components/generated-card";
 import { GhostCard } from "@/components/ghost-card";
-import { openSimilarPrompt, openUseForBrand } from "@/components/generate-prompt";
+import { openGenerateSimilar, openSimilarPrompt } from "@/components/generate-prompt";
 import { clearCanvas, setEditing, useCanvasSlots } from "@/lib/generate/canvas-store";
 import { appendAds, cardHeadline, creativeRatio } from "@/lib/feed";
 import { idsBetween, toggleId } from "@/lib/inbox-select";
@@ -165,16 +165,16 @@ const AdCard = memo(function AdCard({
         {allowGenerate ? (
           <button
             type="button"
-            aria-label="Use for my brand"
-            title="Use for my brand"
+            aria-label="Generate similar"
+            title="Generate similar"
             className="pointer-events-auto h-7 rounded-full bg-white/15 px-2 text-[11px] font-medium text-white"
             onClick={(event) => {
               event.preventDefault();
               event.stopPropagation();
-              openUseForBrand(ad);
+              openGenerateSimilar(ad);
             }}
           >
-            Use
+            Similar
           </button>
         ) : null}
       </div>

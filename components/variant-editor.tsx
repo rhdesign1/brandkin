@@ -1,6 +1,9 @@
 "use client";
 
+import { useEffect, useRef } from "react";
+import { VariantVote } from "@/components/variant-vote";
 import { archetypeHtml } from "@/lib/generate/templates";
+import { logSignal } from "@/lib/generate/signals";
 import { storedKit } from "@/lib/generate/stored-kit";
 import { AD_FORMATS, type GeneratedVariant } from "@/lib/generate/types";
 import { setEditing, updateVariant, useCanvasSlots, variantById } from "@/lib/generate/canvas-store";
@@ -11,16 +14,43 @@ const field = "h-9 w-full rounded-lg border border-white/25 bg-black/55 px-3 tex
 export function VariantEditor({ id, busy, onMore }: { id: string; busy: boolean; onMore: (variant: GeneratedVariant) => void }) {
   useCanvasSlots();
   const variant = variantById(id);
+  const origin = useRef<{ headline: string; body: string; cta: string; colors: GeneratedVariant["colors"] } | null>(null);
+  useEffect(() => {
+    const current = variantById(id);
+    if (!current) return;
+    origin.current = { headline: current.headline, body: current.body, cta: current.cta, colors: { ...current.colors } };
+    logSignal({ generationId: current.generationId, variantId: current.logId, kind: "opened" });
+  }, [id]);
   if (!variant) return null;
   function patch(next: Partial<GeneratedVariant>) {
     updateVariant(id, next);
+  }
+  function diffNow(): Record<string, unknown> | null {
+    const current = variantById(id);
+    const start = origin.current;
+    if (!current || !start) return null;
+    const diff: Record<string, unknown> = {};
+    if (current.headline !== start.headline) diff.headline = { from: start.headline, to: current.headline };
+    if (current.body !== start.body) diff.body = { from: start.body, to: current.body };
+    if (current.cta !== start.cta) diff.cta = { from: start.cta, to: current.cta };
+    if (JSON.stringify(current.colors) !== JSON.stringify(start.colors)) diff.colors = { from: start.colors, to: current.colors };
+    return Object.keys(diff).length ? diff : null;
+  }
+  function close() {
+    const current = variantById(id);
+    const diff = diffNow();
+    if (diff && current) logSignal({ generationId: current.generationId, variantId: current.logId, kind: "edited", diff });
+    setEditing(null);
   }
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/55 p-4" role="dialog" aria-label="Edit variant">
       <div className={`max-h-[86vh] w-[min(860px,calc(100vw-32px))] overflow-auto rounded-2xl p-4 ${glass}`}>
         <div className="mb-3 flex items-center justify-between">
           <p className="text-xs tracking-[0.14em] text-white/80 uppercase">Edit variant · {variant.providers.copy === "anthropic" ? "Claude" : "Mock copy"}</p>
-          <button type="button" className="text-xs text-white/80 underline" onClick={() => setEditing(null)}>Close</button>
+          <div className="flex items-center gap-2">
+            <VariantVote generationId={variant.generationId} variantId={variant.logId} />
+            <button type="button" className="text-xs text-white/80 underline" onClick={close}>Close</button>
+          </div>
         </div>
         <div className="grid gap-3 md:grid-cols-[240px_1fr]">
           <div className="rounded-xl p-3" style={{ background: variant.colors.bg, color: variant.colors.fg }}>
@@ -42,8 +72,18 @@ export function VariantEditor({ id, busy, onMore }: { id: string; busy: boolean;
             </div>
             <p className="text-xs text-white/70">{variant.critique}</p>
             <div className="flex flex-wrap gap-2">
-              <button type="button" disabled={busy} className="h-9 rounded-full bg-white px-4 text-xs font-semibold text-neutral-950 disabled:opacity-50" onClick={() => onMore(variantById(id) || variant)}>More like this</button>
-              <button type="button" disabled={busy} className="h-8 rounded-full border border-white/20 bg-white/15 px-3 text-xs" onClick={() => void rewrite(id)}>Regenerate copy</button>
+              <button type="button" disabled={busy} className="h-9 rounded-full bg-white px-4 text-xs font-semibold text-neutral-950 disabled:opacity-50" onClick={() => {
+                const current = variantById(id) || variant;
+                const diff = diffNow();
+                if (diff) logSignal({ generationId: current.generationId, variantId: current.logId, kind: "edited", diff });
+                logSignal({ generationId: current.generationId, variantId: current.logId, kind: "more_like_this" });
+                onMore(current);
+              }}>More like this</button>
+              <button type="button" disabled={busy} className="h-8 rounded-full border border-white/20 bg-white/15 px-3 text-xs" onClick={() => void rewrite(id).then(() => {
+                const current = variantById(id);
+                if (!current || !origin.current) return;
+                origin.current = { headline: current.headline, body: current.body, cta: current.cta, colors: { ...current.colors } };
+              })}>Regenerate copy</button>
               <button type="button" className="h-8 rounded-full border border-white/20 bg-white/15 px-3 text-xs" onClick={() => downloadHtml(variantById(id) || variant)}>Export HTML, all sizes</button>
               <button type="button" className="h-8 rounded-full border border-white/20 bg-white/15 px-3 text-xs" onClick={() => downloadPng(variantById(id) || variant)}>Export PNG, all sizes</button>
             </div>
@@ -63,10 +103,24 @@ async function rewrite(id: string) {
     body: JSON.stringify({ headline: variant.headline, body: variant.body, cta: variant.cta }),
   });
   const payload = await response.json() as { headline?: string; body?: string; cta?: string };
-  if (response.ok && payload.headline) updateVariant(id, { headline: payload.headline, body: payload.body || variant.body, cta: payload.cta || variant.cta });
+  if (response.ok && payload.headline) {
+    const next = { headline: payload.headline, body: payload.body || variant.body, cta: payload.cta || variant.cta };
+    updateVariant(id, next);
+    logSignal({
+      generationId: variant.generationId,
+      variantId: variant.logId,
+      kind: "regenerated",
+      diff: {
+        headline: { from: variant.headline, to: next.headline },
+        body: { from: variant.body, to: next.body },
+        cta: { from: variant.cta, to: next.cta },
+      },
+    });
+  }
 }
 
 function downloadHtml(variant: GeneratedVariant) {
+  logSignal({ generationId: variant.generationId, variantId: variant.logId, kind: "exported" });
   for (const format of AD_FORMATS) {
     const html = archetypeHtml({ archetypeNo: variant.archetypeNo, copy: variant, format, colors: variant.colors, imageUrl: variant.imageUrl, kit: storedKit() });
     const link = document.createElement("a");
@@ -77,6 +131,7 @@ function downloadHtml(variant: GeneratedVariant) {
 }
 
 function downloadPng(variant: GeneratedVariant) {
+  logSignal({ generationId: variant.generationId, variantId: variant.logId, kind: "exported" });
   for (const format of AD_FORMATS) {
     const canvas = document.createElement("canvas");
     const width = Math.min(format.width, 1080);

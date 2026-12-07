@@ -14,12 +14,14 @@ import {
   readyVariants,
   setEditing,
   setOnboarding,
+  chatItems,
   useChatItems,
   useEditingId,
   useOnboardingOpen,
 } from "@/lib/generate/canvas-store";
 import type { BuildEvent } from "@/lib/generate/run";
 import { needsQuestion, readFollowUp } from "@/lib/generate/intent";
+import { readTightness, type AdStructure } from "@/lib/generate/structure";
 import { panelCredit } from "@/lib/generate/types";
 import type { BrandKit, GeneratedVariant, HookIdea, ProviderStatus } from "@/lib/generate/types";
 import { AD_FORMATS } from "@/lib/generate/types";
@@ -45,21 +47,40 @@ export function openSimilarPrompt(ad: {
   window.dispatchEvent(new CustomEvent("brandkin-prompt", { detail: { text, reference } }));
 }
 
-export function openUseForBrand(ad: {
+export type SimilarRequest = {
   id: string;
   company: string;
-  hook: string | null;
-  format: string;
+  thumb: string;
+  archetypeNo: number | null;
+  archetype: string;
+  hookType: string | null;
+  layout: string | null;
+  visualElements: string | null;
+  visualDescription: string | null;
+};
+
+export function openGenerateSimilar(ad: {
+  id: string;
+  company: string;
+  storageKey: string | null;
   archetypeNo: number | null;
   hookType: string | null;
   layout: string | null;
+  visualElements: string | null;
+  visualDescription: string | null;
 }) {
-  const hook = ad.hook?.trim();
-  const text = hook
-    ? `Make an ad for my brand using ${ad.company}'s "${hook}" as the reference`
-    : `Make an ad for my brand using ${ad.company}'s ${valueLabel("format", ad.format)} as the reference`;
-  const reference: Reference = { id: ad.id, company: ad.company, hook: ad.hook, archetypeNo: ad.archetypeNo, hookType: ad.hookType, layout: ad.layout };
-  window.dispatchEvent(new CustomEvent("brandkin-prompt", { detail: { text, reference, useForBrand: true } }));
+  const detail: SimilarRequest = {
+    id: ad.id,
+    company: ad.company,
+    thumb: ad.storageKey ? `/api/media/${encodeURIComponent(ad.storageKey)}` : "",
+    archetypeNo: ad.archetypeNo,
+    archetype: ad.archetypeNo != null ? (ARCHETYPE_FULL[ad.archetypeNo] ?? `Archetype ${ad.archetypeNo}`) : "Unlabeled",
+    hookType: ad.hookType,
+    layout: ad.layout,
+    visualElements: ad.visualElements,
+    visualDescription: ad.visualDescription,
+  };
+  window.dispatchEvent(new CustomEvent("brandkin-similar", { detail }));
 }
 
 function readKit(): BrandKit | null {
@@ -97,13 +118,31 @@ export function GeneratePrompt() {
   const [busy, setBusy] = useState(false);
   const [formatId, setFormatId] = useState("meta-1-1");
   const [providers, setProviders] = useState<ProviderStatus>({ copy: "mock", image: "mock", critic: "mock", missing: [] });
+  const [reference, setReference] = useState<SimilarRequest | null>(null);
   const briefRef = useRef("");
   const hookRef = useRef<HookIdea | null>(null);
+  const referenceRef = useRef<SimilarRequest | null>(null);
+  const pendingSimilar = useRef<SimilarRequest | null>(null);
+  const runSimilarRef = useRef<(request: SimilarRequest, tightness?: "closer" | "looser", options?: { quiet?: boolean }) => Promise<void>>(async () => undefined);
   const waitingRef = useRef<"question" | "hooks" | "done">("question");
   const scroller = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     hydrateStudio();
+    const pinned = [...chatItems()].reverse().find((item) => item.role === "reference");
+    if (pinned && pinned.role === "reference") {
+      setReference({
+        id: pinned.adId,
+        company: pinned.company,
+        thumb: pinned.thumb,
+        archetypeNo: null,
+        archetype: pinned.label,
+        hookType: null,
+        layout: null,
+        visualElements: null,
+        visualDescription: null,
+      });
+    }
     const saved = readKit();
     if (!saved && !sessionStorage.getItem("brandkin.onboarding.seen")) {
       sessionStorage.setItem("brandkin.onboarding.seen", "1");
@@ -142,6 +181,16 @@ export function GeneratePrompt() {
     };
   }, [formatId, providers.copy]);
 
+  useEffect(() => {
+    function onSimilar(event: Event) {
+      const detail = (event as CustomEvent<SimilarRequest>).detail;
+      if (!detail?.id) return;
+      void runSimilarRef.current(detail);
+    }
+    window.addEventListener("brandkin-similar", onSimilar);
+    return () => window.removeEventListener("brandkin-similar", onSimilar);
+  }, []);
+
   async function showHooks(brief: string, kit: BrandKit) {
     pushChat({ id: `s-${Date.now()}`, role: "status", text: "Looking for hooks." });
     const response = await fetch("/api/generate/hooks", {
@@ -156,13 +205,14 @@ export function GeneratePrompt() {
     waitingRef.current = "done";
   }
 
-  async function generate(hook: HookIdea, direction?: string, note?: string) {
+  async function generate(hook: HookIdea, direction?: string, note?: string, structure?: AdStructure) {
     const kit = readKit();
     if (!kit) {
       setOnboarding(true);
       return;
     }
     hookRef.current = hook;
+    waitingRef.current = "done";
     setBusy(true);
     setOpen(true);
     if (note) pushChat({ id: `a-${Date.now()}`, role: "assistant", text: note });
@@ -175,7 +225,7 @@ export function GeneratePrompt() {
       const response = await fetch("/api/generate/stream", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ brief: briefRef.current || hook.hook, kit, hook, formatId, direction }),
+        body: JSON.stringify({ brief: briefRef.current || hook.hook, kit, hook, formatId, direction, structure }),
       });
       if (!response.ok) {
         const payload = await response.json().catch(() => ({})) as { error?: string };
@@ -215,12 +265,60 @@ export function GeneratePrompt() {
     }
   }
 
+  async function runSimilar(request: SimilarRequest, tightness?: "closer" | "looser", options?: { quiet?: boolean }) {
+    setOpen(true);
+    setReference(request);
+    referenceRef.current = request;
+    if (!options?.quiet && !tightness) {
+      pushChat({
+        id: `r-${request.id}-${Date.now()}`,
+        role: "reference",
+        adId: request.id,
+        company: request.company,
+        thumb: request.thumb,
+        label: [request.archetype, request.hookType, request.layout].filter(Boolean).join(" · "),
+      });
+    }
+    if (!readKit()) {
+      pendingSimilar.current = request;
+      setOnboarding(true);
+      pushChat({ id: `a-${Date.now()}`, role: "assistant", text: "I need a brand kit first. I'll generate four variants in that kit as soon as you save it." });
+      return;
+    }
+    pendingSimilar.current = null;
+    const structure: AdStructure = {
+      adId: request.id,
+      archetypeNo: request.archetypeNo,
+      layout: request.layout,
+      hookType: request.hookType,
+      visualElements: request.visualElements,
+      visualDescription: request.visualDescription,
+      tightness: tightness || "match",
+    };
+    const hook: HookIdea = {
+      id: "similar",
+      hook: request.hookType || "direct",
+      archetypeNo: request.archetypeNo ?? 1,
+      archetype: request.archetype,
+      example: null,
+    };
+    briefRef.current = "Structure from the reference. Fresh copy in the brand kit.";
+    const note = tightness === "closer" ? "Staying closer to that layout." : tightness === "looser" ? "Loosening the composition." : "Four variants in your brand, using that structure.";
+    await generate(hook, undefined, note, structure);
+  }
+  runSimilarRef.current = runSimilar;
+
   async function submit() {
     const text = draft.trim();
     if (!text || busy) return;
     setDraft("");
     setOpen(true);
     pushChat({ id: `u-${Date.now()}`, role: "user", text });
+    const tightness = referenceRef.current ? readTightness(text) : null;
+    if (tightness && referenceRef.current) {
+      await runSimilar(referenceRef.current, tightness);
+      return;
+    }
     const kit = readKit();
     if (!kit) {
       briefRef.current = text;
@@ -298,8 +396,17 @@ export function GeneratePrompt() {
             <span>Chat{credit ? ` · ${credit}` : ""}</span>
             <button type="button" className="underline" onClick={() => setOpen(false)}>Collapse</button>
           </div>
+          {reference ? (
+            <div data-reference={reference.id} data-reference-pin={reference.id} className="mx-4 mb-2 flex items-center gap-2 rounded-xl bg-white/10 p-2">
+              {reference.thumb ? <img src={reference.thumb} alt="" className="h-12 w-12 rounded-md object-cover" /> : <span className="grid h-12 w-12 place-items-center rounded-md bg-white/15 text-xs">{reference.company.slice(0, 1)}</span>}
+              <div className="min-w-0">
+                <p className="text-[11px] tracking-wide text-white/60 uppercase">Reference · {reference.company}</p>
+                <p className="truncate text-sm">{[reference.archetype, reference.hookType, reference.layout].filter(Boolean).join(" · ")}</p>
+              </div>
+            </div>
+          ) : null}
           <div ref={scroller} className="min-h-0 flex-1 space-y-3 overflow-auto px-4 pb-2">
-            {items.map((item) => item.role === "hooks" ? (
+            {items.map((item) => item.role === "reference" ? null : item.role === "hooks" ? (
               <div key={item.id} className="flex flex-wrap gap-2" data-hooks>
                 {item.ideas.map((idea) => (
                   <button key={idea.id} type="button" disabled={busy} data-hook={idea.id} className="max-w-xs rounded-2xl border border-white/20 bg-white/15 px-3 py-2 text-left text-sm disabled:opacity-50" onClick={() => {
@@ -330,7 +437,7 @@ export function GeneratePrompt() {
         <input
           aria-label="Prompt"
           value={draft}
-          placeholder={open ? "Reply, or say make it bolder" : "Describe an ad to generate..."}
+          placeholder={reference ? "Closer to the reference, or looser" : open ? "Reply, or say make it bolder" : "Describe an ad to generate..."}
           className="h-9 min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-white/50"
           onChange={(event) => setDraft(event.target.value)}
           onFocus={() => { if (items.length) setOpen(true); }}
@@ -356,7 +463,13 @@ export function GeneratePrompt() {
           </BorderBeam>
         )}
       </motion.div>
-      <OnboardingKit open={onboarding} onClose={() => setOnboarding(false)} onSaved={() => setOnboarding(false)} />
+      <OnboardingKit open={onboarding} onClose={() => setOnboarding(false)} onSaved={() => {
+        setOnboarding(false);
+        const pending = pendingSimilar.current;
+        if (!pending) return;
+        pendingSimilar.current = null;
+        void runSimilar(pending, undefined, { quiet: true });
+      }} />
       {editing ? <VariantEditor id={editing} busy={busy} onMore={(variant) => {
         window.dispatchEvent(new CustomEvent("brandkin-generate", { detail: { hook: { id: "more", hook: variant.headline, archetypeNo: variant.archetypeNo, archetype: variant.archetype, example: null }, note: "Making four more like this one." } }));
         setEditing(null);

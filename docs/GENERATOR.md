@@ -14,6 +14,10 @@ Export downloads PNG and HTML for every format in `AD_FORMATS` (Meta 1:1, 4:5, 9
 
 Plans: trial cannot generate. Pro gets 8 runs a day. Admin gets 40. The count lives in the server process. A restart clears it. In local development the generate routes skip the sign-in wall so the mock flow can be tried without a session. Production still requires a signed-in pro or admin.
 
+Generate similar, on an open library ad, closes the modal and starts four variants immediately. The model receives the ad's archetype, layout, hook type, and visual notes, plus an instruction to keep that structure and write new copy in the saved brand kit. The reference brand, its lines, and its image are not part of that prompt. The chat shows the reference with a thumbnail. "Closer to the reference" and "looser" rerun the same structure at a different distance. If there is no brand kit, onboarding opens first and the run continues after the kit is saved.
+
+Every run is written to `generations`, each card to `generation_variants`, and later signals to `generation_events`: opened, edited (with the field diff), more like this, regenerated, exported, liked, and disliked. Thumbs sit on the card and in the editor. `generation_preferences.training_allowed` is false until an account opts in. These tables have row level security on and no policies for anonymous or signed-in clients. The service role writes them. Logo and screenshot data URLs are not copied into the kit snapshot.
+
 ## Keys Robin has to provide
 
 This checkout does not have the keys. Production can have one without the other. The panels follow whichever key that server process can see.

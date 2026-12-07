@@ -1,6 +1,7 @@
 "use client";
 
 import { motion, useReducedMotion } from "motion/react";
+import { VariantVote } from "@/components/variant-vote";
 import { phaseAtLeast, type BuildPhase } from "@/lib/generate/build";
 import { fontFace, primaryButton } from "@/lib/generate/templates";
 import type { BrandKit } from "@/lib/generate/types";
@@ -25,11 +26,13 @@ export function GeneratedCard({ slot, onOpen }: { slot: CanvasSlot; onOpen?: () 
   const fade = reduce ? { duration: 0 } : { duration: 0.45, ease: "easeOut" as const };
 
   return (
+    <div className="relative">
     <button
       type="button"
       data-build={slot.id}
       data-phase={phase}
       data-generated={done ? slot.id : undefined}
+      data-archetype={done ? slot.variant?.archetypeNo : undefined}
       onClick={done ? onOpen : undefined}
       className="relative w-full overflow-hidden rounded-xl text-left"
       style={{ aspectRatio: `${slot.width} / ${slot.height}`, color: colors.fg }}
@@ -76,5 +79,7 @@ export function GeneratedCard({ slot, onOpen }: { slot: CanvasSlot; onOpen?: () 
         {done ? "Generated" : slot.status}
       </span>
     </button>
+    {done ? <VariantVote generationId={slot.variant?.generationId} variantId={slot.variant?.logId} className="absolute right-2 bottom-2 z-10" /> : null}
+    </div>
   );
 }

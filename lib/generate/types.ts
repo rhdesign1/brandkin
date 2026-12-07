@@ -141,6 +141,8 @@ export type GeneratedVariant = AdCopy & {
   imagePrompt: string;
   imageUrl: string | null;
   providers: { copy: string; image: string; critic: string };
+  generationId?: string;
+  logId?: string;
 };
 
 export type ProviderStatus = {

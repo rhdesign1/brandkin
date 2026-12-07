@@ -1,6 +1,7 @@
 import { phaseLabel, type BuildPhase } from "@/lib/generate/build";
 import { visualPrompt } from "@/lib/generate/kit-shape";
 import { anthropicDeltas, anthropicText, generateSupportingImage, providerStatus } from "@/lib/generate/providers";
+import type { AdStructure } from "@/lib/generate/structure";
 import { palette } from "@/lib/generate/templates";
 import type { AdFormat, BrandKit, GeneratedVariant, HookIdea } from "@/lib/generate/types";
 import { ARCHETYPE_FULL } from "@/lib/taxonomy";
@@ -156,18 +157,14 @@ function beat(ms: number) {
 }
 
 async function* headlineStream(input: {
-  brief: string;
-  hook: HookIdea;
-  kit: BrandKit | null;
-  index: number;
-  direction?: string;
+  user: string;
   fallback: string;
 }): AsyncGenerator<string> {
   let streamed = false;
   if (providerStatus().copy === "anthropic") {
     for await (const text of anthropicDeltas(
-      "Write one B2B ad headline. Output only the headline, one line, no quotes.",
-      `Hook: ${input.hook.hook}. Brand: ${input.kit?.name}. Brief: ${input.brief}. Variation ${input.index + 1}. Direction: ${input.direction || "none"}.`,
+      "Write one B2B ad headline. Output only the headline, one line, no quotes. Do not copy another brand's name, wording, or imagery.",
+      input.user,
     )) {
       const line = text.split("\n")[0]?.replace(/^["']|["']$/g, "").trim();
       if (!line) continue;
@@ -194,6 +191,7 @@ export async function* streamBuild(input: {
   count?: number;
   direction?: string;
   runId?: string;
+  structure?: AdStructure | null;
 }): AsyncGenerator<BuildEvent> {
   const count = Math.min(8, Math.max(1, input.count ?? 4));
   const status = providerStatus();
@@ -203,8 +201,10 @@ export async function* streamBuild(input: {
     await beat(110);
   }
   for (let index = 0; index < count; index += 1) {
-    const archetypeNo = input.direction?.includes("stat") ? 3 : (ARCHETYPES[index % ARCHETYPES.length] ?? input.hook.archetypeNo);
-    const copy = mockCopy(input.hook.hook, input.kit, index);
+    const archetypeNo = input.structure?.archetypeNo
+      ?? (input.direction?.includes("stat") ? 3 : (ARCHETYPES[index % ARCHETYPES.length] ?? input.hook.archetypeNo));
+    const seed = input.structure ? (input.kit?.name ? `${input.kit.name} in one line` : "A clearer offer") : input.hook.hook;
+    const copy = mockCopy(seed, input.kit, input.structure ? index + 1 : index);
     if (input.direction === "bolder") {
       copy.body = "Say the outcome in fewer words, and make the claim harder to ignore.";
       copy.cta = "Start now";
@@ -215,14 +215,17 @@ export async function* streamBuild(input: {
     yield { index, phase: "blocks", status: phaseLabel("blocks") };
     await beat(220);
     let headline = copy.headline;
-    for await (const line of headlineStream({ brief: input.brief, hook: input.hook, kit: input.kit, index, direction: input.direction, fallback: copy.headline })) {
+    const userPrompt = input.structure
+      ? `${input.brief} Variation ${index + 1} of ${count}. Brand: ${input.kit?.name || "the brand"}.`
+      : `Hook: ${input.hook.hook}. Brand: ${input.kit?.name}. Brief: ${input.brief}. Variation ${index + 1}. Direction: ${input.direction || "none"}.`;
+    for await (const line of headlineStream({ user: userPrompt, fallback: copy.headline })) {
       headline = line;
       yield { index, phase: "headline", status: phaseLabel("headline"), headline };
     }
     if (status.copy === "anthropic") {
       const text = await anthropicText(
-        "Write the body and CTA for this B2B ad. JSON only: {\"body\":\"\",\"cta\":\"\"}. No hashtags.",
-        `Headline: ${headline}. Brand: ${input.kit?.name}. Brief: ${input.brief}.`,
+        "Write the body and CTA for this B2B ad. JSON only: {\"body\":\"\",\"cta\":\"\"}. No hashtags. Do not copy another brand's name, wording, or imagery.",
+        `Headline: ${headline}. ${userPrompt}`,
       ).catch(() => null);
       if (text) {
         try {
@@ -238,7 +241,10 @@ export async function* streamBuild(input: {
     await beat(180);
     const imagePending = providerStatus().image !== "mock" && index === 0;
     yield { index, phase: "visual", status: phaseLabel("visual"), imagePending, imageUrl: null };
-    const imagePrompt = visualPrompt(input.kit?.visual.kind ?? "mixed", input.kit?.visual.notes ?? "", ARCHETYPE_FULL[archetypeNo] ?? input.hook.archetype);
+    const approach = input.structure
+      ? [input.structure.layout, input.structure.visualElements, input.structure.visualDescription].filter(Boolean).join(". ").slice(0, 400)
+      : "";
+    const imagePrompt = `${visualPrompt(input.kit?.visual.kind ?? "mixed", input.kit?.visual.notes ?? "", ARCHETYPE_FULL[archetypeNo] ?? input.hook.archetype)}${approach ? ` Composition only: ${approach}. Do not reproduce an existing brand, its logo, its text, or its imagery.` : ""}`;
     const image = imagePending ? await generateSupportingImage(imagePrompt).catch(() => ({ url: null, provider: "mock" as const })) : { url: null, provider: "mock" as const };
     if (!imagePending) await beat(280);
     yield { index, phase: "visual", status: phaseLabel("visual"), imagePending: false, imageUrl: image.url };
