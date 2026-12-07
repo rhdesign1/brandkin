@@ -243,7 +243,7 @@ export async function reviewCandidates(
   for (const group of chunks(fresh, 100)) {
     const list = group.map((item) => item.id).join(",");
     if (!list) continue;
-    await supabaseRest(`ad_candidates?id=in.(${list})`, {
+      await supabaseRest(`ad_candidates?id=in.(${list})&status=eq.pending`, {
       method: "PATCH",
       headers: { Prefer: "return=minimal" },
       body: JSON.stringify({

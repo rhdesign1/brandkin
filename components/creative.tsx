@@ -11,6 +11,7 @@ export function Creative({
   fit = "natural",
   mediaClassName,
   onIntrinsic,
+  lazy = false,
 }: {
   ad: Ad;
   serveMedia: boolean;
@@ -19,6 +20,8 @@ export function Creative({
   fit?: "natural" | "fill" | "contain" | "cover";
   mediaClassName?: string;
   onIntrinsic?: (width: number, height: number) => void;
+  /** Leave the file request until the browser is about to show the image. */
+  lazy?: boolean;
 }) {
   const video = useRef<HTMLVideoElement>(null);
   const image = useRef<HTMLImageElement>(null);
@@ -67,7 +70,7 @@ export function Creative({
               muted
               playsInline
               loop
-              preload="metadata"
+              preload={lazy ? "none" : "metadata"}
               {...shield}
               className={`hdr-limit absolute inset-0 h-full w-full object-cover select-none transition-opacity duration-200 motion-reduce:transition-none ${ready ? "opacity-100" : "opacity-0"}`}
               onLoadedData={() => {
@@ -93,6 +96,8 @@ export function Creative({
             alt=""
             width={ad.width ?? undefined}
             height={ad.height ?? undefined}
+            loading={lazy ? "lazy" : undefined}
+            decoding="async"
             {...shield}
             className={`hdr-limit absolute inset-0 h-full w-full object-cover select-none transition-opacity duration-200 motion-reduce:transition-none ${ready ? "opacity-100" : "opacity-0"}`}
             onError={() => setFailed(true)}
