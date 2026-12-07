@@ -1,9 +1,11 @@
+import { after } from "next/server";
 import { companyKey, type AdvertiserReview } from "@/lib/advertisers";
 import { adToRow, candidateToAd, promotedAdId, type Candidate, type CandidateStatus } from "@/lib/candidates";
 import { supabaseConfigured } from "@/lib/auth";
 import { restCount, supabaseRest } from "@/lib/supabase-rest";
-import { invalidateCache } from "@/lib/store";
+import { patchLibraryCache } from "@/lib/store";
 import { tasteReady } from "@/lib/taste";
+import type { Ad } from "@/lib/types";
 import { validateAd } from "@/lib/validate";
 
 function asCandidate(row: Record<string, unknown>): Candidate {
@@ -126,15 +128,78 @@ async function refreshTaste(): Promise<void> {
   await supabaseRest("rpc/refresh_taste_scores", { method: "POST", body: "{}" });
 }
 
+/** Taste scoring scans the pending set. It runs after the response, not in front of it. */
+function deferAfterResponse(task: () => Promise<void>): void {
+  const run = () => {
+    void task().catch(() => undefined);
+  };
+  try {
+    after(run);
+  } catch {
+    run();
+  }
+}
+
+async function mapPool<T>(items: T[], limit: number, task: (item: T) => Promise<void>): Promise<void> {
+  let index = 0;
+  async function worker() {
+    while (index < items.length) {
+      const current = index;
+      index += 1;
+      await task(items[current]);
+    }
+  }
+  const workers = Math.min(limit, items.length);
+  if (workers > 0) await Promise.all(Array.from({ length: workers }, () => worker()));
+}
+
+async function publishBatch(fresh: Candidate[], approver: string, note: string | null, reviewedAt: string): Promise<Ad[]> {
+  const ads: Ad[] = [];
+  const approvals: { candidate_id: string; ad: Record<string, unknown> }[] = [];
+  for (const item of fresh) {
+    const ad = candidateToAd(item);
+    const errors = validateAd(ad);
+    if (errors.length) throw new Error(errors.join(" "));
+    ads.push(ad);
+    approvals.push({
+      candidate_id: item.id,
+      ad: { ...adToRow(ad), approved_by: approver, approved_at: reviewedAt },
+    });
+  }
+  if (!approvals.length) return [];
+  try {
+    await supabaseRest("rpc/publish_inbox_approvals", {
+      method: "POST",
+      body: JSON.stringify({ approvals, approver, note }),
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    if (!/could not find the function|PGRST202|schema cache/i.test(message)) throw error;
+    await mapPool(approvals, 4, (item) => supabaseRest("rpc/publish_inbox_approval", {
+      method: "POST",
+      body: JSON.stringify({
+        candidate_id: item.candidate_id,
+        ad: item.ad,
+        approver,
+        note,
+      }),
+    }).then(() => undefined));
+  }
+  return ads;
+}
+
+const done = async () => {};
+
+/** Writes the decision now. Taste memory is returned so a combined action can run it once, after the response. */
 export async function reviewCandidates(
   ids: string[],
   action: "approve" | "reject" | "restore",
   note: string | null,
   refresh = true,
   approver: string | null = null,
-): Promise<void> {
+): Promise<() => Promise<void>> {
   if (!supabaseConfigured()) throw new Error("Supabase is not configured.");
-  if (!ids.length) return;
+  if (!ids.length) return done;
   const candidates = await loadCandidates(ids);
   const reviewedAt = new Date().toISOString();
   if (action === "restore") {
@@ -155,57 +220,56 @@ export async function reviewCandidates(
         }),
       });
     }
-    await forgetTaste(candidates.map((item) => item.id));
-    if (refresh) await refreshTaste();
-    invalidateCache();
-    return;
+    patchLibraryCache({ removeIds: candidates.map((item) => promotedAdId(item.id)) });
+    const follow = async () => {
+      await forgetTaste(candidates.map((item) => item.id));
+      if (refresh) await refreshTaste();
+    };
+    if (refresh) deferAfterResponse(follow);
+    return refresh ? done : follow;
   }
   if (action === "approve") {
     if (!approver?.trim()) throw new Error("Sign in is required to publish an ad.");
     const fresh = candidates.filter((item) => item.status !== "approved");
-    for (const item of fresh) {
-      const ad = candidateToAd(item);
-      const errors = validateAd(ad);
-      if (errors.length) throw new Error(errors.join(" "));
-      await supabaseRest("rpc/publish_inbox_approval", {
-        method: "POST",
-        body: JSON.stringify({
-          candidate_id: item.id,
-          ad: { ...adToRow(ad), approved_by: approver.trim(), approved_at: reviewedAt },
-          approver: approver.trim(),
-          note,
-        }),
-      });
-    }
-    await rememberTaste(fresh, "positive");
-  } else {
-    const fresh = candidates.filter((item) => item.status !== "rejected");
-    for (const group of chunks(fresh, 100)) {
-      const list = group.map((item) => item.id).join(",");
-      if (!list) continue;
-      await supabaseRest(`ad_candidates?id=in.(${list})`, {
-        method: "PATCH",
-        headers: { Prefer: "return=minimal" },
-        body: JSON.stringify({
-          status: "rejected",
-          reviewed_at: reviewedAt,
-          review_note: note,
-        }),
-      });
-    }
-    await rememberTaste(fresh, "negative");
+    const ads = await publishBatch(fresh, approver.trim(), note, reviewedAt);
+    patchLibraryCache({ add: ads });
+    const follow = async () => {
+      if (fresh.length) await rememberTaste(fresh, "positive");
+    };
+    if (refresh) deferAfterResponse(async () => { await follow(); await refreshTaste(); });
+    return refresh ? done : follow;
   }
-  if (refresh) await refreshTaste();
-  invalidateCache();
+  const fresh = candidates.filter((item) => item.status !== "rejected");
+  for (const group of chunks(fresh, 100)) {
+    const list = group.map((item) => item.id).join(",");
+    if (!list) continue;
+    await supabaseRest(`ad_candidates?id=in.(${list})`, {
+      method: "PATCH",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({
+        status: "rejected",
+        reviewed_at: reviewedAt,
+        review_note: note,
+      }),
+    });
+  }
+  const follow = async () => {
+    if (fresh.length) await rememberTaste(fresh, "negative");
+  };
+  if (refresh) deferAfterResponse(async () => { await follow(); await refreshTaste(); });
+  return refresh ? done : follow;
 }
 
-/** One request from the inbox: approve keepers and reject the rest, then refresh taste once. */
+/** One request from the inbox: approve keepers and reject the rest. Taste scoring follows the response. */
 export async function triageCandidates(approve: string[], reject: string[], note: string | null, approver: string | null = null): Promise<void> {
   if (!approve.length && !reject.length) return;
-  if (approve.length) await reviewCandidates(approve, "approve", note, false, approver);
-  if (reject.length) await reviewCandidates(reject, "reject", note, false);
-  await refreshTaste();
-  invalidateCache();
+  const jobs: (() => Promise<void>)[] = [];
+  if (approve.length) jobs.push(await reviewCandidates(approve, "approve", note, false, approver));
+  if (reject.length) jobs.push(await reviewCandidates(reject, "reject", note, false));
+  deferAfterResponse(async () => {
+    for (const job of jobs) await job();
+    await refreshTaste();
+  });
 }
 
 export async function listAdvertiserReviews(): Promise<AdvertiserReview[]> {
@@ -255,11 +319,14 @@ export async function reviewBrands(
   const pending = await pendingByCompany();
   const allowIds = pending.filter((row) => allowKeys.has(companyKey(row.company))).map((row) => row.id);
   const blockIds = pending.filter((row) => blockKeys.has(companyKey(row.company))).map((row) => row.id);
-  if (allowIds.length) await reviewCandidates(allowIds, "approve", note, false, approver);
-  if (blockIds.length) await reviewCandidates(blockIds, "reject", note, false);
+  const jobs: (() => Promise<void>)[] = [];
+  if (allowIds.length) jobs.push(await reviewCandidates(allowIds, "approve", note, false, approver));
+  if (blockIds.length) jobs.push(await reviewCandidates(blockIds, "reject", note, false));
   await saveAdvertiserReviews([...allow, ...block]);
-  await refreshTaste();
-  invalidateCache();
+  deferAfterResponse(async () => {
+    for (const job of jobs) await job();
+    await refreshTaste();
+  });
 }
 
 export async function restoreAdvertiserReviews(rows: AdvertiserReview[]): Promise<void> {

@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
 import { Check } from "lucide-react";
 import { ActiveFilterBar, type ActiveFilter } from "@/components/active-filters";
@@ -100,7 +99,6 @@ export function InboxBoard({
   filterChips?: ActiveFilter[];
   clearFiltersHref?: string;
 }) {
-  const router = useRouter();
   const reduce = useReducedMotion();
   const [items, setItems] = useState(candidates);
   const [mode, setMode] = useState<"compact" | "detailed">("compact");
@@ -115,12 +113,14 @@ export function InboxBoard({
   const [error, setError] = useState<string | null>(null);
   const [undo, setUndo] = useState<Undo | null>(null);
   const [passIds, setPassIds] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false);
   const grid = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const [columns, setColumns] = useState(8);
   const pendingScroll = useRef<ScrollAnchor | null>(null);
   const skipFocusScroll = useRef(false);
+  const queue = useRef(Promise.resolve());
+  const inflight = useRef(new Set<string>());
+  const cancelled = useRef(new Set<string>());
 
   const seenCandidates = useRef(candidates);
   useEffect(() => {
@@ -224,8 +224,7 @@ export function InboxBoard({
     const payload = (await response.json().catch(() => ({}))) as { error?: string };
     if (!response.ok) throw new Error(payload.error || "Could not update.");
     setError(null);
-    void router.refresh();
-  }, [note, router]);
+  }, [note]);
 
   const suggestFor = useCallback(async (ids: string[]) => {
     if (!ids.length) return;
@@ -254,118 +253,125 @@ export function InboxBoard({
     return snapshots;
   }, [items]);
 
-  const finishPass = useCallback(async (removing: string[], nextUndo: Undo) => {
+  const enqueue = useCallback((task: () => Promise<void>) => {
+    const run = queue.current.then(task, task);
+    queue.current = run.then(() => undefined, () => undefined);
+    return run;
+  }, []);
+
+  const putBack = useCallback((snaps: Snap[]) => {
+    setItems((current) => {
+      const have = new Set(current.map((item) => item.id));
+      const next = current.slice();
+      for (const entry of [...snaps].sort((a, b) => a.index - b.index)) {
+        if (have.has(entry.candidate.id)) continue;
+        next.splice(Math.min(entry.index, next.length), 0, entry.candidate);
+        have.add(entry.candidate.id);
+      }
+      return next;
+    });
+  }, []);
+
+  const beginPass = useCallback((removing: string[], nextUndo: Undo) => {
     const idSet = new Set(removing);
+    for (const id of removing) cancelled.current.delete(id);
     pendingScroll.current = captureAnchor(idSet);
     skipFocusScroll.current = true;
-    setPassIds(removing);
-    await new Promise((resolve) => window.setTimeout(resolve, reduce ? 0 : 180));
-    setItems((current) => current.filter((candidate) => !idSet.has(candidate.id)));
-    setSelected([]);
+    setPassIds((current) => [...new Set([...current, ...removing])]);
+    setSelected((current) => current.filter((id) => !idSet.has(id)));
     setUndo(nextUndo);
-    setPassIds([]);
-    setBusy(false);
+    window.setTimeout(() => {
+      const drop = new Set(removing.filter((id) => !cancelled.current.has(id)));
+      if (!drop.size) return;
+      setItems((current) => current.filter((candidate) => !drop.has(candidate.id)));
+      setPassIds((current) => current.filter((id) => !drop.has(id)));
+    }, reduce ? 0 : 160);
   }, [reduce]);
 
-  const confirmApproveOnly = useCallback(async (ids: string[]) => {
-    if (!ids.length || status !== "pending" || busy) return;
+  const commit = useCallback(async (ids: string[], nextUndo: Undo, body: Record<string, unknown>) => {
+    const fresh = ids.filter((id) => !inflight.current.has(id));
+    if (!fresh.length || status !== "pending") return;
+    for (const id of fresh) inflight.current.add(id);
+    const scoped: Undo = {
+      approve: nextUndo.approve.filter((entry) => fresh.includes(entry.candidate.id)),
+      reject: nextUndo.reject.filter((entry) => fresh.includes(entry.candidate.id)),
+      reviews: nextUndo.reviews,
+    };
+    setError(null);
+    beginPass(fresh, scoped);
+    try {
+      await enqueue(() => postInbox(body));
+    } catch (caught) {
+      for (const id of fresh) cancelled.current.add(id);
+      putBack([...scoped.approve, ...scoped.reject]);
+      setPassIds((current) => current.filter((id) => !fresh.includes(id)));
+      setUndo((current) => (current === scoped ? null : current));
+      setError(caught instanceof Error ? caught.message : "Could not update.");
+    } finally {
+      for (const id of fresh) inflight.current.delete(id);
+    }
+  }, [beginPass, enqueue, postInbox, putBack, status]);
+
+  const confirmApproveOnly = useCallback((ids: string[]) => {
     const snaps = snapshotsFor(ids);
     if (!snaps.length) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await postInbox({ action: "approve", ids });
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not update.");
-      setBusy(false);
-      return;
-    }
-    await finishPass(ids, { approve: snaps, reject: [] });
-  }, [busy, finishPass, postInbox, snapshotsFor, status]);
+    void commit(snaps.map((entry) => entry.candidate.id), { approve: snaps, reject: [] }, { action: "approve", ids: snaps.map((entry) => entry.candidate.id) });
+  }, [commit, snapshotsFor]);
 
-  const confirmGood = useCallback(async () => {
-    if (status !== "pending" || busy || !selected.length) return;
+  const confirmGood = useCallback(() => {
     const split = triageSplit(visualIds, selected);
     const approve = snapshotsFor(split.approve);
     const reject = snapshotsFor(split.reject);
     if (!approve.length) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await postInbox({ action: "triage", approve: split.approve, reject: split.reject });
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not update.");
-      setBusy(false);
-      return;
-    }
-    await finishPass([...split.approve, ...split.reject], { approve, reject });
-  }, [busy, finishPass, postInbox, selected, snapshotsFor, status, visualIds]);
+    const ids = [...approve, ...reject].map((entry) => entry.candidate.id);
+    void commit(ids, { approve, reject }, { action: "triage", approve: approve.map((entry) => entry.candidate.id), reject: reject.map((entry) => entry.candidate.id) });
+  }, [commit, selected, snapshotsFor, visualIds]);
 
-  const confirmBad = useCallback(async (action: "approve" | "reject") => {
+  const confirmBad = useCallback((action: "approve" | "reject") => {
     const ids = action === "reject" ? [...new Set([...selected, ...Object.keys(suggested)])] : selected;
-    if (!ids.length || status !== "pending" || busy) return;
     const snaps = snapshotsFor(ids);
     if (!snaps.length) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await postInbox({ action, ids });
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not update.");
-      setBusy(false);
-      return;
-    }
-    await finishPass(ids, action === "approve" ? { approve: snaps, reject: [] } : { approve: [], reject: snaps });
+    const fresh = snaps.map((entry) => entry.candidate.id);
+    void commit(fresh, action === "approve" ? { approve: snaps, reject: [] } : { approve: [], reject: snaps }, { action, ids: fresh });
     if (action === "reject") {
       setSuggested({});
-      await suggestFor(ids);
+      void suggestFor(fresh);
     }
-  }, [busy, finishPass, postInbox, selected, snapshotsFor, status, suggestFor, suggested]);
+  }, [commit, selected, snapshotsFor, suggestFor, suggested]);
 
-  const blockBrand = useCallback(async (group: BrandGroup<Candidate>) => {
-    if (status !== "pending" || busy || !group.items.length) return;
-    const ids = group.items.map((item) => item.id);
-    setBusy(true);
-    setError(null);
-    try {
-      await postInbox({
-        action: "brands",
-        allow: [],
-        block: [{ company_key: group.key, company: group.company, status: "block" }],
-      });
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not update.");
-      setBusy(false);
-      return;
-    }
-    await finishPass(ids, {
+  const blockBrand = useCallback((group: BrandGroup<Candidate>) => {
+    const snaps = snapshotsFor(group.items.map((item) => item.id));
+    if (!snaps.length) return;
+    const ids = snaps.map((entry) => entry.candidate.id);
+    void commit(ids, {
       approve: [],
-      reject: snapshotsFor(ids),
+      reject: snaps,
       reviews: [{ company_key: group.key, company: group.company, status: group.status }],
+    }, {
+      action: "brands",
+      allow: [],
+      block: [{ company_key: group.key, company: group.company, status: "block" }],
     });
-  }, [busy, finishPass, postInbox, snapshotsFor, status]);
+  }, [commit, snapshotsFor]);
 
   const undoLast = useCallback(async () => {
     if (!undo) return;
     const last = undo;
     const snaps = [...last.approve, ...last.reject];
+    const ids = snaps.map((entry) => entry.candidate.id);
+    for (const id of ids) cancelled.current.add(id);
+    setPassIds((current) => current.filter((id) => !ids.includes(id)));
     setUndo(null);
-    setItems((current) => {
-      const next = current.slice();
-      for (const entry of [...snaps].sort((a, b) => a.index - b.index)) {
-        next.splice(Math.min(entry.index, next.length), 0, entry.candidate);
-      }
-      return next;
-    });
+    putBack(snaps);
     try {
-      await postInbox({ action: "restore", ids: snaps.map((entry) => entry.candidate.id), reviews: last.reviews ?? [] });
+      await enqueue(() => postInbox({ action: "restore", ids, reviews: last.reviews ?? [] }));
     } catch (caught) {
-      const ids = new Set(snaps.map((entry) => entry.candidate.id));
-      setItems((current) => current.filter((candidate) => !ids.has(candidate.id)));
+      const idSet = new Set(ids);
+      setItems((current) => current.filter((candidate) => !idSet.has(candidate.id)));
       setUndo(last);
       setError(caught instanceof Error ? caught.message : "Could not undo.");
     }
-  }, [postInbox, undo]);
+  }, [enqueue, postInbox, putBack, undo]);
 
   const undoRef = useRef(undoLast);
   const stateRef = useRef({ visualIds, focus, selected, columns, status });
@@ -514,19 +520,19 @@ export function InboxBoard({
             ) : null}
             {pick === "good" ? (
               <>
-                <Button type="button" size="sm" data-confirm="approve" disabled={!pending || selected.length === 0 || busy} onClick={() => void confirmApproveOnly(selected)}>
+                <Button type="button" size="sm" data-confirm="approve" disabled={!pending || selected.length === 0} onClick={() => void confirmApproveOnly(selected)}>
                   Approve {selected.length}
                 </Button>
-                <Button type="button" size="sm" variant="outline" data-confirm="reject-rest" disabled={!pending || selected.length === 0 || busy} onClick={() => void confirmGood()}>
+                <Button type="button" size="sm" variant="outline" data-confirm="reject-rest" disabled={!pending || selected.length === 0} onClick={() => void confirmGood()}>
                   Approve {selected.length}, reject {goodSplit.reject.length}
                 </Button>
               </>
             ) : (
               <>
-                <Button type="button" size="sm" data-confirm="reject" disabled={!pending || (selected.length === 0 && Object.keys(suggested).length === 0) || busy} onClick={() => void confirmBad("reject")}>
+                <Button type="button" size="sm" data-confirm="reject" disabled={!pending || (selected.length === 0 && Object.keys(suggested).length === 0)} onClick={() => void confirmBad("reject")}>
                   Confirm reject
                 </Button>
-                <Button type="button" size="sm" variant="outline" data-confirm="approve" disabled={!pending || selected.length === 0 || busy} onClick={() => void confirmBad("approve")}>
+                <Button type="button" size="sm" variant="outline" data-confirm="approve" disabled={!pending || selected.length === 0} onClick={() => void confirmBad("approve")}>
                   Approve selected
                 </Button>
               </>
@@ -540,10 +546,10 @@ export function InboxBoard({
         ) : (
           <>
             <p data-selected-count className="text-sm tabular-nums">{selected.length} selected</p>
-            <Button type="button" size="sm" data-confirm="approve" disabled={!pending || selected.length === 0 || busy} onClick={() => void confirmApproveOnly(selected)}>
+            <Button type="button" size="sm" data-confirm="approve" disabled={!pending || selected.length === 0} onClick={() => void confirmApproveOnly(selected)}>
               Approve selected
             </Button>
-            <Button type="button" size="sm" variant="outline" data-confirm="reject-rest" disabled={!pending || selected.length === 0 || busy} onClick={() => void confirmGood()}>
+            <Button type="button" size="sm" variant="outline" data-confirm="reject-rest" disabled={!pending || selected.length === 0} onClick={() => void confirmGood()}>
               Approve + reject rest
             </Button>
             <Button type="button" size="sm" variant="outline" disabled={selected.length === 0} onClick={() => setSelected([])}>
@@ -569,7 +575,7 @@ export function InboxBoard({
                   <button
                     type="button"
                     data-block-brand={group.key}
-                    disabled={busy}
+                    disabled={!pending || group.items.length === 0}
                     className="rounded-full px-2 py-0.5 text-[11px] text-muted-foreground ring-1 ring-border disabled:opacity-40"
                     onClick={() => void blockBrand(group)}
                   >

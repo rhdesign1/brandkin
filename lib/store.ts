@@ -223,6 +223,15 @@ export function invalidateCache(): void {
   globalCache.__brandkinCache = undefined;
 }
 
+/** Add or drop library rows without throwing away the rest of the cached library. */
+export function patchLibraryCache(changes: { add?: Ad[]; removeIds?: string[] }): void {
+  const cache = globalCache.__brandkinCache;
+  if (!cache) return;
+  const remove = new Set(changes.removeIds ?? []);
+  const kept = remove.size ? cache.ads.filter((ad) => !remove.has(ad.id)) : cache.ads;
+  cache.ads = changes.add?.length ? mergeAds(kept, changes.add) : kept;
+}
+
 export async function queryLibrary(filters: Filters, options?: { counts?: boolean; pageSize?: number }): Promise<QueryResult> {
   const { ads, mode } = await loadAds();
   return queryAds(ads, filters, mode, options);
