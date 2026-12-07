@@ -4,7 +4,7 @@ The composer at the bottom of the library is the generator. There is no separate
 
 ## What runs today
 
-Without API keys the whole flow still works. Copy, the critic, and images are labeled **Mock provider**. The website step still fetches a public page and reads the title, description, theme color, icon, and Open Graph image. Missing pieces are filled with a mock kit and the source is marked `mock`.
+Without API keys the whole flow still works. Each panel names the provider that step actually uses. Hooks say Claude or Mock copy. Variants say Higgsfield image or Mock visual, and Claude or Mock copy, separately. The brand kit step is a page read, so it carries no model label. A missing color or logo on that page is marked Mock fill. The critic score stays a stand-in. The website step still fetches a public page and reads the title, description, theme color, icon, and Open Graph image.
 
 The kit is stored on the account in `brand_kits` (one row per Clerk user, written with the service role) and also in the browser under `brandkin.kit` so the composer can reopen it. A local session without a Clerk user only keeps the browser copy.
 
@@ -16,7 +16,7 @@ Plans: trial cannot generate. Pro gets 8 runs a day. Admin gets 40. The count li
 
 ## Keys Robin has to provide
 
-Neither key is set in this environment.
+This checkout does not have the keys. Production can have one without the other. The panels follow whichever key that server process can see.
 
 - `ANTHROPIC_API_KEY` for brief understanding, hooks, copy, and the critic. Optional `ANTHROPIC_MODEL` (default `claude-sonnet-4-5`).
 - Higgsfield does not use a single token. Create a key in the Higgsfield console (https://docs.higgsfield.ai/docs/quickstart). Then set either:

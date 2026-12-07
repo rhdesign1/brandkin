@@ -6,7 +6,7 @@ import { Plus } from "lucide-react";
 import { animate, motion, useMotionValue, useTransform } from "motion/react";
 import { GeneratePanels } from "@/components/generate-panels";
 import type { Reference } from "@/components/references";
-import type { BrandKit, GeneratedVariant, HookIdea } from "@/lib/generate/types";
+import type { BrandKit, GeneratedVariant, HookIdea, ProviderStatus } from "@/lib/generate/types";
 import { AD_FORMATS } from "@/lib/generate/types";
 import { archetypeHtml } from "@/lib/generate/templates";
 import { ARCHETYPE_FULL, valueLabel } from "@/lib/taxonomy";
@@ -101,7 +101,7 @@ export function GeneratePrompt() {
   const [editing, setEditing] = useState<GeneratedVariant | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [mock, setMock] = useState(true);
+  const [providers, setProviders] = useState<ProviderStatus>({ copy: "mock", image: "mock", critic: "mock", missing: [] });
   const progress = useMotionValue(0);
   const height = useTransform(progress, [0, 1], [IDLE_H, OPEN_H]);
   const radius = useTransform(progress, [0, 1], [IDLE_RADIUS, OPEN_RADIUS]);
@@ -149,7 +149,7 @@ export function GeneratePrompt() {
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "Could not suggest hooks.");
       setIdeas(payload.ideas ?? []);
-      setMock(payload.provider !== "anthropic");
+      setProviders((current) => ({ ...current, copy: payload.provider === "anthropic" ? "anthropic" : "mock" }));
       setStage("hooks");
       setExpanded(true);
     } catch (caught) {
@@ -205,7 +205,14 @@ export function GeneratePrompt() {
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "Could not generate.");
       setVariants(payload.variants ?? []);
-      setMock((payload.variants ?? []).every((item: GeneratedVariant) => item.providers.image === "mock"));
+      const first = (payload.variants ?? [])[0] as GeneratedVariant | undefined;
+      if (first) {
+        setProviders((current) => ({
+          ...current,
+          copy: first.providers.copy === "anthropic" ? "anthropic" : "mock",
+          image: (payload.variants as GeneratedVariant[]).some((item) => item.providers.image === "higgsfield") ? "higgsfield" : current.image,
+        }));
+      }
       setStage("results");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not generate.");
@@ -278,8 +285,8 @@ export function GeneratePrompt() {
     if (saved) setKit(saved);
     void fetch("/api/generate/status").then(async (response) => {
       if (!response.ok) return;
-      const payload = await response.json() as { mock?: boolean; kit?: BrandKit | null };
-      setMock(Boolean(payload.mock));
+      const payload = await response.json() as { providers?: ProviderStatus; kit?: BrandKit | null };
+      if (payload.providers) setProviders(payload.providers);
       if (payload.kit?.name && !readKit()) {
         setKit(payload.kit);
         localStorage.setItem("brandkin.kit", JSON.stringify(payload.kit));
@@ -350,7 +357,7 @@ export function GeneratePrompt() {
         stage={stage}
         busy={busy}
         error={error}
-        mock={mock}
+        providers={providers}
         kit={kit}
         website={website}
         figma={figma}
@@ -416,7 +423,7 @@ export function GeneratePrompt() {
       />
       <motion.div
         ref={shell}
-        className="pointer-events-auto"
+        className="pointer-events-auto shadow-[0_18px_48px_-12px_rgba(0,0,0,0.55)]"
         initial={false}
         style={{ width, height, borderRadius: radius, overflow: "hidden", ["--prompt-r" as string]: `${IDLE_RADIUS}px` }}
         onFocus={() => setExpanded(true)}
@@ -467,7 +474,7 @@ export function GeneratePrompt() {
           `}
         >
           <form
-            className="h-full w-full border border-[rgba(44,47,54,0.52)] bg-[rgba(29,29,29,0.7)] text-white shadow-none [color-scheme:dark]"
+            className="h-full w-full border border-white/25 bg-[rgba(18,18,18,0.94)] text-white shadow-none backdrop-blur-md [color-scheme:dark]"
             style={{ borderRadius: "var(--prompt-r)", colorScheme: "dark", boxShadow: "none" }}
             onSubmit={(event) => {
               event.preventDefault();
