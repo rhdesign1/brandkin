@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { idsBetween, toggleId, triageSplit, unionIds } from "./inbox-select";
+import { idsBetween, selectBrandCard, toggleId, triageSplit, unionIds } from "./inbox-select";
 
 const ids = ["a", "b", "c", "d", "e"];
 
@@ -24,5 +24,12 @@ assert.deepEqual(triageSplit(["a", "b"], []), { approve: [], reject: ["a", "b"] 
 assert.deepEqual(triageSplit(["a"], ["a", "missing"]), { approve: ["a"], reject: [] });
 assert.deepEqual(triageSplit(["a", "b", "c"], ["a"], ["b"]), { approve: ["a"], reject: ["c"] });
 assert.deepEqual(triageSplit(["a", "b"], ["b"], ["a"]), { approve: ["b"], reject: [] });
+
+const mews = ["m1", "m2", "m3"];
+assert.deepEqual(selectBrandCard([], "m2", mews, false), mews);
+assert.deepEqual(selectBrandCard(["m1", "m2", "m3", "n1"], "m2", mews, false), ["m1", "m3", "n1"]);
+assert.deepEqual(selectBrandCard(["m1", "n1"], "m2", mews, false), ["m1", "n1", "m2"]);
+assert.deepEqual(selectBrandCard([], "m2", mews, true), ["m2"]);
+assert.deepEqual(selectBrandCard(["m1", "m2"], "m1", mews, true), ["m2"]);
 
 console.log("inbox-select ok");

@@ -16,6 +16,18 @@ export function unionIds(selected: string[], extra: string[]): string[] {
 }
 
 /**
+ * A plain click on a brand with nothing marked selects every ad in that brand.
+ * Once the brand has a mark, a click toggles only that card.
+ * Alt or Option selects or clears just the card that was clicked.
+ */
+export function selectBrandCard(selected: string[], id: string, brandIds: string[], alt: boolean): string[] {
+  if (alt || !brandIds.includes(id)) return toggleId(selected, id);
+  const marked = brandIds.some((item) => selected.includes(item));
+  if (!marked) return unionIds(selected, brandIds);
+  return toggleId(selected, id);
+}
+
+/**
  * Keepers are approved. Held ids (positive benchmarks Robin did not mark) stay
  * in the queue. Every other loaded id is rejected.
  */

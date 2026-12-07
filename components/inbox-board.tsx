@@ -4,17 +4,16 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
 import { Check } from "lucide-react";
-import { InboxBrands } from "@/components/inbox-brands";
 import { Creative } from "@/components/creative";
 import { Button } from "@/components/primitives";
 import { advertiserStatus, companyKey, type AdvertiserReview } from "@/lib/advertisers";
 import { isLowQuality } from "@/lib/image-quality";
 import { isSlop } from "@/lib/slop";
-import { blockedBrandMarks, groupBrands } from "@/lib/brand-groups";
+import { groupBrands, type BrandGroup } from "@/lib/brand-groups";
 import { isPositiveBenchmark } from "@/lib/benchmarks";
 import type { Candidate, CandidateStatus } from "@/lib/candidates";
 import { cardHeadline, creativeRatio, isOddAspect } from "@/lib/feed";
-import { idsBetween, toggleId, triageSplit, unionIds } from "@/lib/inbox-select";
+import { idsBetween, selectBrandCard, toggleId, triageSplit, unionIds } from "@/lib/inbox-select";
 import { archetypeLabel, ARCHETYPE_FULL, valueLabel, valueTitle } from "@/lib/taxonomy";
 import type { Ad } from "@/lib/types";
 import { normalizeAd } from "@/lib/validate";
@@ -103,10 +102,6 @@ export function InboxBoard({
   const [pick, setPick] = useState<"good" | "bad">("good");
   const [view, setView] = useState<"brands" | "cards">("brands");
   const [brandFilter, setBrandFilter] = useState<string | null>(null);
-  const [brandMarks, setBrandMarks] = useState<Record<string, "allow" | "block">>({});
-  const [brandPick, setBrandPick] = useState<string[]>([]);
-  const [brandAnchor, setBrandAnchor] = useState(0);
-  const [adAnchor, setAdAnchor] = useState<{ key: string; index: number }>({ key: "", index: 0 });
   const [suggested, setSuggested] = useState<Record<string, number>>({});
   const [focus, setFocus] = useState(0);
   const [anchor, setAnchor] = useState(0);
@@ -122,18 +117,11 @@ export function InboxBoard({
   const skipFocusScroll = useRef(false);
 
   const seenCandidates = useRef(candidates);
-  const seededMarks = useRef(false);
   useEffect(() => {
     if (seenCandidates.current === candidates) return;
     seenCandidates.current = candidates;
     setItems(candidates);
   }, [candidates]);
-
-  useEffect(() => {
-    if (seededMarks.current || !reviews.length) return;
-    seededMarks.current = true;
-    setBrandMarks(blockedBrandMarks(reviews));
-  }, [reviews]);
 
   useEffect(() => {
     setFocus(0);
@@ -149,7 +137,11 @@ export function InboxBoard({
   );
   const batches = useMemo(() => buildBatches(scoped), [scoped]);
   const groups = useMemo(() => groupBrands(items, reviews), [items, reviews]);
-  const visual = useMemo(() => batches.flatMap((batch) => batch.items), [batches]);
+  const showBrandGrid = view === "brands" && !brandFilter;
+  const visual = useMemo(
+    () => (showBrandGrid ? groups.flatMap((group) => group.items) : batches.flatMap((batch) => batch.items)),
+    [batches, groups, showBrandGrid],
+  );
   const visualIds = useMemo(() => visual.map((item) => item.id), [visual]);
 
   useEffect(() => {
@@ -163,7 +155,7 @@ export function InboxBoard({
     const observer = new ResizeObserver(read);
     observer.observe(node);
     return () => observer.disconnect();
-  }, [mode, items.length]);
+  }, [mode, items.length, view, brandFilter]);
 
   const selectedIds = useMemo(() => new Set(selected), [selected]);
   const goodSplit = useMemo(
@@ -271,7 +263,6 @@ export function InboxBoard({
       setBusy(false);
       return;
     }
-    setBrandPick([]);
     await finishPass(ids, { approve: snaps, reject: [] });
   }, [busy, finishPass, postInbox, snapshotsFor, status]);
 
@@ -314,46 +305,34 @@ export function InboxBoard({
     }
   }, [busy, finishPass, postInbox, selected, snapshotsFor, status, suggestFor, suggested]);
 
-  const confirmBrands = useCallback(async () => {
-    if (status !== "pending" || busy) return;
-    const allow = groups.filter((group) => brandMarks[group.key] === "allow");
-    const block = groups.filter((group) => brandMarks[group.key] === "block");
-    if (!allow.length && !block.length) return;
-    const approveIds = allow.flatMap((group) => group.items.map((item) => item.id));
-    const rejectIds = block.flatMap((group) => group.items.map((item) => item.id));
+  const blockBrand = useCallback(async (group: BrandGroup<Candidate>) => {
+    if (status !== "pending" || busy || !group.items.length) return;
+    const ids = group.items.map((item) => item.id);
     setBusy(true);
     setError(null);
     try {
       await postInbox({
         action: "brands",
-        allow: allow.map((group) => ({ company_key: group.key, company: group.company, status: "allow" as const })),
-        block: block.map((group) => ({ company_key: group.key, company: group.company, status: "block" as const })),
+        allow: [],
+        block: [{ company_key: group.key, company: group.company, status: "block" }],
       });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not update.");
       setBusy(false);
       return;
     }
-    await finishPass([...approveIds, ...rejectIds], {
-      approve: snapshotsFor(approveIds),
-      reject: snapshotsFor(rejectIds),
-      reviews: [...allow, ...block].map((group) => ({ company_key: group.key, company: group.company, status: group.status })),
+    await finishPass(ids, {
+      approve: [],
+      reject: snapshotsFor(ids),
+      reviews: [{ company_key: group.key, company: group.company, status: group.status }],
     });
-  }, [brandMarks, busy, finishPass, groups, postInbox, snapshotsFor, status]);
+  }, [busy, finishPass, postInbox, snapshotsFor, status]);
 
   const undoLast = useCallback(async () => {
     if (!undo) return;
     const last = undo;
     const snaps = [...last.approve, ...last.reject];
     setUndo(null);
-    setBrandMarks((current) => {
-      const next = { ...current };
-      for (const review of last.reviews ?? []) {
-        if (review.status === "allow" || review.status === "block") next[review.company_key] = review.status;
-        else delete next[review.company_key];
-      }
-      return next;
-    });
     setItems((current) => {
       const next = current.slice();
       for (const entry of [...snaps].sort((a, b) => a.index - b.index)) {
@@ -390,7 +369,6 @@ export function InboxBoard({
       if (event.key === "Escape") {
         event.preventDefault();
         setSelected([]);
-        setBrandPick([]);
         return;
       }
       if (event.key === "ArrowRight") {
@@ -447,12 +425,7 @@ export function InboxBoard({
 
   let flatIndex = 0;
   const pending = status === "pending";
-  const showCards = view === "cards" || Boolean(brandFilter);
-  const allowGroups = groups.filter((group) => brandMarks[group.key] === "allow");
-  const blockGroups = groups.filter((group) => brandMarks[group.key] === "block");
-  const allowAds = allowGroups.reduce((sum, group) => sum + group.items.length, 0);
-  const blockAds = blockGroups.reduce((sum, group) => sum + group.items.length, 0);
-  const pickedBrandAds = groups.filter((group) => brandPick.includes(group.key)).flatMap((group) => group.items.map((item) => item.id));
+  const showCards = !showBrandGrid;
 
   return (
     <div>
@@ -546,58 +519,99 @@ export function InboxBoard({
           </>
         ) : (
           <>
-            <p className="text-sm tabular-nums">{brandPick.length} brands{selected.length ? ` · ${selected.length} ads` : ""}</p>
+            <p data-selected-count className="text-sm tabular-nums">{selected.length} selected</p>
             <Button type="button" size="sm" data-confirm="approve" disabled={!pending || selected.length === 0 || busy} onClick={() => void confirmApproveOnly(selected)}>
-              Approve {selected.length}
+              Approve selected
             </Button>
-            <Button type="button" size="sm" data-confirm="brands-approve" disabled={!pending || pickedBrandAds.length === 0 || busy} onClick={() => void confirmApproveOnly(pickedBrandAds)}>
-              Approve {pickedBrandAds.length}
+            <Button type="button" size="sm" variant="outline" data-confirm="reject-rest" disabled={!pending || selected.length === 0 || busy} onClick={() => void confirmGood()}>
+              Approve + reject rest
             </Button>
-            <Button type="button" size="sm" variant="outline" disabled={!allowGroups.length && !blockGroups.length} onClick={() => setBrandMarks({})}>
+            <Button type="button" size="sm" variant="outline" disabled={selected.length === 0} onClick={() => setSelected([])}>
               Clear
             </Button>
-            <Button type="button" size="sm" variant="outline" data-confirm="brands" disabled={(!allowAds && !blockAds) || busy || !pending} onClick={() => void confirmBrands()}>
-              Approve {allowAds}, reject {blockAds}
-            </Button>
-            <p className="text-xs text-muted-foreground">The check on a card marks that ad. Approve publishes only those ads, or every pending ad of the checked brands. Allow and Block stay a separate confirm.</p>
+            <p className="text-xs text-muted-foreground">Click a card to mark that brand. Click a marked card to drop just that ad. Option-click marks one card. Approve selected leaves the rest pending.</p>
           </>
         )}
         {error ? <p className="text-sm text-destructive">{error}</p> : null}
       </div>
       {showCards ? null : (
-        <InboxBrands
-          groups={groups}
-          marks={brandMarks}
-          picked={brandPick}
-          selected={selected}
-          pending={pending}
-          serveMedia={serveMedia}
-          busy={busy}
-          onMark={(key, mark) => setBrandMarks((current) => {
-            const next = { ...current };
-            if (next[key] === mark) delete next[key];
-            else next[key] = mark;
-            return next;
-          })}
-          onPick={(key, index, shift) => {
-            if (shift) setBrandPick(idsBetween(groups.map((group) => group.key), brandAnchor, index));
-            else {
-              setBrandPick((current) => toggleId(current, key));
-              setBrandAnchor(index);
-            }
-          }}
-          onToggleAd={(id, brandKey, index, shift) => {
-            const ids = groups.find((group) => group.key === brandKey)?.items.map((item) => item.id) ?? [];
-            if (shift && adAnchor.key === brandKey) setSelected(idsBetween(ids, adAnchor.index, index));
-            else {
-              setSelected((current) => toggleId(current, id));
-              setAdAnchor({ key: brandKey, index });
-            }
-          }}
-          onReview={(key) => { setBrandFilter(key); setView("cards"); setSelected([]); }}
-        />
+        <div
+          ref={grid}
+          data-brand-grid
+          className="grid grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10"
+        >
+          {groups.flatMap((group) => [
+              <div key={`${group.key}-label`} data-brand={group.key} className="col-span-full flex items-center gap-2 pt-3">
+                <p className="text-xs font-medium tracking-tight">{group.company}</p>
+                <p className="text-[11px] text-muted-foreground tabular-nums">{group.items.length}{group.taste == null ? "" : ` · taste ${group.taste.toFixed(2)}`}</p>
+                {pending ? (
+                  <button
+                    type="button"
+                    data-block-brand={group.key}
+                    disabled={busy}
+                    className="rounded-full px-2 py-0.5 text-[11px] text-muted-foreground ring-1 ring-border disabled:opacity-40"
+                    onClick={() => void blockBrand(group)}
+                  >
+                    Block
+                  </button>
+                ) : null}
+              </div>,
+              ...group.items.map((candidate) => {
+                const index = visual.findIndex((item) => item.id === candidate.id);
+                const marked = selectedIds.has(candidate.id);
+                const kept = marked;
+                const ratio = thumbRatio(candidate);
+                const leaving = passIds.includes(candidate.id);
+                const brandIds = group.items.map((item) => item.id);
+                return (
+                  <motion.article
+                    key={candidate.id}
+                    data-candidate-id={candidate.id}
+                    data-inbox-focus={index === focus}
+                    data-kept={kept}
+                    className="group relative"
+                    animate={leaving && !reduce ? { opacity: 0, scale: 0.96 } : { opacity: 1, scale: 1 }}
+                    transition={reduce ? { duration: 0 } : { duration: 0.16 }}
+                    onClick={(event) => {
+                      if (!pending) return;
+                      setSelected((current) => selectBrandCard(current, candidate.id, brandIds, event.altKey));
+                      setFocus(index);
+                      setAnchor(index);
+                    }}
+                  >
+                    <div
+                      className="relative overflow-hidden rounded-lg bg-muted ring-1 ring-transparent data-[kept=true]:ring-2 data-[kept=true]:ring-emerald-400"
+                      data-kept={kept}
+                    >
+                      <div className="relative w-full" style={{ aspectRatio: ratio }}>
+                        <div className="absolute inset-0">
+                          <Creative ad={asPreview(candidate)} serveMedia={serveMedia} fit="cover" />
+                        </div>
+                        {isSlop(candidate.slop_score) ? (
+                          <span className="absolute top-1 left-1 rounded-full bg-fuchsia-500/90 px-1.5 py-0.5 text-[9px] font-medium tracking-wide text-white uppercase">Slop</span>
+                        ) : isLowQuality(candidate.image_quality_flags ?? []) ? (
+                          <span className="absolute top-1 left-1 rounded-full bg-amber-500/90 px-1.5 py-0.5 text-[9px] font-medium tracking-wide text-white uppercase">Low quality</span>
+                        ) : isOddAspect(candidate.width, candidate.height) ? (
+                          <span className="absolute top-1 left-1 rounded-full bg-foreground/85 px-1.5 py-0.5 text-[9px] font-medium tracking-wide text-background uppercase">Odd format</span>
+                        ) : null}
+                        {isPositiveBenchmark(candidate.company) ? (
+                          <span className="absolute bottom-1 left-1 rounded-full bg-emerald-500/90 px-1.5 py-0.5 text-[9px] font-medium tracking-wide text-white uppercase">Fast track</span>
+                        ) : null}
+                        {marked ? (
+                          <span className="absolute top-1 right-1 grid size-6 place-items-center rounded-full bg-emerald-500 text-white">
+                            <Check className="size-3.5" strokeWidth={2.5} />
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
+                    <p className="mt-1 truncate text-[10px] text-muted-foreground">{cardHeadline(candidate.hook, candidate.format)}</p>
+                  </motion.article>
+                );
+              }),
+          ])}
+        </div>
       )}
-      {showCards && items.length === 0 ? (
+      {items.length === 0 ? (
         <p className="py-16 text-sm text-muted-foreground">Nothing in this queue.</p>
       ) : null}
       {showCards ? batches.map((batch) => (
