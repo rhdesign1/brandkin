@@ -1,20 +1,11 @@
 import { currentUser } from "@clerk/nextjs/server";
-import { clerkConfigured } from "@/lib/auth";
+import { isEnvAdmin, verifiedEmails } from "@/lib/admin-env";
+import { clerkConfigured, supabaseConfigured } from "@/lib/auth";
 import { parsePlan, type Plan } from "@/lib/plan";
 import { sessionUserId } from "@/lib/session";
-import { supabaseConfigured } from "@/lib/auth";
 import { supabaseRest } from "@/lib/supabase-rest";
 
 export type Actor = { userId: string; plan: Plan };
-
-async function planFromClerk(): Promise<Plan | null> {
-  try {
-    const user = await currentUser();
-    return parsePlan(user?.publicMetadata?.plan);
-  } catch {
-    return null;
-  }
-}
 
 async function planFromTable(userId: string): Promise<Plan | null> {
   if (!supabaseConfigured()) return null;
@@ -28,11 +19,21 @@ async function planFromTable(userId: string): Promise<Plan | null> {
   }
 }
 
-/** Signed-in plan. Clerk publicMetadata wins, then the entitlements table, then trial. */
+/** Signed-in plan. An env admin is admin. Otherwise Clerk publicMetadata wins, then the entitlements table, then trial. */
 export async function currentActor(): Promise<Actor | null> {
   if (!clerkConfigured()) return null;
   const userId = await sessionUserId();
   if (!userId) return null;
-  const plan = (await planFromClerk()) ?? (await planFromTable(userId)) ?? "trial";
+  let emails: string[] = [];
+  let clerkPlan: Plan | null = null;
+  try {
+    const user = await currentUser();
+    emails = verifiedEmails(user);
+    clerkPlan = parsePlan(user?.publicMetadata?.plan);
+  } catch {
+    clerkPlan = null;
+  }
+  if (isEnvAdmin({ userId, emails })) return { userId, plan: "admin" };
+  const plan = clerkPlan ?? (await planFromTable(userId)) ?? "trial";
   return { userId, plan };
 }

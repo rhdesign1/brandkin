@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isEnvAdmin } from "@/lib/admin-env";
 import { cappedPageSize, MEDIA_SIGNED_TTL_SECONDS } from "@/lib/api-access";
 import { recordAndLimit } from "@/lib/api-log";
 import { findActiveKey } from "@/lib/api-keys";
@@ -33,6 +34,7 @@ export async function GET(request: Request) {
     ).catch(() => ({ data: [] as { plan: string }[] }));
     plan = parsePlan(data?.[0]?.plan);
   }
+  if (isEnvAdmin({ userId: key.user_id })) plan = "admin";
   if (!plan || !capabilities(plan).mcp) {
     return NextResponse.json({ error: "This plan cannot use the API." }, { status: 403 });
   }

@@ -15,6 +15,7 @@ const NAV = [
   { href: "/inbox", label: "Inbox", icon: Inbox },
   { href: "/tag", label: "Tag", icon: Tags },
   { href: "/ads/new", label: "Add ad", icon: Plus },
+  { href: "/account", label: "Account", icon: UserRound },
 ] as const;
 
 export function FilterRail({

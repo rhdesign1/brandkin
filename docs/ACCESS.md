@@ -14,7 +14,14 @@ Plan for each person, in Clerk public metadata:
 - Field: `plan`
 - Values: `trial`, `pro`, or `admin`
 
-`trial` can open the gallery only. `pro` can filter, search, create similar, generate, and call the API. `admin` can also open Inbox, Tag, and Add. Robin's own user should be `admin`. A signed-in user with no plan is treated as `trial`.
+`trial` can open the gallery only. `pro` can filter, search, create similar, generate, and call the API. `admin` can also open Inbox, Tag, and Add. Robin's own user should be `admin`. A signed-in user with no plan is treated as `trial`, unless `ADMIN_EMAILS` or `ADMIN_USER_IDS` names them.
+
+Bootstrap admins without a stored plan. Set either variable on the Vercel project (Production and Preview). A match is plan `admin` and overrides the trial fallback:
+
+- `ADMIN_EMAILS`: comma-separated addresses, compared with the Clerk user's verified emails, ignoring case.
+- `ADMIN_USER_IDS`: comma-separated Clerk user ids.
+
+The signed-in admin can see their id and plan at `/account`.
 
 If public metadata has no plan, the `entitlements` table is the fallback. One row per Clerk user id:
 
@@ -50,7 +57,7 @@ A pro or admin user creates a key while signed in:
 - `GET /api/v1/keys` lists the prefix, never the secret.
 - `DELETE /api/v1/keys?id=` revokes it.
 
-Scripts call `GET /api/v1/library` with `Authorization: Bearer <secret>`.
+Scripts call `GET /api/v1/library` with `Authorization: Bearer <secret>`. A key whose user id is listed in `ADMIN_USER_IDS` is treated as admin even when `entitlements` has no row.
 
 Limits, in code:
 
