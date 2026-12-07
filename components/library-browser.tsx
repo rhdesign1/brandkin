@@ -8,7 +8,7 @@ import { AdModal, mediaSrc } from "@/components/ad-modal";
 import { BrandMark } from "@/components/brand-mark";
 import { Creative } from "@/components/creative";
 import { GhostCard } from "@/components/ghost-card";
-import { openSimilarPrompt } from "@/components/generate-prompt";
+import { openSimilarPrompt, openUseForBrand } from "@/components/generate-prompt";
 import { appendAds, cardHeadline, creativeRatio } from "@/lib/feed";
 import { idsBetween, toggleId } from "@/lib/inbox-select";
 import { toggleShortlist, useShortlisted } from "@/lib/shortlist";
@@ -52,6 +52,7 @@ const AdCard = memo(function AdCard({
   ratio,
   reserved,
   allowSimilar = true,
+  allowGenerate = false,
   selecting = false,
   selected = false,
   onOpen,
@@ -69,6 +70,7 @@ const AdCard = memo(function AdCard({
   onSelect: (ad: LibraryAd, shift: boolean) => void;
   onRatio: (id: string, ratio: number) => void;
   allowSimilar?: boolean;
+  allowGenerate?: boolean;
   selecting?: boolean;
   selected?: boolean;
 }) {
@@ -157,6 +159,21 @@ const AdCard = memo(function AdCard({
           <Sparkles className="size-3.5" />
         </button>
         ) : null}
+        {allowGenerate ? (
+          <button
+            type="button"
+            aria-label="Use for my brand"
+            title="Use for my brand"
+            className="pointer-events-auto h-7 rounded-full bg-white/15 px-2 text-[11px] font-medium text-white"
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              openUseForBrand(ad);
+            }}
+          >
+            Use
+          </button>
+        ) : null}
       </div>
     </Link>
   );
@@ -189,6 +206,7 @@ export function LibraryBrowser({
   focus,
   allowSimilar = true,
   canRemove = false,
+  allowGenerate = false,
 }: {
   filters: Filters;
   initialAds: LibraryAd[];
@@ -197,6 +215,7 @@ export function LibraryBrowser({
   focus: Ad | null;
   allowSimilar?: boolean;
   canRemove?: boolean;
+  allowGenerate?: boolean;
 }) {
   const reduce = useReducedMotion();
   const shareMotion = !reduce;
@@ -475,6 +494,7 @@ export function LibraryBrowser({
                   onSelect={choose}
                   onRatio={onRatio}
                   allowSimilar={allowSimilar}
+                  allowGenerate={allowGenerate}
                   selecting={selecting}
                   selected={picked.includes(ad.id)}
                 />
@@ -500,6 +520,7 @@ export function LibraryBrowser({
         canNext={index >= 0 && (index < ads.length - 1 || ads.length < total)}
         serveMedia={serveMedia}
         allowSimilar={allowSimilar}
+        allowGenerate={allowGenerate}
         removing={removing}
         onRemove={canRemove ? (ad) => void removeAds([ad]) : undefined}
         onClose={closeNow}

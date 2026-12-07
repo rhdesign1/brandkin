@@ -252,6 +252,7 @@ export async function LibraryView({
             serveMedia={serveMedia}
             focus={focus}
             allowSimilar={caps.similar}
+            allowGenerate={caps.generate}
             canRemove={caps.inbox}
           />
       </main>

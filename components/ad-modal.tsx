@@ -5,7 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Bookmark, ChevronLeft, ChevronRight, ExternalLink, X } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
 import { Poster } from "@/components/poster";
-import { openSimilarPrompt } from "@/components/generate-prompt";
+import { openSimilarPrompt, openUseForBrand } from "@/components/generate-prompt";
 import { creativeRatio } from "@/lib/feed";
 import { toggleShortlist, useShortlisted } from "@/lib/shortlist";
 import { archetypeLabel, ARCHETYPE_FULL, valueLabel, valueTitle } from "@/lib/taxonomy";
@@ -47,6 +47,7 @@ export function AdModal({
   index,
   serveMedia,
   allowSimilar = true,
+  allowGenerate = false,
   canNext,
   removing = false,
   onClose,
@@ -58,6 +59,7 @@ export function AdModal({
   total: number;
   serveMedia: boolean;
   allowSimilar?: boolean;
+  allowGenerate?: boolean;
   canNext: boolean;
   removing?: boolean;
   onClose: () => void;
@@ -247,6 +249,15 @@ export function AdModal({
                         onClick={() => onRemove(ad)}
                       >
                         Remove from library
+                      </button>
+                    ) : null}
+                    {allowGenerate ? (
+                      <button
+                        type="button"
+                        className="h-8 rounded-full bg-muted px-3 text-xs font-medium"
+                        onClick={() => openUseForBrand(ad)}
+                      >
+                        Use for my brand
                       </button>
                     ) : null}
                     {allowSimilar ? (
