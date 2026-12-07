@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { BorderBeam } from "border-beam";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { OnboardingKit } from "@/components/onboarding-kit";
 import { VariantEditor } from "@/components/variant-editor";
 import type { Reference } from "@/components/references";
@@ -28,6 +28,13 @@ import { AD_FORMATS } from "@/lib/generate/types";
 import { ARCHETYPE_FULL, valueLabel } from "@/lib/taxonomy";
 
 const spring = { type: "spring" as const, visualDuration: 0.35, bounce: 0.08 };
+/** 48px collapsed bar. Radius is half the height, so the pill is fully round. */
+const PILL_H = 48;
+const PILL_PAD = 8;
+/** The glass edge is 1px, so the visible inset is the padding plus that edge. */
+const PILL_EDGE = 1;
+const PILL_RADIUS = PILL_H / 2;
+const OPEN_RADIUS = 24;
 
 export function openSimilarPrompt(ad: {
   id: string;
@@ -109,6 +116,7 @@ async function readLines(response: Response, onLine: (line: string) => void) {
 
 /** Bottom composer. A submitted prompt grows this bar into the chat. */
 export function GeneratePrompt() {
+  const reduce = useReducedMotion();
   const items = useChatItems();
   const editing = useEditingId();
   const onboarding = useOnboardingOpen();
@@ -431,7 +439,8 @@ export function GeneratePrompt() {
         </>
       ) : null}
       <form
-        className={open ? "flex items-center gap-2 px-3 pb-3" : "flex h-full items-center gap-2 px-4"}
+        className={open ? "flex items-center gap-2 px-3 pt-1 pb-2" : "flex h-full items-center gap-2 pl-4"}
+        style={open ? undefined : { paddingRight: PILL_PAD }}
         onSubmit={(event) => { event.preventDefault(); void submit(); }}
       >
         <input
@@ -442,7 +451,13 @@ export function GeneratePrompt() {
           onChange={(event) => setDraft(event.target.value)}
           onFocus={() => { if (items.length) setOpen(true); }}
         />
-        <button type="submit" className="h-8 shrink-0 rounded-full bg-white px-4 text-[13px] font-semibold text-neutral-950">{open ? "Send" : "Generate"}</button>
+        <button
+          type="submit"
+          className="shrink-0 bg-white px-4 text-[13px] font-semibold text-neutral-950"
+          style={open
+            ? { height: 32, borderRadius: 999 }
+            : { height: `calc(100% - ${PILL_PAD * 2}px)`, borderRadius: PILL_RADIUS - PILL_PAD - PILL_EDGE }}
+        >{open ? "Send" : "Generate"}</button>
       </form>
     </div>
   );
@@ -451,17 +466,34 @@ export function GeneratePrompt() {
     <>
       <motion.div
         data-chat={open ? "open" : "closed"}
-        className="fixed inset-x-0 bottom-5 z-30 mx-auto overflow-hidden border border-white/25 text-white shadow-[0_18px_48px_-12px_rgba(0,0,0,0.55)] backdrop-blur-md"
+        className="fixed inset-x-0 bottom-5 z-30 mx-auto text-white shadow-[0_18px_48px_-12px_rgba(0,0,0,0.55)]"
         initial={false}
-        animate={{ height: open ? height : 48, width: open ? 480 : 376, borderRadius: open ? 24 : 999 }}
-        transition={spring}
-        style={{ maxWidth: "calc(100vw - 24px)", background: "rgba(18,18,18,0.94)" }}
+        animate={{ height: open ? height : PILL_H, width: open ? 480 : 376, borderRadius: open ? OPEN_RADIUS : PILL_RADIUS }}
+        transition={reduce ? { duration: 0 } : spring}
+        style={{ maxWidth: "calc(100vw - 24px)", ["--prompt-r" as string]: `${open ? OPEN_RADIUS : PILL_RADIUS}px` }}
       >
-        {open ? shell : (
-          <BorderBeam size="md" colorVariant="colorful" theme="dark" strength={0.6} active borderRadius={24} className="h-full w-full">
+        <BorderBeam
+          size="md"
+          colorVariant="colorful"
+          theme="dark"
+          strength={open ? 0.7 : 0.6}
+          active
+          borderRadius={open ? OPEN_RADIUS : PILL_RADIUS}
+          className="h-full w-full"
+          css={`
+            [data-beam="{id}"],
+            [data-beam="{id}"]::before,
+            [data-beam="{id}"]::after,
+            [data-beam="{id}"] [data-beam-bloom] {
+              border-radius: var(--prompt-r) !important;
+              clip-path: inset(0 round var(--prompt-r)) !important;
+            }
+          `}
+        >
+          <div className="h-full w-full overflow-hidden border border-white/20 bg-[rgba(18,18,18,0.94)] backdrop-blur-md" style={{ borderRadius: "var(--prompt-r)" }}>
             {shell}
-          </BorderBeam>
-        )}
+          </div>
+        </BorderBeam>
       </motion.div>
       <OnboardingKit open={onboarding} onClose={() => setOnboarding(false)} onSaved={() => {
         setOnboarding(false);
