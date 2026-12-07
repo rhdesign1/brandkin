@@ -1,6 +1,6 @@
 import { generationActor } from "@/lib/generate/access";
 import { takeRun } from "@/lib/generate/quota";
-import { eachVariant } from "@/lib/generate/run";
+import { streamBuild } from "@/lib/generate/run";
 import { formatById, type BrandKit, type HookIdea } from "@/lib/generate/types";
 
 export const dynamic = "force-dynamic";
@@ -28,8 +28,8 @@ export async function POST(request: Request) {
       const send = (value: unknown) => controller.enqueue(encoder.encode(`${JSON.stringify(value)}\n`));
       send({ quota });
       try {
-        for await (const variant of eachVariant({ brief, hook, format, kit: body.kit ?? null, count: 4, direction: body.direction })) {
-          send({ variant });
+        for await (const event of streamBuild({ brief, hook, format, kit: body.kit ?? null, count: 4, direction: body.direction })) {
+          send(event);
         }
       } catch (error) {
         send({ error: error instanceof Error ? error.message : "Could not generate." });

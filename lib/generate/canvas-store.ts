@@ -1,11 +1,24 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import type { BuildPhase } from "@/lib/generate/build";
+import type { BuildEvent } from "@/lib/generate/run";
 import type { GeneratedVariant } from "@/lib/generate/types";
 
 export type CanvasSlot = {
   id: string;
-  state: "pending" | "ready";
+  state: "building" | "ready";
+  phase: BuildPhase;
+  status: string;
+  headline: string;
+  body: string;
+  cta: string;
+  width: number;
+  height: number;
+  colors?: { bg: string; fg: string; accent: string };
+  logoUrl?: string | null;
+  imageUrl?: string | null;
+  imagePending?: boolean;
   variant?: GeneratedVariant;
 };
 
@@ -72,7 +85,20 @@ export function hydrateStudio() {
   if (typeof window === "undefined") return;
   try {
     const savedSlots = JSON.parse(sessionStorage.getItem(slotsKey) || "[]") as CanvasSlot[];
-    slots = Array.isArray(savedSlots) ? savedSlots.filter((slot) => slot.state === "ready" && slot.variant) : [];
+    slots = Array.isArray(savedSlots)
+      ? savedSlots.filter((slot) => slot.state === "ready" && slot.variant).map((slot) => ({
+          ...slot,
+          phase: "done" as const,
+          status: "Reviewing",
+          headline: slot.variant?.headline || "",
+          body: slot.variant?.body || "",
+          cta: slot.variant?.cta || "",
+          width: slot.variant?.format.width || slot.width || 1080,
+          height: slot.variant?.format.height || slot.height || 1080,
+          colors: slot.variant?.colors,
+          imageUrl: slot.variant?.imageUrl ?? null,
+        }))
+      : [];
   } catch {
     slots = [];
   }
@@ -95,16 +121,43 @@ export function pushChat(item: ChatItem) {
   emit();
 }
 
-export function beginRun(count = 4): string[] {
+export function beginRun(count = 4, size = { width: 1080, height: 1350 }): string[] {
   const run = Date.now().toString(36);
-  const pending = Array.from({ length: count }, (_, index) => ({ id: `pending-${run}-${index + 1}`, state: "pending" as const }));
+  const pending = Array.from({ length: count }, (_, index) => ({
+    id: `pending-${run}-${index + 1}`,
+    state: "building" as const,
+    phase: "frame" as const,
+    status: "Picking archetype",
+    headline: "",
+    body: "",
+    cta: "",
+    width: size.width,
+    height: size.height,
+  }));
   slots = [...pending, ...slots.filter((slot) => slot.state === "ready")];
   emit();
   return pending.map((slot) => slot.id);
 }
 
-export function revealSlot(id: string, variant: GeneratedVariant) {
-  slots = slots.map((slot) => slot.id === id ? { id, state: "ready", variant: { ...variant, id } } : slot);
+export function applyBuild(id: string, event: BuildEvent) {
+  slots = slots.map((slot) => {
+    if (slot.id !== id) return slot;
+    const next: CanvasSlot = { ...slot, phase: event.phase, status: event.status };
+    if (event.colors) next.colors = event.colors;
+    if (event.headline != null) next.headline = event.headline;
+    if (event.body != null) next.body = event.body;
+    if (event.cta != null) next.cta = event.cta;
+    if (event.logoUrl !== undefined) next.logoUrl = event.logoUrl;
+    if (event.imageUrl !== undefined) next.imageUrl = event.imageUrl;
+    if (event.imagePending != null) next.imagePending = event.imagePending;
+    if (event.width) next.width = event.width;
+    if (event.height) next.height = event.height;
+    if (event.phase === "done" && event.variant) {
+      next.state = "ready";
+      next.variant = { ...event.variant, id };
+    }
+    return next;
+  });
   emit();
 }
 

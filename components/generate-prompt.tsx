@@ -7,17 +7,18 @@ import { OnboardingKit } from "@/components/onboarding-kit";
 import { VariantEditor } from "@/components/variant-editor";
 import type { Reference } from "@/components/references";
 import {
+  applyBuild,
   beginRun,
   hydrateStudio,
   pushChat,
   readyVariants,
-  revealSlot,
   setEditing,
   setOnboarding,
   useChatItems,
   useEditingId,
   useOnboardingOpen,
 } from "@/lib/generate/canvas-store";
+import type { BuildEvent } from "@/lib/generate/run";
 import { needsQuestion, readFollowUp } from "@/lib/generate/intent";
 import { panelCredit } from "@/lib/generate/types";
 import type { BrandKit, GeneratedVariant, HookIdea, ProviderStatus } from "@/lib/generate/types";
@@ -167,7 +168,9 @@ export function GeneratePrompt() {
     if (note) pushChat({ id: `a-${Date.now()}`, role: "assistant", text: note });
     const credit = panelCredit("results", { copy: providers.copy, image: providers.image });
     pushChat({ id: `s-${Date.now()}`, role: "status", text: `Generating 4 variants. ${credit}.` });
-    const ids = beginRun(4);
+    const format = AD_FORMATS.find((item) => item.id === formatId) ?? AD_FORMATS[0];
+    const ids = beginRun(4, { width: format.width, height: format.height });
+    const seen = ["", "", "", ""];
     try {
       const response = await fetch("/api/generate/stream", {
         method: "POST",
@@ -178,15 +181,33 @@ export function GeneratePrompt() {
         const payload = await response.json().catch(() => ({})) as { error?: string };
         throw new Error(payload.error || "Could not generate.");
       }
-      let index = 0;
+      const queue: BuildEvent[] = [];
+      let playing = false;
+      const play = async () => {
+        if (playing) return;
+        playing = true;
+        const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        while (queue.length) {
+          const event = queue.shift();
+          if (!event || !ids[event.index]) continue;
+          applyBuild(ids[event.index], event);
+          if (seen[event.index] !== event.status) {
+            seen[event.index] = event.status;
+            pushChat({ id: `b-${ids[event.index]}-${event.phase}`, role: "status", text: `Card ${event.index + 1} · ${event.status}` });
+          }
+          if (!reduce && queue.length) await new Promise((resolve) => setTimeout(resolve, event.phase === "headline" ? 36 : 180));
+        }
+        playing = false;
+      };
       await readLines(response, (line) => {
-        const event = JSON.parse(line) as { variant?: GeneratedVariant; error?: string };
+        const event = JSON.parse(line) as BuildEvent & { error?: string; quota?: unknown };
         if (event.error) throw new Error(event.error);
-        if (!event.variant || !ids[index]) return;
-        revealSlot(ids[index], event.variant);
-        index += 1;
-        pushChat({ id: `v-${event.variant.id}`, role: "status", text: `Variant ${index} is in the grid.` });
+        if (event.phase) {
+          queue.push(event);
+          void play();
+        }
       });
+      while (playing || queue.length) await new Promise((resolve) => setTimeout(resolve, 40));
     } catch (caught) {
       pushChat({ id: `e-${Date.now()}`, role: "assistant", text: caught instanceof Error ? caught.message : "Could not generate." });
     } finally {

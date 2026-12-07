@@ -51,6 +51,55 @@ export async function anthropicText(system: string, user: string): Promise<strin
   return payload.content?.find((block) => block.type === "text")?.text ?? null;
 }
 
+/** Live text deltas. Yields the growing headline when a key is set. */
+export async function* anthropicDeltas(system: string, user: string): AsyncGenerator<string> {
+  const key = process.env.ANTHROPIC_API_KEY?.trim();
+  if (!key) return;
+  const model = process.env.ANTHROPIC_MODEL?.trim() || "claude-sonnet-4-5";
+  const response = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "x-api-key": key,
+      "anthropic-version": "2023-06-01",
+      "content-type": "application/json",
+      ...(process.env.ANTHROPIC_WORKSPACE_ID?.trim() ? { "anthropic-workspace-id": process.env.ANTHROPIC_WORKSPACE_ID.trim() } : {}),
+    },
+    body: JSON.stringify({
+      model,
+      max_tokens: 200,
+      stream: true,
+      system,
+      messages: [{ role: "user", content: user }],
+    }),
+  });
+  if (!response.ok || !response.body) return;
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let text = "";
+  while (true) {
+    const step = await reader.read();
+    if (step.done) break;
+    buffer += decoder.decode(step.value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() || "";
+    for (const line of lines) {
+      if (!line.startsWith("data:")) continue;
+      const data = line.slice(5).trim();
+      if (!data || data === "[DONE]") continue;
+      try {
+        const payload = JSON.parse(data) as { delta?: { text?: string } };
+        if (payload.delta?.text) {
+          text += payload.delta.text;
+          yield text.replace(/\s+/g, " ").trim();
+        }
+      } catch {
+        // Ignore a partial SSE line.
+      }
+    }
+  }
+}
+
 type HiggsfieldImage = { url?: string };
 
 /** Image prompt must not ask for rendered text. Polls the documented status URL for a short window. */

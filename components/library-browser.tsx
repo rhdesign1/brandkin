@@ -244,9 +244,10 @@ export function LibraryBrowser({
         ad.platform = slot.variant.format.platform;
         ad.archetypeNo = slot.variant.archetypeNo;
       } else {
-        ad.company = "Generating";
-        ad.width = 1080;
-        ad.height = 1350;
+        ad.company = slot.headline || "Generating";
+        ad.hook = slot.headline || "Generating";
+        ad.width = slot.width || 1080;
+        ad.height = slot.height || 1350;
       }
       return ad;
     });
@@ -516,7 +517,7 @@ export function LibraryBrowser({
         <div>
           {slots.length ? (
             <div className="mb-3 flex items-center justify-between text-sm">
-              <p>{slots.filter((slot) => slot.state === "ready").length} generated in the grid</p>
+              <p>{slots.some((slot) => slot.state !== "ready") ? `Building ${slots.filter((slot) => slot.state === "ready").length} of ${slots.length}` : `${slots.length} generated in the grid`}</p>
               <button type="button" className="underline" onClick={() => clearCanvas()}>Clear generated</button>
             </div>
           ) : null}
@@ -526,7 +527,7 @@ export function LibraryBrowser({
               {column.map((ad) => {
                 const slot = slots.find((item) => item.id === ad.id);
                 if (slot) {
-                  return <GeneratedCard key={ad.id} pending={slot.state === "pending"} variant={slot.variant} onOpen={() => setEditing(ad.id)} />;
+                  return <GeneratedCard key={ad.id} slot={slot} onOpen={() => setEditing(ad.id)} />;
                 }
                 return (
                 <AdCard

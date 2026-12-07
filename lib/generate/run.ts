@@ -1,4 +1,5 @@
-import { anthropicText, higgsfieldImage, providerStatus } from "@/lib/generate/providers";
+import { phaseLabel, type BuildPhase } from "@/lib/generate/build";
+import { anthropicDeltas, anthropicText, higgsfieldImage, providerStatus } from "@/lib/generate/providers";
 import { palette } from "@/lib/generate/templates";
 import type { AdFormat, BrandKit, GeneratedVariant, HookIdea } from "@/lib/generate/types";
 import { ARCHETYPE_FULL } from "@/lib/taxonomy";
@@ -131,6 +132,137 @@ export async function buildVariants(input: {
   const variants: GeneratedVariant[] = [];
   for await (const variant of eachVariant(input)) variants.push(variant);
   return variants.sort((a, b) => b.score - a.score);
+}
+
+export type BuildEvent = {
+  index: number;
+  phase: BuildPhase;
+  status: string;
+  headline?: string;
+  body?: string;
+  cta?: string;
+  colors?: { bg: string; fg: string; accent: string };
+  logoUrl?: string | null;
+  imageUrl?: string | null;
+  imagePending?: boolean;
+  width?: number;
+  height?: number;
+  variant?: GeneratedVariant;
+};
+
+function beat(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function* headlineStream(input: {
+  brief: string;
+  hook: HookIdea;
+  kit: BrandKit | null;
+  index: number;
+  direction?: string;
+  fallback: string;
+}): AsyncGenerator<string> {
+  let streamed = false;
+  if (providerStatus().copy === "anthropic") {
+    for await (const text of anthropicDeltas(
+      "Write one B2B ad headline. Output only the headline, one line, no quotes.",
+      `Hook: ${input.hook.hook}. Brand: ${input.kit?.name}. Brief: ${input.brief}. Variation ${input.index + 1}. Direction: ${input.direction || "none"}.`,
+    )) {
+      const line = text.split("\n")[0]?.replace(/^["']|["']$/g, "").trim();
+      if (!line) continue;
+      streamed = true;
+      yield line;
+    }
+  }
+  if (streamed) return;
+  const words = input.fallback.split(/\s+/).filter(Boolean);
+  let line = "";
+  for (const word of words) {
+    line = line ? `${line} ${word}` : word;
+    yield line;
+    await beat(42);
+  }
+}
+
+/** Construction steps for the canvas. Each yield is one visible change. */
+export async function* streamBuild(input: {
+  brief: string;
+  hook: HookIdea;
+  format: AdFormat;
+  kit: BrandKit | null;
+  count?: number;
+  direction?: string;
+  runId?: string;
+}): AsyncGenerator<BuildEvent> {
+  const count = Math.min(8, Math.max(1, input.count ?? 4));
+  const status = providerStatus();
+  const runId = input.runId || Date.now().toString(36);
+  for (let index = 0; index < count; index += 1) {
+    yield { index, phase: "frame", status: phaseLabel("frame"), width: input.format.width, height: input.format.height };
+    await beat(110);
+  }
+  for (let index = 0; index < count; index += 1) {
+    const archetypeNo = input.direction?.includes("stat") ? 3 : (ARCHETYPES[index % ARCHETYPES.length] ?? input.hook.archetypeNo);
+    const copy = mockCopy(input.hook.hook, input.kit, index);
+    if (input.direction === "bolder") {
+      copy.body = "Say the outcome in fewer words, and make the claim harder to ignore.";
+      copy.cta = "Start now";
+    }
+    const colors = palette(input.kit, index);
+    yield { index, phase: "ground", status: phaseLabel("ground"), colors };
+    await beat(240);
+    yield { index, phase: "blocks", status: phaseLabel("blocks") };
+    await beat(220);
+    let headline = copy.headline;
+    for await (const line of headlineStream({ brief: input.brief, hook: input.hook, kit: input.kit, index, direction: input.direction, fallback: copy.headline })) {
+      headline = line;
+      yield { index, phase: "headline", status: phaseLabel("headline"), headline };
+    }
+    if (status.copy === "anthropic") {
+      const text = await anthropicText(
+        "Write the body and CTA for this B2B ad. JSON only: {\"body\":\"\",\"cta\":\"\"}. No hashtags.",
+        `Headline: ${headline}. Brand: ${input.kit?.name}. Brief: ${input.brief}.`,
+      ).catch(() => null);
+      if (text) {
+        try {
+          const parsed = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as { body?: string; cta?: string };
+          if (parsed.body) copy.body = parsed.body;
+          if (parsed.cta) copy.cta = parsed.cta;
+        } catch { /* keep the template copy */ }
+      }
+    }
+    yield { index, phase: "copy", status: phaseLabel("copy"), body: copy.body, cta: copy.cta };
+    await beat(200);
+    yield { index, phase: "logo", status: phaseLabel("logo"), logoUrl: input.kit?.logoUrl ?? null };
+    await beat(180);
+    const imagePending = status.image === "higgsfield" && index === 0;
+    yield { index, phase: "visual", status: phaseLabel("visual"), imagePending, imageUrl: null };
+    const imagePrompt = `Abstract product photograph for ${input.kit?.name || "a B2B product"}, ${ARCHETYPE_FULL[archetypeNo] ?? input.hook.archetype}, quiet lighting, no text`;
+    const imageUrl = imagePending ? await higgsfieldImage(imagePrompt).catch(() => null) : null;
+    if (!imagePending) await beat(280);
+    yield { index, phase: "visual", status: phaseLabel("visual"), imagePending: false, imageUrl };
+    await beat(160);
+    yield { index, phase: "review", status: phaseLabel("review") };
+    await beat(320);
+    const score = Math.round((0.92 - (hash(`${headline}${index}`) % 28) / 100) * 100) / 100;
+    const variant: GeneratedVariant = {
+      id: `gen-${runId}-${index + 1}`,
+      hook: input.hook.hook,
+      archetypeNo,
+      archetype: ARCHETYPE_FULL[archetypeNo] ?? input.hook.archetype,
+      headline,
+      body: copy.body,
+      cta: copy.cta,
+      score,
+      critique: "Mock critic. Scores are deterministic stand-ins, highest first.",
+      format: input.format,
+      colors,
+      imagePrompt,
+      imageUrl,
+      providers: { copy: status.copy, image: imageUrl ? "higgsfield" : "mock", critic: "mock" },
+    };
+    yield { index, phase: "done", status: phaseLabel("done"), variant };
+  }
 }
 
 /** A second copy pass. Does not call an image model and does not spend a generation run. */
