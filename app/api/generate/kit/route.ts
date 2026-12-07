@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { generationActor } from "@/lib/generate/access";
 import { extractBrandKit } from "@/lib/generate/extract";
+import { kitFromFigma } from "@/lib/generate/figma";
 import { mockKit } from "@/lib/generate/scrape";
 import { saveBrandKit } from "@/lib/generate/store";
 import type { BrandKit } from "@/lib/generate/types";
@@ -11,18 +12,19 @@ export const maxDuration = 60;
 function asKit(value: unknown): BrandKit | null {
   if (!value || typeof value !== "object") return null;
   const kit = value as BrandKit;
-  if (!kit.name?.trim() || !kit.website?.trim()) return null;
+  if (!kit.name?.trim() || (!kit.website?.trim() && !kit.figmaUrl?.trim())) return null;
   return {
     ...kit,
     name: kit.name.trim(),
-    website: kit.website.trim(),
-    colors: (kit.colors ?? []).map(String).slice(0, 6),
-    fonts: (kit.fonts ?? []).map(String).slice(0, 4),
-    screenshots: (kit.screenshots ?? []).map(String).slice(0, 4),
+    website: kit.website?.trim() || "",
+    colors: Array.isArray(kit.colors) ? kit.colors.slice(0, 8) : [],
+    fonts: Array.isArray(kit.fonts) ? kit.fonts.slice(0, 4) : [],
+    buttons: Array.isArray(kit.buttons) ? kit.buttons.slice(0, 4) : [],
+    logo: kit.logo ?? { primary: null, light: null, dark: null, icon: null },
+    visual: kit.visual ?? { kind: "product-ui", notes: "", references: [] },
     notes: kit.notes ?? [],
-    source: kit.source === "extracted" || kit.source === "scraped" ? kit.source : "mock",
+    source: kit.source === "extracted" || kit.source === "figma" || kit.source === "scraped" ? kit.source : "mock",
     summaryProvider: kit.summaryProvider === "anthropic" ? "anthropic" : "extracted",
-    palette: Array.isArray(kit.palette) ? kit.palette.slice(0, 8) : [],
     headlines: (kit.headlines ?? []).map(String).slice(0, 8),
     tagline: kit.tagline ?? "",
     ctas: (kit.ctas ?? []).map(String).slice(0, 6),
@@ -45,13 +47,22 @@ export async function POST(request: Request) {
     return NextResponse.json({ kit: edited });
   }
   const website = body.website?.trim() || "";
-  if (!website) return NextResponse.json({ error: "A website URL is required." }, { status: 400 });
+  const figma = body.figmaUrl?.trim() || "";
+  if (!website && !figma) return NextResponse.json({ error: "A website URL or a Figma file link is required." }, { status: 400 });
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
     async start(controller) {
       const send = (value: unknown) => controller.enqueue(encoder.encode(`${JSON.stringify(value)}\n`));
       try {
-        for await (const event of extractBrandKit(website, body.figmaUrl?.trim() || null)) {
+        if (!website) {
+          send({ stage: "Reading Figma styles" });
+          const kit = await kitFromFigma(figma);
+          kit.brandId = actor.userId === "local" ? kit.brandId : actor.userId;
+          await saveBrandKit(actor.userId, kit).catch(() => undefined);
+          send({ kit });
+          return;
+        }
+        for await (const event of extractBrandKit(website, figma || null)) {
           if ("kit" in event) {
             event.kit.brandId = actor.userId === "local" ? event.kit.brandId : actor.userId;
             if (!event.kit.name) event.kit.name = mockKit(website, null).name;

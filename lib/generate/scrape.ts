@@ -1,4 +1,4 @@
-import type { BrandKit } from "@/lib/generate/types";
+import type { BrandKit, KitColor, KitFont } from "@/lib/generate/types";
 import { blankKitFields } from "@/lib/generate/types";
 
 export function publicSiteUrl(raw: string): URL | null {
@@ -26,26 +26,38 @@ export function kitFromHtml(url: URL, html: string): BrandKit {
   const theme = meta(html, "theme-color");
   const image = meta(html, "og:image");
   const icon = html.match(/<link[^>]+rel=["'][^"']*icon[^"']*["'][^>]+href=["']([^"']+)["']/i)?.[1] ?? null;
-  const fonts = [...html.matchAll(/fonts\.googleapis\.com\/css2?\?family=([^"'&]+)/gi)].map((match) => decodeURIComponent(match[1]).replace(/\+/g, " ")).slice(0, 3);
-  const colors = [theme, "#f4efe6", "#1c2430"].filter((item): item is string => Boolean(item)).slice(0, 4);
+  const fontsFound = [...html.matchAll(/fonts\.googleapis\.com\/css2?\?family=([^"'&]+)/gi)].map((match) => decodeURIComponent(match[1]).replace(/\+/g, " ")).slice(0, 3);
   const absolute = (value: string | null) => {
     if (!value) return null;
     try { return new URL(value, url).toString(); } catch { return null; }
   };
+  const colors: KitColor[] = [
+    { hex: theme || "#f4efe6", role: "background", surface: "light", textOn: "#1c2430", usage: "page" },
+    { hex: "#1c2430", role: "accent", surface: null, textOn: "#ffffff", usage: "cta" },
+  ];
+  const fonts: KitFont[] = (fontsFound.length ? fontsFound : ["Georgia"]).slice(0, 2).map((family, index) => ({
+    role: index === 0 ? "display" as const : "text" as const,
+    family,
+    weight: index === 0 ? 500 : 400,
+    sizePx: null,
+    letterSpacing: null,
+    source: "google" as const,
+    cssUrl: null,
+  }));
   return {
     brandId: url.hostname,
     name: title.replace(/\s+[|–-].*$/, "").slice(0, 80),
     website: url.toString(),
     figmaUrl: null,
-    logoUrl: absolute(icon),
-    colors,
-    fonts: fonts.length ? fonts : ["Georgia", "Arial"],
-    screenshots: [absolute(image)].filter((item): item is string => Boolean(item)),
-    voice: description.slice(0, 240) || "Clear, specific, and concrete.",
     ...blankKitFields(),
+    colors,
+    fonts,
+    logo: { primary: absolute(icon), light: null, dark: null, icon: absolute(icon) },
+    visual: { kind: "mixed", notes: description.slice(0, 180), references: [absolute(image)].filter((item): item is string => Boolean(item)) },
+    voice: description.slice(0, 240) || "Clear, specific, and concrete.",
     tagline: description.slice(0, 180),
     source: "scraped",
-    notes: ["Colors, logo, and a screenshot were read from the public page.", "Type in the ad stays in the HTML template."],
+    notes: ["A thin HTML read. The onboarding crawl uses a browser instead."],
   };
 }
 
@@ -58,12 +70,17 @@ export function mockKit(website: string, figmaUrl: string | null): BrandKit {
     name,
     website: url?.toString() || website,
     figmaUrl,
-    logoUrl: null,
-    colors: ["#123047", "#f4efe6", "#e4572e"],
-    fonts: ["Georgia", "Arial"],
-    screenshots: [],
-    voice: "Direct, specific, and free of filler.",
     ...blankKitFields(),
+    colors: [
+      { hex: "#f4efe6", role: "background", surface: "light", textOn: "#1c2430", usage: "page" },
+      { hex: "#123047", role: "background", surface: "dark", textOn: "#f7f4ee", usage: "section" },
+      { hex: "#e4572e", role: "accent", surface: null, textOn: "#ffffff", usage: "cta" },
+    ],
+    fonts: [
+      { role: "display", family: "Georgia", weight: 500, sizePx: null, letterSpacing: null, source: "system", cssUrl: null },
+      { role: "text", family: "Arial", weight: 400, sizePx: null, letterSpacing: null, source: "system", cssUrl: null },
+    ],
+    voice: "Direct, specific, and free of filler.",
     source: "mock",
     notes: [
       "Mock kit. The page could not be read, or no scraper result was available.",

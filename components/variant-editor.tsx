@@ -1,6 +1,7 @@
 "use client";
 
 import { archetypeHtml } from "@/lib/generate/templates";
+import { storedKit } from "@/lib/generate/stored-kit";
 import { AD_FORMATS, type GeneratedVariant } from "@/lib/generate/types";
 import { setEditing, updateVariant, useCanvasSlots, variantById } from "@/lib/generate/canvas-store";
 
@@ -67,7 +68,7 @@ async function rewrite(id: string) {
 
 function downloadHtml(variant: GeneratedVariant) {
   for (const format of AD_FORMATS) {
-    const html = archetypeHtml({ archetypeNo: variant.archetypeNo, copy: variant, format, colors: variant.colors, imageUrl: variant.imageUrl });
+    const html = archetypeHtml({ archetypeNo: variant.archetypeNo, copy: variant, format, colors: variant.colors, imageUrl: variant.imageUrl, kit: storedKit() });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(new Blob([html], { type: "text/html" }));
     link.download = `${variant.id}-${format.id}.html`;

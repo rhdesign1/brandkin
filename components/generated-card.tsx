@@ -2,6 +2,9 @@
 
 import { motion, useReducedMotion } from "motion/react";
 import { phaseAtLeast, type BuildPhase } from "@/lib/generate/build";
+import { fontFace, primaryButton } from "@/lib/generate/templates";
+import type { BrandKit } from "@/lib/generate/types";
+import { storedKit } from "@/lib/generate/stored-kit";
 import type { CanvasSlot } from "@/lib/generate/canvas-store";
 
 export function GeneratedCard({ slot, onOpen }: { slot: CanvasSlot; onOpen?: () => void }) {
@@ -13,6 +16,10 @@ export function GeneratedCard({ slot, onOpen }: { slot: CanvasSlot; onOpen?: () 
   const cta = slot.cta || slot.variant?.cta || "";
   const logo = slot.logoUrl ?? null;
   const image = slot.imageUrl || slot.variant?.imageUrl || null;
+  const kit = storedKit();
+  const display = fontFace(kit, "display");
+  const textFont = fontFace(kit, "text");
+  const button = primaryButton(kit);
   const done = slot.state === "ready";
   const show = (target: BuildPhase) => phaseAtLeast(phase, target);
   const fade = reduce ? { duration: 0 } : { duration: 0.45, ease: "easeOut" as const };
@@ -57,12 +64,12 @@ export function GeneratedCard({ slot, onOpen }: { slot: CanvasSlot; onOpen?: () 
         {show("logo") && logo ? (
           <motion.img src={logo} alt="" className="mb-3 h-6 w-auto max-w-[40%] object-contain object-left" initial={reduce ? false : { opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={fade} />
         ) : <span className="h-6" />}
-        <span className="font-serif text-2xl leading-none">{show("headline") ? headline : ""}</span>
+        <span className="font-serif text-2xl leading-none" style={{ fontFamily: display?.family, fontWeight: display?.weight, letterSpacing: display?.letterSpacing || undefined }}>{show("headline") ? headline : ""}</span>
         {show("copy") ? (
-          <motion.span className="mt-3 line-clamp-4 text-xs leading-snug opacity-80" initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 0.8 }} transition={fade}>{body}</motion.span>
+          <motion.span className="mt-3 line-clamp-4 text-xs leading-snug" style={{ fontFamily: textFont?.family, fontWeight: textFont?.weight }} initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 0.8 }} transition={fade}>{body}</motion.span>
         ) : null}
         {show("copy") && cta ? (
-          <motion.span className="mt-auto inline-flex w-fit rounded-full px-2.5 py-1 text-[11px]" style={{ background: colors.accent, color: colors.bg }} initial={reduce ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={fade}>{cta}</motion.span>
+          <motion.span className="mt-auto inline-flex w-fit px-2.5 py-1 text-[11px]" style={{ background: button.treatment === "fill" ? (button.fill || colors.accent) : "transparent", color: button.text || colors.bg, borderRadius: button.shape === "pill" ? 999 : button.radiusPx, border: button.treatment === "outline" ? `1px solid ${button.border || button.text}` : undefined, fontFamily: textFont?.family }} initial={reduce ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={fade}>{cta}{button.hasIcon ? " →" : ""}</motion.span>
         ) : null}
       </motion.div>
       <span className="absolute top-2 left-2 z-10 rounded-full bg-white/95 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-neutral-950 uppercase">

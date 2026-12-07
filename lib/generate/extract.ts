@@ -1,4 +1,5 @@
 import sharp from "sharp";
+import { assignButtons, assignColors, assignFonts, guessVisual } from "@/lib/generate/kit-shape";
 import { classifyPalette } from "@/lib/generate/intent";
 import { anthropicText } from "@/lib/generate/providers";
 import { mockKit, publicSiteUrl } from "@/lib/generate/scrape";
@@ -15,6 +16,15 @@ type PageFacts = {
   fonts: string[];
   fontLinks: string[];
   colors: { hex: string; count: number }[];
+  design: {
+    surfaces: { bg: string; text: string | null; where: string }[];
+    fills: { fill: string | null; text: string | null; border: string | null; radius: number; padding: string; label: string; treatment: "fill" | "outline" | "ghost"; hasIcon: boolean; casing: "upper" | "lower" | "title" | "as-typed" }[];
+    display: { family: string; weight: number; sizePx: number | null; letterSpacing: string | null } | null;
+    text: { family: string; weight: number; sizePx: number | null; letterSpacing: string | null } | null;
+    link: string | null;
+    logoLight: string | null;
+    logoDark: string | null;
+  };
   logoUrl: string | null;
   logoSvg: string | null;
   icons: string[];
@@ -148,6 +158,48 @@ async function readPage(page: import("playwright").Page): Promise<PageFacts> {
       || (document.querySelector("meta[property='og:description']") || {}).content
       || "";
     const og = document.querySelector("meta[property='og:image']");
+    function surface(node, where) {
+      if (!node) return null;
+      const style = getComputedStyle(node);
+      const bg = hexOf(style.backgroundColor);
+      if (!bg) return null;
+      const inner = node.querySelector("h1, h2, p, span") || node;
+      return { bg, text: hexOf(getComputedStyle(inner).color), where };
+    }
+    function fontOf(node) {
+      if (!node) return null;
+      const style = getComputedStyle(node);
+      const family = (style.fontFamily.split(",")[0] || "").replace(/["']/g, "").trim();
+      if (!family) return null;
+      return { family, weight: Number.parseFloat(style.fontWeight) || 400, sizePx: Number.parseFloat(style.fontSize) || null, letterSpacing: style.letterSpacing && style.letterSpacing !== "normal" ? style.letterSpacing : null };
+    }
+    const fills = Array.from(document.querySelectorAll("button, a")).map((node) => {
+      const style = getComputedStyle(node);
+      const label = textOf(node);
+      if (label.length < 2 || label.length > 32) return null;
+      const bg = hexOf(style.backgroundColor);
+      const borderW = Number.parseFloat(style.borderTopWidth) || 0;
+      const border = borderW >= 1 ? hexOf(style.borderTopColor) : null;
+      const letters = label.replace(/[^A-Za-z]/g, "");
+      const casing = letters && letters === letters.toUpperCase() ? "upper" : letters && letters === letters.toLowerCase() ? "lower" : "as-typed";
+      return {
+        fill: bg,
+        text: hexOf(style.color),
+        border,
+        radius: Number.parseFloat(style.borderTopLeftRadius) || 0,
+        padding: style.padding || "10px 16px",
+        label,
+        treatment: bg ? "fill" : border ? "outline" : "ghost",
+        hasIcon: !!node.querySelector("svg") || /[→›»➔]/.test(label),
+        casing,
+      };
+    }).filter(Boolean).slice(0, 8);
+    const imgs = Array.from(document.querySelectorAll("header img, nav img, [class*='logo' i] img"));
+    function named(pattern) {
+      const hit = imgs.find((img) => pattern.test(((img.getAttribute("alt") || "") + " " + (img.className || "") + " " + (img.getAttribute("src") || ""))));
+      return hit ? abs(hit.currentSrc || hit.getAttribute("src")) : null;
+    }
+    const linkNode = document.querySelector("main a, p a");
     return {
       title: document.title || "",
       description: description || "",
@@ -157,6 +209,15 @@ async function readPage(page: import("playwright").Page): Promise<PageFacts> {
       fonts: Array.from(new Set(fonts)).slice(0, 6),
       fontLinks,
       colors: Array.from(colors.entries()).map(([hex, count]) => ({ hex, count })).sort((a, b) => b.count - a.count).slice(0, 24),
+      design: {
+        surfaces: [surface(document.body, "body"), surface(document.querySelector("header"), "header")].concat(Array.from(document.querySelectorAll("section")).slice(0, 6).map((node) => surface(node, "section"))).filter(Boolean),
+        fills,
+        display: fontOf(document.querySelector("h1")) || fontOf(document.querySelector("h2")),
+        text: fontOf(document.querySelector("p")) || fontOf(document.body),
+        link: linkNode ? hexOf(getComputedStyle(linkNode).color) : null,
+        logoLight: named(/light|white/i),
+        logoDark: named(/dark/i),
+      },
       logoUrl: abs((logoImg && (logoImg.currentSrc || logoImg.getAttribute("src"))) || null),
       logoSvg: logoSvg && logoSvg.outerHTML.length < 20000 ? logoSvg.outerHTML : null,
       icons,
@@ -236,45 +297,62 @@ export async function* extractBrandKit(website: string, figmaUrl: string | null)
         // A missing pricing page does not drop the homepage kit.
       }
     }
-    const palette = classifyPalette(home.colors);
-    const colors = palette.map((item) => item.hex);
+    const designColors = assignColors({ surfaces: home.design.surfaces, fills: home.design.fills, link: home.design.link });
+    const fallback = classifyPalette(home.colors).map((item) => ({
+      hex: item.hex,
+      role: item.role === "background" ? "background" as const : item.role === "text" ? "highlight" as const : "accent" as const,
+      surface: item.role === "background" ? (item.hex.toLowerCase() > "#888888" ? "light" as const : "dark" as const) : null,
+      textOn: item.role === "background" ? "#111111" : null,
+      usage: item.role === "background" ? "page" as const : "cta" as const,
+    }));
+    const colors = designColors.length ? designColors : fallback;
     const headings = uniqueTexts([...home.headings, ...extraPages.flatMap((item) => item.facts.headings)]).slice(0, 8);
     const rawCtas = [...home.ctas, ...extraPages.flatMap((item) => item.facts.ctas)];
     const preferred = rawCtas.filter((item) => /get started|start |sign up|book|try |contact|request|join|open |demo/i.test(item));
     const ctas = uniqueTexts(preferred.length ? preferred : rawCtas.filter((item) => !/^(product|resources|customers|pricing|now|changelog|skip to content|login|log in)$/i.test(item))).slice(0, 6);
-    const logoUrl = home.logoSvg
+    const primaryLogo = home.logoSvg
       ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(home.logoSvg)}`
-      : home.logoUrl || home.icons[0] || home.ogImage;
+      : home.logoUrl;
     const screenshots = [await jpegData(heroShot)];
     if (productShot) screenshots.push(await jpegData(productShot));
     screenshots.push(await jpegData(fullShot, 1700));
     const name = (home.title || url.hostname).replace(/\s+[|–—-].*$/, "").trim().slice(0, 80) || url.hostname;
     const tagline = home.headings[0] || home.description.slice(0, 180);
+    const fonts = assignFonts(home.design.display, home.design.text, [...home.fontLinks, ...extraPages.flatMap((item) => item.facts.fontLinks)]);
+    const buttons = assignButtons(home.design.fills);
     const kit: BrandKit = {
       ...blankKitFields(),
       brandId: url.hostname.replace(/^www\./, ""),
       name,
       website: url.toString(),
       figmaUrl,
-      logoUrl,
-      colors: colors.length ? colors : ["#123047", "#f4efe6"],
-      palette,
-      fonts: [...new Set([...home.fonts, ...extraPages.flatMap((item) => item.facts.fonts)])].slice(0, 6),
-    screenshots: screenshots.slice(0, 3),
-    headlines: headings,
-    tagline,
-    ctas,
-    pages: [url.toString(), ...extraPages.map((item) => item.url)],
+      colors,
+      fonts,
+      buttons,
+      logo: {
+        primary: primaryLogo,
+        light: home.design.logoLight,
+        dark: home.design.logoDark,
+        icon: home.icons[0] || null,
+      },
+      visual: {
+        kind: guessVisual(headings),
+        notes: "Style reference from the homepage and product area. The ad visual is generated from this, not pasted in.",
+        references: screenshots.slice(0, 3),
+      },
+      headlines: headings,
+      tagline,
+      ctas,
+      pages: [url.toString(), ...extraPages.map((item) => item.url)],
       voice: home.paragraphs[0] || home.description.slice(0, 280) || tagline,
       summaryProvider: "extracted",
       source: "extracted",
-    notes: [
-      logoUrl ? "Logo from the header, icon, or social image." : "No logo was found in the header.",
-      palette.length ? "Colors were counted from computed styles on the homepage." : "The page did not expose a stable color.",
-      "Screenshots are the hero, a lower section, and the top of the full page.",
-      figmaUrl ? "The Figma link is saved. Reading the file needs a Figma token, which is not set." : "No Figma link.",
-    ],
-  };
+      notes: [
+        primaryLogo ? "Primary logo from the header." : "No header logo was found. Upload one.",
+        colors.some((item) => item.role === "background") ? "Background colors come from page and section surfaces, with the text color on each." : "No surface color was readable.",
+        buttons.length ? "Buttons were read from call-to-action elements." : "No button style was readable.",
+      ],
+    };
     yield { stage: "Summarizing the brand" };
     const corpus = [
       `Title: ${home.title}`,

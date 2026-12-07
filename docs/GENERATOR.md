@@ -19,11 +19,13 @@ Plans: trial cannot generate. Pro gets 8 runs a day. Admin gets 40. The count li
 This checkout does not have the keys. Production can have one without the other. The panels follow whichever key that server process can see.
 
 - `ANTHROPIC_API_KEY` for brief understanding, hooks, copy, and the critic. Optional `ANTHROPIC_MODEL` (default `claude-sonnet-4-5`).
-- Higgsfield does not use a single token. Create a key in the Higgsfield console (https://docs.higgsfield.ai/docs/quickstart). Then set either:
+- `FIGMA_ACCESS_TOKEN` to read a Figma file link (color styles, text styles, and components named button or logo). A website crawl does not need it. Create a personal access token in Figma with file content read access, and set it on the server. OAuth is not wired.
+- `GEMINI_API_KEY` optional, for Nano Banana image generation when Higgsfield is not set. Optional `GEMINI_IMAGE_MODEL` defaults to `gemini-2.5-flash-image`. Higgsfield is used first when its key is present.
+- Higgsfield credentials, as either:
   - `HIGGSFIELD_API_KEY` as `keyId:keySecret`, or
   - `HIGGSFIELD_KEY_ID` and `HIGGSFIELD_KEY_SECRET` (their docs call these `HF_API_KEY_ID` and `HF_API_KEY_SECRET`).
 
-Do not commit the values. A Figma brand file is stored as a link only. Reading the file needs a Figma token, which is not part of this prototype.
+Do not commit the values. Website extraction does not need a Figma token. A Figma file link is read only when `FIGMA_ACCESS_TOKEN` is set.
 
 ## Higgsfield API
 
@@ -33,4 +35,4 @@ Image prototype endpoint: `POST /higgsfield-ai/soul/v2/standard` with `{ "prompt
 
 Motion uses the same lifecycle on a different model path, for example `POST /higgsfield/genjutsu/motion-transfer/v1.0`. The catalog lists about 17 image models and 67 video models (SOUL, Recraft, Seedance, Kling, Wan, and others). Successful generations are charged. Failed and NSFW requests are refunded. Pricing is per image or per second and is shown in the console for the account. This prototype does not call Higgsfield unless the key is set, and then only for the first variant so a run does not fan out into many paid images.
 
-The client lives in `lib/generate/providers.ts` behind `higgsfieldImage`. Swap that function to change vendors.
+The client lives in `lib/generate/providers.ts` behind `generateSupportingImage`. Higgsfield is used when its key is set. Gemini is the other implementation, used only when `GEMINI_API_KEY` is set and Higgsfield is not.

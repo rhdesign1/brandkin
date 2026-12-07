@@ -16,12 +16,13 @@ export function higgsfieldCredentials(env: NodeJS.ProcessEnv = process.env): { i
 export function providerStatus(env: NodeJS.ProcessEnv = process.env): ProviderStatus {
   const anthropic = Boolean(env.ANTHROPIC_API_KEY?.trim());
   const higgsfield = Boolean(higgsfieldCredentials(env));
+  const gemini = Boolean(env.GEMINI_API_KEY?.trim());
   const missing: string[] = [];
   if (!anthropic) missing.push("ANTHROPIC_API_KEY");
-  if (!higgsfield) missing.push("HIGGSFIELD_API_KEY (key id and secret as id:secret) or HIGGSFIELD_KEY_ID and HIGGSFIELD_KEY_SECRET");
+  if (!higgsfield && !gemini) missing.push("HIGGSFIELD_API_KEY (key id and secret as id:secret) or HIGGSFIELD_KEY_ID and HIGGSFIELD_KEY_SECRET");
   return {
     copy: anthropic ? "anthropic" : "mock",
-    image: higgsfield ? "higgsfield" : "mock",
+    image: higgsfield ? "higgsfield" : gemini ? "gemini" : "mock",
     critic: anthropic ? "anthropic" : "mock",
     missing,
   };
@@ -127,4 +128,25 @@ export async function higgsfieldImage(prompt: string): Promise<string | null> {
     if (body.status === "failed" || body.status === "nsfw" || body.status === "canceled") return null;
   }
   return null;
+}
+
+/** Higgsfield when its key is set, otherwise Gemini image generation when GEMINI_API_KEY is set. */
+export async function generateSupportingImage(prompt: string): Promise<{ url: string | null; provider: "higgsfield" | "gemini" | "mock" }> {
+  if (higgsfieldCredentials()) {
+    const url = await higgsfieldImage(prompt).catch(() => null);
+    return { url, provider: url ? "higgsfield" : "mock" };
+  }
+  const key = process.env.GEMINI_API_KEY?.trim();
+  if (!key) return { url: null, provider: "mock" };
+  const model = process.env.GEMINI_IMAGE_MODEL?.trim() || "gemini-2.5-flash-image";
+  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }] }),
+  }).catch(() => null);
+  if (!response?.ok) return { url: null, provider: "mock" };
+  const payload = await response.json() as { candidates?: { content?: { parts?: { inlineData?: { mimeType?: string; data?: string } }[] } }[] };
+  const inline = payload.candidates?.[0]?.content?.parts?.find((part) => part.inlineData?.data)?.inlineData;
+  if (!inline?.data) return { url: null, provider: "mock" };
+  return { url: `data:${inline.mimeType || "image/png"};base64,${inline.data}`, provider: "gemini" };
 }

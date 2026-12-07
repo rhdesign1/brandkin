@@ -20,10 +20,48 @@ export function formatById(id: string): AdFormat {
   return AD_FORMATS.find((item) => item.id === id) ?? AD_FORMATS[0];
 }
 
-export type PaletteStop = {
+export type KitColor = {
   hex: string;
-  role: "primary" | "accent" | "background" | "text" | "other";
-  count: number;
+  role: "background" | "accent" | "highlight";
+  surface: "light" | "dark" | null;
+  textOn: string | null;
+  usage: "page" | "section" | "cta" | "secondary" | "link" | "highlight";
+};
+
+export type KitFont = {
+  role: "display" | "text";
+  family: string;
+  weight: number;
+  sizePx: number | null;
+  letterSpacing: string | null;
+  source: "google" | "adobe" | "self-hosted" | "system";
+  cssUrl: string | null;
+};
+
+export type KitButton = {
+  role: "primary" | "secondary";
+  shape: "pill" | "rounded" | "square";
+  radiusPx: number;
+  treatment: "fill" | "outline" | "ghost";
+  fill: string | null;
+  text: string;
+  border: string | null;
+  padding: string;
+  casing: "upper" | "lower" | "title" | "as-typed";
+  hasIcon: boolean;
+};
+
+export type KitLogo = {
+  primary: string | null;
+  light: string | null;
+  dark: string | null;
+  icon: string | null;
+};
+
+export type VisualStyle = {
+  kind: "product-ui" | "photography" | "illustration" | "3d" | "mixed";
+  notes: string;
+  references: string[];
 };
 
 export type BrandKit = {
@@ -31,11 +69,11 @@ export type BrandKit = {
   name: string;
   website: string;
   figmaUrl: string | null;
-  logoUrl: string | null;
-  colors: string[];
-  palette: PaletteStop[];
-  fonts: string[];
-  screenshots: string[];
+  colors: KitColor[];
+  fonts: KitFont[];
+  buttons: KitButton[];
+  logo: KitLogo;
+  visual: VisualStyle;
   headlines: string[];
   tagline: string;
   ctas: string[];
@@ -46,13 +84,25 @@ export type BrandKit = {
   pages: string[];
   voice: string;
   summaryProvider: "anthropic" | "extracted";
-  source: "extracted" | "scraped" | "mock";
+  source: "extracted" | "figma" | "scraped" | "mock";
   notes: string[];
 };
 
-export function blankKitFields(): Pick<BrandKit, "palette" | "headlines" | "tagline" | "ctas" | "audience" | "category" | "claims" | "proof" | "pages" | "summaryProvider"> {
+export function emptyLogo(): KitLogo {
+  return { primary: null, light: null, dark: null, icon: null };
+}
+
+export function emptyVisual(): VisualStyle {
+  return { kind: "product-ui", notes: "", references: [] };
+}
+
+export function blankKitFields(): Pick<BrandKit, "colors" | "fonts" | "buttons" | "logo" | "visual" | "headlines" | "tagline" | "ctas" | "audience" | "category" | "claims" | "proof" | "pages" | "summaryProvider"> {
   return {
-    palette: [],
+    colors: [],
+    fonts: [],
+    buttons: [],
+    logo: emptyLogo(),
+    visual: emptyVisual(),
     headlines: [],
     tagline: "",
     ctas: [],
@@ -95,7 +145,7 @@ export type GeneratedVariant = AdCopy & {
 
 export type ProviderStatus = {
   copy: "anthropic" | "mock";
-  image: "higgsfield" | "mock";
+  image: "higgsfield" | "gemini" | "mock";
   critic: "anthropic" | "mock";
   missing: string[];
 };
@@ -105,7 +155,7 @@ export function panelCredit(stage: string, providers: { copy: string; image: str
   const copy = providers.copy === "anthropic" ? "Claude" : "Mock copy";
   if (stage === "hooks") return copy;
   if (stage === "results" || stage === "editor") {
-    const image = providers.image === "higgsfield" ? "Higgsfield image" : "Mock visual";
+    const image = providers.image === "higgsfield" ? "Higgsfield image" : providers.image === "gemini" ? "Gemini image" : "Mock visual";
     return `${image} · ${copy}`;
   }
   return "";

@@ -1,5 +1,6 @@
 import { phaseLabel, type BuildPhase } from "@/lib/generate/build";
-import { anthropicDeltas, anthropicText, higgsfieldImage, providerStatus } from "@/lib/generate/providers";
+import { visualPrompt } from "@/lib/generate/kit-shape";
+import { anthropicDeltas, anthropicText, generateSupportingImage, providerStatus } from "@/lib/generate/providers";
 import { palette } from "@/lib/generate/templates";
 import type { AdFormat, BrandKit, GeneratedVariant, HookIdea } from "@/lib/generate/types";
 import { ARCHETYPE_FULL } from "@/lib/taxonomy";
@@ -98,8 +99,8 @@ export async function* eachVariant(input: {
         } catch { /* keep mock copy */ }
       }
     }
-    const imagePrompt = `Abstract product photograph for ${input.kit?.name || "a B2B product"}, ${input.hook.archetype}, quiet lighting, no text`;
-    const imageUrl = status.image === "higgsfield" && index === 0 ? await higgsfieldImage(imagePrompt).catch(() => null) : null;
+    const imagePrompt = visualPrompt(input.kit?.visual.kind ?? "mixed", input.kit?.visual.notes ?? "", ARCHETYPE_FULL[archetypeNo] ?? input.hook.archetype);
+    const image = status.image !== "mock" && index === 0 ? await generateSupportingImage(imagePrompt).catch(() => ({ url: null, provider: "mock" as const })) : { url: null, provider: "mock" as const };
     const score = Math.round((0.92 - (hash(`${copy.headline}${index}`) % 28) / 100) * 100) / 100;
     yield {
       id: `gen-${runId}-${index + 1}`,
@@ -112,10 +113,10 @@ export async function* eachVariant(input: {
       format: input.format,
       colors: palette(input.kit, index),
       imagePrompt,
-      imageUrl,
+      imageUrl: image.url,
       providers: {
         copy: status.copy,
-        image: imageUrl ? "higgsfield" : "mock",
+        image: image.url ? image.provider : "mock",
         critic: "mock",
       },
     };
@@ -233,14 +234,14 @@ export async function* streamBuild(input: {
     }
     yield { index, phase: "copy", status: phaseLabel("copy"), body: copy.body, cta: copy.cta };
     await beat(200);
-    yield { index, phase: "logo", status: phaseLabel("logo"), logoUrl: input.kit?.logoUrl ?? null };
+    yield { index, phase: "logo", status: phaseLabel("logo"), logoUrl: input.kit?.logo.primary ?? input.kit?.logo.icon ?? null };
     await beat(180);
-    const imagePending = status.image === "higgsfield" && index === 0;
+    const imagePending = providerStatus().image !== "mock" && index === 0;
     yield { index, phase: "visual", status: phaseLabel("visual"), imagePending, imageUrl: null };
-    const imagePrompt = `Abstract product photograph for ${input.kit?.name || "a B2B product"}, ${ARCHETYPE_FULL[archetypeNo] ?? input.hook.archetype}, quiet lighting, no text`;
-    const imageUrl = imagePending ? await higgsfieldImage(imagePrompt).catch(() => null) : null;
+    const imagePrompt = visualPrompt(input.kit?.visual.kind ?? "mixed", input.kit?.visual.notes ?? "", ARCHETYPE_FULL[archetypeNo] ?? input.hook.archetype);
+    const image = imagePending ? await generateSupportingImage(imagePrompt).catch(() => ({ url: null, provider: "mock" as const })) : { url: null, provider: "mock" as const };
     if (!imagePending) await beat(280);
-    yield { index, phase: "visual", status: phaseLabel("visual"), imagePending: false, imageUrl };
+    yield { index, phase: "visual", status: phaseLabel("visual"), imagePending: false, imageUrl: image.url };
     await beat(160);
     yield { index, phase: "review", status: phaseLabel("review") };
     await beat(320);
@@ -258,8 +259,8 @@ export async function* streamBuild(input: {
       format: input.format,
       colors,
       imagePrompt,
-      imageUrl,
-      providers: { copy: status.copy, image: imageUrl ? "higgsfield" : "mock", critic: "mock" },
+      imageUrl: image.url,
+      providers: { copy: status.copy, image: image.url ? image.provider : "mock", critic: "mock" },
     };
     yield { index, phase: "done", status: phaseLabel("done"), variant };
   }

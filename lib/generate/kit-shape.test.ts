@@ -1,0 +1,35 @@
+import assert from "node:assert/strict";
+import { assignButtons, assignColors, figmaFileKey, shapeFromRadius } from "./kit-shape";
+
+assert.equal(shapeFromRadius(999), "pill");
+assert.equal(shapeFromRadius(8), "rounded");
+assert.equal(shapeFromRadius(0), "square");
+assert.equal(figmaFileKey("https://www.figma.com/design/abc123XYZ/Brand?node-id=1-2"), "abc123XYZ");
+assert.equal(figmaFileKey("https://www.figma.com/file/qwerty12/Kit"), "qwerty12");
+assert.equal(figmaFileKey("https://linear.app"), null);
+
+const colors = assignColors({
+  surfaces: [
+    { bg: "#ffffff", text: "#111111", where: "body" },
+    { bg: "#111111", text: "#ffffff", where: "section" },
+  ],
+  fills: [
+    { fill: "#5e6ad2", text: "#ffffff", treatment: "fill" },
+    { fill: null, text: "#111111", treatment: "outline" },
+  ],
+  link: "#5e6ad2",
+});
+assert.equal(colors.find((item) => item.usage === "page")?.surface, "light");
+assert.equal(colors.find((item) => item.usage === "page")?.textOn, "#111111");
+assert.equal(colors.find((item) => item.usage === "section")?.surface, "dark");
+assert.equal(colors.find((item) => item.usage === "cta")?.hex, "#5e6ad2");
+assert.ok(colors.some((item) => item.role === "highlight"));
+
+const buttons = assignButtons([
+  { fill: "#5e6ad2", text: "#ffffff", border: null, radius: 999, padding: "12px 20px", label: "Get started", treatment: "fill", hasIcon: true, casing: "as-typed" },
+  { fill: null, text: "#111111", border: "#111111", radius: 8, padding: "12px 20px", label: "Log in", treatment: "outline", hasIcon: false, casing: "as-typed" },
+]);
+assert.equal(buttons[0]?.shape, "pill");
+assert.equal(buttons[1]?.treatment, "outline");
+
+console.log("kit shape ok");
