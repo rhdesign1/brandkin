@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { AccountPreview } from "@/components/auth-screen";
 import { shapeFromRadius } from "@/lib/generate/kit-shape";
 import type { BrandKit, KitButton, KitColor, KitFont, KitLogo, VisualStyle } from "@/lib/generate/types";
 import { emptyLogo, emptyVisual } from "@/lib/generate/types";
 
-type Step = "source" | "reading" | "logo" | "colors" | "fonts" | "buttons" | "visual" | "done";
+type Step = "signup" | "signin" | "verify" | "source" | "reading" | "logo" | "colors" | "fonts" | "buttons" | "visual" | "done";
 
 const STEPS: { id: Step; label: string }[] = [
   { id: "source", label: "Source" },
@@ -31,16 +32,18 @@ type Found = {
 
 export function OnboardingKit({
   open,
+  preview = false,
   savedKit = null,
   onClose,
   onSaved,
 }: {
   open: boolean;
+  preview?: boolean;
   savedKit?: BrandKit | null;
   onClose: () => void;
   onSaved: (kit: BrandKit) => void;
 }) {
-  const [step, setStep] = useState<Step>("source");
+  const [step, setStep] = useState<Step>(preview ? "signup" : "source");
   const [website, setWebsite] = useState("");
   const [figma, setFigma] = useState("");
   const [showFigma, setShowFigma] = useState(false);
@@ -54,10 +57,10 @@ export function OnboardingKit({
   const nextRef = useRef<() => void>(() => undefined);
 
   useEffect(() => {
-    if (!open || !savedKit || revising || busy) return;
+    if (preview || !open || !savedKit || revising || busy) return;
     setKit((current) => current ?? savedKit);
     setStep((current) => (current === "source" ? "done" : current));
-  }, [open, savedKit, revising, busy]);
+  }, [preview, open, savedKit, revising, busy]);
 
   useEffect(() => {
     if (!open) return;
@@ -68,8 +71,7 @@ export function OnboardingKit({
       }
       if (event.key !== "Enter" || event.shiftKey || event.metaKey || event.ctrlKey) return;
       const tag = (event.target as HTMLElement | null)?.tagName;
-      if (tag === "TEXTAREA") return;
-      if (tag === "INPUT" && step === "source") return;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       event.preventDefault();
       nextRef.current();
     }
@@ -132,17 +134,23 @@ export function OnboardingKit({
   function save() {
     if (!kit) return;
     const next = { ...kit, figmaUrl: figma.trim() || kit.figmaUrl };
-    localStorage.setItem("brandkin.kit", JSON.stringify(next));
-    void fetch("/api/generate/kit", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kit: next }),
-    }).catch(() => undefined);
+    if (!preview) {
+      localStorage.setItem("brandkin.kit", JSON.stringify(next));
+      localStorage.setItem("brandkin.onboarding.status", "finished");
+      void fetch("/api/generate/kit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kit: next }),
+      }).catch(() => undefined);
+    }
     setRevising(false);
     onSaved(next);
   }
 
   function goNext() {
+    if (step === "signup") { setStep("signin"); return; }
+    if (step === "signin") { setStep("verify"); return; }
+    if (step === "verify") { setStep("source"); return; }
     if (step === "source") {
       void crawl();
       return;
@@ -166,7 +174,10 @@ export function OnboardingKit({
 
   if (!open) return null;
 
-  const index = STEPS.findIndex((item) => item.id === step);
+  const steps = preview
+    ? [{ id: "signup" as const, label: "Sign up" }, { id: "signin" as const, label: "Sign in" }, { id: "verify" as const, label: "Verify" }, ...STEPS]
+    : STEPS;
+  const index = steps.findIndex((item) => item.id === step);
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-[oklch(0.985_0.002_95)] text-foreground" role="dialog" aria-label="Brand kit onboarding" data-onboarding-step={step}>
@@ -175,7 +186,7 @@ export function OnboardingKit({
         <button type="button" className="text-sm text-foreground/70 underline" onClick={onClose}>Browse the library</button>
       </header>
       <ol className="flex gap-1 overflow-auto px-4 pb-2 sm:px-8">
-        {STEPS.map((item, itemIndex) => (
+        {steps.map((item, itemIndex) => (
           <li key={item.id} data-on={itemIndex === index} className="shrink-0 rounded-full px-2.5 py-1 text-[11px] text-foreground/45 data-[on=true]:bg-brand data-[on=true]:text-brand-foreground">
             {item.label}
           </li>
@@ -183,6 +194,9 @@ export function OnboardingKit({
       </ol>
       <div className="min-h-0 flex-1 overflow-auto px-4 py-6 sm:px-8">
         {error ? <p className="mx-auto mb-4 max-w-xl text-sm text-red-700">{error}</p> : null}
+        {step === "signup" ? <AccountPreview kind="signup" onContinue={() => setStep("signin")} onAlternate={() => setStep("signin")} /> : null}
+        {step === "signin" ? <AccountPreview kind="signin" onContinue={() => setStep("verify")} onAlternate={() => setStep("signup")} /> : null}
+        {step === "verify" ? <AccountPreview kind="verify" onContinue={() => setStep("source")} onAlternate={() => setStep("signup")} /> : null}
         {step === "source" ? (
           <SourceStep website={website} figma={figma} showFigma={showFigma} busy={busy} onWebsite={setWebsite} onFigma={setFigma} onToggleFigma={() => setShowFigma(true)} onSubmit={() => void crawl()} />
         ) : null}
@@ -499,7 +513,17 @@ function DoneStep({ kit, onStart, onReread, onReview }: { kit: BrandKit; onStart
       <p className="mt-2 text-sm text-foreground/60">The composer can write in this kit.</p>
       <dl className="mt-6 w-full space-y-2 text-left text-sm">
         <Summary term="Logo" value={kit.logo.primary || kit.logo.icon ? "Set" : "Missing"} />
-        <Summary term="Colors" value={kit.colors.map((color) => color.hex).join("  ") || "Missing"} />
+        <div className="flex items-baseline justify-between gap-4 rounded-2xl bg-white px-4 py-3 ring-1 ring-foreground/10">
+          <dt className="text-foreground/50">Colors</dt>
+          <dd className="flex flex-wrap justify-end gap-x-3 gap-y-1 font-medium">
+            {kit.colors.length ? kit.colors.map((color) => (
+              <span key={`${color.role}-${color.usage}-${color.hex}`} className="inline-flex items-center gap-1">
+                <span className="size-3 rounded-full ring-1 ring-foreground/15" style={{ background: color.hex }} />
+                {color.hex}
+              </span>
+            )) : "Missing"}
+          </dd>
+        </div>
         <Summary term="Type" value={[display?.family, text?.family].filter(Boolean).join(" · ") || "Missing"} />
         <Summary term="Button" value={button ? `${button.shape} · ${button.radiusPx}px · ${button.treatment}` : "Missing"} />
         <Summary term="Visual" value={kit.visual?.kind || "Missing"} />

@@ -153,11 +153,6 @@ export function GeneratePrompt() {
         visualDescription: null,
       });
     }
-    const saved = readKit();
-    if (!saved && !sessionStorage.getItem("brandkin.onboarding.seen")) {
-      sessionStorage.setItem("brandkin.onboarding.seen", "1");
-      setOnboarding(true);
-    }
     void fetch("/api/generate/status").then(async (response) => {
       if (!response.ok) return;
       const payload = await response.json() as { providers?: ProviderStatus; kit?: BrandKit | null };
@@ -503,7 +498,10 @@ export function GeneratePrompt() {
           </div>
         </BorderBeam>
       </motion.div>
-      <OnboardingKit open={onboarding} savedKit={savedKit} onClose={() => setOnboarding(false)} onSaved={() => {
+      <OnboardingKit open={onboarding} savedKit={savedKit} onClose={() => {
+        if (!readKit()) localStorage.setItem("brandkin.onboarding.status", "skipped");
+        setOnboarding(false);
+      }} onSaved={() => {
         setSavedKit(readKit());
         setOnboarding(false);
         const pending = pendingSimilar.current;

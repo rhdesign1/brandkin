@@ -1,32 +1,32 @@
 import { clerkConfigured } from "@/lib/auth";
-import { AppRail } from "@/components/app-rail";
+import { AccountPreview, AuthFrame } from "@/components/auth-screen";
+import { brandkinClerkAppearance } from "@/lib/clerk-appearance";
+import Link from "next/link";
 
 export default async function SignInPage() {
+  const aside = (
+    <span className="flex items-center gap-4">
+      <Link href="/terms" className="text-sm text-foreground/70 underline">Terms of use</Link>
+      <Link href="/sign-up" className="text-sm text-foreground/70 underline">Sign up</Link>
+    </span>
+  );
   if (!clerkConfigured()) {
     return (
-      <>
-        <AppRail />
-        <div className="grid min-h-[70vh] place-items-center px-4 md:pl-16">
-          <div className="w-full max-w-md rounded-2xl bg-card p-7 ring-1 ring-foreground/10">
-            <h1 className="text-2xl tracking-tight">Sign in to Brandkin</h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              The library is not public. Add <span className="font-mono">NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY</span> and <span className="font-mono">CLERK_SECRET_KEY</span>, then sign in. There is no open gallery and no public media URL.
-            </p>
-            <p className="mt-4 text-sm">
-              <a href="/terms" className="underline underline-offset-4">Terms of use</a>
-            </p>
-          </div>
-        </div>
-      </>
+      <AuthFrame aside={aside}>
+        <AccountPreview kind="signin" />
+        <p className="mt-4 text-center text-sm text-muted-foreground">The library is not public. Add the Clerk keys, then sign in.</p>
+      </AuthFrame>
     );
   }
   const { SignIn } = await import("@clerk/nextjs");
   return (
-    <div className="grid min-h-screen place-items-center px-4">
-      <div className="flex flex-col items-center gap-4">
-        <SignIn />
-        <a href="/terms" className="text-sm underline underline-offset-4">Terms of use</a>
-      </div>
-    </div>
+    <AuthFrame aside={aside}>
+      <SignIn
+        appearance={brandkinClerkAppearance}
+        fallbackRedirectUrl="/"
+        signUpUrl="/sign-up"
+        forceRedirectUrl="/"
+      />
+    </AuthFrame>
   );
 }

@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import { generationActor } from "@/lib/generate/access";
+import { signedInActor } from "@/lib/generate/access";
 import { extractBrandKit } from "@/lib/generate/extract";
 import { kitFromFigma } from "@/lib/generate/figma";
 import { mockKit } from "@/lib/generate/scrape";
-import { saveBrandKit } from "@/lib/generate/store";
+import { loadBrandKit, saveBrandKit } from "@/lib/generate/store";
 import type { BrandKit } from "@/lib/generate/types";
 
 export const dynamic = "force-dynamic";
@@ -36,8 +36,15 @@ function asKit(value: unknown): BrandKit | null {
   };
 }
 
+export async function GET() {
+  const actor = await signedInActor();
+  if ("error" in actor) return NextResponse.json({ error: actor.error }, { status: actor.status });
+  const kit = await loadBrandKit(actor.userId).catch(() => null);
+  return NextResponse.json({ kit });
+}
+
 export async function POST(request: Request) {
-  const actor = await generationActor();
+  const actor = await signedInActor();
   if ("error" in actor) return NextResponse.json({ error: actor.error }, { status: actor.status });
   const body = (await request.json().catch(() => ({}))) as { website?: string; figmaUrl?: string | null; kit?: BrandKit };
   const edited = asKit(body.kit);

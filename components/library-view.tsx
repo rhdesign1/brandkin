@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Creative } from "@/components/creative";
 import { FilterRail } from "@/components/filter-rail";
 import { GeneratePrompt } from "@/components/generate-prompt";
+import { OnboardingGate } from "@/components/onboarding-gate";
 import { LibraryBrowser } from "@/components/library-browser";
 import { Hotkeys } from "@/components/hotkeys";
 import { ReferenceButton, ReferenceTray } from "@/components/references";
@@ -227,6 +228,9 @@ export async function LibraryView({
       <Hotkeys />
       <FilterRail groups={caps.filters ? groups : []} pending={caps.inbox ? pending : null} clerk={clerkConfigured()} admin={caps.inbox}>{caps.filters ? panel : <div />}</FilterRail>
       <main className="px-3 pt-3 pb-28 md:pl-16">
+          <div className="mb-3 flex justify-end">
+            <Link href="/onboarding" className="text-xs text-muted-foreground underline">Brand kit</Link>
+          </div>
           <h1 className="sr-only">{title}</h1>
           <ActiveFilterBar
             chips={chips(filters).map((chip) => ({
@@ -256,6 +260,7 @@ export async function LibraryView({
             canRemove={caps.inbox}
           />
       </main>
+      <OnboardingGate />
       {caps.generate ? <GeneratePrompt /> : null}
     </>
   );

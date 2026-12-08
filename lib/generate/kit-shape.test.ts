@@ -32,4 +32,12 @@ const buttons = assignButtons([
 assert.equal(buttons[0]?.shape, "pill");
 assert.equal(buttons[1]?.treatment, "outline");
 
+const chipBeforeCta = assignButtons([
+  { fill: "#111111", text: "#ffffff", border: null, radius: 0, padding: "0px 16px", label: "Log in", treatment: "fill", hasIcon: false, casing: "as-typed" },
+  { fill: "#5e6ad2", text: "#ffffff", border: null, radius: 999, padding: "10px 16px", label: "Get started", treatment: "fill", hasIcon: true, casing: "as-typed" },
+]);
+assert.equal(chipBeforeCta[0]?.radiusPx, 999);
+assert.equal(chipBeforeCta[0]?.shape, "pill");
+assert.equal(chipBeforeCta[1]?.radiusPx, 0);
+
 console.log("kit shape ok");

@@ -1,24 +1,27 @@
 import { clerkConfigured } from "@/lib/auth";
-import { AppRail } from "@/components/app-rail";
+import { AccountPreview, AuthFrame } from "@/components/auth-screen";
+import { brandkinClerkAppearance } from "@/lib/clerk-appearance";
+import Link from "next/link";
 
 export default async function SignUpPage() {
+  const aside = <Link href="/sign-in" className="text-sm text-foreground/70 underline">Sign in</Link>;
   if (!clerkConfigured()) {
     return (
-      <>
-        <AppRail />
-        <div className="grid min-h-[70vh] place-items-center px-4 md:pl-16">
-          <div className="w-full max-w-md rounded-2xl bg-card p-7 ring-1 ring-foreground/10">
-            <h1 className="text-2xl tracking-tight">Sign up for Brandkin</h1>
-            <p className="mt-2 text-sm text-muted-foreground">Create a Clerk application and add the two keys. New accounts start on the trial plan. The library stays closed until you sign in.</p>
-          </div>
-        </div>
-      </>
+      <AuthFrame aside={aside}>
+        <AccountPreview kind="signup" />
+        <p className="mt-4 text-center text-sm text-muted-foreground">Add the Clerk keys to create accounts. New accounts start on trial. This screen does not create a user.</p>
+      </AuthFrame>
     );
   }
   const { SignUp } = await import("@clerk/nextjs");
   return (
-    <div className="grid min-h-screen place-items-center px-4">
-      <SignUp />
-    </div>
+    <AuthFrame aside={aside}>
+      <SignUp
+        appearance={brandkinClerkAppearance}
+        forceRedirectUrl="/onboarding"
+        signInUrl="/sign-in"
+        fallbackRedirectUrl="/onboarding"
+      />
+    </AuthFrame>
   );
 }

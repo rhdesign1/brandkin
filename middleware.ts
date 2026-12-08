@@ -22,6 +22,9 @@ export default function middleware(request: NextRequest, event: NextFetchEvent) 
   if (process.env.NODE_ENV === "development" && request.nextUrl.pathname.startsWith("/dev")) {
     return NextResponse.next();
   }
+  if (!clerkConfigured() && process.env.NODE_ENV === "development" && request.nextUrl.pathname.startsWith("/onboarding")) {
+    return NextResponse.next();
+  }
   if (
     process.env.NODE_ENV === "development" &&
     request.nextUrl.pathname.startsWith("/api/generate")
