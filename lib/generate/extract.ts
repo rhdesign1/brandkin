@@ -3,9 +3,18 @@ import { assignButtons, assignColors, assignFonts, guessVisual } from "@/lib/gen
 import { classifyPalette } from "@/lib/generate/intent";
 import { anthropicText } from "@/lib/generate/providers";
 import { mockKit, publicSiteUrl } from "@/lib/generate/scrape";
-import { blankKitFields, type BrandKit } from "@/lib/generate/types";
+import { blankKitFields, type BrandKit, type KitButton, type KitColor, type KitFont, type KitLogo, type VisualStyle } from "@/lib/generate/types";
 
-export type ExtractEvent = { stage: string } | { kit: BrandKit } | { error: string };
+export type KitFound = {
+  name?: string;
+  logo?: KitLogo;
+  colors?: KitColor[];
+  fonts?: KitFont[];
+  buttons?: KitButton[];
+  visual?: VisualStyle;
+};
+
+export type ExtractEvent = { stage: string } | { kit: BrandKit } | { error: string } | { found: KitFound };
 
 type PageFacts = {
   title: string;
@@ -275,6 +284,22 @@ export async function* extractBrandKit(website: string, figmaUrl: string | null)
     await dismissCookies(page);
     yield { stage: "Reading color, type, and the logo" };
     const home = await readPage(page);
+    const earlyName = (home.title || url.hostname).replace(/\s+[|–—-].*$/, "").trim().slice(0, 80) || url.hostname;
+    const earlyLogo: KitLogo = {
+      primary: home.logoSvg ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(home.logoSvg)}` : home.logoUrl,
+      light: home.design.logoLight,
+      dark: home.design.logoDark,
+      icon: home.icons[0] || null,
+    };
+    yield {
+      found: {
+        name: earlyName,
+        logo: earlyLogo,
+        colors: assignColors({ surfaces: home.design.surfaces, fills: home.design.fills, link: home.design.link }),
+        fonts: assignFonts(home.design.display, home.design.text, home.fontLinks),
+        buttons: assignButtons(home.design.fills),
+      },
+    };
     yield { stage: "Photographing the page" };
     const heroShot = await page.screenshot({ type: "jpeg", quality: 60 });
     const fullShot = await page.screenshot({ type: "jpeg", quality: 40, fullPage: true }).catch(() => heroShot);
@@ -316,6 +341,15 @@ export async function* extractBrandKit(website: string, figmaUrl: string | null)
     const screenshots = [await jpegData(heroShot)];
     if (productShot) screenshots.push(await jpegData(productShot));
     screenshots.push(await jpegData(fullShot, 1700));
+    yield {
+      found: {
+        visual: {
+          kind: guessVisual(home.headings),
+          notes: "Style reference from the homepage and product area. The ad visual is generated from this, not pasted in.",
+          references: screenshots.slice(0, 3),
+        },
+      },
+    };
     const name = (home.title || url.hostname).replace(/\s+[|–—-].*$/, "").trim().slice(0, 80) || url.hostname;
     const tagline = home.headings[0] || home.description.slice(0, 180);
     const fonts = assignFonts(home.design.display, home.design.text, [...home.fontLinks, ...extraPages.flatMap((item) => item.facts.fontLinks)]);

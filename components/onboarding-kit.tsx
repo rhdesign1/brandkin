@@ -1,52 +1,127 @@
 "use client";
 
-import { useState } from "react";
-import type { BrandKit } from "@/lib/generate/types";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { shapeFromRadius } from "@/lib/generate/kit-shape";
+import type { BrandKit, KitButton, KitColor, KitFont, KitLogo, VisualStyle } from "@/lib/generate/types";
+import { emptyLogo, emptyVisual } from "@/lib/generate/types";
 
-const field = "h-10 w-full rounded-lg border border-foreground/15 bg-white px-3 text-sm outline-none";
+type Step = "source" | "reading" | "logo" | "colors" | "fonts" | "buttons" | "visual" | "done";
 
-export function OnboardingKit({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: (kit: BrandKit) => void }) {
+const STEPS: { id: Step; label: string }[] = [
+  { id: "source", label: "Source" },
+  { id: "reading", label: "Reading" },
+  { id: "logo", label: "Logo" },
+  { id: "colors", label: "Colors" },
+  { id: "fonts", label: "Fonts" },
+  { id: "buttons", label: "Buttons" },
+  { id: "visual", label: "Visual" },
+  { id: "done", label: "Done" },
+];
+
+const REVIEW: Step[] = ["logo", "colors", "fonts", "buttons", "visual", "done"];
+
+type Found = {
+  name?: string;
+  logo?: KitLogo;
+  colors?: KitColor[];
+  fonts?: KitFont[];
+  buttons?: KitButton[];
+  visual?: VisualStyle;
+};
+
+export function OnboardingKit({
+  open,
+  savedKit = null,
+  onClose,
+  onSaved,
+}: {
+  open: boolean;
+  savedKit?: BrandKit | null;
+  onClose: () => void;
+  onSaved: (kit: BrandKit) => void;
+}) {
+  const [step, setStep] = useState<Step>("source");
   const [website, setWebsite] = useState("");
   const [figma, setFigma] = useState("");
-  const [stage, setStage] = useState("Paste the site you want ads for.");
+  const [showFigma, setShowFigma] = useState(false);
+  const [stage, setStage] = useState("Opening the homepage");
+  const [seenStages, setSeenStages] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [kit, setKit] = useState<BrandKit | null>(null);
+  const [found, setFound] = useState<Found>({});
+  const [revising, setRevising] = useState(false);
+  const nextRef = useRef<() => void>(() => undefined);
 
-  if (!open) return null;
+  useEffect(() => {
+    if (!open || !savedKit || revising || busy) return;
+    setKit((current) => current ?? savedKit);
+    setStep((current) => (current === "source" ? "done" : current));
+  }, [open, savedKit, revising, busy]);
+
+  useEffect(() => {
+    if (!open) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        return;
+      }
+      if (event.key !== "Enter" || event.shiftKey || event.metaKey || event.ctrlKey) return;
+      const tag = (event.target as HTMLElement | null)?.tagName;
+      if (tag === "TEXTAREA") return;
+      if (tag === "INPUT" && step === "source") return;
+      event.preventDefault();
+      nextRef.current();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, step]);
 
   async function crawl() {
+    if (!website.trim() && !figma.trim()) return;
     setBusy(true);
     setError(null);
+    setFound({});
     setKit(null);
-    setStage("Opening the homepage");
+    setSeenStages([]);
+    setStage(website.trim() ? "Opening the homepage" : "Reading Figma styles");
+    setStep("reading");
     try {
       const response = await fetch("/api/generate/kit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ website, figmaUrl: figma || null }),
       });
-      if (!response.body) throw new Error("The crawl did not start.");
+      if (!response.ok || !response.body) {
+        const payload = await response.json().catch(() => ({})) as { error?: string };
+        throw new Error(payload.error || "The crawl did not start.");
+      }
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
-      let found: BrandKit | null = null;
+      let ready: BrandKit | null = null;
       while (true) {
-        const step = await reader.read();
-        if (step.done) break;
-        buffer += decoder.decode(step.value, { stream: true });
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        buffer += decoder.decode(chunk.value, { stream: true });
         const lines = buffer.split("\n");
         buffer = lines.pop() || "";
         for (const line of lines) {
           if (!line.trim()) continue;
-          const event = JSON.parse(line) as { stage?: string; error?: string; kit?: BrandKit };
-          if (event.stage) setStage(event.stage);
+          const event = JSON.parse(line) as { stage?: string; error?: string; kit?: BrandKit; found?: Found };
+          if (event.stage) {
+            setStage(event.stage);
+            setSeenStages((current) => current.includes(event.stage!) ? current : [...current, event.stage!]);
+          }
+          if (event.found) setFound((current) => ({ ...current, ...event.found }));
           if (event.error) throw new Error(event.error);
-          if (event.kit) found = event.kit;
+          if (event.kit) ready = event.kit;
         }
       }
-      if (!found) throw new Error("The site did not return a brand kit.");
-      setKit(found);
+      if (!ready) throw new Error("The site did not return a brand kit.");
+      setKit(ready);
+      setStep("logo");
+      setRevising(false);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not read the site.");
     } finally {
@@ -63,126 +138,386 @@ export function OnboardingKit({ open, onClose, onSaved }: { open: boolean; onClo
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ kit: next }),
     }).catch(() => undefined);
+    setRevising(false);
     onSaved(next);
   }
 
+  function goNext() {
+    if (step === "source") {
+      void crawl();
+      return;
+    }
+    if (step === "reading") return;
+    const index = REVIEW.indexOf(step);
+    const following = REVIEW[index + 1];
+    if (following) setStep(following);
+    else if (step === "done") save();
+  }
+  nextRef.current = goNext;
+
+  function goBack() {
+    const order: Step[] = ["source", "reading", "logo", "colors", "fonts", "buttons", "visual", "done"];
+    const index = order.indexOf(step);
+    if (index <= 0) return;
+    const previous = order[index - 1];
+    if (previous === "reading") setStep("source");
+    else setStep(previous);
+  }
+
+  if (!open) return null;
+
+  const index = STEPS.findIndex((item) => item.id === step);
+
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/55 p-4" role="dialog" aria-label="Brand kit onboarding">
-      <div className="max-h-[90vh] w-[min(980px,calc(100vw-24px))] overflow-auto rounded-3xl border border-foreground/10 bg-[rgba(250,249,246,0.97)] p-5 text-foreground shadow-[0_24px_80px_rgba(0,0,0,0.35)] backdrop-blur-md">
-        <div className="mb-4 flex items-start justify-between gap-3">
-          <div>
-            <p className="text-xs tracking-[0.16em] text-foreground/60 uppercase">Brand kit</p>
-            <h2 className="mt-1 text-xl font-medium">Read your site before the first ad</h2>
-          </div>
-          <button type="button" className="text-sm underline" onClick={onClose}>Close</button>
-        </div>
-        {error ? <p className="mb-3 text-sm text-red-700">{error}</p> : null}
-        {!kit ? (
-          <div className="space-y-3">
-            <p className="max-w-xl text-sm text-foreground/80">Crawl a website, or paste a Figma file link. The review keeps five things: colors, fonts, buttons, logo, and the visual style used to generate the ad image.</p>
-            <input aria-label="Website URL" value={website} onChange={(event) => setWebsite(event.target.value)} placeholder="https://linear.app" className={field} />
-            <input aria-label="Figma link" value={figma} onChange={(event) => setFigma(event.target.value)} placeholder="Figma file link, optional" className={field} />
-            <p className="text-xs text-foreground/60">A Figma file is read with FIGMA_ACCESS_TOKEN. A website does not need it.</p>
-            <div className="flex items-center gap-3">
-              <button type="button" disabled={busy || (!website.trim() && !figma.trim())} className="h-10 rounded-full bg-foreground px-4 text-sm font-semibold text-background disabled:opacity-40" onClick={() => void crawl()}>Read kit</button>
-              <p className="text-sm text-foreground/70" role="status">{busy ? stage : "Waiting for a URL"}</p>
-            </div>
-          </div>
-        ) : (
-          <div className="space-y-6" data-brand-kit>
-            <section>
-              <h3 className="text-sm font-medium">Colors</h3>
-              <div className="mt-2 space-y-2">
-                {kit.colors.map((color, index) => (
-                  <div key={`${color.usage}-${index}`} className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="size-8 rounded-md ring-1 ring-foreground/15" style={{ background: color.hex, color: color.textOn || "#111" }} />
-                    <input aria-label={`Color ${index + 1}`} value={color.hex} onChange={(event) => setKit({ ...kit, colors: kit.colors.map((item, itemIndex) => itemIndex === index ? { ...item, hex: event.target.value } : item) })} className="h-8 w-28 rounded-md border border-foreground/15 px-2" />
-                    <span>{color.role}{color.surface ? ` · ${color.surface}` : ""} · {color.usage}</span>
-                    {color.role === "background" ? <span>text {color.textOn}</span> : null}
-                  </div>
-                ))}
-              </div>
-            </section>
-            <section>
-              <h3 className="text-sm font-medium">Fonts</h3>
-              <div className="mt-2 space-y-2">
-                {kit.fonts.map((font, index) => (
-                  <div key={font.role} className="grid gap-2 text-xs sm:grid-cols-[90px_1fr_70px_70px]">
-                    <span className="self-center uppercase tracking-wide text-foreground/60">{font.role}</span>
-                    <input aria-label={`${font.role} font`} value={font.family} onChange={(event) => setKit({ ...kit, fonts: kit.fonts.map((item, itemIndex) => itemIndex === index ? { ...item, family: event.target.value } : item) })} className="h-8 rounded-md border border-foreground/15 px-2" style={{ fontFamily: font.family }} />
-                    <span className="self-center">{font.weight}{font.sizePx ? ` · ${Math.round(font.sizePx)}px` : ""}</span>
-                    <span className="self-center">{font.source}</span>
-                  </div>
-                ))}
-              </div>
-            </section>
-            <section>
-              <h3 className="text-sm font-medium">Buttons</h3>
-              <div className="mt-2 flex flex-wrap gap-4">
-                {kit.buttons.map((button, index) => (
-                  <div key={button.role} className="space-y-2">
-                    <span className="block rounded-full px-3 py-1 text-xs" style={{ borderRadius: button.shape === "pill" ? 999 : button.radiusPx, background: button.treatment === "fill" ? button.fill || "#111" : "transparent", color: button.text, border: button.treatment === "outline" ? `1px solid ${button.border || button.text}` : "0", padding: button.padding }}>{button.role}{button.hasIcon ? " →" : ""}</span>
-                    <label className="block text-xs text-foreground/60">Radius
-                      <input aria-label={`${button.role} radius`} type="number" value={button.radiusPx} onChange={(event) => setKit({ ...kit, buttons: kit.buttons.map((item, itemIndex) => itemIndex === index ? { ...item, radiusPx: Number(event.target.value) } : item) })} className="mt-1 h-8 w-24 rounded-md border border-foreground/15 px-2" />
-                    </label>
-                  </div>
-                ))}
-              </div>
-            </section>
-            <section>
-              <h3 className="text-sm font-medium">Logo</h3>
-              <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                <LogoMark url={kit.logo.primary} label="Primary" />
-                <LogoMark url={kit.logo.light} label="Light" />
-                <LogoMark url={kit.logo.dark} label="Dark" />
-                <LogoMark url={kit.logo.icon} label="Icon" />
-              </div>
-              <label className="mt-2 inline-flex h-10 cursor-pointer items-center rounded-full bg-white px-3 text-sm ring-1 ring-foreground/15">
-                Upload a logo
-                <input type="file" accept="image/*,.svg" className="sr-only" onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  if (!file) return;
-                  const reader = new FileReader();
-                  reader.onload = () => { if (typeof reader.result === "string") setKit({ ...kit, logo: { ...kit.logo, primary: reader.result } }); };
-                  reader.readAsDataURL(file);
-                }} />
-              </label>
-            </section>
-            <section>
-              <h3 className="text-sm font-medium">Supporting visual</h3>
-              <p className="mt-1 text-xs text-foreground/60">A style reference for the generated image. It is not placed in the ad as a file.</p>
-              <select aria-label="Visual style" value={kit.visual.kind} onChange={(event) => setKit({ ...kit, visual: { ...kit.visual, kind: event.target.value as BrandKit["visual"]["kind"] } })} className={`${field} mt-2`}>
-                <option value="product-ui">Product UI</option>
-                <option value="photography">Photography</option>
-                <option value="illustration">Illustration</option>
-                <option value="3d">3D</option>
-                <option value="mixed">Mixed</option>
-              </select>
-              <textarea aria-label="Visual notes" value={kit.visual.notes} onChange={(event) => setKit({ ...kit, visual: { ...kit.visual, notes: event.target.value } })} className={`${field} mt-2 h-16 py-2`} />
-              <div className="mt-2 grid gap-2 sm:grid-cols-3">
-                {kit.visual.references.map((src, index) => <img key={index} src={src} alt="" className="h-28 w-full rounded-xl object-cover object-top ring-1 ring-foreground/10" />)}
-              </div>
-            </section>
-            <div className="flex flex-wrap items-center gap-2">
-              <button type="button" className="h-10 rounded-full bg-foreground px-4 text-sm font-semibold text-background" onClick={save}>Use this kit</button>
-              <button type="button" className="h-10 rounded-full px-3 text-sm underline" onClick={() => setKit(null)}>Read a different source</button>
-            </div>
-          </div>
-        )}
+    <div className="fixed inset-0 z-50 flex flex-col bg-[oklch(0.985_0.002_95)] text-foreground" role="dialog" aria-label="Brand kit onboarding" data-onboarding-step={step}>
+      <header className="flex items-center justify-between gap-3 px-4 py-3 sm:px-8">
+        <p className="text-sm font-medium tracking-tight">Brandkin</p>
+        <button type="button" className="text-sm text-foreground/70 underline" onClick={onClose}>Browse the library</button>
+      </header>
+      <ol className="flex gap-1 overflow-auto px-4 pb-2 sm:px-8">
+        {STEPS.map((item, itemIndex) => (
+          <li key={item.id} data-on={itemIndex === index} className="shrink-0 rounded-full px-2.5 py-1 text-[11px] text-foreground/45 data-[on=true]:bg-brand data-[on=true]:text-brand-foreground">
+            {item.label}
+          </li>
+        ))}
+      </ol>
+      <div className="min-h-0 flex-1 overflow-auto px-4 py-6 sm:px-8">
+        {error ? <p className="mx-auto mb-4 max-w-xl text-sm text-red-700">{error}</p> : null}
+        {step === "source" ? (
+          <SourceStep website={website} figma={figma} showFigma={showFigma} busy={busy} onWebsite={setWebsite} onFigma={setFigma} onToggleFigma={() => setShowFigma(true)} onSubmit={() => void crawl()} />
+        ) : null}
+        {step === "reading" ? <ReadingStep stage={stage} seen={seenStages} found={found} busy={busy} onRetry={() => setStep("source")} /> : null}
+        {kit && step === "logo" ? <LogoStep kit={kit} setKit={setKit} onNext={() => setStep("colors")} onBack={goBack} /> : null}
+        {kit && step === "colors" ? <ColorsStep kit={kit} setKit={setKit} onNext={() => setStep("fonts")} onBack={goBack} /> : null}
+        {kit && step === "fonts" ? <FontsStep kit={kit} setKit={setKit} onNext={() => setStep("buttons")} onBack={goBack} /> : null}
+        {kit && step === "buttons" ? <ButtonsStep kit={kit} setKit={setKit} onNext={() => setStep("visual")} onBack={goBack} /> : null}
+        {kit && step === "visual" ? <VisualStep kit={kit} setKit={setKit} onNext={() => setStep("done")} onBack={goBack} /> : null}
+        {kit && step === "done" ? (
+          <DoneStep kit={kit} onStart={save} onReread={() => { setRevising(true); setKit(null); setStep("source"); }} onReview={() => setStep("logo")} />
+        ) : null}
       </div>
     </div>
   );
 }
 
-function LogoMark({ url, label }: { url: string | null; label: string }) {
+function Mark() {
+  return (
+    <span className="grid size-12 place-items-center rounded-2xl bg-brand text-brand-foreground">
+      <svg viewBox="0 0 24 24" className="size-6" aria-hidden>
+        <circle cx="12" cy="12" r="3" fill="currentColor" />
+        <circle cx="12" cy="4" r="1.4" fill="currentColor" />
+        <circle cx="12" cy="20" r="1.4" fill="currentColor" />
+        <circle cx="4" cy="12" r="1.4" fill="currentColor" />
+        <circle cx="20" cy="12" r="1.4" fill="currentColor" />
+        <circle cx="6.2" cy="6.2" r="1.2" fill="currentColor" />
+        <circle cx="17.8" cy="6.2" r="1.2" fill="currentColor" />
+        <circle cx="6.2" cy="17.8" r="1.2" fill="currentColor" />
+        <circle cx="17.8" cy="17.8" r="1.2" fill="currentColor" />
+      </svg>
+    </span>
+  );
+}
+
+function SourceStep({
+  website, figma, showFigma, busy, onWebsite, onFigma, onToggleFigma, onSubmit,
+}: {
+  website: string;
+  figma: string;
+  showFigma: boolean;
+  busy: boolean;
+  onWebsite: (value: string) => void;
+  onFigma: (value: string) => void;
+  onToggleFigma: () => void;
+  onSubmit: () => void;
+}) {
+  return (
+    <form className="mx-auto flex min-h-[60vh] max-w-xl flex-col items-center justify-center text-center" onSubmit={(event) => { event.preventDefault(); onSubmit(); }}>
+      <Mark />
+      <h1 className="mt-6 text-3xl font-medium tracking-tight sm:text-4xl">Add your brand</h1>
+      <p className="mt-3 max-w-md text-sm text-foreground/70">Paste a website. Brandkin reads the logo, colors, type, buttons, and the pictures the ads should feel like.</p>
+      <div className="mt-8 flex w-full items-center gap-2 rounded-full border border-foreground/15 bg-white p-2 pl-5 shadow-sm">
+        <input aria-label="Website URL" value={website} onChange={(event) => onWebsite(event.target.value)} placeholder="linear.app" className="h-12 min-w-0 flex-1 bg-transparent text-lg outline-none" />
+        <button type="submit" aria-label="Read the site" disabled={busy || (!website.trim() && !figma.trim())} className="grid size-12 shrink-0 place-items-center rounded-full bg-brand text-lg text-brand-foreground disabled:opacity-40">↑</button>
+      </div>
+      {showFigma ? (
+        <input aria-label="Figma link" value={figma} onChange={(event) => onFigma(event.target.value)} placeholder="Figma file link" className="mt-3 h-12 w-full rounded-full border border-foreground/15 bg-white px-5 text-sm outline-none" />
+      ) : (
+        <button type="button" className="mt-4 text-sm text-foreground/60 underline" onClick={onToggleFigma}>Use a Figma file instead</button>
+      )}
+    </form>
+  );
+}
+
+function ReadingStep({ stage, seen, found, busy, onRetry }: { stage: string; seen: string[]; found: Found; busy: boolean; onRetry: () => void }) {
+  const pieces = [
+    { label: "Logo", ready: Boolean(found.logo?.primary || found.logo?.icon) },
+    { label: "Colors", ready: Boolean(found.colors?.length) },
+    { label: "Fonts", ready: Boolean(found.fonts?.length) },
+    { label: "Buttons", ready: Boolean(found.buttons?.length) },
+    { label: "Visual", ready: Boolean(found.visual?.references.length) },
+  ];
+  return (
+    <div className="mx-auto grid max-w-5xl gap-8 lg:grid-cols-2 lg:items-center">
+      <div>
+        <p className="text-xs tracking-[0.16em] text-foreground/50 uppercase">{busy ? "Reading" : "Paused"}</p>
+        <h1 className="mt-2 text-3xl font-medium tracking-tight">{stage}</h1>
+        <ol className="mt-6 space-y-2">
+          {seen.filter((item) => item !== stage).map((item) => (
+            <li key={item} className="flex items-center gap-2 text-sm">
+              <span className="grid size-5 place-items-center rounded-full bg-brand text-[11px] text-brand-foreground">✓</span>
+              {item}
+            </li>
+          ))}
+          <li className="text-sm text-foreground/70">{stage}</li>
+        </ol>
+        {!busy ? <button type="button" className="mt-6 text-sm underline" onClick={onRetry}>Try another site</button> : null}
+      </div>
+      <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-foreground/10">
+        {found.visual?.references[0] ? (
+          <img src={found.visual.references[0]} alt="" className="h-48 w-full rounded-2xl object-cover object-top" />
+        ) : (
+          <div className="grid h-48 place-items-center rounded-2xl bg-muted">
+            <div className="w-2/3 space-y-2">
+              <div className="h-3 w-1/3 rounded-full bg-foreground/10" />
+              <div className="h-8 rounded-xl bg-foreground/10" />
+              <div className="h-3 w-2/3 rounded-full bg-foreground/10" />
+            </div>
+          </div>
+        )}
+        <div className="mt-4 flex flex-wrap gap-2">
+          {pieces.map((piece) => (
+            <span key={piece.label} data-ready={piece.ready} className="rounded-full bg-muted px-2.5 py-1 text-xs data-[ready=true]:bg-brand data-[ready=true]:text-brand-foreground">{piece.label}</span>
+          ))}
+        </div>
+        <div className="mt-4 flex items-center gap-3">
+          <div className="shrink-0"><LogoPreview url={found.logo?.primary || found.logo?.icon || null} large={false} /></div>
+          <div className="flex min-w-0 flex-wrap gap-1">
+            {(found.colors ?? []).slice(0, 5).map((color) => <span key={`${color.role}-${color.hex}`} className="size-6 rounded-full ring-1 ring-foreground/10" style={{ background: color.hex }} />)}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function StepFrame({ title, body, onBack, onNext, nextLabel }: { title: string; body: ReactNode; onBack: () => void; onNext: () => void; nextLabel: string }) {
+  return (
+    <div className="mx-auto flex min-h-[60vh] max-w-xl flex-col items-center justify-center text-center">
+      <h1 className="text-3xl font-medium tracking-tight">{title}</h1>
+      <div className="mt-6 w-full">{body}</div>
+      <div className="mt-8 flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+        <button type="button" className="h-11 rounded-full px-4 text-sm underline" onClick={onBack}>Back</button>
+        <button type="button" className="h-11 rounded-full bg-brand px-5 text-sm font-semibold text-brand-foreground" onClick={onNext}>{nextLabel}</button>
+      </div>
+    </div>
+  );
+}
+
+function LogoPreview({ url, large }: { url: string | null; large: boolean }) {
   const svg = url?.startsWith("data:image/svg+xml") ? decodeURIComponent(url.split(",").slice(1).join(",")) : "";
   const safe = svg.trim().startsWith("<svg") && !/<script/i.test(svg) ? svg : "";
   return (
-    <div className="space-y-1">
-      <p className="text-[11px] text-foreground/50">{label}</p>
-      <div className="flex h-24 items-center justify-center rounded-xl bg-neutral-200 text-neutral-950 ring-1 ring-foreground/10 [&_svg]:h-8 [&_svg]:w-auto">
-      {safe ? <span dangerouslySetInnerHTML={{ __html: safe }} /> : url ? <img src={url} alt="" className="h-12 w-auto max-w-[150px] object-contain" /> : <span className="text-xs text-foreground/50">No logo</span>}
+    <div className={`flex items-center justify-center overflow-hidden rounded-2xl bg-neutral-200 text-neutral-950 ring-1 ring-foreground/10 ${large ? "h-44 w-full max-w-md [&_svg]:max-h-16" : "size-14 [&_svg]:max-h-8"} [&_svg]:w-auto`}>
+      {safe ? <span dangerouslySetInnerHTML={{ __html: safe }} /> : url ? <img src={url} alt="" className={large ? "max-h-24 w-auto max-w-[240px] object-contain" : "size-8 object-contain"} /> : <span className="text-xs text-foreground/50">No logo</span>}
+    </div>
+  );
+}
+
+function LogoStep({ kit, setKit, onNext, onBack }: { kit: BrandKit; setKit: (kit: BrandKit) => void; onNext: () => void; onBack: () => void }) {
+  const url = kit.logo.primary || kit.logo.icon;
+  return (
+    <StepFrame title="Does the logo look right?" nextLabel="Looks good" onBack={onBack} onNext={onNext} body={
+      <div className="w-full">
+        <LogoPreview url={url} large />
+        {!url ? <p className="mt-3 text-sm text-foreground/60">No logo was found in the header. Upload one.</p> : null}
+        <label className="mt-4 inline-flex h-10 cursor-pointer items-center rounded-full bg-white px-4 text-sm ring-1 ring-foreground/15">
+          Upload another
+          <input aria-label="Upload a logo" type="file" accept="image/*,.svg" className="sr-only" onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => { if (typeof reader.result === "string") setKit({ ...kit, logo: { ...(kit.logo || emptyLogo()), primary: reader.result } }); };
+            reader.readAsDataURL(file);
+          }} />
+        </label>
       </div>
+    } />
+  );
+}
+
+function ColorsStep({ kit, setKit, onNext, onBack }: { kit: BrandKit; setKit: (kit: BrandKit) => void; onNext: () => void; onBack: () => void }) {
+  const backgrounds = kit.colors.filter((color) => color.role === "background");
+  const accents = kit.colors.filter((color) => color.role !== "background");
+  function paint(index: number, hex: string) {
+    setKit({ ...kit, colors: kit.colors.map((color, colorIndex) => colorIndex === index ? { ...color, hex } : color) });
+  }
+  function add(role: KitColor["role"]) {
+    setKit({
+      ...kit,
+      colors: [...kit.colors, { hex: role === "background" ? "#f4f1ea" : "#111111", role, surface: role === "background" ? "light" : null, textOn: role === "background" ? "#1c1915" : null, usage: role === "background" ? "page" : "cta" }],
+    });
+  }
+  return (
+    <StepFrame title="Colors" nextLabel="Colors look right" onBack={onBack} onNext={onNext} body={
+      <div className="w-full space-y-5 text-left">
+        <ColorGroup title="Background" colors={backgrounds} all={kit.colors} onChange={paint} onAdd={() => add("background")} empty="No background color was readable. Add the page color." />
+        <ColorGroup title="Accent" colors={accents} all={kit.colors} onChange={paint} onAdd={() => add("accent")} empty="No accent color was readable. Add the color used on buttons and links." />
+      </div>
+    } />
+  );
+}
+
+function ColorGroup({ title, colors, all, onChange, onAdd, empty }: { title: string; colors: KitColor[]; all: KitColor[]; onChange: (index: number, hex: string) => void; onAdd: () => void; empty: string }) {
+  return (
+    <section>
+      <h2 className="text-sm font-medium">{title}</h2>
+      {colors.length === 0 ? <p className="mt-1 text-sm text-foreground/60">{empty}</p> : null}
+      <div className="mt-2 space-y-2">
+        {colors.map((color) => {
+          const index = all.indexOf(color);
+          return (
+            <label key={`${color.role}-${color.usage}-${index}`} className="flex items-center gap-2 text-sm">
+              <span className="size-10 rounded-xl ring-1 ring-foreground/10" style={{ background: color.hex }} />
+              <input aria-label={`${title} ${color.usage}`} value={color.hex} onChange={(event) => onChange(index, event.target.value)} className="h-10 w-32 rounded-xl border border-foreground/15 bg-white px-3" />
+              <span className="text-foreground/50">{color.usage}{color.textOn ? ` · text ${color.textOn}` : ""}</span>
+            </label>
+          );
+        })}
+      </div>
+      <button type="button" className="mt-2 text-sm underline" onClick={onAdd}>Add a {title.toLowerCase()} color</button>
+    </section>
+  );
+}
+
+function FontsStep({ kit, setKit, onNext, onBack }: { kit: BrandKit; setKit: (kit: BrandKit) => void; onNext: () => void; onBack: () => void }) {
+  function ensure(role: KitFont["role"]): KitFont {
+    return kit.fonts.find((font) => font.role === role) ?? { role, family: "", weight: role === "display" ? 560 : 400, sizePx: null, letterSpacing: null, source: "system", cssUrl: null };
+  }
+  function update(role: KitFont["role"], family: string) {
+    const existing = kit.fonts.some((font) => font.role === role);
+    const next = existing
+      ? kit.fonts.map((font) => font.role === role ? { ...font, family } : font)
+      : [...kit.fonts, { ...ensure(role), family }];
+    setKit({ ...kit, fonts: next });
+  }
+  const display = ensure("display");
+  const text = ensure("text");
+  return (
+    <StepFrame title="Type" nextLabel="Type looks right" onBack={onBack} onNext={onNext} body={
+      <div className="w-full space-y-4 text-left">
+        <FontField label="Display, for headlines" font={display} missing={!kit.fonts.some((font) => font.role === "display" && font.family)} onChange={(family) => update("display", family)} />
+        <FontField label="Text, for everything under the headline" font={text} missing={!kit.fonts.some((font) => font.role === "text" && font.family)} onChange={(family) => update("text", family)} />
+      </div>
+    } />
+  );
+}
+
+function FontField({ label, font, missing, onChange }: { label: string; font: KitFont; missing: boolean; onChange: (family: string) => void }) {
+  return (
+    <label className="block">
+      <span className="text-sm font-medium">{label}</span>
+      {missing ? <span className="mt-1 block text-sm text-foreground/60">No {font.role} font was readable. Type the family name.</span> : null}
+      <input aria-label={label} value={font.family} onChange={(event) => onChange(event.target.value)} placeholder={font.role === "display" ? "Display family" : "Text family"} className="mt-2 h-12 w-full rounded-2xl border border-foreground/15 bg-white px-4 text-lg outline-none" style={{ fontFamily: font.family || "inherit" }} />
+      <span className="mt-1 block text-xs text-foreground/50">{font.weight}{font.sizePx ? ` · ${Math.round(font.sizePx)}px` : ""} · {font.source}</span>
+    </label>
+  );
+}
+
+function ButtonsStep({ kit, setKit, onNext, onBack }: { kit: BrandKit; setKit: (kit: BrandKit) => void; onNext: () => void; onBack: () => void }) {
+  function ensure(): KitButton[] {
+    if (kit.buttons.length) return kit.buttons;
+    return [{ role: "primary", shape: "rounded", radiusPx: 12, treatment: "fill", fill: "#111111", text: "#ffffff", border: null, padding: "10px 18px", casing: "title", hasIcon: false }];
+  }
+  function update(index: number, patch: Partial<KitButton>) {
+    const buttons = ensure();
+    setKit({ ...kit, buttons: buttons.map((button, buttonIndex) => buttonIndex === index ? { ...button, ...patch } : button) });
+  }
+  const buttons = kit.buttons.length ? kit.buttons : [];
+  return (
+    <StepFrame title="Buttons" nextLabel="Buttons look right" onBack={onBack} onNext={onNext} body={
+      <div className="w-full space-y-5 text-left">
+        {buttons.length === 0 ? <p className="text-sm text-foreground/60">No button style was readable. Set the primary button.</p> : null}
+        {(buttons.length ? buttons : ensure()).map((button, index) => (
+          <section key={`${button.role}-${index}`}>
+            <p className="text-sm font-medium capitalize">{button.role}</p>
+            <p className="text-xs text-foreground/50">{button.treatment}{button.casing ? ` · ${button.casing}` : ""}{button.hasIcon ? " · icon" : ""}</p>
+            <span className="mt-3 inline-flex px-4 py-2 text-sm" style={{ borderRadius: button.shape === "pill" ? 999 : button.radiusPx, background: button.treatment === "fill" ? (button.fill || "#111") : "transparent", color: button.text, border: button.treatment === "outline" ? `1px solid ${button.border || button.text}` : undefined }}>{button.role === "primary" ? "Get started" : "Learn more"}</span>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {([
+                ["Round", { shape: "pill" as const, radiusPx: 999 }],
+                ["Square", { shape: "square" as const, radiusPx: 0 }],
+              ] as const).map(([label, patch]) => (
+                <button key={label} type="button" data-on={button.shape === patch.shape} className="h-9 rounded-full bg-white px-3 text-sm ring-1 ring-foreground/15 data-[on=true]:bg-foreground data-[on=true]:text-background" onClick={() => update(index, patch)}>{label}</button>
+              ))}
+              <label className="flex items-center gap-2 text-sm">
+                Radius
+                <input aria-label={`${button.role} radius`} type="number" value={button.radiusPx} onChange={(event) => {
+                  const radiusPx = Number(event.target.value);
+                  update(index, { radiusPx, shape: shapeFromRadius(radiusPx) });
+                }} className="h-9 w-20 rounded-full border border-foreground/15 bg-white px-3" />
+              </label>
+            </div>
+          </section>
+        ))}
+      </div>
+    } />
+  );
+}
+
+function VisualStep({ kit, setKit, onNext, onBack }: { kit: BrandKit; setKit: (kit: BrandKit) => void; onNext: () => void; onBack: () => void }) {
+  const visual = kit.visual || emptyVisual();
+  return (
+    <StepFrame title="Supporting visual" nextLabel="Visual looks right" onBack={onBack} onNext={onNext} body={
+      <div className="w-full text-left">
+        <p className="text-sm text-foreground/60">This is the style of the generated image. It is not placed in the ad as a file.</p>
+        <select aria-label="Visual style" value={visual.kind} onChange={(event) => setKit({ ...kit, visual: { ...visual, kind: event.target.value as VisualStyle["kind"] } })} className="mt-3 h-11 w-full rounded-2xl border border-foreground/15 bg-white px-3">
+          <option value="product-ui">Product UI</option>
+          <option value="photography">Photography</option>
+          <option value="illustration">Illustration</option>
+          <option value="3d">3D</option>
+          <option value="mixed">Mixed</option>
+        </select>
+        <textarea aria-label="Visual notes" value={visual.notes} onChange={(event) => setKit({ ...kit, visual: { ...visual, notes: event.target.value } })} className="mt-3 h-20 w-full rounded-2xl border border-foreground/15 bg-white px-3 py-2 text-sm" />
+        {visual.references.length === 0 ? <p className="mt-3 text-sm text-foreground/60">No page image was captured. The style note above is what the image model will use.</p> : (
+          <div className="mt-3 grid gap-2 sm:grid-cols-3">
+            {visual.references.map((src, index) => <img key={index} src={src} alt="" className="h-28 w-full rounded-xl object-cover object-top ring-1 ring-foreground/10" />)}
+          </div>
+        )}
+      </div>
+    } />
+  );
+}
+
+function DoneStep({ kit, onStart, onReread, onReview }: { kit: BrandKit; onStart: () => void; onReread: () => void; onReview: () => void }) {
+  const display = kit.fonts.find((font) => font.role === "display");
+  const text = kit.fonts.find((font) => font.role === "text");
+  const button = kit.buttons[0];
+  return (
+    <div className="mx-auto flex min-h-[60vh] max-w-xl flex-col items-center justify-center text-center">
+      <Mark />
+      <h1 className="mt-6 text-3xl font-medium tracking-tight">{kit.name || "Your brand"} is ready</h1>
+      <p className="mt-2 text-sm text-foreground/60">The composer can write in this kit.</p>
+      <dl className="mt-6 w-full space-y-2 text-left text-sm">
+        <Summary term="Logo" value={kit.logo.primary || kit.logo.icon ? "Set" : "Missing"} />
+        <Summary term="Colors" value={kit.colors.map((color) => color.hex).join("  ") || "Missing"} />
+        <Summary term="Type" value={[display?.family, text?.family].filter(Boolean).join(" · ") || "Missing"} />
+        <Summary term="Button" value={button ? `${button.shape} · ${button.radiusPx}px · ${button.treatment}` : "Missing"} />
+        <Summary term="Visual" value={kit.visual?.kind || "Missing"} />
+      </dl>
+      <button type="button" className="mt-8 h-12 rounded-full bg-brand px-6 text-sm font-semibold text-brand-foreground" onClick={onStart}>Start making ads</button>
+      <div className="mt-3 flex gap-4">
+        <button type="button" className="text-sm underline" onClick={onReview}>Review again</button>
+        <button type="button" className="text-sm underline" onClick={onReread}>Read a different site</button>
+      </div>
+    </div>
+  );
+}
+
+function Summary({ term, value }: { term: string; value: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-4 rounded-2xl bg-white px-4 py-3 ring-1 ring-foreground/10">
+      <dt className="text-foreground/50">{term}</dt>
+      <dd className="truncate font-medium">{value}</dd>
     </div>
   );
 }

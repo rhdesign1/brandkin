@@ -127,6 +127,7 @@ export function GeneratePrompt() {
   const [formatId, setFormatId] = useState("meta-1-1");
   const [providers, setProviders] = useState<ProviderStatus>({ copy: "mock", image: "mock", critic: "mock", missing: [] });
   const [reference, setReference] = useState<SimilarRequest | null>(null);
+  const [savedKit, setSavedKit] = useState<BrandKit | null>(null);
   const briefRef = useRef("");
   const hookRef = useRef<HookIdea | null>(null);
   const referenceRef = useRef<SimilarRequest | null>(null);
@@ -137,6 +138,7 @@ export function GeneratePrompt() {
 
   useEffect(() => {
     hydrateStudio();
+    setSavedKit(readKit());
     const pinned = [...chatItems()].reverse().find((item) => item.role === "reference");
     if (pinned && pinned.role === "reference") {
       setReference({
@@ -402,7 +404,10 @@ export function GeneratePrompt() {
             }}
           >
             <span>Chat{credit ? ` · ${credit}` : ""}</span>
-            <button type="button" className="underline" onClick={() => setOpen(false)}>Collapse</button>
+            <span className="flex items-center gap-3">
+              <button type="button" className="underline" onClick={() => setOnboarding(true)}>Brand kit</button>
+              <button type="button" className="underline" onClick={() => setOpen(false)}>Collapse</button>
+            </span>
           </div>
           {reference ? (
             <div data-reference={reference.id} data-reference-pin={reference.id} className="mx-4 mb-2 flex items-center gap-2 rounded-xl bg-white/10 p-2">
@@ -443,6 +448,9 @@ export function GeneratePrompt() {
         style={open ? undefined : { paddingRight: PILL_PAD }}
         onSubmit={(event) => { event.preventDefault(); void submit(); }}
       >
+        {savedKit && !open ? (
+          <button type="button" className="shrink-0 text-[11px] text-white/70 underline" onClick={() => setOnboarding(true)}>Kit</button>
+        ) : null}
         <input
           aria-label="Prompt"
           value={draft}
@@ -495,7 +503,8 @@ export function GeneratePrompt() {
           </div>
         </BorderBeam>
       </motion.div>
-      <OnboardingKit open={onboarding} onClose={() => setOnboarding(false)} onSaved={() => {
+      <OnboardingKit open={onboarding} savedKit={savedKit} onClose={() => setOnboarding(false)} onSaved={() => {
+        setSavedKit(readKit());
         setOnboarding(false);
         const pending = pendingSimilar.current;
         if (!pending) return;
