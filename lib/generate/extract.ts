@@ -28,6 +28,7 @@ type PageFacts = {
   design: {
     surfaces: { bg: string; text: string | null; where: string }[];
     fills: { fill: string | null; text: string | null; border: string | null; radius: number; padding: string; label: string; treatment: "fill" | "outline" | "ghost"; hasIcon: boolean; casing: "upper" | "lower" | "title" | "as-typed" }[];
+    buttonFills: { fill: string | null; text: string | null; border: string | null; radius: number; padding: string; label: string; treatment: "fill" | "outline" | "ghost"; hasIcon: boolean; casing: "upper" | "lower" | "title" | "as-typed" }[];
     display: { family: string; weight: number; sizePx: number | null; letterSpacing: string | null } | null;
     text: { family: string; weight: number; sizePx: number | null; letterSpacing: string | null } | null;
     link: string | null;
@@ -182,13 +183,15 @@ async function readPage(page: import("playwright").Page): Promise<PageFacts> {
       if (!family) return null;
       return { family, weight: Number.parseFloat(style.fontWeight) || 400, sizePx: Number.parseFloat(style.fontSize) || null, letterSpacing: style.letterSpacing && style.letterSpacing !== "normal" ? style.letterSpacing : null };
     }
-    const fills = Array.from(document.querySelectorAll("button, a")).map((node) => {
+    const controls = Array.from(document.querySelectorAll("button, a")).map((node) => {
       const style = getComputedStyle(node);
       const label = textOf(node);
       if (label.length < 2 || label.length > 32) return null;
       const bg = hexOf(style.backgroundColor);
       const borderW = Number.parseFloat(style.borderTopWidth) || 0;
       const border = borderW >= 1 ? hexOf(style.borderTopColor) : null;
+      const rect = node.getBoundingClientRect();
+      const hidden = rect.width < 8 || rect.height < 8;
       const letters = label.replace(/[^A-Za-z]/g, "");
       const casing = letters && letters === letters.toUpperCase() ? "upper" : letters && letters === letters.toLowerCase() ? "lower" : "as-typed";
       return {
@@ -201,8 +204,12 @@ async function readPage(page: import("playwright").Page): Promise<PageFacts> {
         treatment: bg ? "fill" : border ? "outline" : "ghost",
         hasIcon: !!node.querySelector("svg") || /[→›»➔]/.test(label),
         casing,
+        hidden,
       };
-    }).filter(Boolean).slice(0, 8);
+    }).filter(Boolean);
+    const fills = controls.slice(0, 8).map((item) => { const copy = Object.assign({}, item); delete copy.hidden; return copy; });
+    const buttonSource = controls.filter((item) => !item.hidden && !/^skip to\\b/i.test(item.label));
+    const buttonFills = buttonSource.filter((item) => item.treatment === "fill").slice(0, 6).concat(buttonSource.filter((item) => item.treatment !== "fill").slice(0, 4)).map((item) => { const copy = Object.assign({}, item); delete copy.hidden; return copy; });
     const imgs = Array.from(document.querySelectorAll("header img, nav img, [class*='logo' i] img"));
     function named(pattern) {
       const hit = imgs.find((img) => pattern.test(((img.getAttribute("alt") || "") + " " + (img.className || "") + " " + (img.getAttribute("src") || ""))));
@@ -221,6 +228,7 @@ async function readPage(page: import("playwright").Page): Promise<PageFacts> {
       design: {
         surfaces: [surface(document.body, "body"), surface(document.querySelector("header"), "header")].concat(Array.from(document.querySelectorAll("section")).slice(0, 6).map((node) => surface(node, "section"))).filter(Boolean),
         fills,
+        buttonFills,
         display: fontOf(document.querySelector("h1")) || fontOf(document.querySelector("h2")),
         text: fontOf(document.querySelector("p")) || fontOf(document.body),
         link: linkNode ? hexOf(getComputedStyle(linkNode).color) : null,
@@ -297,7 +305,7 @@ export async function* extractBrandKit(website: string, figmaUrl: string | null)
         logo: earlyLogo,
         colors: assignColors({ surfaces: home.design.surfaces, fills: home.design.fills, link: home.design.link }),
         fonts: assignFonts(home.design.display, home.design.text, home.fontLinks),
-        buttons: assignButtons(home.design.fills),
+        buttons: assignButtons(home.design.buttonFills),
       },
     };
     yield { stage: "Photographing the page" };
@@ -353,7 +361,7 @@ export async function* extractBrandKit(website: string, figmaUrl: string | null)
     const name = (home.title || url.hostname).replace(/\s+[|–—-].*$/, "").trim().slice(0, 80) || url.hostname;
     const tagline = home.headings[0] || home.description.slice(0, 180);
     const fonts = assignFonts(home.design.display, home.design.text, [...home.fontLinks, ...extraPages.flatMap((item) => item.facts.fontLinks)]);
-    const buttons = assignButtons(home.design.fills);
+    const buttons = assignButtons(home.design.buttonFills);
     const kit: BrandKit = {
       ...blankKitFields(),
       brandId: url.hostname.replace(/^www\./, ""),

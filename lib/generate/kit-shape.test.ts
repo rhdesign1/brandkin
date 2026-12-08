@@ -40,4 +40,14 @@ assert.equal(chipBeforeCta[0]?.radiusPx, 999);
 assert.equal(chipBeforeCta[0]?.shape, "pill");
 assert.equal(chipBeforeCta[1]?.radiusPx, 0);
 
+const linearSkip = assignButtons([
+  { fill: "#5e6ad2", text: "#ffffff", border: null, radius: 0, padding: "0px", label: "Skip to content", treatment: "fill", hasIcon: true, casing: "as-typed" },
+  { fill: null, text: "#111111", border: null, radius: 9999, padding: "8px 12px", label: "Product", treatment: "ghost", hasIcon: false, casing: "as-typed" },
+  { fill: "#e5e5e6", text: "#111111", border: null, radius: 9999, padding: "8px 14px", label: "Sign up", treatment: "fill", hasIcon: false, casing: "as-typed" },
+]);
+assert.equal(linearSkip[0]?.fill, "#e5e5e6");
+assert.equal(linearSkip[0]?.shape, "pill");
+assert.equal(linearSkip[0]?.radiusPx, 9999);
+assert.equal(linearSkip[1]?.treatment, "ghost");
+
 console.log("kit shape ok");

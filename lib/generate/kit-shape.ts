@@ -75,14 +75,16 @@ export function assignFonts(display: Omit<KitFont, "role" | "source" | "cssUrl">
 
 export function assignButtons(raw: Array<{ fill: string | null; text: string | null; border: string | null; radius: number; padding: string; label: string; treatment: KitButton["treatment"]; hasIcon: boolean; casing: KitButton["casing"] }>): KitButton[] {
   const buttons: KitButton[] = [];
-  const fills = raw.filter((item) => item.treatment === "fill");
-  const callToAction = /get started|sign up|start free|book a|try |contact|request|join|demo/i;
+  const usable = raw.filter((item) => !/^skip to\b/i.test(item.label));
+  const fills = usable.filter((item) => item.treatment === "fill");
+  const callToAction = /get started|sign up|start free|book a|try |contact|request|join|demo|open app/i;
   const primary = fills.find((item) => callToAction.test(item.label) && item.radius > 2)
     ?? fills.find((item) => item.radius > 2)
     ?? fills[0]
-    ?? raw[0];
+    ?? usable[0];
   if (primary) buttons.push({ role: "primary", shape: shapeFromRadius(primary.radius), radiusPx: primary.radius, treatment: primary.treatment, fill: primary.fill, text: primary.text || "#111111", border: primary.border, padding: primary.padding || "10px 18px", casing: primary.casing, hasIcon: primary.hasIcon });
-  const secondary = raw.find((item) => item !== primary);
+  const secondary = usable.find((item) => item !== primary && item.treatment !== primary?.treatment)
+    ?? usable.find((item) => item !== primary);
   if (secondary) buttons.push({ role: "secondary", shape: shapeFromRadius(secondary.radius), radiusPx: secondary.radius, treatment: secondary.treatment, fill: secondary.fill, text: secondary.text || "#111111", border: secondary.border, padding: secondary.padding || "10px 18px", casing: secondary.casing, hasIcon: secondary.hasIcon });
   return buttons;
 }
