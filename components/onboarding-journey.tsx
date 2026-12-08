@@ -14,22 +14,41 @@ export function readOnboardingStatus(): "skipped" | "finished" | null {
 export function OnboardingJourney({ preview }: { preview: boolean }) {
   const router = useRouter();
   const [savedKit, setSavedKit] = useState<BrandKit | null>(null);
+  const [kitReady, setKitReady] = useState(!preview);
 
   useEffect(() => {
-    if (preview) return;
+    let local: BrandKit | null = null;
     try {
       const parsed = JSON.parse(localStorage.getItem("brandkin.kit") || "null") as BrandKit | null;
-      if (parsed?.name) setSavedKit(parsed);
+      if (parsed?.name) local = parsed;
     } catch {
-      setSavedKit(null);
+      local = null;
     }
+    if (local) setSavedKit(local);
+    if (!preview) {
+      setKitReady(true);
+      return;
+    }
+    let cancelled = false;
+    void fetch("/api/generate/kit").then(async (response) => {
+      if (cancelled) return;
+      if (response.ok) {
+        const payload = await response.json() as { kit?: BrandKit | null };
+        if (payload.kit?.name) setSavedKit(payload.kit);
+      }
+      setKitReady(true);
+    }).catch(() => {
+      if (!cancelled) setKitReady(true);
+    });
+    return () => { cancelled = true; };
   }, [preview]);
 
   return (
     <OnboardingKit
       open
       preview={preview}
-      savedKit={preview ? null : savedKit}
+      savedKit={savedKit}
+      kitReady={kitReady}
       onClose={() => {
         if (!preview && !savedKit) localStorage.setItem("brandkin.onboarding.status", "skipped");
         router.push("/");

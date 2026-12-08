@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AccountPreview } from "@/components/auth-screen";
 import { shapeFromRadius } from "@/lib/generate/kit-shape";
+import { continueAccount, previewSteps, switchAccount } from "@/lib/onboarding-path";
 import type { BrandKit, KitButton, KitColor, KitFont, KitLogo, VisualStyle } from "@/lib/generate/types";
 import { emptyLogo, emptyVisual } from "@/lib/generate/types";
 
@@ -34,12 +35,14 @@ export function OnboardingKit({
   open,
   preview = false,
   savedKit = null,
+  kitReady = true,
   onClose,
   onSaved,
 }: {
   open: boolean;
   preview?: boolean;
   savedKit?: BrandKit | null;
+  kitReady?: boolean;
   onClose: () => void;
   onSaved: (kit: BrandKit) => void;
 }) {
@@ -55,6 +58,9 @@ export function OnboardingKit({
   const [found, setFound] = useState<Found>({});
   const [revising, setRevising] = useState(false);
   const nextRef = useRef<() => void>(() => undefined);
+  const pendingSignIn = useRef(false);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (preview || !open || !savedKit || revising || busy) return;
@@ -92,7 +98,7 @@ export function OnboardingKit({
       const response = await fetch("/api/generate/kit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ website, figmaUrl: figma || null }),
+        body: JSON.stringify({ website, figmaUrl: figma || null, preview: preview || undefined }),
       });
       if (!response.ok || !response.body) {
         const payload = await response.json().catch(() => ({})) as { error?: string };
@@ -147,10 +153,30 @@ export function OnboardingKit({
     onSaved(next);
   }
 
+  function leaveAccount(account: "signup" | "signin" | "verify") {
+    if (account === "signin" && !kitReady) {
+      pendingSignIn.current = true;
+      return;
+    }
+    pendingSignIn.current = false;
+    const next = continueAccount(account, Boolean(savedKit?.name));
+    if (next === "library") onCloseRef.current();
+    else setStep(next);
+  }
+
+  useEffect(() => {
+    if (!kitReady || !pendingSignIn.current) return;
+    pendingSignIn.current = false;
+    const next = continueAccount("signin", Boolean(savedKit?.name));
+    if (next === "library") onCloseRef.current();
+    else setStep(next);
+  }, [kitReady, savedKit]);
+
   function goNext() {
-    if (step === "signup") { setStep("signin"); return; }
-    if (step === "signin") { setStep("verify"); return; }
-    if (step === "verify") { setStep("source"); return; }
+    if (step === "signup" || step === "signin" || step === "verify") {
+      leaveAccount(step);
+      return;
+    }
     if (step === "source") {
       void crawl();
       return;
@@ -174,9 +200,7 @@ export function OnboardingKit({
 
   if (!open) return null;
 
-  const steps = preview
-    ? [{ id: "signup" as const, label: "Sign up" }, { id: "signin" as const, label: "Sign in" }, { id: "verify" as const, label: "Verify" }, ...STEPS]
-    : STEPS;
+  const steps = preview ? previewSteps.map((item) => ({ id: item.id as Step, label: item.label })) : STEPS;
   const index = steps.findIndex((item) => item.id === step);
 
   return (
@@ -194,9 +218,9 @@ export function OnboardingKit({
       </ol>
       <div className="min-h-0 flex-1 overflow-auto px-4 py-6 sm:px-8">
         {error ? <p className="mx-auto mb-4 max-w-xl text-sm text-red-700">{error}</p> : null}
-        {step === "signup" ? <AccountPreview kind="signup" onContinue={() => setStep("signin")} onAlternate={() => setStep("signin")} /> : null}
-        {step === "signin" ? <AccountPreview kind="signin" onContinue={() => setStep("verify")} onAlternate={() => setStep("signup")} /> : null}
-        {step === "verify" ? <AccountPreview kind="verify" onContinue={() => setStep("source")} onAlternate={() => setStep("signup")} /> : null}
+        {step === "signup" ? <AccountPreview kind="signup" onContinue={() => leaveAccount("signup")} onAlternate={() => setStep(switchAccount("signup"))} /> : null}
+        {step === "signin" ? <AccountPreview kind="signin" onContinue={() => leaveAccount("signin")} onAlternate={() => setStep(switchAccount("signin"))} /> : null}
+        {step === "verify" ? <AccountPreview kind="verify" onContinue={() => leaveAccount("verify")} onAlternate={() => setStep(switchAccount("verify"))} /> : null}
         {step === "source" ? (
           <SourceStep website={website} figma={figma} showFigma={showFigma} busy={busy} onWebsite={setWebsite} onFigma={setFigma} onToggleFigma={() => setShowFigma(true)} onSubmit={() => void crawl()} />
         ) : null}

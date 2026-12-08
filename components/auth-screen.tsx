@@ -35,7 +35,7 @@ export function AccountPreview({
       </h1>
       <p className="mt-2 text-center text-sm text-foreground/70">
         {verify
-          ? "Clerk sends a code when this instance asks for one. This preview does not create an account or send mail."
+          ? "We sent a code to your email."
           : signup
             ? "Welcome. The next step is your brand."
             : "Welcome back. The library stays closed until you sign in."}

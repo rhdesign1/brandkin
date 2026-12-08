@@ -3,6 +3,7 @@ import { signedInActor } from "@/lib/generate/access";
 import { extractBrandKit } from "@/lib/generate/extract";
 import { kitFromFigma } from "@/lib/generate/figma";
 import { mockKit } from "@/lib/generate/scrape";
+import { shouldPersistBrandKit } from "@/lib/onboarding-path";
 import { loadBrandKit, saveBrandKit } from "@/lib/generate/store";
 import type { BrandKit } from "@/lib/generate/types";
 
@@ -46,11 +47,12 @@ export async function GET() {
 export async function POST(request: Request) {
   const actor = await signedInActor();
   if ("error" in actor) return NextResponse.json({ error: actor.error }, { status: actor.status });
-  const body = (await request.json().catch(() => ({}))) as { website?: string; figmaUrl?: string | null; kit?: BrandKit };
+  const body = (await request.json().catch(() => ({}))) as { website?: string; figmaUrl?: string | null; kit?: BrandKit; preview?: boolean };
+  const persist = shouldPersistBrandKit(body.preview);
   const edited = asKit(body.kit);
   if (edited) {
     edited.brandId = actor.userId === "local" ? edited.brandId || "local" : actor.userId;
-    await saveBrandKit(actor.userId, edited).catch(() => undefined);
+    if (persist) await saveBrandKit(actor.userId, edited).catch(() => undefined);
     return NextResponse.json({ kit: edited });
   }
   const website = body.website?.trim() || "";
@@ -65,7 +67,7 @@ export async function POST(request: Request) {
           send({ stage: "Reading Figma styles" });
           const kit = await kitFromFigma(figma);
           kit.brandId = actor.userId === "local" ? kit.brandId : actor.userId;
-          await saveBrandKit(actor.userId, kit).catch(() => undefined);
+          if (persist) await saveBrandKit(actor.userId, kit).catch(() => undefined);
           send({ kit });
           return;
         }
@@ -73,7 +75,7 @@ export async function POST(request: Request) {
           if ("kit" in event) {
             event.kit.brandId = actor.userId === "local" ? event.kit.brandId : actor.userId;
             if (!event.kit.name) event.kit.name = mockKit(website, null).name;
-            await saveBrandKit(actor.userId, event.kit).catch(() => undefined);
+            if (persist) await saveBrandKit(actor.userId, event.kit).catch(() => undefined);
           }
           send(event);
         }
