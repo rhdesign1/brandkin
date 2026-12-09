@@ -1,4 +1,4 @@
-import { AppRail } from "@/components/app-rail";
+import { AppShell, Crumb } from "@/components/app-shell";
 import Link from "next/link";
 
 export const metadata = {
@@ -7,9 +7,8 @@ export const metadata = {
 
 export default function TermsPage() {
   return (
-    <>
-      <AppRail />
-      <main className="mx-auto max-w-2xl px-5 py-16 md:pl-20">
+    <AppShell crumb={<Crumb items={["Terms of use"]} />}>
+      <main className="mx-auto max-w-2xl px-5 py-10">
         <p className="text-xs tracking-[0.14em] text-muted-foreground uppercase">Draft</p>
         <h1 className="mt-2 text-[32px] font-medium tracking-[-0.02em]">Terms of use</h1>
         <p className="mt-4 text-sm text-muted-foreground">
@@ -51,6 +50,6 @@ export default function TermsPage() {
           </Link>
         </p>
       </main>
-    </>
+    </AppShell>
   );
 }

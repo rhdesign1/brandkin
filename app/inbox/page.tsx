@@ -3,9 +3,9 @@ import { currentActor } from "@/lib/actor";
 import { capabilities } from "@/lib/plan";
 import { redirect } from "next/navigation";
 import { InboxBoard } from "@/components/inbox-board";
-import { AppRail } from "@/components/app-rail";
+import { AppShell, Crumb } from "@/components/app-shell";
 import { buttonVariants } from "@/components/primitives";
-import { supabaseConfigured } from "@/lib/auth";
+import { clerkConfigured, supabaseConfigured } from "@/lib/auth";
 import type { CandidateStatus } from "@/lib/candidates";
 import { candidateCounts, listAdvertiserReviews, listCandidates } from "@/lib/inbox";
 import type { ActiveFilter } from "@/components/active-filters";
@@ -47,9 +47,8 @@ export default async function InboxPage({
   }
 
   return (
-    <>
-      <AppRail />
-      <div className="px-3 py-4 md:pr-4 md:pl-20">
+    <AppShell active="inbox" admin crumb={<Crumb items={["Inbox"]} />} clerk={clerkConfigured()} pending={counts?.pending ?? null}>
+      <div className="px-5 py-4">
         <h1 className="text-[32px] leading-none font-medium tracking-[-0.02em]">Inbox</h1>
         <p className="mt-1 mb-4 max-w-2xl text-sm text-muted-foreground">
           Candidates waiting for the library. Click a card to mark that brand, then approve those and reject every other ad still in this view.
@@ -94,6 +93,6 @@ export default async function InboxPage({
           </>
         )}
       </div>
-    </>
+    </AppShell>
   );
 }

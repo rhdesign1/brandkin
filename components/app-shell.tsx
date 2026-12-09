@@ -21,27 +21,31 @@ function readBrand(): ShellBrand {
   return { name: "New brand", detail: "No source yet" };
 }
 
-function Logo() {
+function Logo({ wide }: { wide: boolean }) {
   return (
-    <Link href="/" className="flex h-10 items-center gap-2.5 px-1" aria-label="Brandkin">
+    <Link href="/" className={wide ? "flex h-10 items-center gap-2.5 px-1" : "grid size-10 place-items-center"} aria-label="Brandkin">
       <span className="grid size-7 place-items-center rounded-lg bg-[#0a0a0a] pb-px text-[16px] leading-none font-semibold text-white">b</span>
-      <span className="text-[16px] font-medium tracking-[-0.015em]">Brandkin</span>
+      {wide ? <span className="text-[16px] font-medium tracking-[-0.015em]">Brandkin</span> : null}
     </Link>
   );
 }
 
-function BrandSwitch({ brand }: { brand?: ShellBrand | null }) {
+function BrandSwitch({ brand, wide }: { brand?: ShellBrand | null; wide: boolean }) {
   const [saved, setSaved] = useState<ShellBrand>({ name: "New brand", detail: "No source yet" });
   useEffect(() => { if (!brand) setSaved(readBrand()); }, [brand]);
   const current = brand ?? saved;
   const letter = current.mark ?? (current.name === "New brand" ? "" : current.name.slice(0, 1).toUpperCase());
+  const mark = (
+    <span className={`grid size-[30px] place-items-center rounded-lg text-[13px] font-semibold ${letter ? "bg-[#08090a] text-[#f7f8f8]" : "bg-[#f0f0f0] text-[#a3a3a3] shadow-[inset_0_0_0_1px_#e5e5e5]"}`}>
+      {letter || (
+        <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
+      )}
+    </span>
+  );
+  if (!wide) return <div className="mt-2" title={`${current.name} · ${current.detail}`}>{mark}</div>;
   return (
     <div className="mt-3.5 flex items-center gap-2.5 rounded-xl bg-white px-2.5 py-2 shadow-[inset_0_0_0_1px_#e5e5e5,0_1px_3px_#0a0a0a0d]">
-      <span className={`grid size-[30px] place-items-center rounded-lg text-[13px] font-semibold ${letter ? "bg-[#08090a] text-[#f7f8f8]" : "bg-[#f0f0f0] text-[#a3a3a3] shadow-[inset_0_0_0_1px_#e5e5e5]"}`}>
-        {letter || (
-          <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
-        )}
-      </span>
+      {mark}
       <span className="min-w-0 flex-1 leading-[17px]">
         <b className="block truncate text-sm font-medium">{current.name}</b>
         <span className="block truncate text-xs text-[#737373]">{current.detail}</span>
@@ -65,6 +69,7 @@ export function AppShell({
   actions,
   setup,
   brand,
+  rail,
   children,
   admin = false,
   pending = null,
@@ -75,11 +80,13 @@ export function AppShell({
   actions?: ReactNode;
   setup?: SetupStep[];
   brand?: ShellBrand | null;
+  rail?: ReactNode;
   children: ReactNode;
   admin?: boolean;
   pending?: number | null;
   clerk?: boolean;
 }) {
+  const wide = Boolean(setup?.length);
   const links: { href: string; label: string; id: "library" | "inbox" | "kit" | "tag"; show: boolean }[] = [
     { href: "/", label: "Library", id: "library", show: true },
     { href: "/inbox", label: "Inbox", id: "inbox", show: admin },
@@ -88,18 +95,19 @@ export function AppShell({
   ];
   return (
     <div className="app-frame">
-      <aside className="app-side">
-        <Logo />
-        <BrandSwitch brand={brand} />
-        <nav className="mt-4 flex flex-col gap-0.5">
+      <aside className="app-side" data-wide={wide ? "" : undefined}>
+        <Logo wide={wide} />
+        <BrandSwitch brand={brand} wide={wide} />
+        <nav className={wide ? "mt-4 flex flex-col gap-0.5" : "mt-3 flex flex-col items-center gap-0.5"}>
           {links.filter((item) => item.show).map((item) => (
-            <Link key={item.href} href={item.href} data-on={active === item.id} className="flex h-[34px] items-center gap-2.5 rounded-lg px-2.5 text-[#262626] hover:bg-[#efefef] data-[on=true]:bg-[#efefef] data-[on=true]:font-medium data-[on=true]:text-[#0a0a0a]">
+            <Link key={item.href} href={item.href} data-on={active === item.id} aria-label={item.label} title={item.label} className={wide ? "flex h-[34px] items-center gap-2.5 rounded-lg px-2.5 text-[#262626] hover:bg-[#efefef] data-[on=true]:bg-[#efefef] data-[on=true]:font-medium data-[on=true]:text-[#0a0a0a]" : "relative grid size-[34px] place-items-center rounded-lg text-[#525252] hover:bg-[#efefef] data-[on=true]:bg-[#efefef] data-[on=true]:text-[#0a0a0a]"}>
               <span className="text-[#525252]"><NavIcon name={item.id} /></span>
-              {item.label}
-              {item.id === "inbox" && pending ? <span className="ml-auto text-xs text-[#737373]">{pending}</span> : null}
+              {wide ? item.label : null}
+              {item.id === "inbox" && pending ? <span className={wide ? "ml-auto text-xs text-[#737373]" : "absolute top-0 right-0 grid min-w-4 place-items-center rounded-full bg-[#0a0a0a] px-1 text-[9px] font-semibold text-white"}>{pending}</span> : null}
             </Link>
           ))}
         </nav>
+        {rail && !wide ? <div className="mt-3 flex w-full flex-col items-center gap-1 border-t border-[#ebebeb] pt-3">{rail}</div> : null}
         {setup?.length ? (
           <>
             <p className="mt-5 mb-1.5 px-2.5 text-xs font-medium text-[#8a8a8a]">Setup</p>
@@ -117,7 +125,7 @@ export function AppShell({
             </div>
           </>
         ) : null}
-        <div className="mt-auto flex items-center gap-2.5 rounded-[10px] px-1.5 py-2">
+        <div className={wide ? "mt-auto flex items-center gap-2.5 rounded-[10px] px-1.5 py-2" : "mt-auto flex flex-col items-center gap-2 py-2"}>
           {clerk ? <UserButton /> : <Link href="/sign-in" className="text-sm font-medium underline decoration-[#d4d4d4] underline-offset-[3px]">Sign in</Link>}
           <span className="flex-1" />
           {admin ? <Link href="/account" aria-label="Account settings" className="text-[#8a8a8a]"><svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><circle cx="12" cy="12" r="3" /><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21" /></svg></Link> : null}

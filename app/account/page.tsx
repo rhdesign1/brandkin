@@ -1,4 +1,5 @@
-import { AppRail } from "@/components/app-rail";
+import { AppShell, Crumb } from "@/components/app-shell";
+import { clerkConfigured } from "@/lib/auth";
 import { currentActor } from "@/lib/actor";
 import { capabilities } from "@/lib/plan";
 import { redirect } from "next/navigation";
@@ -10,9 +11,8 @@ export default async function AccountPage() {
   if (!actor) redirect("/sign-in");
   if (!capabilities(actor.plan).inbox) redirect("/");
   return (
-    <>
-      <AppRail />
-      <main className="mx-auto max-w-lg px-5 py-16 md:pl-20">
+    <AppShell active="account" admin crumb={<Crumb items={["Account"]} />} clerk={clerkConfigured()}>
+      <main className="mx-auto max-w-lg px-5 py-10">
         <h1 className="text-[32px] font-medium tracking-[-0.02em]">Account</h1>
         <p className="mt-2 text-sm text-muted-foreground">Signed-in admin. Use the id below in ADMIN_USER_IDS if you want this login to stay an admin without a stored plan.</p>
         <dl className="mt-8 space-y-4 text-sm">
@@ -26,6 +26,6 @@ export default async function AccountPage() {
           </div>
         </dl>
       </main>
-    </>
+    </AppShell>
   );
 }

@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { Detail } from "@/components/library-view";
-import { AppRail } from "@/components/app-rail";
+import { AppShell, Crumb } from "@/components/app-shell";
 import { supabaseConfigured } from "@/lib/auth";
 import { parseFilters } from "@/lib/filters";
 import { canOpenAd } from "@/lib/search";
@@ -20,11 +20,10 @@ export default async function AdPage({
   const ad = await getAd(id);
   if (!ad || !canOpenAd(ad, filters)) notFound();
   return (
-    <>
-      <AppRail />
-      <div className="mx-auto max-w-3xl md:pl-16">
+    <AppShell crumb={<Crumb items={[ad.company, "Ad"]} />}>
+      <div className="mx-auto max-w-3xl">
         <Detail ad={ad} filters={filters} serveMedia={supabaseConfigured()} />
       </div>
-    </>
+    </AppShell>
   );
 }

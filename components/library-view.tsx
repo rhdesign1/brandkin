@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { FilterRail } from "@/components/filter-rail";
+import { AppShell, LibraryCrumb } from "@/components/app-shell";
 import { Creative } from "@/components/creative";
 import { GeneratePrompt } from "@/components/generate-prompt";
 import { OnboardingGate } from "@/components/onboarding-gate";
@@ -197,68 +197,101 @@ export async function LibraryView({
   const [hidden, pending] = [hiddenFields({ ...filters, ad: null }), await pendingCandidateCount()];
   const title = filters.brief ? "Brief" : filters.q ? `“${filters.q}”` : "All references";
 
-  const groups = SIDEBAR.map((facet) => ({
-    id: facet.key,
-    label: facet.label,
-    count: selected(filters, facet.key).length,
-  }));
-  const panel = (
-    <div className="pb-8">
-      <div id="filter-search" className="px-3 py-3">
-        <SearchBox q={filters.q} hidden={hidden} />
-        <div className="mt-3 flex flex-wrap gap-1">
-          {([
-            ["relevance", "Relevance"],
-            ["quality", "Quality"],
-            ["run_days", "Longest"],
-            ["newest", "Newest"],
-          ] as const).map(([value, label]) => (
-            <Link key={value} href={href(filters, { sort: value, ad: null })} data-on={filters.sort === value} className="rounded-full px-2.5 py-1 text-xs text-muted-foreground hover:bg-muted data-[on=true]:bg-primary data-[on=true]:text-primary-foreground">
-              {label}
-            </Link>
-          ))}
-        </div>
+  const platformOn = (value: string) => filters.platform.length === 1 && filters.platform[0] === value;
+  const platformLink = "flex h-6 w-full items-center justify-center rounded-[7px] text-[10px] font-medium text-[#525252] data-[on=true]:bg-white data-[on=true]:text-[#0a0a0a] data-[on=true]:shadow-[0_1px_3px_#0a0a0a14,0_0_0_1px_#0a0a0a0a]";
+  const filterPanel = "absolute left-[calc(100%+10px)] top-0 z-40 max-h-[70vh] w-72 overflow-auto rounded-xl bg-white p-2 shadow-[0_8px_28px_#0a0a0a14,0_0_0_1px_#e5e5e5]";
+  const rail = (
+    <>
+      <div className="flex w-full flex-col gap-0.5 rounded-[10px] bg-[#f0f0f0] p-[3px]">
+        <Link href={href(filters, { platform: [], ad: null })} data-on={filters.platform.length === 0} className={platformLink}>All</Link>
+        <Link href={href(filters, { platform: platformOn("LinkedIn") ? [] : ["LinkedIn"], ad: null })} data-on={platformOn("LinkedIn")} className={platformLink}>LinkedIn</Link>
+        <Link href={href(filters, { platform: platformOn("Meta") ? [] : ["Meta"], ad: null })} data-on={platformOn("Meta")} title="Meta" className={platformLink}>Meta</Link>
       </div>
-      <FacetSidebar filters={filters} result={result} />
-    </div>
+      {caps.filters ? ["archetype", "format", "industry_code", "hook_type", "platform", "color_tags"].map((key) => SIDEBAR.find((facet) => facet.key === key)).filter((facet): facet is (typeof SIDEBAR)[number] => Boolean(facet)).map((facet) => {
+        const chosen = selected(filters, facet.key).length;
+        return (
+          <details key={facet.key} className="relative">
+            <summary aria-label={facet.label} title={facet.label} data-on={chosen > 0} className="grid size-[34px] cursor-pointer list-none place-items-center rounded-lg text-[#525252] hover:bg-[#efefef] data-[on=true]:bg-[#efefef] data-[on=true]:text-[#0a0a0a] [&::-webkit-details-marker]:hidden">
+              <FacetGlyph facet={facet.key} />
+            </summary>
+            <div className={filterPanel}>
+              <FacetSidebar filters={filters} result={result} keys={[facet.key]} />
+            </div>
+          </details>
+        );
+      }) : null}
+      {caps.filters ? (
+        <details className="relative">
+          <summary aria-label="Search" title="Search" className="grid size-[34px] cursor-pointer list-none place-items-center rounded-lg text-[#525252] hover:bg-[#efefef] [&::-webkit-details-marker]:hidden">
+            <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></svg>
+          </summary>
+          <div className={`${filterPanel} p-3`}>
+            <SearchBox q={filters.q} hidden={hidden} />
+            <div className="mt-3 flex flex-wrap gap-1">
+              {([
+                ["relevance", "Relevance"],
+                ["quality", "Quality"],
+                ["run_days", "Longest"],
+                ["newest", "Newest"],
+              ] as const).map(([value, label]) => (
+                <Link key={value} href={href(filters, { sort: value, ad: null })} data-on={filters.sort === value} className="rounded-full px-2.5 py-1 text-xs text-muted-foreground hover:bg-muted data-[on=true]:bg-primary data-[on=true]:text-primary-foreground">
+                  {label}
+                </Link>
+              ))}
+            </div>
+          </div>
+        </details>
+      ) : null}
+    </>
   );
   return (
     <>
       <Hotkeys />
-      <FilterRail groups={caps.filters ? groups : []} pending={caps.inbox ? pending : null} clerk={clerkConfigured()} admin={caps.inbox}>{caps.filters ? panel : <div />}</FilterRail>
-      <main className="px-3 pt-3 pb-28 md:pl-16">
-        <div className="mb-3 flex justify-end">
-          <Link href="/onboarding" className="text-xs text-muted-foreground underline">Brand kit</Link>
-        </div>
+      <AppShell
+        active="library"
+        admin={caps.inbox}
+        pending={caps.inbox ? pending : null}
+        clerk={clerkConfigured()}
+        crumb={<LibraryCrumb />}
+        rail={rail}
+        actions={
+          <>
+            {caps.inbox ? <Link href="/inbox" className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#f0f0f0] px-3 text-[13px] font-medium">Inbox</Link> : null}
+            {caps.inbox ? <Link href="/ads/new" className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#0a0a0a] px-3 text-[13px] font-medium text-white">Add ad</Link> : null}
+          </>
+        }
+      >
         <h1 className="sr-only">{title}</h1>
-        <ActiveFilterBar
-          chips={chips(filters).map((chip) => ({
-            key: chip.label,
-            label: chip.label,
-            title: chip.title,
-            href: href(filters, { ...chip.patch, ad: null }),
-          }))}
-          clearHref="/"
-        />
-        {similarTo ? (
-          <div className="mb-3 rounded-xl bg-card px-3 py-2 text-sm ring-1 ring-border">
-            More like <b>{similarTo.company}</b> by {filters.axis}. Similarity only reorders what the filters already kept.{" "}
-            <Link href={href(filters, { similar: null })} className="underline">Clear</Link>
-          </div>
-        ) : null}
-        <ReferenceTray />
-        <LibraryBrowser
-          key={filterKey(filters)}
-          filters={filters}
-          initialAds={result.ads}
-          total={result.total}
-          serveMedia={serveMedia}
-          focus={focus}
-          allowSimilar={caps.similar}
-          allowGenerate={caps.generate}
-          canRemove={caps.inbox}
-        />
-      </main>
+        <div className="px-5 pb-36">
+          <ActiveFilterBar
+            chips={chips(filters).map((chip) => ({
+              key: chip.label,
+              label: chip.label,
+              title: chip.title,
+              href: href(filters, { ...chip.patch, ad: null }),
+            }))}
+            clearHref="/"
+          />
+          {similarTo ? (
+            <div className="mb-3 rounded-xl bg-[#f5f5f5] px-3 py-2 text-sm">
+              More like <b>{similarTo.company}</b> by {filters.axis}. Similarity only reorders what the filters already kept.{" "}
+              <Link href={href(filters, { similar: null })} className="underline">Clear</Link>
+            </div>
+          ) : null}
+          <ReferenceTray />
+          <LibraryBrowser
+            key={filterKey(filters)}
+            filters={filters}
+            initialAds={result.ads}
+            total={result.total}
+            serveMedia={serveMedia}
+            focus={focus}
+            allowSimilar={caps.similar}
+            allowGenerate={caps.generate}
+            canRemove={caps.inbox}
+          />
+        </div>
+      </AppShell>
       <OnboardingGate />
       {caps.generate ? <GeneratePrompt /> : null}
     </>
