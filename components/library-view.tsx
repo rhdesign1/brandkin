@@ -197,16 +197,9 @@ export async function LibraryView({
   const [hidden, pending] = [hiddenFields({ ...filters, ad: null }), await pendingCandidateCount()];
   const title = filters.brief ? "Brief" : filters.q ? `“${filters.q}”` : "All references";
 
-  const platformOn = (value: string) => filters.platform.length === 1 && filters.platform[0] === value;
-  const platformLink = "flex h-6 w-full items-center justify-center rounded-[7px] text-[10px] font-medium text-[#525252] data-[on=true]:bg-white data-[on=true]:text-[#0a0a0a] data-[on=true]:shadow-[0_1px_3px_#0a0a0a14,0_0_0_1px_#0a0a0a0a]";
   const filterPanel = "absolute left-[calc(100%+10px)] top-0 z-40 max-h-[70vh] w-72 overflow-auto rounded-xl bg-white p-2 shadow-[0_8px_28px_#0a0a0a14,0_0_0_1px_#e5e5e5]";
   const rail = (
     <>
-      <div className="flex w-full flex-col gap-0.5 rounded-[10px] bg-[#f0f0f0] p-[3px]">
-        <Link href={href(filters, { platform: [], ad: null })} data-on={filters.platform.length === 0} className={platformLink}>All</Link>
-        <Link href={href(filters, { platform: platformOn("LinkedIn") ? [] : ["LinkedIn"], ad: null })} data-on={platformOn("LinkedIn")} className={platformLink}>LinkedIn</Link>
-        <Link href={href(filters, { platform: platformOn("Meta") ? [] : ["Meta"], ad: null })} data-on={platformOn("Meta")} title="Meta" className={platformLink}>Meta</Link>
-      </div>
       {caps.filters ? ["archetype", "format", "industry_code", "hook_type", "platform", "color_tags"].map((key) => SIDEBAR.find((facet) => facet.key === key)).filter((facet): facet is (typeof SIDEBAR)[number] => Boolean(facet)).map((facet) => {
         const chosen = selected(filters, facet.key).length;
         return (

@@ -127,9 +127,18 @@ export function AppShell({
           </>
         ) : null}
         <div className={wide ? "mt-auto flex items-center gap-2.5 rounded-[10px] px-1.5 py-2" : "mt-auto flex flex-col items-center gap-2 py-2"}>
-          {clerk ? <UserButton /> : <Link href="/sign-in" className="text-sm font-medium underline decoration-[#d4d4d4] underline-offset-[3px]">Sign in</Link>}
-          <span className="flex-1" />
-          {admin ? <Link href="/account" aria-label="Account settings" className="text-[#8a8a8a]"><svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><circle cx="12" cy="12" r="3" /><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21" /></svg></Link> : null}
+          {wide ? null : admin ? <Link href="/account" aria-label="Account settings" title="Account settings" className="grid size-[34px] place-items-center rounded-lg text-[#8a8a8a] hover:bg-[#efefef]"><svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><circle cx="12" cy="12" r="3" /><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21" /></svg></Link> : null}
+          {clerk ? (
+            <UserButton appearance={{ elements: { avatarBox: "size-7" } }} />
+          ) : wide ? (
+            <Link href="/sign-in" className="text-sm font-medium underline decoration-[#d4d4d4] underline-offset-[3px]">Sign in</Link>
+          ) : (
+            <Link href="/sign-in" aria-label="Account" title="Account" className="grid size-[34px] place-items-center rounded-lg text-[#525252] hover:bg-[#efefef]">
+              <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="3.2" /><path d="M5.5 19.2a6.8 6.8 0 0 1 13 0" /></svg>
+            </Link>
+          )}
+          {wide ? <span className="flex-1" /> : null}
+          {wide && admin ? <Link href="/account" aria-label="Account settings" className="text-[#8a8a8a]"><svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><circle cx="12" cy="12" r="3" /><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21" /></svg></Link> : null}
         </div>
       </aside>
       <div className="app-main">

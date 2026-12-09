@@ -139,7 +139,8 @@
 
 .app-frame {
   display: flex;
-  min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
   padding: 8px 8px 8px 0;
 }
 .app-side {
@@ -147,20 +148,26 @@
   z-index: 30;
   width: 76px;
   flex: none;
+  align-self: stretch;
+  min-height: 0;
+  max-height: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
+  overflow: visible;
   padding: 10px 8px 12px;
 }
 .app-side[data-wide] {
   width: 256px;
   align-items: stretch;
+  overflow: auto;
   padding: 10px 14px 10px 16px;
 }
 .app-main {
   flex: 1;
   min-width: 0;
-  min-height: calc(100vh - 16px);
+  min-height: 0;
+  max-height: 100%;
   background: #fff;
   border-radius: 16px;
   box-shadow: 0 0 0 1px #ebebeb, 0 1px 3px #0a0a0a0d;
