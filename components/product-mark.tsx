@@ -8,7 +8,7 @@ const MARK_PATH =
 export function ProductMark({ className }: { className?: string }) {
   return (
     <span aria-hidden="true" className={`grid size-7 shrink-0 place-items-center rounded-lg bg-[#0a0a0a] text-white ${className ?? ""}`}>
-      <svg viewBox="40 40 463 417" width="463" height="417" fill="currentColor" className="h-[16px] w-[18px]">
+      <svg viewBox="40 40 463 417" width="463" height="417" fill="currentColor" className="h-[14.4px] w-[16px]">
         <g transform="translate(0 497) scale(0.1 -0.1)">
           <path d={MARK_PATH} />
         </g>
