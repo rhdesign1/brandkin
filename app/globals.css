@@ -163,6 +163,16 @@
   align-items: stretch;
   overflow: auto;
   padding: 10px 14px 10px 16px;
+  scrollbar-width: none;
+}
+.app-side[data-wide]::-webkit-scrollbar {
+  display: none;
+}
+.scroll-hide {
+  scrollbar-width: none;
+}
+.scroll-hide::-webkit-scrollbar {
+  display: none;
 }
 .app-main {
   flex: 1;

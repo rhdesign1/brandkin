@@ -56,7 +56,7 @@ export function FilterColumn({ children }: { children: ReactNode }) {
     <aside
       id="library-filters"
       aria-label="Filters"
-      className="border-ws-static-subtle gap-ws-7 py-ws-7 pl-ws-5 pr-ws-6 flex h-full w-[16.25rem] shrink-0 flex-col overflow-auto border-r"
+      className="scroll-hide border-ws-static-subtle gap-ws-7 py-ws-7 pl-ws-5 pr-ws-6 flex h-full w-[16.25rem] shrink-0 flex-col overflow-auto border-r"
     >
       {children}
     </aside>

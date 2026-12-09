@@ -413,7 +413,7 @@ export function GeneratePrompt() {
               </div>
             </div>
           ) : null}
-          <div ref={scroller} className="min-h-0 flex-1 space-y-3 overflow-auto px-4 pb-2">
+          <div ref={scroller} className="scroll-hide min-h-0 flex-1 space-y-3 overflow-auto px-4 pb-2">
             {items.map((item) => item.role === "reference" ? null : item.role === "hooks" ? (
               <div key={item.id} className="flex flex-wrap gap-2" data-hooks>
                 {item.ideas.map((idea) => (
@@ -431,7 +431,7 @@ export function GeneratePrompt() {
               <p key={item.id} data-role={item.role} className={item.role === "user" ? "ml-8 rounded-2xl bg-white px-3 py-2 text-sm text-neutral-950" : item.role === "status" ? "text-xs text-white/70" : "mr-6 text-sm text-white/90"}>{item.text}</p>
             ))}
           </div>
-          <div className="flex gap-1 overflow-auto px-4 pb-2">
+          <div className="scroll-hide flex gap-1 overflow-auto px-4 pb-2">
             {AD_FORMATS.map((item) => (
               <button key={item.id} type="button" data-on={formatId === item.id} className="h-7 shrink-0 rounded-full border border-white/20 px-2 text-[11px] text-white data-[on=true]:bg-white data-[on=true]:text-neutral-950" onClick={() => setFormatId(item.id)}>{item.platform} {item.label}</button>
             ))}
