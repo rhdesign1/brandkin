@@ -215,6 +215,7 @@ export async function LibraryView({
         }
       >
         <h1 className="sr-only">{title}</h1>
+        <div className="sticky top-0 z-20 border-b border-[#f0f0f0] bg-white">
         <div className="flex flex-wrap items-center gap-2 px-5 py-3">
           <div className="inline-flex gap-0.5 rounded-[10px] bg-[#f0f0f0] p-[3px]">
             <Link href={href(filters, { platform: [], ad: null })} data-on={filters.platform.length === 0} className="inline-flex h-7 items-center rounded-[7px] px-3 text-[13px] font-medium text-[#525252] data-[on=true]:bg-white data-[on=true]:text-[#0a0a0a] data-[on=true]:shadow-[0_1px_3px_#0a0a0a14,0_0_0_1px_#0a0a0a0a]">All</Link>
@@ -258,7 +259,7 @@ export async function LibraryView({
             </details>
           ) : null}
         </div>
-        <div className="px-5 pb-36">
+          <div className="px-5">
           <ActiveFilterBar
             chips={chips(filters).map((chip) => ({
               key: chip.label,
@@ -267,8 +268,10 @@ export async function LibraryView({
               href: href(filters, { ...chip.patch, ad: null }),
             }))}
             clearHref="/"
-            sticky={false}
           />
+          </div>
+        </div>
+        <div className="px-5 pb-36">
           {similarTo ? (
             <div className="mb-3 rounded-xl bg-[#f5f5f5] px-3 py-2 text-sm">
               More like <b>{similarTo.company}</b> by {filters.axis}. Similarity only reorders what the filters already kept.{" "}

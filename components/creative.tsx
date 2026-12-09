@@ -61,6 +61,7 @@ export function Creative({
   if (fit === "cover") {
     return (
       <div className="relative h-full w-full bg-muted">
+        {!showFile ? <div className="absolute inset-0"><Poster ad={ad} /></div> : null}
         {showFile && !ready && !failed ? <div className="card-shimmer pointer-events-none absolute inset-0" aria-hidden /> : null}
         {showFile && ad.mediaType === "video" ? (
           <>

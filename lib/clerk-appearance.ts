@@ -18,7 +18,7 @@ export const brandkinClerkAppearance = {
     card: "bg-transparent shadow-none px-0",
     headerTitle: "text-[32px] font-medium tracking-[-0.02em]",
     headerSubtitle: "text-sm text-[#737373]",
-    socialButtonsBlockButton: "h-[46px] rounded-[10px] border border-[#e5e5e5] bg-white shadow-[0_1px_3px_#0a0a0a0d]",
+    socialButtonsBlockButton: "h-[46px] rounded-full border border-[#e5e5e5] bg-white shadow-[0_1px_3px_#0a0a0a0d]",
     formFieldInput: "h-11 rounded-[10px] bg-white",
     formButtonPrimary: "h-[46px] rounded-full bg-[#0a0a0a] text-white hover:bg-[#0a0a0a]",
     footerActionLink: "text-[#0a0a0a] underline",

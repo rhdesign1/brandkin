@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { AuthCollage, type CollageAd } from "@/components/auth-collage";
+import { AuthCollage } from "@/components/auth-collage";
 
 function Lockup() {
   return (
@@ -13,7 +13,7 @@ function Lockup() {
   );
 }
 
-export function AuthFrame({ aside, children, ads = [] }: { aside?: ReactNode; children: ReactNode; ads?: CollageAd[] }) {
+export function AuthFrame({ aside, children }: { aside?: ReactNode; children: ReactNode }) {
   return (
     <div className="grid min-h-screen grid-cols-1 bg-[#fafafa] text-[#0a0a0a] lg:grid-cols-[1fr_820px] lg:p-3" style={{ backgroundImage: "radial-gradient(circle, #e9e9e9 0.9px, transparent 1.1px)", backgroundSize: "20px 20px" }}>
       <div className="flex flex-col px-7 py-5">
@@ -24,7 +24,7 @@ export function AuthFrame({ aside, children, ads = [] }: { aside?: ReactNode; ch
         <div className="mx-auto w-full max-w-[380px] pt-16 lg:pt-[110px]">{children}</div>
       </div>
       <div className="hidden min-h-[calc(100vh-24px)] lg:block">
-        <AuthCollage ads={ads} />
+        <AuthCollage />
       </div>
       <style>{`[data-localization-key="badge__developmentMode"]{display:none !important}`}</style>
     </div>
@@ -63,7 +63,7 @@ export function AccountPreview({
         <input aria-label="Email verification code" placeholder="Email code" className="mt-7 h-11 w-full rounded-[10px] bg-white px-3.5 shadow-[inset_0_0_0_1px_#e0e0e0,0_1px_2px_#0a0a0a0a] outline-none" />
       ) : (
         <>
-          <button type="button" className="mt-7 flex h-[46px] w-full items-center justify-center gap-2 rounded-[10px] bg-white text-sm font-medium shadow-[inset_0_0_0_1px_#e5e5e5,0_1px_3px_#0a0a0a0d]" onClick={() => onContinue?.()}>
+          <button type="button" className="mt-7 flex h-[46px] w-full items-center justify-center gap-2 rounded-full bg-white text-sm font-medium shadow-[inset_0_0_0_1px_#e5e5e5,0_1px_3px_#0a0a0a0d]" onClick={() => onContinue?.()}>
             <GoogleMark /> Continue with Google
           </button>
           <div className="my-5 flex items-center gap-3 text-xs text-[#a3a3a3] before:h-px before:flex-1 before:bg-[#ebebeb] after:h-px after:flex-1 after:bg-[#ebebeb]">or</div>

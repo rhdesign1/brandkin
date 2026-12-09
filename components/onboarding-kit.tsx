@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AppShell, Crumb, type SetupStep } from "@/components/app-shell";
 import { AccountPreview } from "@/components/auth-screen";
-import { AuthCollage, type CollageAd } from "@/components/auth-collage";
+import { AuthCollage } from "@/components/auth-collage";
 import { shapeFromRadius } from "@/lib/generate/kit-shape";
 import { continueAccount, previewSteps, switchAccount } from "@/lib/onboarding-path";
 import type { BrandKit, KitButton, KitColor, KitFont, KitLogo, VisualStyle } from "@/lib/generate/types";
@@ -38,7 +38,6 @@ export function OnboardingKit({
   preview = false,
   savedKit = null,
   kitReady = true,
-  collage = [],
   onClose,
   onSaved,
 }: {
@@ -46,7 +45,6 @@ export function OnboardingKit({
   preview?: boolean;
   savedKit?: BrandKit | null;
   kitReady?: boolean;
-  collage?: CollageAd[];
   onClose: () => void;
   onSaved: (kit: BrandKit) => void;
 }) {
@@ -210,10 +208,13 @@ export function OnboardingKit({
     label: item.label,
     state: index < 0 ? "idle" : itemIndex < index ? "done" : itemIndex === index ? "on" : "idle",
   }));
-  const host = (kit?.website || website).replace(/^https?:\/\//, "").replace(/\/$/, "");
-  const brand = kit?.name
-    ? { name: kit.name, detail: host || "Saved kit", mark: kit.name.slice(0, 1).toUpperCase() }
-    : { name: "New brand", detail: "No source yet" };
+  const host = (kit?.website || (step === "reading" ? website : "")).replace(/^https?:\/\//, "").replace(/\/$/, "");
+  const readName = kit?.name || found.name;
+  const brand = readName
+    ? { name: readName, detail: host || "Saved kit", mark: readName.slice(0, 1).toUpperCase() }
+    : step === "reading" && host
+      ? { name: host, detail: "Reading" }
+      : { name: "New brand", detail: "No source yet" };
   const account = step === "signup" || step === "signin" || step === "verify";
 
   return (
@@ -229,7 +230,7 @@ export function OnboardingKit({
               {step === "verify" ? <AccountPreview kind="verify" onContinue={() => leaveAccount("verify")} onAlternate={() => setStep(switchAccount("verify"))} /> : null}
             </div>
           </div>
-          <div className="hidden min-h-[calc(100vh-24px)] lg:block"><AuthCollage ads={collage} /></div>
+          <div className="hidden min-h-[calc(100vh-24px)] lg:block"><AuthCollage /></div>
         </div>
       ) : (
         <AppShell

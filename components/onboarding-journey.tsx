@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { OnboardingKit } from "@/components/onboarding-kit";
-import type { CollageAd } from "@/components/auth-collage";
 import type { BrandKit } from "@/lib/generate/types";
 
 export function readOnboardingStatus(): "skipped" | "finished" | null {
@@ -12,7 +11,7 @@ export function readOnboardingStatus(): "skipped" | "finished" | null {
   return value === "skipped" || value === "finished" ? value : null;
 }
 
-export function OnboardingJourney({ preview, collage = [] }: { preview: boolean; collage?: CollageAd[] }) {
+export function OnboardingJourney({ preview }: { preview: boolean }) {
   const router = useRouter();
   const [savedKit, setSavedKit] = useState<BrandKit | null>(null);
   const [kitReady, setKitReady] = useState(!preview);
@@ -50,7 +49,6 @@ export function OnboardingJourney({ preview, collage = [] }: { preview: boolean;
       preview={preview}
       savedKit={savedKit}
       kitReady={kitReady}
-      collage={collage}
       onClose={() => {
         if (!preview && !savedKit) localStorage.setItem("brandkin.onboarding.status", "skipped");
         router.push("/");

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Sparkles } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { OnboardingKit } from "@/components/onboarding-kit";
 import { VariantEditor } from "@/components/variant-editor";
@@ -456,9 +457,9 @@ export function GeneratePrompt() {
           {!open ? <span className="flex-1" /> : null}
           <button
             type="submit"
-            className="inline-flex shrink-0 items-center bg-[#0a0a0a] px-4 text-[13px] font-medium text-white"
+            className="inline-flex shrink-0 items-center gap-1.5 bg-[#0a0a0a] px-4 text-[13px] font-medium text-white"
             style={{ height: open ? 32 : 38, borderRadius: 999 }}
-          >{open ? "Send" : "Generate"}</button>
+          >{open ? "Send" : <><Sparkles className="size-3.5" aria-hidden />Generate</>}</button>
         </div>
       </form>
     </div>
