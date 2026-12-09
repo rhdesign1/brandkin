@@ -1,4 +1,5 @@
 import { OnboardingJourney } from "@/components/onboarding-journey";
+import { loadCollage } from "@/lib/collage";
 import { currentActor } from "@/lib/actor";
 import { clerkConfigured } from "@/lib/auth";
 import { redirect } from "next/navigation";
@@ -12,12 +13,13 @@ export default async function OnboardingPage({
 }) {
   const params = await searchParams;
   const preview = params.preview === "1";
+  const collage = await loadCollage();
   if (!clerkConfigured()) {
     if (process.env.NODE_ENV === "production" || !preview) redirect("/sign-in");
-    return <OnboardingJourney preview />;
+    return <OnboardingJourney preview collage={collage} />;
   }
   const actor = await currentActor();
   if (!actor) redirect("/sign-in");
   if (preview && actor.plan !== "admin") redirect("/");
-  return <OnboardingJourney preview={preview} />;
+  return <OnboardingJourney preview={preview} collage={collage} />;
 }

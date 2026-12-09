@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { BorderBeam } from "border-beam";
 import { motion, useReducedMotion } from "motion/react";
 import { OnboardingKit } from "@/components/onboarding-kit";
 import { VariantEditor } from "@/components/variant-editor";
@@ -29,12 +28,9 @@ import { ARCHETYPE_FULL, valueLabel } from "@/lib/taxonomy";
 
 const spring = { type: "spring" as const, visualDuration: 0.35, bounce: 0.08 };
 /** 48px collapsed bar. Radius is half the height, so the pill is fully round. */
-const PILL_H = 48;
-const PILL_PAD = 8;
-/** The glass edge is 1px, so the visible inset is the padding plus that edge. */
-const PILL_EDGE = 1;
-const PILL_RADIUS = PILL_H / 2;
-const OPEN_RADIUS = 24;
+const PILL_H = 112;
+const PILL_RADIUS = 18;
+const OPEN_RADIUS = 18;
 
 export function openSimilarPrompt(ad: {
   id: string;
@@ -383,7 +379,7 @@ export function GeneratePrompt() {
       {open ? (
         <>
           <div
-            className="flex h-8 shrink-0 cursor-ns-resize items-center justify-between px-4 text-[11px] tracking-[0.14em] text-white/70 uppercase"
+            className="flex h-8 shrink-0 cursor-ns-resize items-center justify-between px-4 text-[11px] tracking-[0.14em] text-[#737373] uppercase"
             onPointerDown={(event) => {
               const start = event.clientY;
               const initial = height;
@@ -405,10 +401,10 @@ export function GeneratePrompt() {
             </span>
           </div>
           {reference ? (
-            <div data-reference={reference.id} data-reference-pin={reference.id} className="mx-4 mb-2 flex items-center gap-2 rounded-xl bg-white/10 p-2">
+            <div data-reference={reference.id} data-reference-pin={reference.id} className="mx-4 mb-2 flex items-center gap-2 rounded-xl bg-[#f5f5f5] p-2">
               {reference.thumb ? <img src={reference.thumb} alt="" className="h-12 w-12 rounded-md object-cover" /> : <span className="grid h-12 w-12 place-items-center rounded-md bg-white/15 text-xs">{reference.company.slice(0, 1)}</span>}
               <div className="min-w-0">
-                <p className="text-[11px] tracking-wide text-white/60 uppercase">Reference · {reference.company}</p>
+                <p className="text-[11px] tracking-wide text-[#737373] uppercase">Reference · {reference.company}</p>
                 <p className="truncate text-sm">{[reference.archetype, reference.hookType, reference.layout].filter(Boolean).join(" · ")}</p>
               </div>
             </div>
@@ -417,50 +413,53 @@ export function GeneratePrompt() {
             {items.map((item) => item.role === "reference" ? null : item.role === "hooks" ? (
               <div key={item.id} className="flex flex-wrap gap-2" data-hooks>
                 {item.ideas.map((idea) => (
-                  <button key={idea.id} type="button" disabled={busy} data-hook={idea.id} className="max-w-xs rounded-2xl border border-white/20 bg-white/15 px-3 py-2 text-left text-sm disabled:opacity-50" onClick={() => {
+                  <button key={idea.id} type="button" disabled={busy} data-hook={idea.id} className="max-w-xs rounded-2xl border border-[#ebebeb] bg-[#f5f5f5] px-3 py-2 text-left text-sm disabled:opacity-50" onClick={() => {
                     const hook = idea as HookIdea;
                     pushChat({ id: `u-${idea.id}`, role: "user", text: idea.hook });
                     void generate(hook, undefined, "Using that hook.");
                   }}>
                     <span className="block font-medium">{idea.hook}</span>
-                    <span className="mt-1 block text-xs text-white/75">{idea.archetype}{idea.example ? ` · like ${idea.example.company}: ${idea.example.hook}` : ""}</span>
+                    <span className="mt-1 block text-xs text-[#737373]">{idea.archetype}{idea.example ? ` · like ${idea.example.company}: ${idea.example.hook}` : ""}</span>
                   </button>
                 ))}
               </div>
             ) : (
-              <p key={item.id} data-role={item.role} className={item.role === "user" ? "ml-8 rounded-2xl bg-white px-3 py-2 text-sm text-neutral-950" : item.role === "status" ? "text-xs text-white/70" : "mr-6 text-sm text-white/90"}>{item.text}</p>
+              <p key={item.id} data-role={item.role} className={item.role === "user" ? "ml-8 rounded-2xl bg-[#f5f5f5] px-3 py-2 text-sm" : item.role === "status" ? "text-xs text-[#737373]" : "mr-6 text-sm"}>{item.text}</p>
             ))}
           </div>
           <div className="flex gap-1 overflow-auto px-4 pb-2">
             {AD_FORMATS.map((item) => (
-              <button key={item.id} type="button" data-on={formatId === item.id} className="h-7 shrink-0 rounded-full border border-white/20 px-2 text-[11px] text-white data-[on=true]:bg-white data-[on=true]:text-neutral-950" onClick={() => setFormatId(item.id)}>{item.platform} {item.label}</button>
+              <button key={item.id} type="button" data-on={formatId === item.id} className="h-7 shrink-0 rounded-full border border-[#e5e5e5] px-2 text-[11px] text-[#525252] data-[on=true]:bg-[#0a0a0a] data-[on=true]:text-white" onClick={() => setFormatId(item.id)}>{item.platform} {item.label}</button>
             ))}
           </div>
         </>
       ) : null}
       <form
-        className={open ? "flex items-center gap-2 px-3 pt-1 pb-2" : "flex h-full items-center gap-2 pl-4"}
-        style={open ? undefined : { paddingRight: PILL_PAD }}
+        className={open ? "flex items-center gap-2 px-3 pt-1 pb-2" : "flex h-full flex-col px-[18px] pt-4 pb-3"}
         onSubmit={(event) => { event.preventDefault(); void submit(); }}
       >
-        {savedKit && !open ? (
-          <button type="button" className="shrink-0 text-[11px] text-white/70 underline" onClick={() => setOnboarding(true)}>Kit</button>
-        ) : null}
         <input
           aria-label="Prompt"
           value={draft}
           placeholder={reference ? "Closer to the reference, or looser" : open ? "Reply, or say make it bolder" : "Describe an ad to generate..."}
-          className="h-9 min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-white/50"
+          className="h-9 min-w-0 flex-1 bg-transparent text-[15px] text-[#0a0a0a] outline-none placeholder:text-[#a3a3a3]"
           onChange={(event) => setDraft(event.target.value)}
           onFocus={() => { if (items.length) setOpen(true); }}
         />
-        <button
-          type="submit"
-          className="shrink-0 bg-white px-4 text-[13px] font-semibold text-neutral-950"
-          style={open
-            ? { height: 32, borderRadius: 999 }
-            : { height: `calc(100% - ${PILL_PAD * 2}px)`, borderRadius: PILL_RADIUS - PILL_PAD - PILL_EDGE }}
-        >{open ? "Send" : "Generate"}</button>
+        <div className={open ? "contents" : "flex items-center gap-2"}>
+          {savedKit && !open ? (
+            <span className="inline-flex h-[30px] items-center gap-1.5 rounded-full bg-[#f5f5f5] px-2.5 text-[12.5px] font-medium">
+              {(savedKit.colors ?? []).slice(0, 2).map((color) => <i key={`${color.role}-${color.hex}`} className="size-3 rounded" style={{ background: color.hex, boxShadow: "inset 0 0 0 1px #0000001f" }} />)}
+              {savedKit.name} kit
+            </span>
+          ) : null}
+          {!open ? <span className="flex-1" /> : null}
+          <button
+            type="submit"
+            className="inline-flex shrink-0 items-center bg-[#0a0a0a] px-4 text-[13px] font-medium text-white"
+            style={{ height: open ? 32 : 38, borderRadius: 999 }}
+          >{open ? "Send" : "Generate"}</button>
+        </div>
       </form>
     </div>
   );
@@ -469,34 +468,15 @@ export function GeneratePrompt() {
     <>
       <motion.div
         data-chat={open ? "open" : "closed"}
-        className="fixed inset-x-0 bottom-5 z-30 mx-auto text-white shadow-[0_18px_48px_-12px_rgba(0,0,0,0.55)]"
+        className="fixed inset-x-0 bottom-5 z-30 mx-auto text-[#0a0a0a]"
         initial={false}
-        animate={{ height: open ? height : PILL_H, width: open ? 480 : 376, borderRadius: open ? OPEN_RADIUS : PILL_RADIUS }}
+        animate={{ height: open ? height : PILL_H, width: open ? 720 : 720, borderRadius: open ? OPEN_RADIUS : PILL_RADIUS }}
         transition={reduce ? { duration: 0 } : spring}
         style={{ maxWidth: "calc(100vw - 24px)", ["--prompt-r" as string]: `${open ? OPEN_RADIUS : PILL_RADIUS}px` }}
       >
-        <BorderBeam
-          size="md"
-          colorVariant="colorful"
-          theme="dark"
-          strength={open ? 0.7 : 0.6}
-          active
-          borderRadius={open ? OPEN_RADIUS : PILL_RADIUS}
-          className="h-full w-full"
-          css={`
-            [data-beam="{id}"],
-            [data-beam="{id}"]::before,
-            [data-beam="{id}"]::after,
-            [data-beam="{id}"] [data-beam-bloom] {
-              border-radius: var(--prompt-r) !important;
-              clip-path: inset(0 round var(--prompt-r)) !important;
-            }
-          `}
-        >
-          <div className="h-full w-full overflow-hidden border border-white/20 bg-[rgba(18,18,18,0.94)] backdrop-blur-md" style={{ borderRadius: "var(--prompt-r)" }}>
-            {shell}
-          </div>
-        </BorderBeam>
+        <div className="h-full w-full overflow-hidden bg-white shadow-[0_0_0_1px_#e5e5e5,0_8px_28px_#0a0a0a14,0_1px_3px_#0a0a0a0d]" style={{ borderRadius: "var(--prompt-r)" }}>
+          {shell}
+        </div>
       </motion.div>
       <OnboardingKit open={onboarding} savedKit={savedKit} onClose={() => {
         if (!readKit()) localStorage.setItem("brandkin.onboarding.status", "skipped");

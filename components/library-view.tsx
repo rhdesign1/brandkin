@@ -1,6 +1,6 @@
 import Link from "next/link";
+import { AppShell, LibraryCrumb } from "@/components/app-shell";
 import { Creative } from "@/components/creative";
-import { FilterRail } from "@/components/filter-rail";
 import { GeneratePrompt } from "@/components/generate-prompt";
 import { OnboardingGate } from "@/components/onboarding-gate";
 import { LibraryBrowser } from "@/components/library-browser";
@@ -197,41 +197,68 @@ export async function LibraryView({
   const [hidden, pending] = [hiddenFields({ ...filters, ad: null }), await pendingCandidateCount()];
   const title = filters.brief ? "Brief" : filters.q ? `“${filters.q}”` : "All references";
 
-  const groups = SIDEBAR.map((facet) => ({
-    id: facet.key,
-    label: facet.label,
-    count: selected(filters, facet.key).length,
-  }));
-  const panel = (
-    <div className="pb-8">
-      <div id="filter-search" className="px-3 py-3">
-        <SearchBox q={filters.q} hidden={hidden} />
-        <div className="mt-3 flex flex-wrap gap-1">
-          {([
-            ["relevance", "Relevance"],
-            ["quality", "Quality"],
-            ["run_days", "Longest"],
-            ["newest", "Newest"],
-          ] as const).map(([value, label]) => (
-            <Link key={value} href={href(filters, { sort: value, ad: null })} data-on={filters.sort === value} className="rounded-full px-2.5 py-1 text-xs text-muted-foreground hover:bg-muted data-[on=true]:bg-primary data-[on=true]:text-primary-foreground">
-              {label}
-            </Link>
-          ))}
-        </div>
-      </div>
-      <FacetSidebar filters={filters} result={result} />
-    </div>
-  );
-
+  const platformOn = (value: string) => filters.platform.length === 1 && filters.platform[0] === value;
   return (
     <>
       <Hotkeys />
-      <FilterRail groups={caps.filters ? groups : []} pending={caps.inbox ? pending : null} clerk={clerkConfigured()} admin={caps.inbox}>{caps.filters ? panel : <div />}</FilterRail>
-      <main className="px-3 pt-3 pb-28 md:pl-16">
-          <div className="mb-3 flex justify-end">
-            <Link href="/onboarding" className="text-xs text-muted-foreground underline">Brand kit</Link>
+      <AppShell
+        active="library"
+        admin={caps.inbox}
+        pending={caps.inbox ? pending : null}
+        clerk={clerkConfigured()}
+        crumb={<LibraryCrumb />}
+        actions={
+          <>
+            {caps.inbox ? <Link href="/inbox" className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#f0f0f0] px-3 text-[13px] font-medium">Inbox</Link> : null}
+            {caps.inbox ? <Link href="/ads/new" className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#0a0a0a] px-3 text-[13px] font-medium text-white">Add ad</Link> : null}
+          </>
+        }
+      >
+        <h1 className="sr-only">{title}</h1>
+        <div className="flex flex-wrap items-center gap-2 px-5 py-3">
+          <div className="inline-flex gap-0.5 rounded-[10px] bg-[#f0f0f0] p-[3px]">
+            <Link href={href(filters, { platform: [], ad: null })} data-on={filters.platform.length === 0} className="inline-flex h-7 items-center rounded-[7px] px-3 text-[13px] font-medium text-[#525252] data-[on=true]:bg-white data-[on=true]:text-[#0a0a0a] data-[on=true]:shadow-[0_1px_3px_#0a0a0a14,0_0_0_1px_#0a0a0a0a]">All</Link>
+            <Link href={href(filters, { platform: platformOn("LinkedIn") ? [] : ["LinkedIn"], ad: null })} data-on={platformOn("LinkedIn")} className="inline-flex h-7 items-center rounded-[7px] px-3 text-[13px] font-medium text-[#525252] data-[on=true]:bg-white data-[on=true]:text-[#0a0a0a] data-[on=true]:shadow-[0_1px_3px_#0a0a0a14,0_0_0_1px_#0a0a0a0a]">LinkedIn</Link>
+            <Link href={href(filters, { platform: platformOn("Meta") ? [] : ["Meta"], ad: null })} data-on={platformOn("Meta")} className="inline-flex h-7 items-center rounded-[7px] px-3 text-[13px] font-medium text-[#525252] data-[on=true]:bg-white data-[on=true]:text-[#0a0a0a] data-[on=true]:shadow-[0_1px_3px_#0a0a0a14,0_0_0_1px_#0a0a0a0a]">Meta</Link>
           </div>
-          <h1 className="sr-only">{title}</h1>
+          {caps.filters ? (
+            <>
+              <span className="mx-1 h-5 w-px bg-[#ebebeb]" />
+              {["archetype", "format", "industry_code", "hook_type", "platform", "color_tags"].map((key) => SIDEBAR.find((facet) => facet.key === key)).filter((facet): facet is (typeof SIDEBAR)[number] => Boolean(facet)).map((facet) => (
+                <details key={facet.key} className="relative">
+                  <summary className="flex h-8 cursor-pointer list-none items-center gap-1.5 rounded-lg bg-white px-2.5 text-[13px] font-medium shadow-[inset_0_0_0_1px_#e5e5e5,0_1px_2px_#0a0a0a0a]">{facet.label}<svg viewBox="0 0 24 24" className="size-3.5 text-[#737373]" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M7 10l5 5 5-5" /></svg></summary>
+                  <div className="absolute z-30 mt-2 max-h-[60vh] w-72 overflow-auto rounded-xl bg-white p-2 shadow-[0_8px_28px_#0a0a0a14,0_0_0_1px_#e5e5e5]">
+                    <FacetSidebar filters={filters} result={result} keys={[facet.key]} />
+                  </div>
+                </details>
+              ))}
+            </>
+          ) : null}
+          <div className="flex-1" />
+          {caps.filters ? (
+            <details className="relative">
+              <summary aria-label="Search" className="grid size-8 cursor-pointer list-none place-items-center rounded-lg bg-white shadow-[inset_0_0_0_1px_#e5e5e5,0_1px_2px_#0a0a0a0a]">
+                <svg viewBox="0 0 24 24" className="size-4 text-[#737373]" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></svg>
+              </summary>
+              <div className="absolute right-0 z-30 mt-2 w-72 rounded-xl bg-white p-3 shadow-[0_8px_28px_#0a0a0a14,0_0_0_1px_#e5e5e5]">
+                <SearchBox q={filters.q} hidden={hidden} />
+                <div className="mt-3 flex flex-wrap gap-1">
+                  {([
+                    ["relevance", "Relevance"],
+                    ["quality", "Quality"],
+                    ["run_days", "Longest"],
+                    ["newest", "Newest"],
+                  ] as const).map(([value, label]) => (
+                    <Link key={value} href={href(filters, { sort: value, ad: null })} data-on={filters.sort === value} className="rounded-full px-2.5 py-1 text-xs text-muted-foreground hover:bg-muted data-[on=true]:bg-primary data-[on=true]:text-primary-foreground">
+                      {label}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            </details>
+          ) : null}
+        </div>
+        <div className="px-5 pb-36">
           <ActiveFilterBar
             chips={chips(filters).map((chip) => ({
               key: chip.label,
@@ -240,9 +267,10 @@ export async function LibraryView({
               href: href(filters, { ...chip.patch, ad: null }),
             }))}
             clearHref="/"
+            sticky={false}
           />
           {similarTo ? (
-            <div className="mb-3 rounded-xl bg-card px-3 py-2 text-sm ring-1 ring-border">
+            <div className="mb-3 rounded-xl bg-[#f5f5f5] px-3 py-2 text-sm">
               More like <b>{similarTo.company}</b> by {filters.axis}. Similarity only reorders what the filters already kept.{" "}
               <Link href={href(filters, { similar: null })} className="underline">Clear</Link>
             </div>
@@ -259,7 +287,8 @@ export async function LibraryView({
             allowGenerate={caps.generate}
             canRemove={caps.inbox}
           />
-      </main>
+        </div>
+      </AppShell>
       <OnboardingGate />
       {caps.generate ? <GeneratePrompt /> : null}
     </>
@@ -272,10 +301,11 @@ function FacetGlyph({ facet }: { facet: string }) {
   return <Icon className="size-4 shrink-0" strokeWidth={ICON_STROKE} />;
 }
 
-function FacetSidebar({ filters, result }: { filters: Filters; result: QueryResult }) {
+function FacetSidebar({ filters, result, keys }: { filters: Filters; result: QueryResult; keys?: string[] }) {
+  const facets = keys ? SIDEBAR.filter((facet) => keys.includes(facet.key)) : SIDEBAR;
   return (
     <div className="px-2 py-3">
-      {SIDEBAR.map((facet) => {
+      {facets.map((facet) => {
         const options = valuesFor(facet.key);
         const counts = result.counts[facet.key] ?? [];
         const chosen = selected(filters, facet.key);
