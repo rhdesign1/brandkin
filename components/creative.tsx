@@ -4,6 +4,28 @@ import { useEffect, useRef, useState } from "react";
 import { Poster } from "@/components/poster";
 import type { Ad } from "@/lib/types";
 
+function useNear(defer: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(!defer);
+  useEffect(() => {
+    if (!defer) return;
+    const node = ref.current;
+    if (!node || typeof IntersectionObserver === "undefined") {
+      setNear(true);
+      return;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        setNear(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: "800px 0px" });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [defer]);
+  return { ref, near };
+}
+
 export function Creative({
   ad,
   serveMedia,
@@ -12,6 +34,7 @@ export function Creative({
   mediaClassName,
   onIntrinsic,
   lazy = false,
+  priority = false,
 }: {
   ad: Ad;
   serveMedia: boolean;
@@ -20,8 +43,10 @@ export function Creative({
   fit?: "natural" | "fill" | "contain" | "cover";
   mediaClassName?: string;
   onIntrinsic?: (width: number, height: number) => void;
-  /** Leave the file request until the browser is about to show the image. */
+  /** Leave the file request until the card is near the scrollport. */
   lazy?: boolean;
+  /** First-row card: request the thumbnail immediately. */
+  priority?: boolean;
 }) {
   const video = useRef<HTMLVideoElement>(null);
   const image = useRef<HTMLImageElement>(null);
@@ -31,7 +56,12 @@ export function Creative({
   const [ready, setReady] = useState(false);
   const showFile = Boolean(ad.storageKey && !failed && (serveMedia || ad.mediaAvailable));
   const encoded = ad.storageKey ? encodeURIComponent(ad.storageKey) : "";
-  const src = !encoded ? "" : ad.mediaType === "video" ? `/api/media/${encoded}` : `/api/media/preview/${encoded}`;
+  const thumb = priority ? 640 : 480;
+  const src = !encoded ? "" : ad.mediaType === "video" ? `/api/media/${encoded}` : `/api/media/preview/${encoded}?w=${thumb}`;
+  const defer = lazy && !priority;
+  const { ref: nearRef, near } = useNear(defer);
+  const showMedia = showFile && near;
+  const knownSize = Boolean(ad.width && ad.height);
   const shield = {
     draggable: false as const,
     onContextMenu: (event: React.MouseEvent) => event.preventDefault(),
@@ -50,20 +80,19 @@ export function Creative({
     let cancel = false;
     const reveal = () => {
       if (cancel || !el.naturalWidth || !el.naturalHeight) return;
-      report.current?.(el.naturalWidth, el.naturalHeight);
+      if (!knownSize) report.current?.(el.naturalWidth, el.naturalHeight);
       el.decode().then(() => { if (!cancel) setReady(true); }).catch(() => { if (!cancel) setReady(true); });
     };
     if (el.complete) reveal();
     else el.addEventListener("load", reveal, { once: true });
     return () => { cancel = true; };
-  }, [fit, src, ad.mediaType]);
+  }, [fit, src, ad.mediaType, knownSize]);
 
   if (fit === "cover") {
     return (
-      <div className="relative h-full w-full bg-muted">
+      <div ref={nearRef} className="relative h-full w-full bg-muted">
         {!showFile ? <div className="absolute inset-0"><Poster ad={ad} /></div> : null}
-        {showFile && !ready && !failed ? <div className="card-shimmer pointer-events-none absolute inset-0" aria-hidden /> : null}
-        {showFile && ad.mediaType === "video" ? (
+        {showMedia && ad.mediaType === "video" ? (
           <>
             <video
               ref={video}
@@ -71,12 +100,12 @@ export function Creative({
               muted
               playsInline
               loop
-              preload={lazy ? "none" : "metadata"}
+              preload={priority ? "metadata" : "none"}
               {...shield}
               className={`hdr-limit absolute inset-0 h-full w-full object-cover select-none transition-opacity duration-200 motion-reduce:transition-none ${ready ? "opacity-100" : "opacity-0"}`}
               onLoadedData={() => {
                 const el = video.current;
-                if (el?.videoWidth && el.videoHeight) report.current?.(el.videoWidth, el.videoHeight);
+                if (!knownSize && el?.videoWidth && el.videoHeight) report.current?.(el.videoWidth, el.videoHeight);
                 setReady(true);
               }}
               onError={() => setFailed(true)}
@@ -90,14 +119,15 @@ export function Creative({
             <span className="pointer-events-none absolute right-2.5 bottom-2.5 grid size-7 place-items-center rounded-full bg-brand text-xs text-brand-foreground">▶</span>
           </>
         ) : null}
-        {showFile && ad.mediaType !== "video" ? (
+        {showMedia && ad.mediaType !== "video" ? (
           <img
             ref={image}
             src={src}
             alt=""
             width={ad.width ?? undefined}
             height={ad.height ?? undefined}
-            loading={lazy ? "lazy" : undefined}
+            loading={priority ? "eager" : "lazy"}
+            fetchPriority={priority ? "high" : "auto"}
             decoding="async"
             {...shield}
             className={`hdr-limit absolute inset-0 h-full w-full object-cover select-none transition-opacity duration-200 motion-reduce:transition-none ${ready ? "opacity-100" : "opacity-0"}`}
@@ -149,6 +179,10 @@ export function Creative({
     <img
       src={src}
       alt=""
+      width={ad.width ?? undefined}
+      height={ad.height ?? undefined}
+      loading="lazy"
+      decoding="async"
       {...shield}
       className={`hdr-limit select-none ${mediaClassName ?? (fit === "fill" ? "h-full w-full object-cover" : fit === "contain" ? "h-full w-full object-contain" : "block h-auto w-full")}`}
       onError={() => setFailed(true)}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
 import { RiCheckLine } from "@remixicon/react";
@@ -78,8 +78,10 @@ export function InboxBoard({
   const [undo, setUndo] = useState<Undo | null>(null);
   const [passIds, setPassIds] = useState<string[]>([]);
   const grid = useRef<HTMLDivElement>(null);
+  const more = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const [columns, setColumns] = useState(8);
+  const [visibleCount, setVisibleCount] = useState(80);
   const pendingScroll = useRef<ScrollAnchor | null>(null);
   const skipFocusScroll = useRef(false);
   const queue = useRef(Promise.resolve());
@@ -98,6 +100,7 @@ export function InboxBoard({
     setAnchor(0);
     setSelected([]);
     setUndo(null);
+    setVisibleCount(80);
   }, [status]);
 
   const groups = useMemo(() => groupBrands(items, reviews), [items, reviews]);
@@ -126,6 +129,16 @@ export function InboxBoard({
     observer.observe(node);
     return () => observer.disconnect();
   }, [filterChips.length]);
+
+  useEffect(() => {
+    const node = more.current;
+    if (!node || visibleCount >= visual.length) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) setVisibleCount((current) => current + 80);
+    }, { rootMargin: "800px 0px" });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [visibleCount, visual.length]);
 
   useEffect(() => {
     const node = grid.current;
@@ -372,32 +385,25 @@ export function InboxBoard({
           className="w-full"
           style={{ columnCount: columns, columnGap: 8 }}
         >
-          {visual.map((candidate, index) => {
+          {visual.slice(0, visibleCount).map((candidate, index) => {
             const marked = selectedIds.has(candidate.id);
             const leaving = passIds.includes(candidate.id);
             const low = isLowQuality(candidate.image_quality_flags ?? []);
-            return (
-              <motion.article
-                key={candidate.id}
-                data-candidate-id={candidate.id}
-                data-inbox-focus={index === focus}
-                data-selected={marked}
-                className={`mb-2 break-inside-avoid rounded-ws-control-md ${marked ? "outline outline-2 outline-offset-2 outline-ws-dynamic-primary-strong-default" : ""}`}
-                animate={leaving && !reduce ? { opacity: 0, scale: 0.96 } : { opacity: 1, scale: 1 }}
-                transition={reduce ? { duration: 0 } : { duration: 0.16 }}
-                onClick={(event) => {
-                  if (!pending) return;
-                  setSelected((current) => selectBrandCard(current, candidate.id, brandIds.get(candidate.id) ?? [candidate.id], event.altKey));
-                  setFocus(index);
-                  setAnchor(index);
-                }}
-              >
+            const className = `mb-2 break-inside-avoid rounded-ws-control-md ${marked ? "outline outline-2 outline-offset-2 outline-ws-dynamic-primary-strong-default" : ""}`;
+            const onClick = (event: MouseEvent) => {
+              if (!pending) return;
+              setSelected((current) => selectBrandCard(current, candidate.id, brandIds.get(candidate.id) ?? [candidate.id], event.altKey));
+              setFocus(index);
+              setAnchor(index);
+            };
+            const card = (
+              <>
                 <div
                   className="relative overflow-hidden rounded-md bg-muted"
                   style={{ aspectRatio: thumbRatio(candidate) }}
                 >
                   <div className="absolute inset-0">
-                    <Creative ad={asPreview(candidate)} serveMedia={serveMedia} fit="cover" lazy />
+                    <Creative ad={asPreview(candidate)} serveMedia={serveMedia} fit="cover" lazy={index >= columns} priority={index < columns} />
                   </div>
                   <span className="absolute bottom-1 left-1 max-w-[calc(100%-8px)]">
                     <Tag size="sm" shape="rounded" color="secondary" truncate>
@@ -417,11 +423,31 @@ export function InboxBoard({
                     </span>
                   ) : null}
                 </div>
-              </motion.article>
+              </>
+            );
+            if (leaving && !reduce) {
+              return (
+                <motion.article key={candidate.id} data-candidate-id={candidate.id} data-inbox-focus={index === focus} data-selected={marked} className={className} animate={{ opacity: 0 }} transition={{ duration: 0.16 }} onClick={onClick}>
+                  {card}
+                </motion.article>
+              );
+            }
+            return (
+              <article
+                key={candidate.id}
+                data-candidate-id={candidate.id}
+                data-inbox-focus={index === focus}
+                data-selected={marked}
+                className={className}
+                onClick={onClick}
+              >
+                {card}
+              </article>
             );
           })}
         </div>
       )}
+      {visibleCount < visual.length ? <div ref={more} className="h-px" /> : null}
       {pending ? (
         <ActionBar
           data-inbox-actions

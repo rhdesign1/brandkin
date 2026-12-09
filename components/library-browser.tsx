@@ -3,7 +3,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Bookmark, Sparkles } from "lucide-react";
-import { LayoutGroup, motion, useReducedMotion } from "motion/react";
+import { VirtualColumn } from "@/components/virtual-column";
 import { AdModal, mediaSrc } from "@/components/ad-modal";
 import { BrandMark } from "@/components/brand-mark";
 import { Creative } from "@/components/creative";
@@ -17,7 +17,6 @@ import { emptyAd } from "@/lib/validate";
 import { href, serialize } from "@/lib/filters";
 import type { Ad, Filters, LibraryAd } from "@/lib/types";
 
-const layoutSpring = { type: "spring" as const, visualDuration: 0.28, bounce: 0.1 };
 const GHOST_RATIOS = [1, 4 / 5, 1.91];
 
 function preloadMedia(ad: Ad) {
@@ -49,26 +48,24 @@ const AdCard = memo(function AdCard({
   ad,
   hrefTo,
   serveMedia,
-  held,
-  shareMotion,
   ratio,
   reserved,
   allowSimilar = true,
   allowGenerate = false,
+  priority = false,
   onOpen,
   onRatio,
 }: {
   ad: LibraryAd;
   hrefTo: string;
   serveMedia: boolean;
-  held: boolean;
-  shareMotion: boolean;
   ratio: number;
   reserved: boolean;
   onOpen: (ad: LibraryAd) => void;
   onRatio: (id: string, ratio: number) => void;
   allowSimilar?: boolean;
   allowGenerate?: boolean;
+  priority?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [revealed, setRevealed] = useState(false);
@@ -86,7 +83,6 @@ const AdCard = memo(function AdCard({
       href={hrefTo}
       scroll={false}
       data-card
-      data-open={held}
       aria-label={`${ad.company}, ${cardHeadline(ad.hook, ad.format)}`}
       onPointerEnter={() => preloadMedia(ad)}
       onPointerDown={() => preloadMedia(ad)}
@@ -105,7 +101,7 @@ const AdCard = memo(function AdCard({
         ? "group absolute inset-0 block overflow-hidden rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring"
         : "group relative block overflow-hidden rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring"}
     >
-      <Creative ad={ad} serveMedia={serveMedia} fit={reserved ? "cover" : "natural"} onIntrinsic={report} />
+      <Creative ad={ad} serveMedia={serveMedia} fit={reserved ? "cover" : "natural"} lazy={!priority} priority={priority} onIntrinsic={ad.width && ad.height ? undefined : report} />
       <div
         data-revealed={revealed}
         className="pointer-events-none absolute inset-x-0 bottom-0 flex translate-y-1 items-center gap-2 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-2.5 pt-8 opacity-0 transition duration-150 motion-reduce:transition-none group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100 data-[revealed=true]:translate-y-0 data-[revealed=true]:opacity-100"
@@ -159,24 +155,10 @@ const AdCard = memo(function AdCard({
       </div>
     </Link>
   );
-  const boxClass = `relative w-full overflow-hidden rounded-xl ${held ? "invisible" : ""}`;
-  if (!shareMotion || held) {
-    return (
-      <div ref={box} className={boxClass} style={reserved ? { aspectRatio: ratio } : undefined} aria-hidden={held}>
-        {held ? null : frame}
-      </div>
-    );
-  }
   return (
-    <motion.div
-      ref={box}
-      layoutId={`ad-thumb-${ad.id}`}
-      className={boxClass}
-      style={reserved ? { aspectRatio: ratio } : undefined}
-      transition={{ layout: layoutSpring }}
-    >
+    <div ref={box} className="relative w-full overflow-hidden rounded-xl" style={reserved ? { aspectRatio: ratio } : undefined}>
       {frame}
-    </motion.div>
+    </div>
   );
 });
 
@@ -199,8 +181,6 @@ export function LibraryBrowser({
   canRemove?: boolean;
   allowGenerate?: boolean;
 }) {
-  const reduce = useReducedMotion();
-  const shareMotion = !reduce;
   const columns = useColumnCount();
   const [ratios, setRatios] = useState<Record<string, number>>({});
   const assign = useRef<{ count: number; map: Map<string, number> }>({ count: 0, map: new Map() });
@@ -355,18 +335,28 @@ export function LibraryBrowser({
     return () => cancelAnimationFrame(frame);
   }, [opened]);
 
+  const upcoming = useRef<{ page: number; promise: Promise<LibraryAd[] | null> } | null>(null);
+  const requestPage = useCallback((page: number) => {
+    const params = new URLSearchParams(serialize({ ...filters, ad: null, page }));
+    params.set("counts", "0");
+    return fetch(`/api/library?${params.toString()}`).then(async (response) => {
+      if (!response.ok) return null;
+      const payload = (await response.json()) as { ads?: LibraryAd[] };
+      return payload.ads ?? [];
+    }).catch(() => null);
+  }, [filters]);
+
   const loadMore = useCallback(async () => {
     if (brief || loadingRef.current || adsRef.current.length >= total) return;
     loadingRef.current = true;
     setLoading(true);
     const nextPage = pageRef.current + 1;
-    const params = new URLSearchParams(serialize({ ...filters, ad: null, page: nextPage }));
-    params.set("counts", "0");
+    const ready = upcoming.current?.page === nextPage ? upcoming.current.promise : requestPage(nextPage);
+    upcoming.current = null;
     try {
-      const response = await fetch(`/api/library?${params.toString()}`);
-      if (!response.ok) return;
-      const payload = (await response.json()) as { ads?: LibraryAd[] };
-      const merged = appendAds(adsRef.current, payload.ads ?? []);
+      const incoming = await ready;
+      if (!incoming) return;
+      const merged = appendAds(adsRef.current, incoming);
       adsRef.current = merged;
       pageRef.current = nextPage;
       setAds(merged);
@@ -374,7 +364,14 @@ export function LibraryBrowser({
       loadingRef.current = false;
       setLoading(false);
     }
-  }, [brief, filters, total]);
+  }, [brief, requestPage, total]);
+
+  useEffect(() => {
+    if (brief || adsRef.current.length >= total) return;
+    const page = pageRef.current + 1;
+    if (upcoming.current?.page === page) return;
+    upcoming.current = { page, promise: requestPage(page) };
+  }, [ads.length, brief, requestPage, total]);
 
   useEffect(() => {
     const node = sentinel.current;
@@ -440,7 +437,7 @@ export function LibraryBrowser({
   }, [opened, loadMore, openNow, total]);
 
   return (
-    <LayoutGroup>
+    <>
       {shown.length === 0 ? (
         <div className="py-16 text-sm text-muted-foreground">
           <p>Nothing in the library matches.</p>
@@ -456,20 +453,16 @@ export function LibraryBrowser({
           ) : null}
         <div className="flex items-start gap-3">
           {packed.map((column, index) => (
-            <div key={index} className="flex min-w-0 flex-1 flex-col gap-3">
-              {column.map((ad) => {
-                const slot = slots.find((item) => item.id === ad.id);
-                if (slot) {
-                  return <GeneratedCard key={ad.id} slot={slot} onOpen={() => setEditing(ad.id)} />;
-                }
-                return (
+            <VirtualColumn key={index} items={column} ratioOf={ratioOf} render={(ad, cardIndex) => {
+              const slot = slots.find((item) => item.id === ad.id);
+              if (slot) return <GeneratedCard key={ad.id} slot={slot} onOpen={() => setEditing(ad.id)} />;
+              return (
                 <AdCard
                   key={ad.id}
                   ad={ad}
                   hrefTo={href(filters, { ad: ad.id, page: 1 })}
                   serveMedia={serveMedia}
-                  held={shareMotion && opened?.id === ad.id}
-                  shareMotion={shareMotion}
+                  priority={cardIndex === 0}
                   ratio={ratioOf(ad)}
                   reserved={Boolean((ad.width && ad.height) || ratios[ad.id])}
                   onOpen={openNow}
@@ -477,14 +470,21 @@ export function LibraryBrowser({
                   allowSimilar={allowSimilar}
                   allowGenerate={allowGenerate}
                 />
-                );
-              })}
-              {loading ? [0, 1].map((ghost) => (
-                <GhostCard key={ghost} ratio={GHOST_RATIOS[(index + ghost) % GHOST_RATIOS.length]} />
-              )) : null}
-            </div>
+              );
+            }} />
           ))}
         </div>
+        {loading ? (
+          <div className="mt-3 flex items-start gap-3" aria-hidden>
+            {packed.map((_, index) => (
+              <div key={index} className="flex min-w-0 flex-1 flex-col gap-3">
+                {[0, 1].map((ghost) => (
+                  <GhostCard key={ghost} ratio={GHOST_RATIOS[(index + ghost) % GHOST_RATIOS.length]} />
+                ))}
+              </div>
+            ))}
+          </div>
+        ) : null}
         </div>
       )}
       <div ref={sentinel} className="h-px" />
@@ -518,6 +518,6 @@ export function LibraryBrowser({
           <button type="button" className="font-medium underline" onClick={() => void undoLast()}>Undo</button>
         </div>
       ) : null}
-    </LayoutGroup>
+    </>
   );
 }
