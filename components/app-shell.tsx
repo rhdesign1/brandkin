@@ -51,6 +51,14 @@ const NAV_ICON: Record<"library" | "inbox" | "kit" | "tag", RemixiconComponentTy
   tag: RiPriceTag3Line,
 };
 
+function NavIcon({ name }: { name: "library" | "inbox" | "kit" | "tag" }) {
+  const common = { viewBox: "0 0 24 24", className: "size-4", fill: "none", stroke: "currentColor", strokeWidth: 1.6, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  if (name === "library") return <svg {...common}><rect x="3.5" y="3.5" width="7" height="7" rx="1.5" /><rect x="13.5" y="3.5" width="7" height="7" rx="1.5" /><rect x="3.5" y="13.5" width="7" height="7" rx="1.5" /><rect x="13.5" y="13.5" width="7" height="7" rx="1.5" /></svg>;
+  if (name === "inbox") return <svg {...common}><path d="M3.5 13.5h5l1.5 2.5h4l1.5-2.5h5" /><path d="M5.5 5.5h13l2 8v4.5a1.5 1.5 0 0 1-1.5 1.5h-14A1.5 1.5 0 0 1 3.5 18v-4.5z" /></svg>;
+  if (name === "tag") return <svg {...common}><path d="M4 12V5.5A1.5 1.5 0 0 1 5.5 4H12l8 8-7.5 7.5z" /><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor" stroke="none" /></svg>;
+  return <svg {...common}><circle cx="12" cy="12" r="8.5" /><circle cx="8.5" cy="10" r="1.2" /><circle cx="12" cy="7.5" r="1.2" /><circle cx="15.5" cy="10" r="1.2" /><path d="M12 20.5c-1.5 0-2-1-2-2s1-1.8 2.2-1.8" /></svg>;
+}
+
 function CountBadge({ count, compact, corner }: { count: number; compact: boolean; corner?: boolean }) {
   return (
     <StatusBadge size="sm" shape="rounded" emphasis="high" color="neutral" className={corner ? "pointer-events-none absolute top-0 right-0 z-10 translate-x-1/4 -translate-y-1/4" : "ml-auto"}>
@@ -114,16 +122,15 @@ export function AppShell({
         <Logo wide={wide} />
         {rail && !wide ? <div className="mt-ws-6 flex w-full shrink-0 flex-col items-center gap-ws-2">{rail}</div> : null}
         {rail && !wide ? <Divider weight="thin" emphasis="subtle" className="mt-ws-6" /> : null}
-        <nav className={wide ? "mt-ws-8 flex flex-col gap-ws-2" : "mt-ws-6 flex shrink-0 flex-col items-center gap-ws-4"}>
+        <nav className={wide ? "mt-4 flex flex-col gap-0.5" : "mt-ws-6 flex shrink-0 flex-col items-center gap-ws-4"}>
           {links.filter((item) => item.show).map((item) => {
-            const Icon = NAV_ICON[item.id];
             const badge = item.id === "inbox" ? pending : null;
-            if (!wide) return <IconTip key={item.href} href={item.href} label={item.label} icon={Icon} active={active === item.id} badge={badge} />;
+            if (!wide) return <IconTip key={item.href} href={item.href} label={item.label} icon={NAV_ICON[item.id]} active={active === item.id} badge={badge} />;
             return (
-              <Link key={item.href} href={item.href} aria-current={active === item.id ? "page" : undefined} className="flex h-ws-forms-sm items-center gap-ws-4 rounded-ws-control-lg px-ws-5 text-[#262626] hover:bg-ws-dynamic-secondary-hover aria-[current=page]:bg-ws-dynamic-secondary-hover">
-                <Icon className="size-4 shrink-0" />
-                <span className="text-sm">{item.label}</span>
-                {badge ? <CountBadge count={badge} compact={false} /> : null}
+              <Link key={item.href} href={item.href} data-on={active === item.id} aria-label={item.label} className="flex h-[34px] items-center gap-2.5 rounded-lg px-2.5 text-[#262626] hover:bg-[#efefef] data-[on=true]:bg-[#efefef] data-[on=true]:font-medium data-[on=true]:text-[#0a0a0a]">
+                <span className="text-[#525252]"><NavIcon name={item.id} /></span>
+                {item.label}
+                {badge ? <span className="ml-auto text-xs text-[#737373]">{countLabel(badge, false)}</span> : null}
               </Link>
             );
           })}
@@ -162,11 +169,7 @@ export function AppShell({
               {current.name === "New brand" ? "" : current.name}
             </span>
           ) : null}
-          {wide && admin ? (
-            <Link href="/account" aria-label="Account settings" className="text-[#525252]">
-              <RiSettings3Line className="size-4" />
-            </Link>
-          ) : null}
+          {wide && admin ? <Link href="/account" aria-label="Account settings" className="text-[#8a8a8a]"><svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><circle cx="12" cy="12" r="3" /><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21" /></svg></Link> : null}
         </div>
       </aside>
       <div className="app-main">
