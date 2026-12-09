@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
-import { RiCalendarEventLine, RiFileTextLine, RiGalleryLine, RiImageLine, RiShapesLine, RiText, RiUserStarLine, RiVideoLine, type RemixiconComponentType } from "@remixicon/react";
-import { LinkedInMark, MetaMark, SWATCH } from "@/components/facet-icons";
-import { Button, ListItem } from "@/components/ws";
+import { useRouter } from "next/navigation";
+import { RiBuilding2Line, RiCalendarEventLine, RiColorFilterLine, RiDoubleQuotesL, RiFileTextLine, RiGalleryLine, RiImageLine, RiShapesLine, RiSmartphoneLine, RiText, RiUserStarLine, RiVideoLine, type RemixiconComponentType } from "@remixicon/react";
+import { SWATCH } from "@/components/facet-icons";
+import { Accordion, Button, Checkbox, LinkButton, ListItem } from "@wideset/react";
 
 const FORMAT_ICON: Record<string, RemixiconComponentType> = {
   "single image": RiImageLine,
@@ -30,10 +30,9 @@ const numberFormat = new Intl.NumberFormat("en");
 
 function Mark({ facet, code }: { facet: string; code: string }) {
   if (facet === "color_tags") {
-    return <span aria-hidden className="size-3 shrink-0 rounded-full ring-1 ring-foreground/15" style={{ background: SWATCH[code] ?? "#a1a1aa" }} />;
+    const color = SWATCH[code];
+    return <span aria-hidden className="size-ws-7 shrink-0 rounded-full ring-1 ring-ws-static-base" style={color ? { background: color } : undefined} />;
   }
-  if (facet === "platform" && code === "LinkedIn") return <LinkedInMark />;
-  if (facet === "platform" && code === "Meta") return <MetaMark />;
   if (facet === "format") {
     const Icon = FORMAT_ICON[code];
     if (Icon) return <Icon className="size-ws-9 shrink-0" />;
@@ -42,15 +41,21 @@ function Mark({ facet, code }: { facet: string; code: string }) {
 }
 
 function Row({ facet, row }: { facet: string; row: FacetRow }) {
+  const router = useRouter();
   const mark = <Mark facet={facet} code={row.code} />;
   return (
-    <Link href={row.href} title={row.title} className="block">
-      <ListItem data-state={row.selected ? "checked" : undefined}>
-        {mark ? <ListItem.Prefix>{mark}</ListItem.Prefix> : null}
-        <ListItem.Label>{row.label}</ListItem.Label>
-        <ListItem.Suffix>{numberFormat.format(row.count)}</ListItem.Suffix>
-      </ListItem>
-    </Link>
+    <ListItem shouldDisplayCheckmark={false} title={row.title}>
+      {mark ? <ListItem.Prefix>{mark}</ListItem.Prefix> : null}
+      <Checkbox
+        size="sm"
+        label={row.label}
+        checked={row.selected}
+        onCheckedChange={() => router.push(row.href)}
+      />
+      <ListItem.Suffix>
+        <span className="typography-number-sm text-ws-static-subtle tabular-nums">{numberFormat.format(row.count)}</span>
+      </ListItem.Suffix>
+    </ListItem>
   );
 }
 
@@ -77,12 +82,7 @@ export function FacetValueList({
       <div className={`grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none ${expanded ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
         <div className="overflow-hidden">
           {rest.map((row) => <Row key={row.code} facet={facet} row={row} />)}
-          <Link href={untagged.href} className="block">
-            <ListItem data-state={untagged.selected ? "checked" : undefined}>
-              <ListItem.Label>Untagged</ListItem.Label>
-              <ListItem.Suffix>{numberFormat.format(untagged.count)}</ListItem.Suffix>
-            </ListItem>
-          </Link>
+          <Row facet={facet} row={{ code: "untagged", label: "Untagged", title: "Untagged", count: untagged.count, href: untagged.href, selected: untagged.selected }} />
         </div>
       </div>
       {rest.length ? (
@@ -91,5 +91,49 @@ export function FacetValueList({
         </Button>
       ) : null}
     </div>
+  );
+}
+
+const FACET_ICON: Record<string, RemixiconComponentType> = {
+  industry_code: RiBuilding2Line,
+  archetype: RiShapesLine,
+  hook_type: RiDoubleQuotesL,
+  platform: RiSmartphoneLine,
+  format: RiImageLine,
+  color_tags: RiColorFilterLine,
+};
+
+export type FacetGroup = {
+  key: string;
+  label: string;
+  selectedCount: number;
+  clearHref: string;
+  rows: FacetRow[];
+  untagged: { href: string; count: number; selected: boolean };
+};
+
+export function FacetAccordion({ groups }: { groups: FacetGroup[] }) {
+  const open = groups.filter((group) => group.key === "industry_code" || group.key === "archetype" || group.selectedCount > 0).map((group) => group.key);
+  return (
+    <Accordion type="multiple" defaultValue={open}>
+      {groups.map((group) => {
+        const Icon = FACET_ICON[group.key];
+        return (
+          <Accordion.Item key={group.key} value={group.key}>
+            <Accordion.Trigger>
+              {Icon ? <Accordion.Icon icon={Icon} /> : null}
+              <Accordion.Title>{group.label}</Accordion.Title>
+              {group.selectedCount ? <span className="typography-number-sm text-ws-static-subtle">{group.selectedCount}</span> : null}
+            </Accordion.Trigger>
+            <Accordion.Content>
+              <Checkbox.Group aria-label={group.label} className="gap-ws-3 py-ws-4 flex flex-col">
+                {group.selectedCount ? <LinkButton href={group.clearHref} variant="secondary" size="sm">Clear</LinkButton> : null}
+                <FacetValueList facet={group.key} rows={group.rows} untagged={group.untagged} />
+              </Checkbox.Group>
+            </Accordion.Content>
+          </Accordion.Item>
+        );
+      })}
+    </Accordion>
   );
 }

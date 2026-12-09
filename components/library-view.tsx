@@ -7,18 +7,17 @@ import { OnboardingGate } from "@/components/onboarding-gate";
 import { LibraryBrowser } from "@/components/library-browser";
 import { Hotkeys } from "@/components/hotkeys";
 import { ReferenceButton, ReferenceTray } from "@/components/references";
-import { FacetValueList } from "@/components/facet-values";
+import { FacetAccordion, type FacetGroup } from "@/components/facet-values";
 import { Badge } from "@/components/primitives";
 import { clerkConfigured } from "@/lib/auth";
 import { pendingCandidateCount } from "@/lib/inbox";
 import { ActiveFilterBar } from "@/components/active-filters";
 import { clearFacet, filterKey, hiddenFields, href, toggleString } from "@/lib/filters";
-import { Button, LinkButton } from "@wideset/react";
+import { Button } from "@wideset/react";
 import type { AccountProfile } from "@/components/account-menu";
 import { FilterColumn, FilterPanelProvider, FilterToggle } from "@/components/filter-panel";
 import { FILTER_PANEL_COOKIE, filterPanelOpen } from "@/lib/filter-panel-state";
 import { LibraryFilterHeader, LibrarySort } from "@/components/library-filter-header";
-import { RiBuilding2Line, RiColorFilterLine, RiDoubleQuotesL, RiImageLine, RiShapesLine, RiSmartphoneLine, type RemixiconComponentType } from "@remixicon/react";
 import { archetypeLabel, ARCHETYPE_FULL, facetOf, FORMATS, taxonomy, valueLabel, valueTitle } from "@/lib/taxonomy";
 import type { Ad, FacetCount, Filters, QueryResult } from "@/lib/types";
 import { capabilities, type Plan } from "@/lib/plan";
@@ -286,60 +285,34 @@ export async function LibraryView({
   );
 }
 
-const FACET_ICON: Record<string, RemixiconComponentType> = {
-  industry_code: RiBuilding2Line,
-  archetype: RiShapesLine,
-  hook_type: RiDoubleQuotesL,
-  platform: RiSmartphoneLine,
-  format: RiImageLine,
-  color_tags: RiColorFilterLine,
-};
-
-function FacetGlyph({ facet }: { facet: string }) {
-  const Icon = FACET_ICON[facet];
-  if (!Icon) return null;
-  return <Icon className="size-ws-9 shrink-0" />;
-}
-
 function FacetSidebar({ filters, result, keys }: { filters: Filters; result: QueryResult; keys?: string[] }) {
   const facets = keys ? SIDEBAR.filter((facet) => keys.includes(facet.key)) : SIDEBAR;
-  return (
-    <div className="gap-ws-8 flex flex-col">
-      {facets.map((facet) => {
-        const options = valuesFor(facet.key);
-        const counts = result.counts[facet.key] ?? [];
-        const chosen = selected(filters, facet.key);
-        const rows = options.map((option) => ({
-          code: option.code,
-          label: option.label,
-          title: option.title,
-          count: countOf(counts, option.code),
-          href: href(filters, { ...toggled(filters, facet.key, option.code), ad: null }),
-          selected: chosen.includes(option.code),
-        }));
-        return (
-          <section id={`filter-${facet.key}`} key={facet.key} className="gap-ws-2 flex flex-col">
-            <h2 className="typography-label-strong-sm gap-ws-3 text-ws-static-strong flex items-center">
-              <FacetGlyph facet={facet.key} />
-              {facet.label}
-            </h2>
-            {chosen.length ? (
-              <LinkButton href={href(clearFacet(filters, facet.key), { ad: null })}>Reset</LinkButton>
-            ) : null}
-            <FacetValueList
-              facet={facet.key}
-              rows={rows}
-              untagged={{
-                href: href(clearFacet(filters, facet.key), { untagged: filters.untagged === facet.key ? null : facet.key, ad: null }),
-                count: result.untagged[facet.key] ?? 0,
-                selected: filters.untagged === facet.key,
-              }}
-            />
-          </section>
-        );
-      })}
-    </div>
-  );
+  const groups: FacetGroup[] = facets.map((facet) => {
+    const options = valuesFor(facet.key);
+    const counts = result.counts[facet.key] ?? [];
+    const chosen = selected(filters, facet.key);
+    const untagged = filters.untagged === facet.key;
+    return {
+      key: facet.key,
+      label: facet.label,
+      selectedCount: chosen.length + (untagged ? 1 : 0),
+      clearHref: href(clearFacet(filters, facet.key), { ad: null }),
+      rows: options.map((option) => ({
+        code: option.code,
+        label: option.label,
+        title: option.title,
+        count: countOf(counts, option.code),
+        href: href(filters, { ...toggled(filters, facet.key, option.code), ad: null }),
+        selected: chosen.includes(option.code),
+      })),
+      untagged: {
+        href: href(clearFacet(filters, facet.key), { untagged: untagged ? null : facet.key, ad: null }),
+        count: result.untagged[facet.key] ?? 0,
+        selected: untagged,
+      },
+    };
+  });
+  return <FacetAccordion groups={groups} />;
 }
 
 export function Detail({ ad, filters, serveMedia }: { ad: Ad; filters: Filters; serveMedia: boolean }) {
