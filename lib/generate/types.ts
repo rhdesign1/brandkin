@@ -115,6 +115,117 @@ export function blankKitFields(): Pick<BrandKit, "colors" | "fonts" | "buttons" 
   };
 }
 
+function stringList(value: unknown, limit: number): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is string => typeof item === "string").slice(0, limit);
+}
+
+function asColors(value: unknown): KitColor[] {
+  if (!Array.isArray(value)) return [];
+  if (value.every((item) => typeof item === "string")) {
+    return stringList(value, 8).map((hex, index) => ({
+      hex,
+      role: index === 0 ? "background" : "accent",
+      surface: index === 0 ? "light" : null,
+      textOn: null,
+      usage: index === 0 ? "page" : "cta",
+    }));
+  }
+  return value.filter((item): item is KitColor => {
+    if (!item || typeof item !== "object") return false;
+    const color = item as KitColor;
+    return typeof color.hex === "string" && (color.role === "background" || color.role === "accent" || color.role === "highlight");
+  }).slice(0, 8);
+}
+
+function asFonts(value: unknown): KitFont[] {
+  if (!Array.isArray(value)) return [];
+  if (value.every((item) => typeof item === "string")) {
+    return stringList(value, 2).map((family, index) => ({
+      role: index === 0 ? "display" : "text",
+      family,
+      weight: index === 0 ? 560 : 400,
+      sizePx: null,
+      letterSpacing: null,
+      source: "system",
+      cssUrl: null,
+    }));
+  }
+  return value.filter((item): item is KitFont => {
+    if (!item || typeof item !== "object") return false;
+    const font = item as KitFont;
+    return (font.role === "display" || font.role === "text") && typeof font.family === "string";
+  }).slice(0, 4);
+}
+
+function asButtons(value: unknown): KitButton[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is KitButton => {
+    if (!item || typeof item !== "object") return false;
+    const button = item as KitButton;
+    return (button.role === "primary" || button.role === "secondary") && typeof button.radiusPx === "number";
+  }).slice(0, 4);
+}
+
+function asVisual(value: unknown): VisualStyle {
+  const blank = emptyVisual();
+  if (!value || typeof value !== "object") return blank;
+  const visual = value as Partial<VisualStyle>;
+  const kind = visual.kind === "photography" || visual.kind === "illustration" || visual.kind === "3d" || visual.kind === "mixed" || visual.kind === "product-ui"
+    ? visual.kind
+    : blank.kind;
+  return {
+    kind,
+    notes: typeof visual.notes === "string" ? visual.notes : "",
+    references: stringList(visual.references, 6),
+  };
+}
+
+function asLogo(value: unknown, logoUrl: string | null): KitLogo {
+  const logo = value && typeof value === "object" ? value as Partial<KitLogo> : {};
+  const picture = (item: unknown) => (typeof item === "string" ? item : null);
+  return {
+    primary: picture(logo.primary) ?? logoUrl,
+    light: picture(logo.light),
+    dark: picture(logo.dark),
+    icon: picture(logo.icon),
+  };
+}
+
+/** Older saved kits stored colors and fonts as strings and had no button list. Fill the current shape so the brand kit page can render them. */
+export function coerceBrandKit(value: unknown): BrandKit | null {
+  if (!value || typeof value !== "object") return null;
+  const raw = value as Partial<BrandKit> & { logoUrl?: string | null };
+  const name = typeof raw.name === "string" ? raw.name.trim() : "";
+  if (!name) return null;
+  const blank = blankKitFields();
+  const source = raw.source === "extracted" || raw.source === "figma" || raw.source === "scraped" || raw.source === "mock" ? raw.source : "mock";
+  return {
+    ...blank,
+    brandId: typeof raw.brandId === "string" && raw.brandId ? raw.brandId : "local",
+    name,
+    website: typeof raw.website === "string" ? raw.website : "",
+    figmaUrl: typeof raw.figmaUrl === "string" ? raw.figmaUrl : null,
+    colors: asColors(raw.colors),
+    fonts: asFonts(raw.fonts),
+    buttons: asButtons(raw.buttons),
+    logo: asLogo(raw.logo, typeof raw.logoUrl === "string" ? raw.logoUrl : null),
+    visual: asVisual(raw.visual),
+    headlines: stringList(raw.headlines, 8),
+    tagline: typeof raw.tagline === "string" ? raw.tagline : "",
+    ctas: stringList(raw.ctas, 6),
+    audience: typeof raw.audience === "string" ? raw.audience : "",
+    category: typeof raw.category === "string" ? raw.category : "",
+    claims: stringList(raw.claims, 6),
+    proof: stringList(raw.proof, 6),
+    pages: stringList(raw.pages, 4),
+    voice: typeof raw.voice === "string" ? raw.voice : "",
+    summaryProvider: raw.summaryProvider === "anthropic" ? "anthropic" : blank.summaryProvider,
+    source,
+    notes: stringList(raw.notes, 8),
+  };
+}
+
 export type HookIdea = {
   id: string;
   hook: string;

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { assignButtons, assignColors, figmaFileKey, shapeFromRadius } from "./kit-shape";
+import { coerceBrandKit } from "./types";
 
 assert.equal(shapeFromRadius(999), "pill");
 assert.equal(shapeFromRadius(8), "rounded");
@@ -49,5 +50,22 @@ assert.equal(linearSkip[0]?.fill, "#e5e5e6");
 assert.equal(linearSkip[0]?.shape, "pill");
 assert.equal(linearSkip[0]?.radiusPx, 9999);
 assert.equal(linearSkip[1]?.treatment, "ghost");
+
+const legacy = coerceBrandKit({
+  name: "Acme",
+  website: "https://acme.com",
+  colors: ["#111111", "#5e6ad2"],
+  fonts: ["Inter"],
+  logoUrl: "https://acme.com/logo.svg",
+});
+assert.equal(legacy?.name, "Acme");
+assert.equal(legacy?.colors[0]?.role, "background");
+assert.equal(legacy?.colors[1]?.hex, "#5e6ad2");
+assert.equal(legacy?.fonts[0]?.role, "display");
+assert.deepEqual(legacy?.buttons, []);
+assert.equal(legacy?.logo.primary, "https://acme.com/logo.svg");
+assert.deepEqual(legacy?.visual.references, []);
+assert.equal(coerceBrandKit({ website: "https://acme.com" }), null);
+assert.equal(coerceBrandKit(null), null);
 
 console.log("kit shape ok");

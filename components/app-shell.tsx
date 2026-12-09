@@ -43,7 +43,7 @@ function BrandSwitch({ brand, wide }: { brand?: ShellBrand | null; wide: boolean
       )}
     </span>
   );
-  if (!wide) return <div className="mt-2" title={`${current.name} · ${current.detail}`}>{mark}</div>;
+  if (!wide) return null;
   return (
     <div className="mt-3.5 flex items-center gap-2.5 rounded-xl bg-white px-2.5 py-2 shadow-[inset_0_0_0_1px_#e5e5e5,0_1px_3px_#0a0a0a0d]">
       {mark}
