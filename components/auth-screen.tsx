@@ -3,11 +3,12 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { AuthCollage } from "@/components/auth-collage";
+import { ProductMark } from "@/components/product-mark";
 
 function Lockup() {
   return (
     <Link href="/" className="flex items-center gap-2.5">
-      <span className="grid size-7 place-items-center rounded-lg bg-[#0a0a0a] pb-px text-[16px] leading-none font-semibold text-white">a</span>
+      <ProductMark className="h-7 w-[31px] shrink-0 text-[#0a0a0a]" />
       <span className="text-[16px] font-medium tracking-[-0.015em]">Adkin</span>
     </Link>
   );

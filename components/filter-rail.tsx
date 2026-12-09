@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Images, Inbox, Plus, SlidersHorizontal, Tags, UserRound } from "lucide-react";
 import { FACET_ICON, ICON_STROKE } from "@/components/facet-icons";
+import { ProductMark } from "@/components/product-mark";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, Tooltip, TooltipContent, TooltipTrigger, buttonVariants } from "@/components/primitives";
 import { RailAccount } from "@/components/rail-account";
 import { cn } from "@/lib/utils";
@@ -119,8 +120,8 @@ export function FilterRail({
         onMouseLeave={() => setHover(null)}
       >
         <div className="relative z-10 flex h-full w-14 flex-col items-center gap-1 border-r border-border bg-background py-3">
-          <Link href="/" aria-label="Adkin" className="mb-2 grid size-8 place-items-center rounded-lg bg-foreground text-[11px] font-semibold tracking-tight text-background">
-            a
+          <Link href="/" aria-label="Adkin" className="mb-2 grid size-8 place-items-center text-foreground">
+            <ProductMark className="h-7 w-[31px]" />
           </Link>
           <div className="flex min-h-0 flex-1 flex-col items-center gap-1 overflow-auto">
             {groups.map((group) => {
