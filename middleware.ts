@@ -5,7 +5,16 @@ import { clerkConfigured } from "@/lib/auth";
 const isPublic = createRouteMatcher(["/sign-in(.*)", "/sign-up(.*)", "/api/health(.*)", "/terms(.*)"]);
 
 const protect = clerkMiddleware(async (auth, req) => {
-  if (!isPublic(req)) await auth.protect();
+  if (isPublic(req)) return;
+  const { userId, redirectToSignIn } = await auth();
+  if (userId) return;
+  // auth.protect() answers non-document requests with a rewrite to a missing URL
+  // (x-clerk-auth-reason: protect-rewrite). Next then paints a blank client error.
+  // Send people to sign-in, and keep API routes closed with 401.
+  if (req.nextUrl.pathname.startsWith("/api/")) {
+    return NextResponse.json({ error: "Sign in is required." }, { status: 401 });
+  }
+  return redirectToSignIn({ returnBackUrl: req.url });
 });
 
 function closed(request: NextRequest) {

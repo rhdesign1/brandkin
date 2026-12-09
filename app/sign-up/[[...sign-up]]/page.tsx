@@ -4,7 +4,7 @@ import { brandkinClerkAppearance } from "@/lib/clerk-appearance";
 import Link from "next/link";
 
 export default async function SignUpPage() {
-  const aside = <Link href="/sign-in" className="text-sm text-[#737373] underline">Sign in</Link>;
+  const aside = <Link href="/sign-in" className="text-sm text-[#737373] underline underline-offset-[3px] transition-colors hover:text-[#0a0a0a]">Sign in</Link>;
   if (!clerkConfigured()) {
     return (
       <AuthFrame aside={aside}>

@@ -13,15 +13,16 @@ function Lockup() {
   );
 }
 
-export function AuthFrame({ aside, children }: { aside?: ReactNode; children: ReactNode }) {
+export function AuthFrame({ aside, footer, children }: { aside?: ReactNode; footer?: ReactNode; children: ReactNode }) {
   return (
     <div className="grid min-h-screen grid-cols-1 bg-[#fafafa] text-[#0a0a0a] lg:grid-cols-[1fr_820px] lg:p-3">
-      <div className="flex flex-col px-7 py-5">
+      <div className="flex min-h-screen flex-col px-7 py-5 lg:min-h-[calc(100vh-24px)]">
         <div className="flex items-center justify-between">
           <Lockup />
           {aside}
         </div>
         <div className="auth-clerk mx-auto w-full max-w-[380px] pt-16 lg:pt-[110px]">{children}</div>
+        {footer ? <div className="mt-auto pt-16">{footer}</div> : null}
       </div>
       <div className="hidden min-h-[calc(100vh-24px)] lg:block">
         <AuthCollage />
@@ -62,7 +63,7 @@ export function AccountPreview({
         <input aria-label="Email verification code" placeholder="Email code" className="mt-7 h-11 w-full rounded-[10px] bg-white px-3.5 shadow-[inset_0_0_0_1px_#e0e0e0,0_1px_2px_#0a0a0a0a] outline-none" />
       ) : (
         <>
-          <button type="button" className="mt-7 flex h-[46px] w-full items-center justify-center gap-2 rounded-full bg-white text-sm font-medium shadow-[inset_0_0_0_1px_#e5e5e5,0_1px_3px_#0a0a0a0d]" onClick={() => onContinue?.()}>
+          <button type="button" className="mt-7 flex h-[46px] w-full items-center justify-center gap-2 rounded-full bg-white text-sm font-medium shadow-[inset_0_0_0_1px_#e5e5e5,0_1px_3px_#0a0a0a0d] transition-colors hover:bg-[#f3f3f3]" onClick={() => onContinue?.()}>
             <GoogleMark /> Continue with Google
           </button>
           <div className="my-5 flex items-center gap-3 text-xs text-[#a3a3a3] before:h-px before:flex-1 before:bg-[#ebebeb] after:h-px after:flex-1 after:bg-[#ebebeb]">or</div>
@@ -82,9 +83,9 @@ export function AccountPreview({
           ) : null}
         </>
       )}
-      <button type="submit" className="mt-1.5 h-[46px] w-full rounded-full bg-[#0a0a0a] text-[15px] font-medium text-white">{verify ? "Verify and continue" : "Continue"}</button>
+      <button type="submit" className="mt-1.5 h-[46px] w-full rounded-full bg-[#0a0a0a] text-[15px] font-medium text-white transition-colors hover:bg-[#2a2a2a]">{verify ? "Verify and continue" : "Continue"}</button>
       <button type="button" className="mt-5 w-full text-center text-[13px] text-[#737373]" onClick={() => onAlternate?.()}>
-        {signup ? <>Already have an account? <span className="font-medium text-[#0a0a0a] underline decoration-[#d4d4d4] underline-offset-[3px]">Sign in</span></> : verify ? "Use a different email" : <>Don&apos;t have an account? <span className="font-medium text-[#0a0a0a] underline decoration-[#d4d4d4] underline-offset-[3px]">Sign up</span></>}
+        {signup ? <>Already have an account? <span className="font-medium text-[#0a0a0a] underline decoration-[#d4d4d4] underline-offset-[3px] transition-colors hover:text-[#404040] hover:decoration-[#404040]">Sign in</span></> : verify ? "Use a different email" : <>Don&apos;t have an account? <span className="font-medium text-[#0a0a0a] underline decoration-[#d4d4d4] underline-offset-[3px] transition-colors hover:text-[#404040] hover:decoration-[#404040]">Sign up</span></>}
       </button>
     </form>
   );

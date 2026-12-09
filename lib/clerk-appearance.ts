@@ -99,6 +99,11 @@ export const brandkinClerkAppearance = {
       backgroundColor: "#ffffff",
       boxShadow: "inset 0 0 0 1px #e5e5e5, 0 1px 3px rgba(10, 10, 10, 0.05)",
       color: "#0a0a0a",
+      transition: "background-color 160ms ease, box-shadow 160ms ease",
+      "&:hover": {
+        backgroundColor: "#f3f3f3",
+        boxShadow: "inset 0 0 0 1px #d4d4d4, 0 1px 2px rgba(10, 10, 10, 0.06)",
+      },
     },
     socialButtonsBlockButtonText: {
       fontSize: "14px",
@@ -129,6 +134,11 @@ export const brandkinClerkAppearance = {
       boxShadow: "none",
       border: "none",
       marginTop: "8px",
+      transition: "background-color 160ms ease",
+      "&:hover": {
+        backgroundColor: "#404040",
+        background: "#404040",
+      },
     },
     buttonArrowIcon: { display: "none !important" },
     footer: {
@@ -147,6 +157,13 @@ export const brandkinClerkAppearance = {
       fontWeight: 500,
       textDecoration: "underline",
       textUnderlineOffset: "3px",
+      transition: "color 160ms ease",
+      "&:hover": {
+        color: "#0a0a0a",
+        backgroundColor: "#efefef",
+        borderRadius: "4px",
+        boxShadow: "0 0 0 4px #efefef",
+      },
     },
     footerItem: { display: "none !important" },
     footerPages: { display: "none !important" },

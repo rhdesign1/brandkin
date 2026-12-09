@@ -224,6 +224,11 @@
   background: #fff !important;
   box-shadow: inset 0 0 0 1px #e5e5e5, 0 1px 3px rgba(10, 10, 10, 0.05) !important;
   color: #0a0a0a !important;
+  transition: background-color 160ms ease, box-shadow 160ms ease !important;
+}
+.auth-clerk .cl-socialButtonsBlockButton:hover {
+  background: #f3f3f3 !important;
+  box-shadow: inset 0 0 0 1px #d4d4d4, 0 1px 2px rgba(10, 10, 10, 0.06) !important;
 }
 .auth-clerk .cl-formButtonPrimary {
   height: 46px !important;
@@ -232,6 +237,10 @@
   color: #fff !important;
   box-shadow: none !important;
   border: none !important;
+  transition: background-color 160ms ease !important;
+}
+.auth-clerk .cl-formButtonPrimary:hover {
+  background: #404040 !important;
 }
 .auth-clerk .cl-buttonArrowIcon {
   display: none !important;
@@ -260,6 +269,13 @@
   color: #0a0a0a !important;
   text-decoration: underline !important;
   text-underline-offset: 3px !important;
+  transition: color 160ms ease !important;
+}
+.auth-clerk .cl-footerActionLink:hover {
+  color: #0a0a0a !important;
+  background: #efefef !important;
+  border-radius: 4px;
+  box-shadow: 0 0 0 4px #efefef !important;
 }
 
 .auth-wall {
