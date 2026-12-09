@@ -7,8 +7,7 @@ import { AuthCollage } from "@/components/auth-collage";
 import { ProductMark } from "@/components/product-mark";
 import { shapeFromRadius } from "@/lib/generate/kit-shape";
 import { continueAccount, previewSteps, switchAccount } from "@/lib/onboarding-path";
-import type { BrandKit, KitButton, KitColor, KitFont, KitLogo, VisualStyle } from "@/lib/generate/types";
-import { emptyLogo, emptyVisual } from "@/lib/generate/types";
+import { coerceBrandKit, emptyLogo, emptyVisual, type BrandKit, type KitButton, type KitColor, type KitFont, type KitLogo, type VisualStyle } from "@/lib/generate/types";
 
 type Step = "signup" | "signin" | "verify" | "source" | "reading" | "logo" | "colors" | "fonts" | "buttons" | "visual" | "done";
 
@@ -67,7 +66,9 @@ export function OnboardingKit({
 
   useEffect(() => {
     if (preview || !open || !savedKit || revising || busy) return;
-    setKit((current) => current ?? savedKit);
+    const kit = coerceBrandKit(savedKit);
+    if (!kit) return;
+    setKit((current) => current ?? kit);
     setStep((current) => (current === "source" ? "done" : current));
   }, [preview, open, savedKit, revising, busy]);
 
@@ -301,7 +302,7 @@ function KitPanel({ step, kit, found, website }: { step: Step; kit: BrandKit | n
       ) : (
         <div className="grid min-h-[520px] flex-1 grid-cols-3 gap-3">
           <div className="col-span-3 rounded-xl bg-white p-3.5 shadow-[0_0_0_1px_#ececec]">
-            <div className="mb-3 flex justify-between text-[13.5px] font-medium"><span>Logo</span><span className="text-xs font-normal text-[#a3a3a3]">{kit.logo.primary || kit.logo.icon ? "Confirmed" : "Waiting"}</span></div>
+            <div className="mb-3 flex justify-between text-[13.5px] font-medium"><span>Logo</span><span className="text-xs font-normal text-[#a3a3a3]">{kit.logo?.primary || kit.logo?.icon ? "Confirmed" : "Waiting"}</span></div>
             <div className="grid h-[84px] place-items-center rounded-[10px] text-2xl font-semibold tracking-[-0.03em]" style={{ background: page, color: text }}>{kit.name || "Logo"}</div>
           </div>
           <div className={`col-span-3 rounded-xl bg-white p-3.5 ${step === "colors" ? "shadow-[0_0_0_1.5px_#0a0a0a,0_4px_14px_#0a0a0a10]" : "shadow-[0_0_0_1px_#ececec]"}`}>
@@ -384,7 +385,7 @@ function ReadingStep({ stage, seen, found, busy, onRetry }: { stage: string; see
     { label: "Colors", ready: Boolean(found.colors?.length) },
     { label: "Fonts", ready: Boolean(found.fonts?.length) },
     { label: "Buttons", ready: Boolean(found.buttons?.length) },
-    { label: "Visual", ready: Boolean(found.visual?.references.length) },
+    { label: "Visual", ready: Boolean(found.visual?.references?.length) },
   ];
   return (
     <div className="grid gap-8">
@@ -623,20 +624,24 @@ function VisualStep({ kit, setKit, onNext, onBack }: { kit: BrandKit; setKit: (k
 }
 
 function DoneStep({ kit, onStart, onReread, onReview }: { kit: BrandKit; onStart: () => void; onReread: () => void; onReview: () => void }) {
-  const display = kit.fonts.find((font) => font.role === "display");
-  const text = kit.fonts.find((font) => font.role === "text");
-  const button = kit.buttons[0];
+  const fonts = Array.isArray(kit.fonts) ? kit.fonts : [];
+  const buttons = Array.isArray(kit.buttons) ? kit.buttons : [];
+  const colors = Array.isArray(kit.colors) ? kit.colors : [];
+  const logo = kit.logo ?? emptyLogo();
+  const display = fonts.find((font) => font.role === "display");
+  const text = fonts.find((font) => font.role === "text");
+  const button = buttons[0];
   return (
     <div className="mx-auto flex min-h-[60vh] max-w-xl flex-col items-center justify-center text-center">
       <Mark />
       <h1 className="mt-6 text-3xl font-medium tracking-tight">{kit.name || "Your brand"} is ready</h1>
       <p className="mt-2 text-sm text-foreground/60">The composer can write in this kit.</p>
       <dl className="mt-6 w-full space-y-2 text-left text-sm">
-        <Summary term="Logo" value={kit.logo.primary || kit.logo.icon ? "Set" : "Missing"} />
+        <Summary term="Logo" value={logo.primary || logo.icon ? "Set" : "Missing"} />
         <div className="flex items-baseline justify-between gap-4 rounded-2xl bg-white px-4 py-3 ring-1 ring-foreground/10">
           <dt className="text-foreground/50">Colors</dt>
           <dd className="flex flex-wrap justify-end gap-x-3 gap-y-1 font-medium">
-            {kit.colors.length ? kit.colors.map((color) => (
+            {colors.length ? colors.map((color) => (
               <span key={`${color.role}-${color.usage}-${color.hex}`} className="inline-flex items-center gap-1">
                 <span className="size-3 rounded-full ring-1 ring-foreground/15" style={{ background: color.hex }} />
                 {color.hex}

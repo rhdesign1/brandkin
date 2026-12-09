@@ -197,46 +197,9 @@ export async function LibraryView({
   const [hidden, pending] = [hiddenFields({ ...filters, ad: null }), await pendingCandidateCount()];
   const title = filters.brief ? "Brief" : filters.q ? `“${filters.q}”` : "All references";
 
-  const filterPanel = "absolute left-[calc(100%+10px)] top-0 z-40 max-h-[70vh] w-72 overflow-auto rounded-xl bg-white p-2 shadow-[0_8px_28px_#0a0a0a14,0_0_0_1px_#e5e5e5]";
-  const rail = (
-    <>
-      {caps.filters ? ["archetype", "format", "industry_code", "hook_type", "platform", "color_tags"].map((key) => SIDEBAR.find((facet) => facet.key === key)).filter((facet): facet is (typeof SIDEBAR)[number] => Boolean(facet)).map((facet) => {
-        const chosen = selected(filters, facet.key).length;
-        return (
-          <details key={facet.key} className="relative">
-            <summary aria-label={facet.label} title={facet.label} data-on={chosen > 0} className="grid size-[34px] cursor-pointer list-none place-items-center rounded-lg text-[#525252] hover:bg-[#efefef] data-[on=true]:bg-[#efefef] data-[on=true]:text-[#0a0a0a] [&::-webkit-details-marker]:hidden">
-              <FacetGlyph facet={facet.key} />
-            </summary>
-            <div className={filterPanel}>
-              <FacetSidebar filters={filters} result={result} keys={[facet.key]} />
-            </div>
-          </details>
-        );
-      }) : null}
-      {caps.filters ? (
-        <details className="relative">
-          <summary aria-label="Search" title="Search" className="grid size-[34px] cursor-pointer list-none place-items-center rounded-lg text-[#525252] hover:bg-[#efefef] [&::-webkit-details-marker]:hidden">
-            <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></svg>
-          </summary>
-          <div className={`${filterPanel} p-3`}>
-            <SearchBox q={filters.q} hidden={hidden} />
-            <div className="mt-3 flex flex-wrap gap-1">
-              {([
-                ["relevance", "Relevance"],
-                ["quality", "Quality"],
-                ["run_days", "Longest"],
-                ["newest", "Newest"],
-              ] as const).map(([value, label]) => (
-                <Link key={value} href={href(filters, { sort: value, ad: null })} data-on={filters.sort === value} className="rounded-full px-2.5 py-1 text-xs text-muted-foreground hover:bg-muted data-[on=true]:bg-primary data-[on=true]:text-primary-foreground">
-                  {label}
-                </Link>
-              ))}
-            </div>
-          </div>
-        </details>
-      ) : null}
-    </>
-  );
+  const platformOn = (value: string) => filters.platform.length === 1 && filters.platform[0] === value;
+  const platformLink = "inline-flex h-7 items-center rounded-[7px] px-3 text-[13px] font-medium text-[#525252] data-[on=true]:bg-white data-[on=true]:text-[#0a0a0a] data-[on=true]:shadow-[0_1px_3px_#0a0a0a14,0_0_0_1px_#0a0a0a0a]";
+  const filterKeys = ["archetype", "format", "industry_code", "hook_type", "platform", "color_tags"];
   return (
     <>
       <Hotkeys />
@@ -246,7 +209,6 @@ export async function LibraryView({
         pending={caps.inbox ? pending : null}
         clerk={clerkConfigured()}
         crumb={<LibraryCrumb />}
-        rail={rail}
         actions={
           <>
             {caps.inbox ? <Link href="/inbox" className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#f0f0f0] px-3 text-[13px] font-medium">Inbox</Link> : null}
@@ -255,6 +217,35 @@ export async function LibraryView({
         }
       >
         <h1 className="sr-only">{title}</h1>
+        <div className="flex h-full min-h-0">
+          {caps.filters ? (
+            <aside aria-label="Filters" className="flex w-72 shrink-0 flex-col overflow-auto border-r border-[#f0f0f0] bg-white">
+              <div className="px-3 pt-3">
+                <div className="inline-flex w-full gap-0.5 rounded-[10px] bg-[#f0f0f0] p-[3px]">
+                  <Link href={href(filters, { platform: [], ad: null })} data-on={filters.platform.length === 0} className={`${platformLink} flex-1 justify-center`}>All</Link>
+                  <Link href={href(filters, { platform: platformOn("LinkedIn") ? [] : ["LinkedIn"], ad: null })} data-on={platformOn("LinkedIn")} className={`${platformLink} flex-1 justify-center`}>LinkedIn</Link>
+                  <Link href={href(filters, { platform: platformOn("Meta") ? [] : ["Meta"], ad: null })} data-on={platformOn("Meta")} className={`${platformLink} flex-1 justify-center`}>Meta</Link>
+                </div>
+                <div className="mt-3">
+                  <SearchBox q={filters.q} hidden={hidden} />
+                </div>
+                <div className="mt-3 flex flex-wrap gap-1">
+                  {([
+                    ["relevance", "Relevance"],
+                    ["quality", "Quality"],
+                    ["run_days", "Longest"],
+                    ["newest", "Newest"],
+                  ] as const).map(([value, label]) => (
+                    <Link key={value} href={href(filters, { sort: value, ad: null })} data-on={filters.sort === value} className="rounded-full px-2.5 py-1 text-xs text-muted-foreground hover:bg-muted data-[on=true]:bg-primary data-[on=true]:text-primary-foreground">
+                      {label}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+              <FacetSidebar filters={filters} result={result} keys={filterKeys} />
+            </aside>
+          ) : null}
+          <div className="min-w-0 flex-1 overflow-auto">
         <div className="px-5 pb-36">
           <ActiveFilterBar
             chips={chips(filters).map((chip) => ({
@@ -283,6 +274,8 @@ export async function LibraryView({
             allowGenerate={caps.generate}
             canRemove={caps.inbox}
           />
+        </div>
+          </div>
         </div>
       </AppShell>
       <OnboardingGate />

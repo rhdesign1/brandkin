@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { OnboardingKit } from "@/components/onboarding-kit";
-import type { BrandKit } from "@/lib/generate/types";
+import { coerceBrandKit, type BrandKit } from "@/lib/generate/types";
 
 export function readOnboardingStatus(): "skipped" | "finished" | null {
   if (typeof window === "undefined") return null;
@@ -19,8 +19,7 @@ export function OnboardingJourney({ preview }: { preview: boolean }) {
   useEffect(() => {
     let local: BrandKit | null = null;
     try {
-      const parsed = JSON.parse(localStorage.getItem("brandkin.kit") || "null") as BrandKit | null;
-      if (parsed?.name) local = parsed;
+      local = coerceBrandKit(JSON.parse(localStorage.getItem("brandkin.kit") || "null"));
     } catch {
       local = null;
     }
@@ -34,7 +33,8 @@ export function OnboardingJourney({ preview }: { preview: boolean }) {
       if (cancelled) return;
       if (response.ok) {
         const payload = await response.json() as { kit?: BrandKit | null };
-        if (payload.kit?.name) setSavedKit(payload.kit);
+        const kit = coerceBrandKit(payload.kit);
+        if (kit) setSavedKit(kit);
       }
       setKitReady(true);
     }).catch(() => {
