@@ -1,21 +1,37 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Chip, SegmentedControl } from "@wideset/react";
+import { SegmentedControl } from "@wideset/react";
 import { SearchBox } from "@/components/search-box";
+
+const SORTS = [
+  ["relevance", "Relevance"],
+  ["quality", "Quality"],
+  ["run_days", "Longest"],
+  ["newest", "Newest"],
+] as const;
+
+export function LibrarySort({ value, hrefs }: { value: string; hrefs: Record<(typeof SORTS)[number][0], string> }) {
+  const router = useRouter();
+  return (
+    <SegmentedControl aria-label="Sort" size="sm" value={value} onValueChange={(next) => router.push(hrefs[next as (typeof SORTS)[number][0]])}>
+      {SORTS.map(([sort, label]) => (
+        <SegmentedControl.Item key={sort} value={sort}>{label}</SegmentedControl.Item>
+      ))}
+    </SegmentedControl>
+  );
+}
 
 export function LibraryFilterHeader({
   platform,
   platformHrefs,
   q,
   hidden,
-  sorts,
 }: {
   platform: "all" | "LinkedIn" | "Meta";
   platformHrefs: { all: string; LinkedIn: string; Meta: string };
   q: string;
   hidden: { name: string; value: string }[];
-  sorts: { value: string; label: string; href: string; on: boolean }[];
 }) {
   const router = useRouter();
   return (
@@ -32,15 +48,6 @@ export function LibraryFilterHeader({
         <SegmentedControl.Item value="Meta">Meta</SegmentedControl.Item>
       </SegmentedControl>
       <SearchBox q={q} hidden={hidden} />
-      <div className="gap-ws-3 flex flex-wrap">
-        {sorts.map((sort) => (
-          <Chip key={sort.value} size="sm" variant={sort.on ? "primary" : "secondary"} style={sort.on ? "filled" : "border"}>
-            <Chip.Action type="button" aria-pressed={sort.on} onClick={() => router.push(sort.href)}>
-              <Chip.Label>{sort.label}</Chip.Label>
-            </Chip.Action>
-          </Chip>
-        ))}
-      </div>
     </div>
   );
 }

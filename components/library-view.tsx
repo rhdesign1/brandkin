@@ -17,7 +17,7 @@ import { Button, LinkButton } from "@wideset/react";
 import type { AccountProfile } from "@/components/account-menu";
 import { FilterColumn, FilterPanelProvider, FilterToggle } from "@/components/filter-panel";
 import { FILTER_PANEL_COOKIE, filterPanelOpen } from "@/lib/filter-panel-state";
-import { LibraryFilterHeader } from "@/components/library-filter-header";
+import { LibraryFilterHeader, LibrarySort } from "@/components/library-filter-header";
 import { RiBuilding2Line, RiColorFilterLine, RiDoubleQuotesL, RiImageLine, RiShapesLine, RiSmartphoneLine, type RemixiconComponentType } from "@remixicon/react";
 import { archetypeLabel, ARCHETYPE_FULL, facetOf, FORMATS, taxonomy, valueLabel, valueTitle } from "@/lib/taxonomy";
 import type { Ad, FacetCount, Filters, QueryResult } from "@/lib/types";
@@ -205,17 +205,6 @@ export async function LibraryView({
   const title = filters.brief ? "Brief" : filters.q ? `“${filters.q}”` : "All references";
 
   const platform = filters.platform.length === 1 && (filters.platform[0] === "LinkedIn" || filters.platform[0] === "Meta") ? filters.platform[0] : "all";
-  const sorts = ([
-    ["relevance", "Relevance"],
-    ["quality", "Quality"],
-    ["run_days", "Longest"],
-    ["newest", "Newest"],
-  ] as const).map(([value, label]) => ({
-    value,
-    label,
-    href: href(filters, { sort: value, ad: null }),
-    on: filters.sort === value,
-  }));
   const shell = (
       <AppShell
         active="library"
@@ -226,12 +215,17 @@ export async function LibraryView({
         scroll={!caps.filters}
         rail={caps.filters ? <FilterToggle /> : null}
         profile={profile}
-        actions={
-          <>
-            {caps.inbox ? <Button asChild preset="border" variant="secondary" size="sm"><Link href="/inbox">Inbox</Link></Button> : null}
-            {caps.inbox ? <Button asChild size="sm"><Link href="/ads/new">Add ad</Link></Button> : null}
-          </>
-        }
+        actions={caps.filters ? (
+          <LibrarySort
+            value={filters.sort}
+            hrefs={{
+              relevance: href(filters, { sort: "relevance", ad: null }),
+              quality: href(filters, { sort: "quality", ad: null }),
+              run_days: href(filters, { sort: "run_days", ad: null }),
+              newest: href(filters, { sort: "newest", ad: null }),
+            }}
+          />
+        ) : null}
       >
         <h1 className="sr-only">{title}</h1>
         <div className={caps.filters ? "flex min-h-0 flex-1" : "px-ws-9 pb-ws-28"}>
@@ -246,7 +240,6 @@ export async function LibraryView({
                 }}
                 q={filters.q}
                 hidden={hidden}
-                sorts={sorts}
               />
               <FacetSidebar filters={filters} result={result} keys={["industry_code", "archetype", "hook_type", "format", "color_tags"]} />
             </FilterColumn>

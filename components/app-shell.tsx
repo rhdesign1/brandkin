@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { RiInboxLine, RiLayoutGridLine, RiPaletteLine, RiPriceTag3Line, type RemixiconComponentType } from "@remixicon/react";
+import { RiAddLine, RiInboxLine, RiLayoutGridLine, RiPaletteLine, RiPriceTag3Line, type RemixiconComponentType } from "@remixicon/react";
 import { Breadcrumbs, Divider, IconButton, StatusBadge, Tooltip } from "@wideset/react";
 import { AccountMenu, ClerkAccount, SignInControl, type AccountProfile } from "@/components/account-menu";
 import { ProductMark } from "@/components/product-mark";
@@ -44,11 +44,12 @@ function countLabel(count: number, compact: boolean): string {
   return `${Math.floor(count / 1000)}k+`;
 }
 
-const NAV_ICON: Record<"library" | "inbox" | "kit" | "tag", RemixiconComponentType> = {
+const NAV_ICON: Record<"library" | "inbox" | "kit" | "tag" | "add", RemixiconComponentType> = {
   library: RiLayoutGridLine,
   inbox: RiInboxLine,
   kit: RiPaletteLine,
   tag: RiPriceTag3Line,
+  add: RiAddLine,
 };
 
 function NavIcon({ name }: { name: "library" | "inbox" | "kit" | "tag" }) {
@@ -132,10 +133,11 @@ export function AppShell({
 }) {
   const wide = Boolean(setup?.length);
   const current = useBrand(brand);
-  const links: { href: string; label: string; id: "library" | "inbox" | "kit" | "tag"; show: boolean }[] = [
+  const links: { href: string; label: string; id: "library" | "inbox" | "kit" | "tag" | "add"; show: boolean }[] = [
     { href: "/", label: "Library", id: "library", show: true },
     { href: "/onboarding", label: "Brand kit", id: "kit", show: true },
     { href: "/inbox", label: "Inbox", id: "inbox", show: admin },
+    { href: "/ads/new", label: "Add ad", id: "add", show: admin },
     { href: "/tag", label: "Tag", id: "tag", show: admin },
   ];
   return (
@@ -155,7 +157,7 @@ export function AppShell({
             }
             return (
               <Link key={item.href} href={item.href} data-on={active === item.id} aria-label={item.label} className="flex h-[34px] items-center gap-2.5 rounded-lg px-2.5 text-[#262626] hover:bg-[#efefef] data-[on=true]:bg-[#efefef] data-[on=true]:font-medium data-[on=true]:text-[#0a0a0a]">
-                <span className="text-[#525252]"><NavIcon name={item.id} /></span>
+                <span className="text-[#525252]">{item.id === "add" ? <RiAddLine className="size-ws-9" /> : <NavIcon name={item.id} />}</span>
                 {item.label}
                 {badge ? <span className="ml-auto text-xs text-[#737373]">{countLabel(badge, false)}</span> : null}
               </Link>
