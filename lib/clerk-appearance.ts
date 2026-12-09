@@ -192,6 +192,11 @@ export const brandkinClerkAppearance = {
 
 /** Copy on the real Clerk fields. The component owns the inputs; these only rename them. */
 export const brandkinClerkLocalization = {
+  signIn: {
+    start: {
+      title: "Sign in to Adkin",
+    },
+  },
   formFieldLabel__emailAddress: "Email",
   formFieldLabel__password: "Password",
   formFieldInputPlaceholder__emailAddress: "you@company.com",

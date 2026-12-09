@@ -7,8 +7,8 @@ import { AuthCollage } from "@/components/auth-collage";
 function Lockup() {
   return (
     <Link href="/" className="flex items-center gap-2.5">
-      <span className="grid size-7 place-items-center rounded-lg bg-[#0a0a0a] pb-px text-[16px] leading-none font-semibold text-white">b</span>
-      <span className="text-[16px] font-medium tracking-[-0.015em]">Brandkin</span>
+      <span className="grid size-7 place-items-center rounded-lg bg-[#0a0a0a] pb-px text-[16px] leading-none font-semibold text-white">a</span>
+      <span className="text-[16px] font-medium tracking-[-0.015em]">Adkin</span>
     </Link>
   );
 }
@@ -56,7 +56,7 @@ export function AccountPreview({
   return (
     <form className="w-full" onSubmit={(event) => { event.preventDefault(); onContinue?.(); }}>
       <h1 className="text-[32px] leading-[38px] font-medium tracking-[-0.02em]">
-        {verify ? "Check your email" : signup ? "Create your account" : "Sign in to Brandkin"}
+        {verify ? "Check your email" : signup ? "Create your account" : "Sign in to Adkin"}
       </h1>
       {verify ? <p className="mt-2 text-sm text-[#737373]">We sent a code to your email.</p> : null}
       {verify ? (

@@ -4,7 +4,7 @@ This is a draft for Robin to review with a lawyer before it is treated as the bi
 
 ## Access
 
-Brandkin is a private library. An account is required to view ads, search, or download a creative. There is no public gallery and no permanent media URL.
+Adkin is a private library. An account is required to view ads, search, or download a creative. There is no public gallery and no permanent media URL.
 
 A trial account may browse the gallery. Filters, search, similar ads, generation, and the API stay closed until the account is on the pro plan. Inbox review is limited to the admin plan.
 
@@ -22,4 +22,4 @@ API keys are personal. You may revoke a key at any time. Sharing a key, or using
 
 ## Enforcement
 
-Brandkin may revoke a key, close an account, or block an address when usage looks like scraping. An access log records each API call and flags a key that opens a large number of distinct ads in a short time.
+Adkin may revoke a key, close an account, or block an address when usage looks like scraping. An access log records each API call and flags a key that opens a large number of distinct ads in a short time.

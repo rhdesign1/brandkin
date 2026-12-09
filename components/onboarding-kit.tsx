@@ -222,7 +222,7 @@ export function OnboardingKit({
       {account ? (
         <div className="grid min-h-full grid-cols-1 lg:grid-cols-[1fr_820px] lg:p-3">
           <div className="flex flex-col px-7 py-5">
-            <p className="flex items-center gap-2.5 text-[16px] font-medium tracking-[-0.015em]"><span className="grid size-7 place-items-center rounded-lg bg-[#0a0a0a] pb-px text-[16px] leading-none font-semibold text-white">b</span>Brandkin</p>
+            <p className="flex items-center gap-2.5 text-[16px] font-medium tracking-[-0.015em]"><span className="grid size-7 place-items-center rounded-lg bg-[#0a0a0a] pb-px text-[16px] leading-none font-semibold text-white">a</span>Adkin</p>
             <div className="mx-auto w-full max-w-[380px] pt-16">
               {error ? <p className="mb-4 text-sm text-red-700">{error}</p> : null}
               {step === "signup" ? <AccountPreview kind="signup" onContinue={() => leaveAccount("signup")} onAlternate={() => setStep(switchAccount("signup"))} /> : null}
@@ -360,7 +360,7 @@ function SourceStep({
     <form onSubmit={(event) => { event.preventDefault(); onSubmit(); }}>
       <p className="inline-flex items-center gap-2 text-[13px]"><span className="mark-dot" />Source</p>
       <h1 className="mt-[18px] text-[40px] leading-[44px] font-medium tracking-[-0.025em]">Add your brand</h1>
-      <p className="mt-3 max-w-md text-[15px] leading-[23px] text-[#737373]">Paste a website. Brandkin reads the logo, colors, type, buttons, and the pictures the ads should feel like.</p>
+      <p className="mt-3 max-w-md text-[15px] leading-[23px] text-[#737373]">Paste a website. Adkin reads the logo, colors, type, buttons, and the pictures the ads should feel like.</p>
       <div className="mt-8 flex gap-2">
         <label className="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-xl bg-white px-3.5 shadow-[inset_0_0_0_1px_#0a0a0a,0_0_0_4px_#0a0a0a0f]">
           <svg viewBox="0 0 24 24" className="size-4 text-[#8a8a8a]" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c2.5 2.6 3.6 5.4 3.6 8.5s-1.1 5.9-3.6 8.5c-2.5-2.6-3.6-5.4-3.6-8.5S9.5 6.1 12 3.5z" /></svg>

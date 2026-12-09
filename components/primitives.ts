@@ -1,5 +1,5 @@
 /**
- * Brandkin UI primitives.
+ * Adkin UI primitives.
  *
  * shadcn/ui is a temporary implementation. Product screens import from this
  * module, not from `components/ui`, so a later design system can replace the

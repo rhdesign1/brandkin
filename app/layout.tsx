@@ -11,7 +11,7 @@ import "./globals.css";
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
 export const metadata: Metadata = {
-  title: "Brandkin",
+  title: "Adkin",
   description: "A curated library of B2B ads for Meta and LinkedIn.",
 };
 

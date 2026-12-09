@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Idempotent Brandkin library import.
+"""Idempotent Adkin library import.
 
 Reads the adsboard index CSV and the richer ads.json catalogue.
 
@@ -500,7 +500,7 @@ def upload_media(ads, media_dir: Path, supabase_url: str | None, service_key: st
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Import Brandkin ad records")
+    parser = argparse.ArgumentParser(description="Import Adkin ad records")
     parser.add_argument("--csv", type=Path, default=DEFAULT_CSV)
     parser.add_argument("--ads-json", type=Path, default=DEFAULT_JSON)
     parser.add_argument("--dry-run", action="store_true", help="Print the plan and write nothing")

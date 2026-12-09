@@ -2,7 +2,7 @@ import { AppShell, Crumb } from "@/components/app-shell";
 import Link from "next/link";
 
 export const metadata = {
-  title: "Terms of use · Brandkin",
+  title: "Terms of use · Adkin",
 };
 
 export default function TermsPage() {
@@ -17,7 +17,7 @@ export default function TermsPage() {
 
         <h2 className="mt-10 text-lg">Access</h2>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
-          Brandkin is a private library. An account is required to view ads, search, or download a creative. There is no public gallery and no permanent media URL.
+          Adkin is a private library. An account is required to view ads, search, or download a creative. There is no public gallery and no permanent media URL.
         </p>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
           A trial account may browse the gallery. Filters, search, similar ads, generation, and the API stay closed until the account is on the pro plan. Inbox review is limited to the admin plan.
@@ -41,7 +41,7 @@ export default function TermsPage() {
 
         <h2 className="mt-8 text-lg">Enforcement</h2>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
-          Brandkin may revoke a key, close an account, or block an address when usage looks like scraping. An access log records each API call and flags a key that opens a large number of distinct ads in a short time.
+          Adkin may revoke a key, close an account, or block an address when usage looks like scraping. An access log records each API call and flags a key that opens a large number of distinct ads in a short time.
         </p>
 
         <p className="mt-10 text-sm">

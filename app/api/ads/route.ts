@@ -75,7 +75,7 @@ export async function POST(request: Request) {
         width: patch.width ?? null,
         height: patch.height ?? null,
         fast_track: decision.fastTrack,
-        found_by: "added in Brandkin",
+        found_by: "added in Adkin",
       }),
     });
     return NextResponse.json({ queued: true, id });

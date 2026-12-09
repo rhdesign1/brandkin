@@ -72,7 +72,7 @@ Trial accounts receive 403 on both the key routes and the library route.
 
 ## Web media
 
-- Gallery cards load `/api/media/preview/<file>`: WebP, long edge at most 800px, "Brandkin" watermark.
+- Gallery cards load `/api/media/preview/<file>`: WebP, long edge at most 800px, "Adkin" watermark.
 - The detail modal loads `/api/media/<file>`, which redirects to a signed Storage URL that lasts 180 seconds.
 - Each signed-in user is limited to 120 media or preview requests per minute, and 60 library list requests per minute, on that server instance.
 - Right-click and drag are disabled on creatives. That is cosmetic. The expiry and the preview size are the real limits.
@@ -92,4 +92,4 @@ Image and video tags cannot send the BotID header, so `/api/media` is not checke
 
 Do not put BotID on `/api/v1`. That route is for API keys, and a script cannot solve the browser challenge. Leave Deep Analysis off unless you accept Vercel's per-check price. The code stays on `checkLevel: "basic"` until that decision changes.
 
-The Brandkin Vercel project was not linked from this environment. Apply the rule on the project that deploys `cursor/brandkin-library-23d4`.
+The Vercel project was not linked from this environment. Apply the rule on the project that deploys `cursor/brandkin-library-23d4`.

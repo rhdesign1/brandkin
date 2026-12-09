@@ -44,7 +44,7 @@ function boolean(value: unknown, fallback = false): boolean {
 export function emptyAd(id: string): Ad {
   return {
     id,
-    source: "added in Brandkin",
+    source: "added in Adkin",
     sourceOrigin: "own_collection",
     sourceUrl: null,
     adPlatformUrl: null,
@@ -52,7 +52,7 @@ export function emptyAd(id: string): Ad {
     platformAdId: null,
     sourceFile: null,
     storageKey: null,
-    rightsNote: "Added in Brandkin. Rights stay with the advertiser.",
+    rightsNote: "Added in Adkin. Rights stay with the advertiser.",
     trainingAllowed: false,
     company: "",
     platform: "LinkedIn",

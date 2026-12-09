@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 const MAX_EDGE = 800;
 const MARK = Buffer.from(
-  `<svg xmlns="http://www.w3.org/2000/svg" width="168" height="28"><text x="0" y="20" fill="#ffffff" fill-opacity="0.7" font-size="14" font-family="Arial, Helvetica, sans-serif">Brandkin</text></svg>`,
+  `<svg xmlns="http://www.w3.org/2000/svg" width="168" height="28"><text x="0" y="20" fill="#ffffff" fill-opacity="0.7" font-size="14" font-family="Arial, Helvetica, sans-serif">Adkin</text></svg>`,
 );
 
 function caller(request: Request, userId: string): string {

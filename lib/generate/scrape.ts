@@ -93,7 +93,7 @@ export async function scrapeBrandKit(website: string, figmaUrl: string | null): 
   const url = publicSiteUrl(website);
   if (!url) return mockKit(website, figmaUrl);
   try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(8000), headers: { "User-Agent": "BrandkinBot/0.1" } });
+    const response = await fetch(url, { signal: AbortSignal.timeout(8000), headers: { "User-Agent": "AdkinBot/0.1" } });
     if (!response.ok) return mockKit(website, figmaUrl);
     const html = (await response.text()).slice(0, 400_000);
     const kit = kitFromHtml(url, html);

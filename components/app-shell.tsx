@@ -23,9 +23,9 @@ function readBrand(): ShellBrand {
 
 function Logo({ wide }: { wide: boolean }) {
   return (
-    <Link href="/" className={wide ? "flex h-10 items-center gap-2.5 px-1" : "grid size-10 place-items-center"} aria-label="Brandkin">
-      <span className="grid size-7 place-items-center rounded-lg bg-[#0a0a0a] pb-px text-[16px] leading-none font-semibold text-white">b</span>
-      {wide ? <span className="text-[16px] font-medium tracking-[-0.015em]">Brandkin</span> : null}
+    <Link href="/" className={wide ? "flex h-10 items-center gap-2.5 px-1" : "grid size-10 place-items-center"} aria-label="Adkin">
+      <span className="grid size-7 place-items-center rounded-lg bg-[#0a0a0a] pb-px text-[16px] leading-none font-semibold text-white">a</span>
+      {wide ? <span className="text-[16px] font-medium tracking-[-0.015em]">Adkin</span> : null}
     </Link>
   );
 }

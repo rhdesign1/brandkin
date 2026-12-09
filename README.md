@@ -1,4 +1,4 @@
-# Brandkin
+# Adkin
 
 Curated library of B2B ads (Meta and LinkedIn) for Robin Holešínský. This prototype is the library: faceted search, a detail view, fast tagging, and an add-ad flow. The generator that composes ads in a client’s brand system comes later. The library is the reference set it will draw from.
 

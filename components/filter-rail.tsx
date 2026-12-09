@@ -119,8 +119,8 @@ export function FilterRail({
         onMouseLeave={() => setHover(null)}
       >
         <div className="relative z-10 flex h-full w-14 flex-col items-center gap-1 border-r border-border bg-background py-3">
-          <Link href="/" aria-label="Brandkin" className="mb-2 grid size-8 place-items-center rounded-lg bg-foreground text-[11px] font-semibold tracking-tight text-background">
-            B
+          <Link href="/" aria-label="Adkin" className="mb-2 grid size-8 place-items-center rounded-lg bg-foreground text-[11px] font-semibold tracking-tight text-background">
+            a
           </Link>
           <div className="flex min-h-0 flex-1 flex-col items-center gap-1 overflow-auto">
             {groups.map((group) => {
@@ -184,7 +184,7 @@ export function FilterRail({
           </SheetTrigger>
           <SheetContent side="bottom" className="h-[78vh] overflow-auto rounded-t-2xl">
             <SheetHeader>
-              <SheetTitle>Brandkin</SheetTitle>
+              <SheetTitle>Adkin</SheetTitle>
             </SheetHeader>
             {nav(true)}
             <div className="px-3 pb-3">{account}</div>

@@ -1,4 +1,4 @@
--- Contract tests for the Brandkin library migration. Fails the session on mismatch.
+-- Contract tests for the Adkin library migration. Fails the session on mismatch.
 
 do $$
 declare

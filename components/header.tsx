@@ -12,7 +12,7 @@ export async function Header({ search }: { search?: ReactNode }) {
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-background/90 px-4 backdrop-blur-md md:pl-16">
       <Link href="/" className="flex items-baseline gap-2">
-        <strong className="text-base tracking-tight">Brandkin</strong>
+        <strong className="text-base tracking-tight">Adkin</strong>
         <span className="text-xs text-muted-foreground">Library</span>
       </Link>
       {search ? <div className="hidden min-w-0 flex-1 md:block">{search}</div> : <div className="flex-1" />}
