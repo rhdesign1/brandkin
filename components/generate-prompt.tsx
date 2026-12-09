@@ -443,9 +443,6 @@ export function GeneratePrompt() {
         style={open ? undefined : { paddingRight: PILL_PAD }}
         onSubmit={(event) => { event.preventDefault(); void submit(); }}
       >
-        {savedKit && !open ? (
-          <button type="button" className="shrink-0 text-[11px] text-white/70 underline" onClick={() => setOnboarding(true)}>Kit</button>
-        ) : null}
         <input
           aria-label="Prompt"
           value={draft}
