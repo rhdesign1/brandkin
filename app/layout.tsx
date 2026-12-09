@@ -5,6 +5,7 @@ import { ClerkProvider } from "@clerk/nextjs";
 import { TooltipProvider } from "@/components/primitives";
 import { Toaster } from "sonner";
 import { clerkConfigured } from "@/lib/auth";
+import { brandkinClerkLocalization } from "@/lib/clerk-appearance";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
@@ -25,7 +26,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={`${inter.variable} ${GeistMono.variable}`}>
       <body className="min-h-screen bg-background font-sans text-foreground antialiased">
-        {clerk ? <ClerkProvider>{frame}</ClerkProvider> : frame}
+        {clerk ? <ClerkProvider localization={brandkinClerkLocalization}>{frame}</ClerkProvider> : frame}
       </body>
     </html>
   );

@@ -21,12 +21,11 @@ export function AuthFrame({ aside, children }: { aside?: ReactNode; children: Re
           <Lockup />
           {aside}
         </div>
-        <div className="mx-auto w-full max-w-[380px] pt-16 lg:pt-[110px]">{children}</div>
+        <div className="auth-clerk mx-auto w-full max-w-[380px] pt-16 lg:pt-[110px]">{children}</div>
       </div>
       <div className="hidden min-h-[calc(100vh-24px)] lg:block">
         <AuthCollage />
       </div>
-      <style>{`[data-localization-key="badge__developmentMode"]{display:none !important}`}</style>
     </div>
   );
 }
