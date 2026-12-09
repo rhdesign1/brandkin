@@ -10,10 +10,14 @@ export function ActiveFilterBar({
   chips,
   clearHref,
   sticky = true,
+  onRemove,
+  onClear,
 }: {
   chips: ActiveFilter[];
   clearHref: string;
   sticky?: boolean;
+  onRemove?: (key: string) => void;
+  onClear?: () => void;
 }) {
   const router = useRouter();
   if (!chips.length) return null;
@@ -30,10 +34,10 @@ export function ActiveFilterBar({
         {chips.map((chip) => (
           <Chip key={chip.key} size="sm" variant="secondary">
             <Chip.Label>{chip.label}</Chip.Label>
-            <Chip.IconButton aria-label={`Remove ${chip.label}`} title={chip.title} onClick={() => router.push(chip.href)} />
+            <Chip.IconButton aria-label={`Remove ${chip.label}`} title={chip.title} onClick={() => onRemove ? onRemove(chip.key) : router.push(chip.href)} />
           </Chip>
         ))}
-        <Button type="button" preset="ghost" variant="secondary" size="sm" onClick={() => router.push(clearHref)}>
+        <Button type="button" preset="ghost" variant="secondary" size="sm" onClick={() => onClear ? onClear() : router.push(clearHref)}>
           Clear all
         </Button>
       </div>

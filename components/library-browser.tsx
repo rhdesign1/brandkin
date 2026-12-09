@@ -171,6 +171,7 @@ export function LibraryBrowser({
   allowSimilar = true,
   canRemove = false,
   allowGenerate = false,
+  onReset,
 }: {
   filters: Filters;
   initialAds: LibraryAd[];
@@ -180,6 +181,7 @@ export function LibraryBrowser({
   allowSimilar?: boolean;
   canRemove?: boolean;
   allowGenerate?: boolean;
+  onReset?: () => void;
 }) {
   const columns = useColumnCount();
   const [ratios, setRatios] = useState<Record<string, number>>({});
@@ -441,7 +443,11 @@ export function LibraryBrowser({
       {shown.length === 0 ? (
         <div className="py-16 text-sm text-muted-foreground">
           <p>Nothing in the library matches.</p>
-          <Link href="/" className="mt-2 inline-block underline">Back to the full library</Link>
+          {onReset ? (
+            <button type="button" className="mt-2 inline-block underline" onClick={onReset}>Back to the full library</button>
+          ) : (
+            <Link href="/" className="mt-2 inline-block underline">Back to the full library</Link>
+          )}
         </div>
       ) : (
         <div>

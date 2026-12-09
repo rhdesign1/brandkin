@@ -12,6 +12,7 @@ import { Badge } from "@/components/primitives";
 import { clerkConfigured } from "@/lib/auth";
 import { pendingCandidateCount } from "@/lib/inbox";
 import { ActiveFilterBar } from "@/components/active-filters";
+import { ClearSimilar, LibraryQuery, LiveLibrary, LivePinned } from "@/components/library-query";
 import { clearFacet, filterKey, hiddenFields, href, toggleString } from "@/lib/filters";
 import { Button } from "@wideset/react";
 import type { AccountProfile } from "@/components/account-menu";
@@ -190,6 +191,7 @@ export async function LibraryView({
   serveMedia,
   plan = "pro",
   profile,
+  catalog = null,
 }: {
   filters: Filters;
   result: QueryResult;
@@ -198,6 +200,7 @@ export async function LibraryView({
   serveMedia: boolean;
   plan?: Plan;
   profile?: AccountProfile | null;
+  catalog?: Ad[] | null;
 }) {
   const caps = capabilities(plan);
   const [hidden, pending] = [hiddenFields({ ...filters, ad: null }), await pendingCandidateCount()];
@@ -244,33 +247,45 @@ export async function LibraryView({
             </FilterColumn>
           ) : null}
           <div className={caps.filters ? "min-h-0 min-w-0 flex-1 overflow-auto px-ws-9 pb-ws-28" : undefined}>
-          <ActiveFilterBar
-            chips={chips(filters).map((chip) => ({
-              key: chip.label,
-              label: chip.label,
-              title: chip.title,
-              href: href(filters, { ...chip.patch, ad: null }),
-            }))}
-            clearHref="/"
-          />
+          {caps.filters ? <LivePinned /> : (
+            <ActiveFilterBar
+              chips={chips(filters).map((chip) => ({
+                key: chip.label,
+                label: chip.label,
+                title: chip.title,
+                href: href(filters, { ...chip.patch, ad: null }),
+              }))}
+              clearHref="/"
+            />
+          )}
           {similarTo ? (
             <div className="typography-body-sm bg-ws-static-container mb-ws-6 rounded-ws-container-md px-ws-6 py-ws-4">
               More like <b>{similarTo.company}</b> by {filters.axis}. Similarity only reorders what the filters already kept.{" "}
-              <Link href={href(filters, { similar: null })} className="underline">Clear</Link>
+              {caps.filters ? <ClearSimilar /> : <Link href={href(filters, { similar: null })} className="underline">Clear</Link>}
             </div>
           ) : null}
           <ReferenceTray />
-          <LibraryBrowser
-            key={filterKey(filters)}
-            filters={filters}
-            initialAds={result.ads}
-            total={result.total}
-            serveMedia={serveMedia}
-            focus={focus}
-            allowSimilar={caps.similar}
-            allowGenerate={caps.generate}
-            canRemove={caps.inbox}
-          />
+          {caps.filters ? (
+            <LiveLibrary
+              serveMedia={serveMedia}
+              focus={focus}
+              allowSimilar={caps.similar}
+              allowGenerate={caps.generate}
+              canRemove={caps.inbox}
+            />
+          ) : (
+            <LibraryBrowser
+              key={filterKey(filters)}
+              filters={filters}
+              initialAds={result.ads}
+              total={result.total}
+              serveMedia={serveMedia}
+              focus={focus}
+              allowSimilar={caps.similar}
+              allowGenerate={caps.generate}
+              canRemove={caps.inbox}
+            />
+          )}
           </div>
         </div>
       </AppShell>
@@ -278,7 +293,11 @@ export async function LibraryView({
   return (
     <>
       <Hotkeys />
-      {caps.filters ? <FilterPanelProvider initialOpen={filterPanelOpen((await cookies()).get(FILTER_PANEL_COOKIE)?.value)}>{shell}</FilterPanelProvider> : shell}
+      {caps.filters ? (
+        <LibraryQuery initialFilters={filters} initialResult={result} catalog={catalog}>
+          <FilterPanelProvider initialOpen={filterPanelOpen((await cookies()).get(FILTER_PANEL_COOKIE)?.value)}>{shell}</FilterPanelProvider>
+        </LibraryQuery>
+      ) : shell}
       <OnboardingGate />
       {caps.generate ? <GeneratePrompt /> : null}
     </>

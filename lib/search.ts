@@ -1,6 +1,6 @@
 import { admittedToLibrary } from "@/lib/approval";
 import { isSlop } from "@/lib/slop";
-import { clearFacet } from "@/lib/filters";
+import { clearFacet, serialize } from "@/lib/filters";
 import { FACET_KEYS, PAGE_SIZE, type Ad, type FacetCount, type FacetKey, type Filters, type LibraryAd, type QueryResult } from "@/lib/types";
 
 type Scored = { ad: Ad; textScore: number };
@@ -348,6 +348,31 @@ function capPerCompany(ads: LibraryAd[], max: number): LibraryAd[] {
   return kept;
 }
 
+function tallyFacets(ads: Ad[], facets: readonly FacetKey[]): { counts: Record<string, FacetCount[]>; untagged: Record<string, number> } {
+  const buckets = new Map<string, Map<string, number>>();
+  const untagged = new Map<string, number>();
+  for (const facet of facets) {
+    buckets.set(facet, new Map());
+    untagged.set(facet, 0);
+  }
+  for (const ad of ads) {
+    for (const facet of facets) {
+      const values = facetValues(ad, facet);
+      if (values.length === 0) untagged.set(facet, (untagged.get(facet) ?? 0) + 1);
+      const bucket = buckets.get(facet);
+      if (!bucket) continue;
+      for (const value of values) bucket.set(value, (bucket.get(value) ?? 0) + 1);
+    }
+  }
+  const counts: Record<string, FacetCount[]> = {};
+  const bare: Record<string, number> = {};
+  for (const facet of facets) {
+    counts[facet] = [...(buckets.get(facet)?.entries() ?? [])].map(([value, n]) => ({ value, n }));
+    bare[facet] = untagged.get(facet) ?? 0;
+  }
+  return { counts, untagged: bare };
+}
+
 function countFacet(ads: Ad[], filters: Filters, facet: FacetKey): { values: FacetCount[]; untagged: number } {
   const subset = ads.filter((ad) => matches(ad, clearFacet(filters, facet)));
   const counts = new Map<string, number>();
@@ -367,11 +392,10 @@ export function queryAds(
   ads: Ad[],
   filters: Filters,
   mode: QueryResult["mode"] = "json",
-  options?: { counts?: boolean; pageSize?: number },
+  options?: { counts?: boolean; pageSize?: number; all?: boolean; facets?: readonly FacetKey[] },
 ): QueryResult {
-  const filtered = ads
-    .filter((ad) => matches(ad, filters))
-    .map((ad) => ({ ad, textScore: filters.q ? textScore(ad, filters.q) : 0 }));
+  const matched = ads.filter((ad) => matches(ad, filters));
+  const filtered = matched.map((ad) => ({ ad, textScore: filters.q ? textScore(ad, filters.q) : 0 }));
   filtered.sort((a, b) => compareAds(a, b, filters));
   let rows: LibraryAd[] = filtered.map((item) => item.ad);
   if (filters.collapse) rows = collapseVariants(rows);
@@ -388,17 +412,33 @@ export function queryAds(
 
   const total = rows.length;
   const page = filters.brief ? 1 : Math.max(1, filters.page);
-  const pageSize = filters.brief ? 6 : (options?.pageSize ? Math.min(Math.max(1, options.pageSize), 24) : PAGE_SIZE);
-  const start = filters.brief ? 0 : (page - 1) * pageSize;
-  const pageRows = rows.slice(start, start + pageSize);
+  const pageSize = filters.brief ? 6 : options?.all ? Math.max(total, 1) : (options?.pageSize ? Math.min(Math.max(1, options.pageSize), 24) : PAGE_SIZE);
+  const start = filters.brief || options?.all ? 0 : (page - 1) * pageSize;
+  const pageRows = options?.all ? rows : rows.slice(start, start + pageSize);
 
   const counts: Record<string, FacetCount[]> = {};
   const untagged: Record<string, number> = {};
   if (options?.counts !== false) {
-    for (const facet of FACET_KEYS) {
-      const counted = countFacet(ads, filters, facet);
-      counts[facet] = counted.values;
-      untagged[facet] = counted.untagged;
+    const wanted = options?.facets ?? FACET_KEYS;
+    if (options?.facets) {
+      const open = wanted.filter((facet) => serialize(clearFacet(filters, facet)) !== serialize(filters));
+      const free = wanted.filter((facet) => !open.includes(facet));
+      const tallied = tallyFacets(matched, free);
+      for (const facet of free) {
+        counts[facet] = tallied.counts[facet] ?? [];
+        untagged[facet] = tallied.untagged[facet] ?? 0;
+      }
+      for (const facet of open) {
+        const counted = countFacet(ads, filters, facet);
+        counts[facet] = counted.values;
+        untagged[facet] = counted.untagged;
+      }
+    } else {
+      for (const facet of wanted) {
+        const counted = countFacet(ads, filters, facet);
+        counts[facet] = counted.values;
+        untagged[facet] = counted.untagged;
+      }
     }
   }
 

@@ -4,7 +4,9 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { RiBuilding2Line, RiCalendarEventLine, RiColorFilterLine, RiDoubleQuotesL, RiFileTextLine, RiGalleryLine, RiImageLine, RiShapesLine, RiSmartphoneLine, RiText, RiUserStarLine, RiVideoLine, type RemixiconComponentType } from "@remixicon/react";
 import { SWATCH } from "@/components/facet-icons";
-import { Accordion, Button, Checkbox, LinkButton, ListItem } from "@wideset/react";
+import { Accordion, Button, Checkbox, ListItem } from "@wideset/react";
+import { facetSelected } from "@/lib/filters";
+import { useFilterSelection, useFilterResults } from "@/components/library-query";
 
 const FORMAT_ICON: Record<string, RemixiconComponentType> = {
   "single image": RiImageLine,
@@ -42,18 +44,33 @@ function Mark({ facet, code }: { facet: string; code: string }) {
 
 function Row({ facet, row }: { facet: string; row: FacetRow }) {
   const router = useRouter();
+  const selection = useFilterSelection();
+  const results = useFilterResults();
   const mark = <Mark facet={facet} code={row.code} />;
+  const untagged = row.code === "untagged";
+  const checked = selection
+    ? untagged ? selection.filters.untagged === facet : facetSelected(selection.filters, facet).includes(row.code)
+    : row.selected;
+  const counted = results?.result.counts[facet]?.find((item) => item.value === row.code)?.n;
+  const count = untagged ? (results?.result.untagged[facet] ?? row.count) : (counted ?? row.count);
   return (
     <ListItem shouldDisplayCheckmark={false} title={row.title}>
       {mark ? <ListItem.Prefix>{mark}</ListItem.Prefix> : null}
       <Checkbox
         size="sm"
         label={row.label}
-        checked={row.selected}
-        onCheckedChange={() => router.push(row.href)}
+        checked={checked}
+        onCheckedChange={() => {
+          if (!selection) {
+            router.push(row.href);
+            return;
+          }
+          if (untagged) selection.patch({ untagged: checked ? null : facet });
+          else selection.toggle(facet, row.code);
+        }}
       />
       <ListItem.Suffix>
-        <span className="typography-number-sm text-ws-static-subtle tabular-nums">{numberFormat.format(row.count)}</span>
+        <span className="typography-number-sm text-ws-static-subtle tabular-nums">{numberFormat.format(count)}</span>
       </ListItem.Suffix>
     </ListItem>
   );
@@ -69,10 +86,12 @@ export function FacetValueList({
   untagged: { href: string; count: number; selected: boolean };
 }) {
   const [expanded, setExpanded] = useState(false);
+  const selection = useFilterSelection();
+  const chosen = new Set(selection ? facetSelected(selection.filters, facet) : rows.filter((row) => row.selected).map((row) => row.code));
   const ranked = [...rows].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
   const top = ranked.slice(0, 10);
   const topCodes = new Set(top.map((row) => row.code));
-  const pinned = [...top, ...ranked.filter((row) => row.selected && !topCodes.has(row.code))];
+  const pinned = [...top, ...ranked.filter((row) => chosen.has(row.code) && !topCodes.has(row.code))];
   const pinnedCodes = new Set(pinned.map((row) => row.code));
   const rest = ranked.filter((row) => !pinnedCodes.has(row.code));
 
@@ -113,21 +132,31 @@ export type FacetGroup = {
 };
 
 export function FacetAccordion({ groups }: { groups: FacetGroup[] }) {
+  const selection = useFilterSelection();
   const open = groups.filter((group) => group.key === "industry_code" || group.key === "archetype" || group.selectedCount > 0).map((group) => group.key);
   return (
     <Accordion type="multiple" defaultValue={open}>
       {groups.map((group) => {
         const Icon = FACET_ICON[group.key];
+        const selectedCount = selection
+          ? facetSelected(selection.filters, group.key).length + (selection.filters.untagged === group.key ? 1 : 0)
+          : group.selectedCount;
         return (
           <Accordion.Item key={group.key} value={group.key}>
             <Accordion.Trigger>
               {Icon ? <Accordion.Icon icon={Icon} /> : null}
               <Accordion.Title>{group.label}</Accordion.Title>
-              {group.selectedCount ? <span className="typography-number-sm text-ws-static-subtle">{group.selectedCount}</span> : null}
+              {selectedCount ? <span className="typography-number-sm text-ws-static-subtle">{selectedCount}</span> : null}
             </Accordion.Trigger>
             <Accordion.Content>
               <Checkbox.Group aria-label={group.label} className="gap-ws-3 py-ws-4 flex flex-col">
-                {group.selectedCount ? <LinkButton href={group.clearHref} variant="secondary" size="sm">Clear</LinkButton> : null}
+                {selectedCount ? (
+                  selection ? (
+                    <Button type="button" preset="ghost" variant="secondary" size="sm" onClick={() => selection.clearGroup(group.key)}>Clear</Button>
+                  ) : (
+                    <Button asChild preset="ghost" variant="secondary" size="sm"><a href={group.clearHref}>Clear</a></Button>
+                  )
+                ) : null}
                 <FacetValueList facet={group.key} rows={group.rows} untagged={group.untagged} />
               </Checkbox.Group>
             </Accordion.Content>

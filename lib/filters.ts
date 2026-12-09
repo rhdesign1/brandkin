@@ -255,6 +255,61 @@ export function href(filters: Filters, patch: Partial<Filters> = {}, path = "/")
   return qs ? `${path}?${qs}` : path;
 }
 
+export function facetSelected(filters: Filters, key: string): string[] {
+  switch (key) {
+    case "archetype": return filters.archetype.map(String);
+    case "hook_type": return filters.hook;
+    case "industry_code": return filters.industry;
+    case "platform": return filters.platform;
+    case "format": return filters.format;
+    case "layout": return filters.layout;
+    case "offer_type": return filters.offer;
+    case "funnel_stage": return filters.funnel;
+    case "cta_type": return filters.cta;
+    case "background_style": return filters.background;
+    case "typography_style": return filters.typography;
+    case "text_density": return filters.density;
+    case "video_style": return filters.video;
+    case "aspect_ratio": return filters.aspect;
+    case "advertiser_stage": return filters.stage;
+    case "visual_tags": return filters.visual;
+    case "tone_tags": return filters.tone;
+    case "proof_tags": return filters.proof;
+    case "persona_tags": return filters.persona;
+    case "color_tags": return filters.color;
+    case "quality_flags": return filters.flag;
+    default: return [];
+  }
+}
+
+export function facetPatch(filters: Filters, key: string, value: string): Partial<Filters> {
+  const next = toggleString(facetSelected(filters, key), value);
+  switch (key) {
+    case "archetype": return { archetype: next.map(Number) };
+    case "hook_type": return { hook: next };
+    case "industry_code": return { industry: next };
+    case "platform": return { platform: next };
+    case "format": return { format: next };
+    case "layout": return { layout: next };
+    case "offer_type": return { offer: next };
+    case "funnel_stage": return { funnel: next };
+    case "cta_type": return { cta: next };
+    case "background_style": return { background: next };
+    case "typography_style": return { typography: next };
+    case "text_density": return { density: next };
+    case "video_style": return { video: next };
+    case "aspect_ratio": return { aspect: next };
+    case "advertiser_stage": return { stage: next };
+    case "visual_tags": return { visual: next };
+    case "tone_tags": return { tone: next };
+    case "proof_tags": return { proof: next };
+    case "persona_tags": return { persona: next };
+    case "color_tags": return { color: next };
+    case "quality_flags": return { flag: next, includeFlagged: next.length ? true : filters.includeFlagged };
+    default: return {};
+  }
+}
+
 export function toggleString(list: string[], value: string): string[] {
   return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
 }
