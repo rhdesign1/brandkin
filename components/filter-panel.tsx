@@ -1,27 +1,40 @@
 "use client";
 
 import { createContext, useContext, useState, type ReactNode } from "react";
-import { RiFilter3Line } from "@remixicon/react";
+import { RiSidebarFoldLine, RiSidebarUnfoldLine } from "@remixicon/react";
 import { IconButton, Tooltip } from "@wideset/react";
+import { FILTER_PANEL_COOKIE } from "@/lib/filter-panel-state";
 
 const FilterPanelContext = createContext<{ open: boolean; toggle: () => void } | null>(null);
 
+function remember(open: boolean) {
+  document.cookie = `${FILTER_PANEL_COOKIE}=${open ? "1" : "0"}; Path=/; Max-Age=31536000; SameSite=Lax`;
+}
+
 export function FilterPanelProvider({ children, initialOpen = true }: { children: ReactNode; initialOpen?: boolean }) {
   const [open, setOpen] = useState(initialOpen);
-  return <FilterPanelContext.Provider value={{ open, toggle: () => setOpen((value) => !value) }}>{children}</FilterPanelContext.Provider>;
+  const toggle = () => {
+    setOpen((value) => {
+      const next = !value;
+      remember(next);
+      return next;
+    });
+  };
+  return <FilterPanelContext.Provider value={{ open, toggle }}>{children}</FilterPanelContext.Provider>;
 }
 
 export function FilterToggle() {
   const panel = useContext(FilterPanelContext);
   if (!panel) return null;
-  const label = panel.open ? "Hide filters" : "Show filters";
+  const label = panel.open ? "Collapse filters" : "Expand filters";
   return (
     <Tooltip size="sm" delayDuration={500}>
       <Tooltip.Trigger asChild>
         <IconButton
-          icon={RiFilter3Line}
+          icon={panel.open ? RiSidebarFoldLine : RiSidebarUnfoldLine}
           aria-label={label}
-          aria-pressed={panel.open}
+          aria-expanded={panel.open}
+          aria-controls="library-filters"
           preset="ghost"
           variant="secondary"
           size="sm"
@@ -40,7 +53,11 @@ export function FilterColumn({ children }: { children: ReactNode }) {
   const panel = useContext(FilterPanelContext);
   if (!panel?.open) return null;
   return (
-    <aside aria-label="Filters" className="app-filters border-ws-static-base gap-ws-7 px-ws-6 py-ws-6 flex h-full shrink-0 flex-col overflow-auto border-r">
+    <aside
+      id="library-filters"
+      aria-label="Filters"
+      className="border-ws-static-subtle gap-ws-7 py-ws-7 pl-ws-5 pr-ws-6 flex h-full w-[16.25rem] shrink-0 flex-col overflow-auto border-r"
+    >
       {children}
     </aside>
   );

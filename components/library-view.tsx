@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { AppShell, LibraryCrumb } from "@/components/app-shell";
 import { Creative } from "@/components/creative";
@@ -14,6 +15,7 @@ import { ActiveFilterBar } from "@/components/active-filters";
 import { clearFacet, filterKey, hiddenFields, href, toggleString } from "@/lib/filters";
 import { Button, LinkButton } from "@wideset/react";
 import { FilterColumn, FilterPanelProvider, FilterToggle } from "@/components/filter-panel";
+import { FILTER_PANEL_COOKIE, filterPanelOpen } from "@/lib/filter-panel-state";
 import { LibraryFilterHeader } from "@/components/library-filter-header";
 import { RiBuilding2Line, RiColorFilterLine, RiDoubleQuotesL, RiImageLine, RiShapesLine, RiSmartphoneLine, type RemixiconComponentType } from "@remixicon/react";
 import { archetypeLabel, ARCHETYPE_FULL, facetOf, FORMATS, taxonomy, valueLabel, valueTitle } from "@/lib/taxonomy";
@@ -228,7 +230,7 @@ export async function LibraryView({
         }
       >
         <h1 className="sr-only">{title}</h1>
-        <div className={caps.filters ? "flex min-h-0 flex-1" : "px-ws-9 pb-36"}>
+        <div className={caps.filters ? "flex min-h-0 flex-1" : "px-ws-9 pb-ws-28"}>
           {caps.filters ? (
             <FilterColumn>
               <LibraryFilterHeader
@@ -245,7 +247,7 @@ export async function LibraryView({
               <FacetSidebar filters={filters} result={result} keys={["industry_code", "archetype", "hook_type", "format", "color_tags"]} />
             </FilterColumn>
           ) : null}
-          <div className={caps.filters ? "min-h-0 min-w-0 flex-1 overflow-auto px-ws-9 pb-36" : undefined}>
+          <div className={caps.filters ? "min-h-0 min-w-0 flex-1 overflow-auto px-ws-9 pb-ws-28" : undefined}>
           <ActiveFilterBar
             chips={chips(filters).map((chip) => ({
               key: chip.label,
@@ -280,7 +282,7 @@ export async function LibraryView({
   return (
     <>
       <Hotkeys />
-      {caps.filters ? <FilterPanelProvider>{shell}</FilterPanelProvider> : shell}
+      {caps.filters ? <FilterPanelProvider initialOpen={filterPanelOpen((await cookies()).get(FILTER_PANEL_COOKIE)?.value)}>{shell}</FilterPanelProvider> : shell}
       <OnboardingGate />
       {caps.generate ? <GeneratePrompt /> : null}
     </>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { RiSearchLine } from "@remixicon/react";
 import { TextInput } from "@/components/ws";
 
 export function SearchBox({ q, hidden }: { q: string; hidden: { name: string; value: string }[] }) {
@@ -12,11 +13,14 @@ export function SearchBox({ q, hidden }: { q: string; hidden: { name: string; va
     if (timer.current) window.clearTimeout(timer.current);
   }, []);
   return (
-    <form ref={form} action="/" method="get" role="search" className="relative min-w-0 flex-1">
+    <form ref={form} action="/" method="get" role="search" className="min-w-0">
       {hidden.map((field) => (
         <input key={field.name} type="hidden" name={field.name} value={field.value} />
       ))}
       <TextInput>
+        <TextInput.Prefix inner>
+          <TextInput.Icon icon={RiSearchLine} />
+        </TextInput.Prefix>
         <TextInput.Input
           type="search"
           name="q"
@@ -29,7 +33,9 @@ export function SearchBox({ q, hidden }: { q: string; hidden: { name: string; va
             timer.current = window.setTimeout(() => form.current?.requestSubmit(), 280);
           }}
         />
-        <TextInput.Suffix inner>/</TextInput.Suffix>
+        <TextInput.Suffix inner>
+          <TextInput.ClearButton />
+        </TextInput.Suffix>
       </TextInput>
     </form>
   );

@@ -164,9 +164,6 @@
   overflow: auto;
   padding: 10px 14px 10px 16px;
 }
-.app-filters {
-  width: 15rem;
-}
 .app-main {
   flex: 1;
   min-width: 0;
