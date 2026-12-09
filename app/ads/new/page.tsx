@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 import { AdEditor } from "@/components/ad-editor";
-import { AppShell, Crumb } from "@/components/app-shell";
-import { clerkConfigured } from "@/lib/auth";
+import { AppRail } from "@/components/app-rail";
 import { currentActor } from "@/lib/actor";
 import { capabilities } from "@/lib/plan";
 import { emptyAd } from "@/lib/validate";
@@ -16,12 +15,13 @@ export default async function NewAdPage() {
   starter.taggedBy = "human";
   starter.verifiedVisually = true;
   return (
-    <AppShell active="library" admin crumb={<Crumb items={["Add ad"]} />} clerk={clerkConfigured()}>
-      <div className="mx-auto max-w-3xl px-5 py-6">
+    <>
+      <AppRail />
+      <div className="mx-auto max-w-3xl px-5 py-6 md:pl-20">
         <h1 className="mb-1 text-3xl tracking-tight">Add an ad</h1>
         <p className="mb-5 text-sm text-muted-foreground">Upload the creative and tag it. It waits in the inbox until you approve it. Nothing is published from this form.</p>
         <AdEditor ad={starter} mode="create" />
       </div>
-    </AppShell>
+    </>
   );
 }

@@ -18,7 +18,7 @@ export function ActiveFilterBar({
       data-active-filters
       className={
         sticky
-          ? "sticky top-0 z-20 -mx-5 mb-3 border-b border-[#f0f0f0] bg-white px-5 py-2.5"
+          ? "sticky top-0 z-20 mb-3 border-b border-foreground/10 bg-background/70 py-2 backdrop-blur-md"
           : "border-b border-foreground/10 py-2"
       }
     >

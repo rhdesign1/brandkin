@@ -3,9 +3,9 @@ import { redirect } from "next/navigation";
 import { notFound } from "next/navigation";
 import { AdEditor } from "@/components/ad-editor";
 import { Creative } from "@/components/creative";
-import { AppShell, Crumb } from "@/components/app-shell";
+import { AppRail } from "@/components/app-rail";
 import { currentActor } from "@/lib/actor";
-import { clerkConfigured, supabaseConfigured } from "@/lib/auth";
+import { supabaseConfigured } from "@/lib/auth";
 import { capabilities } from "@/lib/plan";
 import { getAd, loadAds } from "@/lib/store";
 import { buttonVariants } from "@/components/primitives";
@@ -36,8 +36,9 @@ export default async function TagPage({
   const prefix = queueName === "review" ? "/tag?queue=review&id=" : "/tag?id=";
 
   return (
-    <AppShell active="tag" admin crumb={<Crumb items={["Tag"]} />} clerk={clerkConfigured()}>
-      <div className="mx-auto grid max-w-6xl gap-6 px-5 py-6 lg:grid-cols-[320px_minmax(0,1fr)]">
+    <>
+      <AppRail />
+      <div className="mx-auto grid max-w-6xl gap-6 px-4 py-6 md:pl-20 lg:grid-cols-[320px_minmax(0,1fr)]">
         <div>
           <div className="mb-3 flex gap-2 text-sm">
             <Link href="/tag" className={cn(buttonVariants({ size: "sm", variant: queueName === "untagged" ? "default" : "outline" }))}>Untagged</Link>
@@ -64,6 +65,6 @@ export default async function TagPage({
           />
         ) : null}
       </div>
-    </AppShell>
+    </>
   );
 }

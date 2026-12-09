@@ -1,7 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { AdEditor } from "@/components/ad-editor";
-import { AppShell, Crumb } from "@/components/app-shell";
-import { clerkConfigured } from "@/lib/auth";
+import { AppRail } from "@/components/app-rail";
 import { currentActor } from "@/lib/actor";
 import { capabilities } from "@/lib/plan";
 import { getAd } from "@/lib/store";
@@ -15,11 +14,12 @@ export default async function EditAdPage({ params }: { params: Promise<{ id: str
   const ad = await getAd(id);
   if (!ad) notFound();
   return (
-    <AppShell active="tag" admin crumb={<Crumb items={[ad.company, "Tag"]} />} clerk={clerkConfigured()}>
-      <div className="mx-auto max-w-3xl px-5 py-6">
+    <>
+      <AppRail />
+      <div className="mx-auto max-w-3xl px-5 py-6 md:pl-20">
         <h1 className="mb-4 text-[32px] font-medium tracking-[-0.02em]">Tag {ad.company}</h1>
         <AdEditor ad={ad} mode="edit" />
       </div>
-    </AppShell>
+    </>
   );
 }
