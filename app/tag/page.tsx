@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { notFound } from "next/navigation";
 import { AdEditor } from "@/components/ad-editor";
@@ -8,8 +7,7 @@ import { currentActor } from "@/lib/actor";
 import { clerkConfigured, supabaseConfigured } from "@/lib/auth";
 import { capabilities } from "@/lib/plan";
 import { getAd, loadAds } from "@/lib/store";
-import { buttonVariants } from "@/components/primitives";
-import { cn } from "@/lib/utils";
+import { TagQueue } from "@/components/tag-queue";
 
 export const dynamic = "force-dynamic";
 
@@ -39,19 +37,18 @@ export default async function TagPage({
     <AppShell active="tag" admin crumb={<Crumb items={["Tag"]} />} clerk={clerkConfigured()}>
       <div className="mx-auto grid max-w-6xl gap-6 px-5 py-6 lg:grid-cols-[320px_minmax(0,1fr)]">
         <div>
-          <div className="mb-3 flex gap-2 text-sm">
-            <Link href="/tag" className={cn(buttonVariants({ size: "sm", variant: queueName === "untagged" ? "default" : "outline" }))}>Untagged</Link>
-            <Link href="/tag?queue=review" className={cn(buttonVariants({ size: "sm", variant: queueName === "review" ? "default" : "outline" }))}>Needs review</Link>
+          <div className="mb-ws-6">
+            <TagQueue queue={queueName} />
           </div>
           {current ? (
             <>
               <Creative ad={current} serveMedia={supabaseConfigured()} />
-              <p className="mt-2 text-xs text-muted-foreground">
+              <p className="typography-caption-md text-ws-static-subtle mt-ws-4">
                 {queue.length === 0 ? "Opened from a link." : `${Math.min(cursor + 1, queue.length)} of ${queue.length}`}
               </p>
             </>
           ) : (
-            <p className="text-sm text-muted-foreground">This queue is empty.</p>
+            <p className="typography-body-sm text-ws-static-subtle">This queue is empty.</p>
           )}
         </div>
         {current ? (

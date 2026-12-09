@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { UserButton } from "@clerk/nextjs";
 import { RiInboxLine, RiLayoutGridLine, RiPaletteLine, RiPriceTag3Line, RiSettings3Line, RiUser3Line, type RemixiconComponentType } from "@remixicon/react";
-import { Divider, IconButton, StatusBadge, Tooltip } from "@wideset/react";
+import { Breadcrumbs, Divider, IconButton, StatusBadge, Tooltip } from "@wideset/react";
 import { ProductMark } from "@/components/product-mark";
 import type { BrandKit } from "@/lib/generate/types";
 
@@ -174,7 +174,7 @@ export function AppShell({
       </aside>
       <div className="app-main">
         <div className="app-bar">
-          <div className="flex items-center gap-2 text-[13px] text-[#737373]">{crumb}</div>
+          <div className="flex items-center gap-ws-4">{crumb}</div>
           <div className="flex-1" />
           <div className="flex items-center gap-2">{actions}</div>
         </div>
@@ -199,13 +199,12 @@ export function LibraryCrumb() {
 
 export function Crumb({ items }: { items: string[] }) {
   return (
-    <>
+    <Breadcrumbs>
       {items.map((item, index) => (
-        <span key={`${item}-${index}`} className="flex items-center gap-2">
-          {index > 0 ? <svg viewBox="0 0 24 24" className="size-3 text-[#c4c4c4]" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg> : null}
-          <span className={index === items.length - 1 ? "font-medium text-[#0a0a0a]" : undefined}>{item}</span>
-        </span>
+        <Breadcrumbs.Item key={`${item}-${index}`} aria-disabled={index === items.length - 1} tabIndex={index === items.length - 1 ? -1 : 0}>
+          {item}
+        </Breadcrumbs.Item>
       ))}
-    </>
+    </Breadcrumbs>
   );
 }

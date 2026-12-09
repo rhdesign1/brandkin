@@ -5,6 +5,7 @@ import { AppShell, Crumb, type SetupStep } from "@/components/app-shell";
 import { AccountPreview } from "@/components/auth-screen";
 import { AuthCollage } from "@/components/auth-collage";
 import { ProductMark } from "@/components/product-mark";
+import { Button, TextInput } from "@wideset/react";
 import { shapeFromRadius } from "@/lib/generate/kit-shape";
 import { continueAccount, previewSteps, switchAccount } from "@/lib/onboarding-path";
 import { coerceBrandKit, emptyLogo, emptyVisual, type BrandKit, type KitButton, type KitColor, type KitFont, type KitLogo, type VisualStyle } from "@/lib/generate/types";
@@ -239,7 +240,7 @@ export function OnboardingKit({
           brand={brand}
           setup={setup}
           crumb={<Crumb items={["Setup", steps[index]?.label || "Source"]} />}
-          actions={<button type="button" className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#f0f0f0] px-3 text-[13px] font-medium" onClick={onClose}>Browse the library</button>}
+          actions={<Button type="button" preset="border" variant="secondary" size="sm" onClick={onClose}>Browse the library</Button>}
         >
           {error ? <p className="px-8 pt-4 text-sm text-red-700">{error}</p> : null}
           <div className="grid min-h-[calc(100vh-84px)] gap-10 px-8 pt-8 pb-8 lg:grid-cols-[minmax(0,1fr)_560px] lg:px-16">
@@ -368,7 +369,7 @@ function SourceStep({
           <svg viewBox="0 0 24 24" className="size-4 text-[#8a8a8a]" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c2.5 2.6 3.6 5.4 3.6 8.5s-1.1 5.9-3.6 8.5c-2.5-2.6-3.6-5.4-3.6-8.5S9.5 6.1 12 3.5z" /></svg>
           <input aria-label="Website URL" value={website} onChange={(event) => onWebsite(event.target.value)} placeholder="https://linear.app" className="min-w-0 flex-1 bg-transparent text-[15px] outline-none" />
         </label>
-        <button type="submit" disabled={busy || (!website.trim() && !figma.trim())} className="h-12 rounded-full bg-[#0a0a0a] px-6 text-[15px] font-medium text-white disabled:opacity-40">Read the site</button>
+        <Button type="submit" disabled={busy || (!website.trim() && !figma.trim())}>Read the site</Button>
       </div>
       {showFigma ? (
         <input aria-label="Figma link" value={figma} onChange={(event) => onFigma(event.target.value)} placeholder="Figma file link" className="mt-3.5 h-12 w-full rounded-xl bg-white px-3.5 text-sm shadow-[inset_0_0_0_1px_#e0e0e0] outline-none" />
@@ -438,8 +439,8 @@ function StepFrame({ eyebrow, title, body, onBack, onNext, nextLabel }: { eyebro
       <h1 className={`${eyebrow ? "mt-[18px]" : ""} text-[40px] leading-[44px] font-medium tracking-[-0.025em]`}>{title}</h1>
       <div className="mt-7">{body}</div>
       <div className="mt-auto flex justify-end gap-2 pt-6">
-        <button type="button" className="h-12 rounded-full bg-[#f0f0f0] px-6 text-[15px] font-medium" onClick={onBack}>Back</button>
-        <button type="button" className="h-12 rounded-full bg-[#0a0a0a] px-6 text-[15px] font-medium text-white" onClick={onNext}>{nextLabel}</button>
+        <Button type="button" preset="border" variant="secondary" onClick={onBack}>Back</Button>
+        <Button type="button" onClick={onNext}>{nextLabel}</Button>
       </div>
     </div>
   );
@@ -653,7 +654,7 @@ function DoneStep({ kit, onStart, onReread, onReview }: { kit: BrandKit; onStart
         <Summary term="Button" value={button ? `${button.shape} · ${button.radiusPx}px · ${button.treatment}` : "Missing"} />
         <Summary term="Visual" value={kit.visual?.kind || "Missing"} />
       </dl>
-      <button type="button" className="mt-8 h-12 rounded-full bg-brand px-6 text-sm font-semibold text-brand-foreground" onClick={onStart}>Start making ads</button>
+      <Button type="button" className="mt-ws-12" onClick={onStart}>Start making ads</Button>
       <div className="mt-3 flex gap-4">
         <button type="button" className="text-sm underline" onClick={onReview}>Review again</button>
         <button type="button" className="text-sm underline" onClick={onReread}>Read a different site</button>

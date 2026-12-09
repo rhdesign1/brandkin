@@ -30,7 +30,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   );
   return (
     <html lang="en" className={`${inter.variable} ${GeistMono.variable}`}>
-      <body className="min-h-screen bg-background font-sans text-foreground antialiased">
+      <body className="min-h-screen bg-ws-static-background font-sans text-ws-static-strong antialiased">
         {clerk ? <ClerkProvider localization={brandkinClerkLocalization}>{frame}</ClerkProvider> : frame}
       </body>
     </html>

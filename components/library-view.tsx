@@ -14,6 +14,7 @@ import { pendingCandidateCount } from "@/lib/inbox";
 import { ActiveFilterBar } from "@/components/active-filters";
 import { clearFacet, filterKey, hiddenFields, href, toggleString } from "@/lib/filters";
 import { LibraryRail } from "@/components/library-rail";
+import { Button, Chip } from "@wideset/react";
 import { RiBuilding2Line, RiColorFilterLine, RiDoubleQuotesL, RiImageLine, RiShapesLine, RiSmartphoneLine, type RemixiconComponentType } from "@remixicon/react";
 import { archetypeLabel, ARCHETYPE_FULL, facetOf, FORMATS, taxonomy, valueLabel, valueTitle } from "@/lib/taxonomy";
 import type { Ad, FacetCount, Filters, QueryResult } from "@/lib/types";
@@ -216,9 +217,9 @@ export async function LibraryView({
               ["run_days", "Longest"],
               ["newest", "Newest"],
             ] as const).map(([value, label]) => (
-              <Link key={value} href={href(filters, { sort: value, ad: null })} data-on={filters.sort === value} className="rounded-full px-2.5 py-1 text-xs text-muted-foreground hover:bg-muted data-[on=true]:bg-primary data-[on=true]:text-primary-foreground">
-                {label}
-              </Link>
+                <Chip key={value} size="sm" variant="secondary" style={filters.sort === value ? "filled" : "border"}>
+                  <Chip.Label><Link href={href(filters, { sort: value, ad: null })} aria-current={filters.sort === value ? "page" : undefined}>{label}</Link></Chip.Label>
+                </Chip>
             ))}
           </div>
         </>
@@ -237,8 +238,8 @@ export async function LibraryView({
         rail={rail}
         actions={
           <>
-            {caps.inbox ? <Link href="/inbox" className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#f0f0f0] px-3 text-[13px] font-medium">Inbox</Link> : null}
-            {caps.inbox ? <Link href="/ads/new" className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#0a0a0a] px-3 text-[13px] font-medium text-white">Add ad</Link> : null}
+            {caps.inbox ? <Button asChild preset="border" variant="secondary" size="sm"><Link href="/inbox">Inbox</Link></Button> : null}
+            {caps.inbox ? <Button asChild size="sm"><Link href="/ads/new">Add ad</Link></Button> : null}
           </>
         }
       >
@@ -254,7 +255,7 @@ export async function LibraryView({
             clearHref="/"
           />
           {similarTo ? (
-            <div className="mb-3 rounded-xl bg-[#f5f5f5] px-3 py-2 text-sm">
+            <div className="typography-body-sm bg-ws-static-container mb-ws-6 rounded-ws-container-md px-ws-6 py-ws-4">
               More like <b>{similarTo.company}</b> by {filters.axis}. Similarity only reorders what the filters already kept.{" "}
               <Link href={href(filters, { similar: null })} className="underline">Clear</Link>
             </div>
@@ -327,9 +328,9 @@ function FacetSidebar({ filters, result, keys }: { filters: Filters; result: Que
             {facet.multi ? (
               <div className="flex gap-1 px-2 pb-1">
                 {modes.map((item) => (
-                  <Link key={item} href={href(filters, { ...withMode(facet.key, item), ad: null })} data-on={mode === item} className="rounded-full px-2 py-0.5 text-xs text-muted-foreground data-[on=true]:bg-primary data-[on=true]:text-primary-foreground">
-                    {item === "any" ? "Any" : item === "all" ? "All" : "None"}
-                  </Link>
+                  <Chip key={item} size="sm" variant="secondary" style={mode === item ? "filled" : "border"}>
+                    <Chip.Label><Link href={href(filters, { ...withMode(facet.key, item), ad: null })} aria-current={mode === item ? "page" : undefined}>{item === "any" ? "Any" : item === "all" ? "All" : "None"}</Link></Chip.Label>
+                  </Chip>
                 ))}
               </div>
             ) : null}
@@ -376,12 +377,12 @@ export function Detail({ ad, filters, serveMedia }: { ad: Ad; filters: Filters; 
         <p className="text-[11px] tracking-widest text-muted-foreground uppercase">{ad.company} · <span title={valueTitle("platform", ad.platform)}>{valueLabel("platform", ad.platform)}</span> · <span title={valueTitle("format", ad.format)}>{valueLabel("format", ad.format)}</span></p>
         <h2 className="mt-1 font-serif text-3xl leading-none tracking-tight">{ad.hook || ad.company}</h2>
         <div className="mt-3 flex flex-wrap gap-1.5">
-          <Link data-close-detail href={href(filters, { ad: null, page: filters.page })} className="rounded-full bg-muted px-2.5 py-1 text-xs">Close</Link>
-          <Link href={`/ads/${ad.id}/edit`} className="rounded-full bg-muted px-2.5 py-1 text-xs">Edit tags</Link>
-          <Link href={`/tag?id=${ad.id}`} className="rounded-full bg-muted px-2.5 py-1 text-xs">Tag next</Link>
-          <Link href={href(filters, { similar: ad.id, axis: "structure", ad: null, brief: false })} className="rounded-full bg-primary px-2.5 py-1 text-xs text-primary-foreground">Structure</Link>
-          <Link href={href(filters, { similar: ad.id, axis: "visual", ad: null, brief: false })} className="rounded-full bg-primary px-2.5 py-1 text-xs text-primary-foreground">Visual</Link>
-          <Link href={href(filters, { similar: ad.id, axis: "text", ad: null, brief: false })} className="rounded-full bg-primary px-2.5 py-1 text-xs text-primary-foreground">Text</Link>
+          <Button asChild preset="ghost" variant="secondary" size="xs"><Link data-close-detail href={href(filters, { ad: null, page: filters.page })}>Close</Link></Button>
+          <Button asChild preset="border" variant="secondary" size="xs"><Link href={`/ads/${ad.id}/edit`}>Edit tags</Link></Button>
+          <Button asChild preset="border" variant="secondary" size="xs"><Link href={`/tag?id=${ad.id}`}>Tag next</Link></Button>
+          <Button asChild size="xs"><Link href={href(filters, { similar: ad.id, axis: "structure", ad: null, brief: false })}>Structure</Link></Button>
+          <Button asChild size="xs"><Link href={href(filters, { similar: ad.id, axis: "visual", ad: null, brief: false })}>Visual</Link></Button>
+          <Button asChild size="xs"><Link href={href(filters, { similar: ad.id, axis: "text", ad: null, brief: false })}>Text</Link></Button>
           <ReferenceButton reference={{ id: ad.id, company: ad.company, hook: ad.hook, archetypeNo: ad.archetypeNo, hookType: ad.hookType, layout: ad.layout }} />
           {ad.sourceUrl ? <a href={ad.sourceUrl} target="_blank" rel="noreferrer" className="rounded-full bg-muted px-2.5 py-1 text-xs">Source</a> : null}
         </div>

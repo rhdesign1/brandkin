@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Badge, Button, Input, Textarea } from "@/components/primitives";
+import { Button, Chip, FormField, Select, StatusBadge, TextInput, Textarea } from "@/components/ws";
 import { ARCHETYPE_EN, ARCHETYPE_FULL, ARCHETYPE_NOTE, facetOf, FORMATS, PLATFORMS, REVIEW_STATUSES, taxonomy, valueLabel, valueTitle } from "@/lib/taxonomy";
 import type { Ad } from "@/lib/types";
 
@@ -146,58 +146,52 @@ export function AdEditor({
   }
 
   const actions = (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card px-3 py-2 ring-1 ring-foreground/10">
-      <p className="text-xs text-muted-foreground">
+    <div className="gap-ws-6 rounded-ws-container-md bg-ws-static-container px-ws-6 py-ws-4 flex flex-wrap items-center justify-between">
+      <p className="typography-caption-md text-ws-static-subtle">
         {remaining != null ? `${remaining} left in this queue. ` : ""}
         Type to jump. Enter toggles. ⌘Enter saves{mode === "queue" ? " and opens the next" : ""}. {mode === "queue" ? "N skips, P goes back." : ""}
       </p>
-      <div className="flex gap-2">
-        {error ? <p className="self-center text-sm text-destructive">{error}</p> : null}
-        {prevHref ? <Button type="button" variant="ghost" size="sm" onClick={() => router.push(prevHref)}>Previous</Button> : null}
-        {nextHref ? <Button type="button" variant="outline" size="sm" onClick={() => router.push(nextHref)}>Skip</Button> : null}
-        <Button type="submit" disabled={saving}>{saving ? "Saving" : mode === "queue" ? "Save and next" : "Save"}</Button>
+      <div className="gap-ws-4 flex">
+        {error ? <p className="typography-body-sm text-ws-semantic-negative self-center">{error}</p> : null}
+        {prevHref ? <Button type="button" preset="ghost" variant="secondary" size="sm" onClick={() => router.push(prevHref)}>Previous</Button> : null}
+        {nextHref ? <Button type="button" preset="border" variant="secondary" size="sm" onClick={() => router.push(nextHref)}>Skip</Button> : null}
+        <Button type="submit" size="sm" disabled={saving}>{saving ? "Saving" : mode === "queue" ? "Save and next" : "Save"}</Button>
       </div>
     </div>
   );
 
   return (
-    <form ref={form} onSubmit={onSubmit} className="flex flex-col gap-4">
+    <form ref={form} onSubmit={onSubmit} className="gap-ws-8 flex flex-col">
       {actions}
-      <section data-facet="identity" tabIndex={0} className="rounded-xl bg-card p-4 ring-1 ring-foreground/10 outline-none">
-        <h2 className="mb-3 text-[11px] font-semibold tracking-widest text-muted-foreground uppercase">Identity</h2>
+      <section data-facet="identity" tabIndex={0} className="rounded-ws-container-md bg-ws-static-container p-ws-8 outline-none">
+        <h2 className="typography-label-strong-sm text-ws-static-subtle mb-ws-6">Identity</h2>
         {mode === "create" ? (
-          <label className="mb-3 flex flex-col gap-1 text-sm">
-            <span className="text-xs text-muted-foreground">Creative file</span>
-            <Input type="file" accept="image/*,video/mp4,video/webm" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
+          <label className="mb-ws-6 flex flex-col gap-ws-3">
+            <span className="typography-label-sm text-ws-static-subtle">Creative file</span>
+            <input type="file" accept="image/*,video/mp4,video/webm" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
           </label>
         ) : null}
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="gap-ws-6 grid sm:grid-cols-2">
           <Field label="Company">
-            <Input value={current.company} onChange={(event) => patch({ company: event.target.value })} required />
+            <TextInput value={current.company} onChange={(event) => patch({ company: event.target.value })} required />
           </Field>
           <Field label="Platform">
-            <select className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm" value={current.platform} onChange={(event) => patch({ platform: event.target.value })}>
-              {PLATFORMS.map((item) => <option key={item} value={item} title={valueTitle("platform", item)}>{valueLabel("platform", item)}</option>)}
-            </select>
+            <Select value={current.platform} onValueChange={(value) => patch({ platform: value })} options={PLATFORMS.map((item) => ({ value: item, label: valueLabel("platform", item) }))} />
           </Field>
           <Field label="Format">
-            <select className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm" value={current.format} onChange={(event) => patch({ format: event.target.value })}>
-              {FORMATS.map((item) => <option key={item} value={item} title={valueTitle("format", item)}>{valueLabel("format", item)}</option>)}
-            </select>
+            <Select value={current.format} onValueChange={(value) => patch({ format: value })} options={FORMATS.map((item) => ({ value: item, label: valueLabel("format", item) }))} />
           </Field>
           <Field label="Review">
-            <select className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm" value={current.reviewStatus} onChange={(event) => patch({ reviewStatus: event.target.value })}>
-              {REVIEW_STATUSES.map((item) => <option key={item} value={item} title={valueTitle("review_status", item)}>{valueLabel("review_status", item)}</option>)}
-            </select>
+            <Select value={current.reviewStatus} onValueChange={(value) => patch({ reviewStatus: value })} options={REVIEW_STATUSES.map((item) => ({ value: item, label: valueLabel("review_status", item) }))} />
           </Field>
           <Field label="Hook" wide>
-            <Input value={current.hook ?? ""} onChange={(event) => patch({ hook: event.target.value })} />
+            <TextInput value={current.hook ?? ""} onChange={(event) => patch({ hook: event.target.value })} />
           </Field>
           <Field label="CTA label">
-            <Input value={current.cta ?? ""} onChange={(event) => patch({ cta: event.target.value })} />
+            <TextInput value={current.cta ?? ""} onChange={(event) => patch({ cta: event.target.value })} />
           </Field>
           <Field label="Industry, in their words">
-            <Input value={current.industry ?? ""} onChange={(event) => patch({ industry: event.target.value })} />
+            <TextInput value={current.industry ?? ""} onChange={(event) => patch({ industry: event.target.value })} />
           </Field>
           <Field label="Intro" wide>
             <Textarea value={current.introText ?? ""} onChange={(event) => patch({ introText: event.target.value })} />
@@ -208,37 +202,42 @@ export function AdEditor({
         </div>
       </section>
 
-      <section data-facet="archetype" tabIndex={0} className="rounded-xl bg-card p-4 ring-1 ring-foreground/10 outline-none">
-        <h2 className="mb-3 text-[11px] font-semibold tracking-widest text-muted-foreground uppercase">Archetype</h2>
-        <div className="flex flex-wrap gap-1.5">
-          {taxonomy.archetypes.map((item) => (
-            <Button
-              key={item.no}
-              type="button"
-              size="sm"
-              variant={current.archetypeNo === item.no ? "default" : "secondary"}
-              data-label={ARCHETYPE_EN[item.no]}
-              title={`${ARCHETYPE_FULL[item.no]}. ${ARCHETYPE_NOTE[item.no]}`}
-              onClick={() => patch({ archetypeNo: current.archetypeNo === item.no ? null : item.no })}
-            >
-              {ARCHETYPE_EN[item.no]}
-            </Button>
-          ))}
+      <section data-facet="archetype" tabIndex={0} className="rounded-ws-container-md bg-ws-static-container p-ws-8 outline-none">
+        <h2 className="typography-label-strong-sm text-ws-static-subtle mb-ws-6">Archetype</h2>
+        <div className="gap-ws-4 flex flex-wrap">
+          {taxonomy.archetypes.map((item) => {
+            const on = current.archetypeNo === item.no;
+            return (
+              <Chip key={item.no} size="sm" variant="secondary" style={on ? "filled" : "border"}>
+                <Chip.Action
+                  type="button"
+                  aria-pressed={on}
+                  data-label={ARCHETYPE_EN[item.no]}
+                  title={`${ARCHETYPE_FULL[item.no]}. ${ARCHETYPE_NOTE[item.no]}`}
+                  onClick={() => patch({ archetypeNo: on ? null : item.no })}
+                >
+                  <Chip.Label>{ARCHETYPE_EN[item.no]}</Chip.Label>
+                </Chip.Action>
+              </Chip>
+            );
+          })}
         </div>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <Field label="Secondary">
-            <select className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm" value={current.secondaryArchetype ?? ""} onChange={(event) => patch({ secondaryArchetype: event.target.value ? Number(event.target.value) : null })}>
-              <option value="">None</option>
-              {taxonomy.archetypes.map((item) => <option key={item.no} value={item.no} title={ARCHETYPE_FULL[item.no]}>{ARCHETYPE_EN[item.no]}</option>)}
-            </select>
+            <Select
+              value={current.secondaryArchetype ? String(current.secondaryArchetype) : undefined}
+              placeholder="None"
+              onValueChange={(value) => patch({ secondaryArchetype: value ? Number(value) : null })}
+              options={taxonomy.archetypes.map((item) => ({ value: String(item.no), label: ARCHETYPE_EN[item.no] }))}
+            />
           </Field>
           <Field label="Confidence">
-            <select className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm" value={current.archetypeConfidence ?? ""} onChange={(event) => patch({ archetypeConfidence: event.target.value || null })}>
-              <option value="">Unset</option>
-              <option value="high">high</option>
-              <option value="medium">medium</option>
-              <option value="low">low</option>
-            </select>
+            <Select
+              value={current.archetypeConfidence ?? undefined}
+              placeholder="Unset"
+              onValueChange={(value) => patch({ archetypeConfidence: value || null })}
+              options={[{ value: "high", label: "high" }, { value: "medium", label: "medium" }, { value: "low", label: "low" }]}
+            />
           </Field>
         </div>
       </section>
@@ -247,14 +246,19 @@ export function AdEditor({
         const facet = facetOf(field.facet);
         const value = (current[field.key] as string | null) ?? "";
         return (
-          <section key={field.key} data-facet={field.facet} tabIndex={0} className="rounded-xl bg-card p-4 ring-1 ring-foreground/10 outline-none">
-            <h2 className="mb-2 text-[11px] font-semibold tracking-widest text-muted-foreground uppercase">{field.label}</h2>
-            <div className="flex flex-wrap gap-1.5">
-              {(facet?.values ?? []).map((option) => (
-                <Button key={option.code} type="button" size="sm" variant={value === option.code ? "default" : "secondary"} data-label={option.label_en} title={valueTitle(field.facet, option.code)} onClick={() => patch({ [field.key]: value === option.code ? null : option.code } as Partial<Ad>)}>
-                  {valueLabel(field.facet, option.code)}
-                </Button>
-              ))}
+          <section key={field.key} data-facet={field.facet} tabIndex={0} className="rounded-ws-container-md bg-ws-static-container p-ws-8 outline-none">
+            <h2 className="typography-label-strong-sm text-ws-static-subtle mb-ws-4">{field.label}</h2>
+            <div className="gap-ws-4 flex flex-wrap">
+              {(facet?.values ?? []).map((option) => {
+                const on = value === option.code;
+                return (
+                  <Chip key={option.code} size="sm" variant="secondary" style={on ? "filled" : "border"}>
+                    <Chip.Action type="button" aria-pressed={on} data-label={option.label_en} title={valueTitle(field.facet, option.code)} onClick={() => patch({ [field.key]: on ? null : option.code } as Partial<Ad>)}>
+                      <Chip.Label>{valueLabel(field.facet, option.code)}</Chip.Label>
+                    </Chip.Action>
+                  </Chip>
+                );
+              })}
             </div>
           </section>
         );
@@ -264,17 +268,22 @@ export function AdEditor({
         const facet = facetOf(field.facet);
         const values = (current[field.key] as string[]) ?? [];
         return (
-          <section key={field.key} data-facet={field.facet} tabIndex={0} className="rounded-xl bg-card p-4 ring-1 ring-foreground/10 outline-none">
-            <h2 className="mb-2 flex items-center gap-2 text-[11px] font-semibold tracking-widest text-muted-foreground uppercase">
+          <section key={field.key} data-facet={field.facet} tabIndex={0} className="rounded-ws-container-md bg-ws-static-container p-ws-8 outline-none">
+            <h2 className="typography-label-strong-sm text-ws-static-subtle mb-ws-4 gap-ws-4 flex items-center">
               {field.label}
-              {facet?.max_select ? <Badge variant="outline">{values.length}/{facet.max_select}</Badge> : null}
+              {facet?.max_select ? <StatusBadge size="sm">{values.length}/{facet.max_select}</StatusBadge> : null}
             </h2>
-            <div className="flex flex-wrap gap-1.5">
-              {(facet?.values ?? []).map((option) => (
-                <Button key={option.code} type="button" size="sm" variant={values.includes(option.code) ? "default" : "secondary"} aria-pressed={values.includes(option.code)} data-label={option.label_en} title={valueTitle(field.facet, option.code)} onClick={() => toggleMulti(field.key, option.code, facet?.max_select ?? null)}>
-                  {valueLabel(field.facet, option.code)}
-                </Button>
-              ))}
+            <div className="gap-ws-4 flex flex-wrap">
+              {(facet?.values ?? []).map((option) => {
+                const on = values.includes(option.code);
+                return (
+                  <Chip key={option.code} size="sm" variant="secondary" style={on ? "filled" : "border"}>
+                    <Chip.Action type="button" aria-pressed={on} data-label={option.label_en} title={valueTitle(field.facet, option.code)} onClick={() => toggleMulti(field.key, option.code, facet?.max_select ?? null)}>
+                      <Chip.Label>{valueLabel(field.facet, option.code)}</Chip.Label>
+                    </Chip.Action>
+                  </Chip>
+                );
+              })}
             </div>
           </section>
         );
@@ -287,9 +296,8 @@ export function AdEditor({
 
 function Field({ label, children, wide = false }: { label: string; children: ReactNode; wide?: boolean }) {
   return (
-    <label className={wide ? "flex flex-col gap-1 text-sm sm:col-span-2" : "flex flex-col gap-1 text-sm"}>
-      <span className="text-xs text-muted-foreground">{label}</span>
-      {children}
-    </label>
+    <div className={wide ? "sm:col-span-2" : undefined}>
+      <FormField label={label}>{children}</FormField>
+    </div>
   );
 }

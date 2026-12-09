@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { AuthCollage } from "@/components/auth-collage";
 import { ProductMark } from "@/components/product-mark";
+import { Button, Divider, FormField, TextInput } from "@/components/ws";
 
 function Lockup() {
   return (
@@ -56,38 +57,34 @@ export function AccountPreview({
   const verify = kind === "verify";
   return (
     <form className="w-full" onSubmit={(event) => { event.preventDefault(); onContinue?.(); }}>
-      <h1 className="text-[32px] leading-[38px] font-medium tracking-[-0.02em]">
+      <h1 className="typography-title-md">
         {verify ? "Check your email" : signup ? "Create your account" : "Sign in to Adkin"}
       </h1>
-      {verify ? <p className="mt-2 text-sm text-[#737373]">We sent a code to your email.</p> : null}
+      {verify ? <p className="typography-body-sm text-ws-static-subtle mt-ws-4">We sent a code to your email.</p> : null}
       {verify ? (
-        <input aria-label="Email verification code" placeholder="Email code" className="mt-7 h-11 w-full rounded-[10px] bg-white px-3.5 shadow-[inset_0_0_0_1px_#e0e0e0,0_1px_2px_#0a0a0a0a] outline-none" />
+        <div className="mt-ws-12"><TextInput aria-label="Email verification code" placeholder="Email code" /></div>
       ) : (
         <>
-          <button type="button" className="mt-7 flex h-[46px] w-full items-center justify-center gap-2 rounded-full bg-white text-sm font-medium shadow-[inset_0_0_0_1px_#e5e5e5,0_1px_3px_#0a0a0a0d] transition-colors hover:bg-[#f3f3f3]" onClick={() => onContinue?.()}>
+          <Button type="button" preset="border" variant="secondary" className="mt-ws-12 w-full" onClick={() => onContinue?.()}>
             <GoogleMark /> Continue with Google
-          </button>
-          <div className="my-5 flex items-center gap-3 text-xs text-[#a3a3a3] before:h-px before:flex-1 before:bg-[#ebebeb] after:h-px after:flex-1 after:bg-[#ebebeb]">or</div>
-          <label className="mb-1.5 block text-[13px] font-medium">Email
-            <span className="mt-1.5 flex h-11 items-center gap-2.5 rounded-[10px] bg-white px-3.5 shadow-[inset_0_0_0_1px_#e0e0e0,0_1px_2px_#0a0a0a0a]">
-              <svg viewBox="0 0 24 24" className="size-4 text-[#8a8a8a]" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><rect x="3.5" y="5.5" width="17" height="13" rx="2" /><path d="M4 7l8 6 8-6" /></svg>
-              <input aria-label="Email address" type="email" placeholder="you@company.com" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-[#a3a3a3]" />
-            </span>
-          </label>
+          </Button>
+          <div className="my-ws-8"><Divider text="or" /></div>
+          <FormField label="Email">
+            <TextInput aria-label="Email address" type="email" placeholder="you@company.com" />
+          </FormField>
           {signup ? (
-            <label className="mt-4 mb-1.5 block text-[13px] font-medium">Password
-              <span className="mt-1.5 flex h-11 items-center gap-2.5 rounded-[10px] bg-white px-3.5 shadow-[inset_0_0_0_1px_#e0e0e0,0_1px_2px_#0a0a0a0a]">
-                <svg viewBox="0 0 24 24" className="size-4 text-[#8a8a8a]" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="10.5" width="14" height="9.5" rx="2" /><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" /></svg>
-                <input aria-label="Password" type="password" placeholder="Password" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-[#a3a3a3]" />
-              </span>
-            </label>
+            <div className="mt-ws-6">
+              <FormField label="Password">
+                <TextInput aria-label="Password" type="password" placeholder="Password" />
+              </FormField>
+            </div>
           ) : null}
         </>
       )}
-      <button type="submit" className="mt-1.5 h-[46px] w-full rounded-full bg-[#0a0a0a] text-[15px] font-medium text-white transition-colors hover:bg-[#2a2a2a]">{verify ? "Verify and continue" : "Continue"}</button>
-      <button type="button" className="mt-5 w-full text-center text-[13px] text-[#737373]" onClick={() => onAlternate?.()}>
-        {signup ? <>Already have an account? <span className="font-medium text-[#0a0a0a] underline decoration-[#d4d4d4] underline-offset-[3px] transition-colors hover:text-[#404040] hover:decoration-[#404040]">Sign in</span></> : verify ? "Use a different email" : <>Don&apos;t have an account? <span className="font-medium text-[#0a0a0a] underline decoration-[#d4d4d4] underline-offset-[3px] transition-colors hover:text-[#404040] hover:decoration-[#404040]">Sign up</span></>}
-      </button>
+      <Button type="submit" className="mt-ws-6 w-full">{verify ? "Verify and continue" : "Continue"}</Button>
+      <Button type="button" preset="ghost" variant="secondary" className="mt-ws-8 w-full" onClick={() => onAlternate?.()}>
+        {signup ? "Already have an account? Sign in" : verify ? "Use a different email" : "Don't have an account? Sign up"}
+      </Button>
     </form>
   );
 }

@@ -1,8 +1,11 @@
-import Link from "next/link";
+"use client";
+
+import { useRouter } from "next/navigation";
+import { Button, Chip } from "@wideset/react";
 
 export type ActiveFilter = { key: string; label: string; title?: string; href: string };
 
-/** Frosted strip of the filters that are on. Renders nothing when the list is empty. */
+/** Pinned strip of the filters that are on. Renders nothing when the list is empty. */
 export function ActiveFilterBar({
   chips,
   clearHref,
@@ -12,32 +15,27 @@ export function ActiveFilterBar({
   clearHref: string;
   sticky?: boolean;
 }) {
+  const router = useRouter();
   if (!chips.length) return null;
   return (
     <div
       data-active-filters
       className={
         sticky
-          ? "sticky top-0 z-20 -mx-5 mb-3 border-b border-[#f0f0f0] bg-white px-5 py-2.5"
-          : "border-b border-foreground/10 py-2"
+          ? "border-ws-static-base bg-ws-static-container px-ws-9 py-ws-5 sticky top-0 z-20 -mx-5 mb-ws-6 border-b"
+          : "border-ws-static-base py-ws-4 border-b"
       }
     >
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="gap-ws-4 flex flex-wrap items-center">
         {chips.map((chip) => (
-          <Link
-            key={chip.key}
-            href={chip.href}
-            title={chip.title}
-            className="inline-flex items-center gap-1.5 rounded-full bg-background/60 px-2.5 py-1 text-xs ring-1 ring-foreground/10"
-          >
-            <span>{chip.label}</span>
-            <span aria-hidden className="text-muted-foreground">×</span>
-            <span className="sr-only">Remove {chip.label}</span>
-          </Link>
+          <Chip key={chip.key} size="sm" variant="secondary">
+            <Chip.Label>{chip.label}</Chip.Label>
+            <Chip.IconButton aria-label={`Remove ${chip.label}`} title={chip.title} onClick={() => router.push(chip.href)} />
+          </Chip>
         ))}
-        <Link href={clearHref} className="rounded-full px-2.5 py-1 text-xs text-muted-foreground hover:bg-background/60">
+        <Button type="button" preset="ghost" variant="secondary" size="sm" onClick={() => router.push(clearHref)}>
           Clear all
-        </Link>
+        </Button>
       </div>
     </div>
   );
