@@ -3,7 +3,7 @@ import path from "node:path";
 import { supabaseConfigured } from "@/lib/auth";
 import { fetchAllAds } from "@/lib/supabase-rest";
 import { queryAds } from "@/lib/search";
-import type { Ad, Filters, QueryResult } from "@/lib/types";
+import type { Ad, FacetKey, Filters, QueryResult } from "@/lib/types";
 import { normalizeAd, validateAd } from "@/lib/validate";
 import { fileExists } from "@/lib/media";
 
@@ -232,7 +232,7 @@ export function patchLibraryCache(changes: { add?: Ad[]; removeIds?: string[] })
   cache.ads = changes.add?.length ? mergeAds(kept, changes.add) : kept;
 }
 
-export async function queryLibrary(filters: Filters, options?: { counts?: boolean; pageSize?: number }): Promise<QueryResult> {
+export async function queryLibrary(filters: Filters, options?: { counts?: boolean; pageSize?: number; all?: boolean; facets?: readonly FacetKey[] }): Promise<QueryResult> {
   const { ads, mode } = await loadAds();
   return queryAds(ads, filters, mode, options);
 }

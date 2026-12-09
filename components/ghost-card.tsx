@@ -24,14 +24,7 @@ function useColumnCount(): number {
 }
 
 export function GhostCard({ ratio }: { ratio: number }) {
-  return (
-    <div className="card-shimmer relative w-full overflow-hidden rounded-xl" style={{ aspectRatio: ratio }} aria-hidden>
-      <div className="absolute inset-x-3 bottom-3 flex items-center gap-2">
-        <span className="size-5 rounded-full bg-foreground/10" />
-        <span className="h-2 w-16 rounded-full bg-foreground/10" />
-      </div>
-    </div>
-  );
+  return <div className="bg-ws-static-background w-full rounded-ws-container-md" style={{ aspectRatio: ratio }} aria-hidden />;
 }
 
 export function GhostMasonry() {

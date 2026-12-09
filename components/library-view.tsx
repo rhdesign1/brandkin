@@ -192,6 +192,7 @@ export async function LibraryView({
   plan = "pro",
   profile,
   catalog = null,
+  pendingCount,
 }: {
   filters: Filters;
   result: QueryResult;
@@ -201,9 +202,11 @@ export async function LibraryView({
   plan?: Plan;
   profile?: AccountProfile | null;
   catalog?: Ad[] | null;
+  pendingCount?: number | null;
 }) {
   const caps = capabilities(plan);
-  const [hidden, pending] = [hiddenFields({ ...filters, ad: null }), await pendingCandidateCount()];
+  const hidden = hiddenFields({ ...filters, ad: null });
+  const pending = pendingCount !== undefined ? pendingCount : caps.inbox ? await pendingCandidateCount() : null;
   const title = filters.brief ? "Brief" : filters.q ? `“${filters.q}”` : "All references";
 
   const platform = filters.platform.length === 1 && (filters.platform[0] === "LinkedIn" || filters.platform[0] === "Meta") ? filters.platform[0] : "all";

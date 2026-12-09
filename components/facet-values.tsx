@@ -30,7 +30,7 @@ export type FacetRow = {
 
 const numberFormat = new Intl.NumberFormat("en");
 
-function Mark({ facet, code }: { facet: string; code: string }) {
+function markFor(facet: string, code: string) {
   if (facet === "color_tags") {
     const color = SWATCH[code];
     return <span aria-hidden className="size-ws-7 shrink-0 rounded-full ring-1 ring-ws-static-base" style={color ? { background: color } : undefined} />;
@@ -46,7 +46,7 @@ function Row({ facet, row }: { facet: string; row: FacetRow }) {
   const router = useRouter();
   const selection = useFilterSelection();
   const results = useFilterResults();
-  const mark = <Mark facet={facet} code={row.code} />;
+  const mark = markFor(facet, row.code);
   const untagged = row.code === "untagged";
   const checked = selection
     ? untagged ? selection.filters.untagged === facet : facetSelected(selection.filters, facet).includes(row.code)
@@ -54,7 +54,7 @@ function Row({ facet, row }: { facet: string; row: FacetRow }) {
   const counted = results?.result.counts[facet]?.find((item) => item.value === row.code)?.n;
   const count = untagged ? (results?.result.untagged[facet] ?? row.count) : (counted ?? row.count);
   return (
-    <ListItem shouldDisplayCheckmark={false} title={row.title}>
+    <ListItem shouldDisplayCheckmark={false} title={row.title} className="w-full justify-start px-ws-0">
       {mark ? <ListItem.Prefix>{mark}</ListItem.Prefix> : null}
       <Checkbox
         size="sm"
@@ -69,7 +69,7 @@ function Row({ facet, row }: { facet: string; row: FacetRow }) {
           else selection.toggle(facet, row.code);
         }}
       />
-      <ListItem.Suffix>
+      <ListItem.Suffix className="ml-auto">
         <span className="typography-number-sm text-ws-static-subtle tabular-nums">{numberFormat.format(count)}</span>
       </ListItem.Suffix>
     </ListItem>
@@ -96,7 +96,7 @@ export function FacetValueList({
   const rest = ranked.filter((row) => !pinnedCodes.has(row.code));
 
   return (
-    <div>
+    <div className="flex w-full flex-col items-stretch">
       {pinned.map((row) => <Row key={row.code} facet={facet} row={row} />)}
       <div className={`grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none ${expanded ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
         <div className="overflow-hidden">
@@ -105,7 +105,7 @@ export function FacetValueList({
         </div>
       </div>
       {rest.length ? (
-        <Button type="button" preset="ghost" variant="secondary" size="sm" aria-expanded={expanded} onClick={() => setExpanded((current) => !current)}>
+        <Button type="button" preset="ghost" variant="secondary" size="sm" className="self-start px-ws-0" aria-expanded={expanded} onClick={() => setExpanded((current) => !current)}>
           {expanded ? "Show less" : `Show all (${ranked.length})`}
         </Button>
       ) : null}
@@ -149,12 +149,12 @@ export function FacetAccordion({ groups }: { groups: FacetGroup[] }) {
               {selectedCount ? <span className="typography-number-sm text-ws-static-subtle">{selectedCount}</span> : null}
             </Accordion.Trigger>
             <Accordion.Content>
-              <Checkbox.Group aria-label={group.label} className="gap-ws-3 py-ws-4 flex flex-col">
+              <Checkbox.Group aria-label={group.label} className="gap-ws-3 py-ws-4 flex w-full flex-col items-stretch">
                 {selectedCount ? (
                   selection ? (
-                    <Button type="button" preset="ghost" variant="secondary" size="sm" onClick={() => selection.clearGroup(group.key)}>Clear</Button>
+                    <Button type="button" preset="ghost" variant="secondary" size="sm" className="self-start px-ws-0" onClick={() => selection.clearGroup(group.key)}>Clear</Button>
                   ) : (
-                    <Button asChild preset="ghost" variant="secondary" size="sm"><a href={group.clearHref}>Clear</a></Button>
+                    <Button asChild preset="ghost" variant="secondary" size="sm" className="self-start px-ws-0"><a href={group.clearHref}>Clear</a></Button>
                   )
                 ) : null}
                 <FacetValueList facet={group.key} rows={group.rows} untagged={group.untagged} />
