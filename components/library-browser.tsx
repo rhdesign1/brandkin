@@ -510,6 +510,12 @@ export function LibraryBrowser({
         allowGenerate={allowGenerate}
         removing={removing}
         onRemove={canRemove ? (ad) => void removeAds([ad]) : undefined}
+        canEdit={canRemove}
+        onClassified={(next) => {
+          setAds((current) => current.map((item) => item.id === next.id ? { ...item, ...next } : item));
+          adsRef.current = adsRef.current.map((item) => item.id === next.id ? { ...item, ...next } : item);
+          setOpened((current) => current && current.id === next.id ? { ...current, ...next } : current);
+        }}
         onClose={closeNow}
         onStep={(delta) => void step(delta)}
       />

@@ -21,7 +21,6 @@ export async function Header({ search }: { search?: ReactNode }) {
           Inbox
           {pending != null ? <span className="ml-1 rounded-full bg-brand px-1.5 text-[10px] font-semibold text-brand-foreground">{pending}</span> : null}
         </Link>
-        <Link href="/tag" className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}>Tag</Link>
         <Link href="/ads/new" className={cn(buttonVariants({ size: "sm" }))}>Add ad</Link>
         {Account ? <Account /> : <span className="rounded-full bg-brand px-2.5 py-1 text-xs font-medium text-brand-foreground">Preview</span>}
       </nav>

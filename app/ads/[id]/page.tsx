@@ -23,7 +23,7 @@ export default async function AdPage({
   return (
     <AppShell crumb={<Crumb items={[ad.company, "Ad"]} />} clerk={clerkConfigured()} admin={actor?.plan === "admin"}>
       <div className="mx-auto max-w-3xl">
-        <Detail ad={ad} filters={filters} serveMedia={supabaseConfigured()} />
+        <Detail ad={ad} filters={filters} serveMedia={supabaseConfigured()} canEdit={actor?.plan === "admin"} />
       </div>
     </AppShell>
   );

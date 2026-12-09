@@ -12,7 +12,6 @@ export default async function NewAdPage() {
   const actor = await currentActor();
   if (!actor || !capabilities(actor.plan).inbox) redirect("/");
   const starter = emptyAd("new");
-  starter.reviewStatus = "needs_review";
   starter.taggedBy = "human";
   starter.verifiedVisually = true;
   return (

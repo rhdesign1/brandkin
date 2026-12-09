@@ -15,6 +15,7 @@ import { ActiveFilterBar } from "@/components/active-filters";
 import { ClearSimilar, LibraryQuery, LiveLibrary, LivePinned } from "@/components/library-query";
 import { clearFacet, filterKey, hiddenFields, href, toggleString } from "@/lib/filters";
 import { Button } from "@wideset/react";
+import { ClassificationEditor } from "@/components/classification-editor";
 import type { AccountProfile } from "@/components/account-menu";
 import { FilterColumn, FilterPanelProvider, FilterToggle } from "@/components/filter-panel";
 import { FILTER_PANEL_COOKIE, filterPanelOpen } from "@/lib/filter-panel-state";
@@ -337,7 +338,7 @@ function FacetSidebar({ filters, result, keys }: { filters: Filters; result: Que
   return <FacetAccordion groups={groups} />;
 }
 
-export function Detail({ ad, filters, serveMedia }: { ad: Ad; filters: Filters; serveMedia: boolean }) {
+export function Detail({ ad, filters, serveMedia, canEdit = false }: { ad: Ad; filters: Filters; serveMedia: boolean; canEdit?: boolean }) {
   const chip = (facet: string, code: string) => ({ text: valueLabel(facet, code), title: valueTitle(facet, code) });
   const groups: [string, { text: string; title: string }[]][] = [
     ["Archetype", [
@@ -365,8 +366,7 @@ export function Detail({ ad, filters, serveMedia }: { ad: Ad; filters: Filters; 
         <h2 className="mt-1 font-serif text-3xl leading-none tracking-tight">{ad.hook || ad.company}</h2>
         <div className="mt-3 flex flex-wrap gap-1.5">
           <Button asChild preset="ghost" variant="secondary" size="xs"><Link data-close-detail href={href(filters, { ad: null, page: filters.page })}>Close</Link></Button>
-          <Button asChild preset="border" variant="secondary" size="xs"><Link href={`/ads/${ad.id}/edit`}>Edit tags</Link></Button>
-          <Button asChild preset="border" variant="secondary" size="xs"><Link href={`/tag?id=${ad.id}`}>Tag next</Link></Button>
+          {canEdit ? <Button asChild preset="border" variant="secondary" size="xs"><Link href={`/ads/${ad.id}/edit`}>Edit all fields</Link></Button> : null}
           <Button asChild size="xs"><Link href={href(filters, { similar: ad.id, axis: "structure", ad: null, brief: false })}>Structure</Link></Button>
           <Button asChild size="xs"><Link href={href(filters, { similar: ad.id, axis: "visual", ad: null, brief: false })}>Visual</Link></Button>
           <Button asChild size="xs"><Link href={href(filters, { similar: ad.id, axis: "text", ad: null, brief: false })}>Text</Link></Button>
@@ -390,6 +390,7 @@ export function Detail({ ad, filters, serveMedia }: { ad: Ad; filters: Filters; 
             <div className="flex flex-wrap gap-1.5">{values.map((value) => <Badge key={value.text} variant="secondary" title={value.title}>{value.text}</Badge>)}</div>
           </div>
         ))}
+        {canEdit ? <ClassificationEditor ad={ad} /> : null}
       </div>
     </div>
   );

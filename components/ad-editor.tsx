@@ -140,7 +140,7 @@ export function AdEditor({
       router.refresh();
       return;
     }
-    if (mode === "queue") router.push(payload.nextId ? `/tag?id=${payload.nextId}` : "/tag");
+    if (mode === "queue") router.push(payload.ad ? `/?ad=${payload.ad.id}` : "/");
     else if (payload.ad) router.push(`/?ad=${payload.ad.id}`);
     router.refresh();
   }
@@ -181,9 +181,11 @@ export function AdEditor({
           <Field label="Format">
             <Select value={current.format} onValueChange={(value) => patch({ format: value })} options={FORMATS.map((item) => ({ value: item, label: valueLabel("format", item) }))} />
           </Field>
-          <Field label="Review">
-            <Select value={current.reviewStatus} onValueChange={(value) => patch({ reviewStatus: value })} options={REVIEW_STATUSES.map((item) => ({ value: item, label: valueLabel("review_status", item) }))} />
-          </Field>
+          {mode === "create" ? null : (
+            <Field label="Review">
+              <Select value={current.reviewStatus} onValueChange={(value) => patch({ reviewStatus: value })} options={REVIEW_STATUSES.map((item) => ({ value: item, label: valueLabel("review_status", item) }))} />
+            </Field>
+          )}
           <Field label="Hook" wide>
             <TextInput value={current.hook ?? ""} onChange={(event) => patch({ hook: event.target.value })} />
           </Field>

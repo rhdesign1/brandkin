@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Bookmark, ChevronLeft, ChevronRight, ExternalLink, X } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
+import { ClassificationEditor } from "@/components/classification-editor";
 import { Poster } from "@/components/poster";
 import { openGenerateSimilar, openSimilarPrompt } from "@/components/generate-prompt";
 import { creativeRatio } from "@/lib/feed";
@@ -53,6 +54,8 @@ export function AdModal({
   onClose,
   onStep,
   onRemove,
+  canEdit = false,
+  onClassified,
 }: {
   ad: Ad | null;
   index: number;
@@ -65,6 +68,8 @@ export function AdModal({
   onClose: () => void;
   onStep: (delta: number) => void;
   onRemove?: (ad: Ad) => void;
+  canEdit?: boolean;
+  onClassified?: (ad: Ad) => void;
 }) {
   const reduce = useReducedMotion();
   const saved = useShortlisted(ad?.id ?? "");
@@ -290,6 +295,7 @@ export function AdModal({
                     ) : null}
                   </div>
                 </div>
+                {canEdit ? <ClassificationEditor ad={ad} onSaved={onClassified} /> : null}
               </div>
               <button
                 type="button"
