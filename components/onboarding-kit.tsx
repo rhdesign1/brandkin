@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AppShell, Crumb, type SetupStep } from "@/components/app-shell";
+import type { AccountProfile } from "@/components/account-menu";
 import { AccountPreview } from "@/components/auth-screen";
 import { AuthCollage } from "@/components/auth-collage";
 import { ProductMark } from "@/components/product-mark";
@@ -39,6 +40,9 @@ export function OnboardingKit({
   preview = false,
   savedKit = null,
   kitReady = true,
+  clerk = false,
+  admin = false,
+  profile = undefined,
   onClose,
   onSaved,
 }: {
@@ -46,6 +50,9 @@ export function OnboardingKit({
   preview?: boolean;
   savedKit?: BrandKit | null;
   kitReady?: boolean;
+  clerk?: boolean;
+  admin?: boolean;
+  profile?: AccountProfile | null;
   onClose: () => void;
   onSaved: (kit: BrandKit) => void;
 }) {
@@ -241,6 +248,9 @@ export function OnboardingKit({
           setup={setup}
           crumb={<Crumb items={["Setup", steps[index]?.label || "Source"]} />}
           actions={<Button type="button" preset="border" variant="secondary" size="sm" onClick={onClose}>Browse the library</Button>}
+          clerk={clerk}
+          admin={admin}
+          profile={profile}
         >
           {error ? <p className="px-8 pt-4 text-sm text-red-700">{error}</p> : null}
           <div className="grid min-h-[calc(100vh-84px)] gap-10 px-8 pt-8 pb-8 lg:grid-cols-[minmax(0,1fr)_560px] lg:px-16">

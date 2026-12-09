@@ -1,14 +1,17 @@
 import { AppShell, Crumb } from "@/components/app-shell";
 import { LinkButton } from "@wideset/react";
 import Link from "next/link";
+import { clerkConfigured } from "@/lib/auth";
+import { currentActor } from "@/lib/actor";
 
 export const metadata = {
   title: "Terms of use · Adkin",
 };
 
-export default function TermsPage() {
+export default async function TermsPage() {
+  const actor = await currentActor();
   return (
-    <AppShell crumb={<Crumb items={["Terms of use"]} />}>
+    <AppShell crumb={<Crumb items={["Terms of use"]} />} clerk={clerkConfigured()} admin={actor?.plan === "admin"}>
       <main className="mx-auto max-w-2xl px-ws-9 py-ws-16">
         <p className="typography-label-sm text-ws-static-subtle">Draft</p>
         <h1 className="typography-title-md mt-ws-4">Terms of use</h1>

@@ -14,6 +14,7 @@ import { pendingCandidateCount } from "@/lib/inbox";
 import { ActiveFilterBar } from "@/components/active-filters";
 import { clearFacet, filterKey, hiddenFields, href, toggleString } from "@/lib/filters";
 import { Button, LinkButton } from "@wideset/react";
+import type { AccountProfile } from "@/components/account-menu";
 import { FilterColumn, FilterPanelProvider, FilterToggle } from "@/components/filter-panel";
 import { FILTER_PANEL_COOKIE, filterPanelOpen } from "@/lib/filter-panel-state";
 import { LibraryFilterHeader } from "@/components/library-filter-header";
@@ -189,6 +190,7 @@ export async function LibraryView({
   similarTo,
   serveMedia,
   plan = "pro",
+  profile,
 }: {
   filters: Filters;
   result: QueryResult;
@@ -196,6 +198,7 @@ export async function LibraryView({
   similarTo: Ad | null;
   serveMedia: boolean;
   plan?: Plan;
+  profile?: AccountProfile | null;
 }) {
   const caps = capabilities(plan);
   const [hidden, pending] = [hiddenFields({ ...filters, ad: null }), await pendingCandidateCount()];
@@ -222,6 +225,7 @@ export async function LibraryView({
         crumb={<LibraryCrumb />}
         scroll={!caps.filters}
         rail={caps.filters ? <FilterToggle /> : null}
+        profile={profile}
         actions={
           <>
             {caps.inbox ? <Button asChild preset="border" variant="secondary" size="sm"><Link href="/inbox">Inbox</Link></Button> : null}

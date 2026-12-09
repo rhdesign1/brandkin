@@ -11,7 +11,7 @@ export function readOnboardingStatus(): "skipped" | "finished" | null {
   return value === "skipped" || value === "finished" ? value : null;
 }
 
-export function OnboardingJourney({ preview }: { preview: boolean }) {
+export function OnboardingJourney({ preview, clerk = false, admin = false }: { preview: boolean; clerk?: boolean; admin?: boolean }) {
   const router = useRouter();
   const [savedKit, setSavedKit] = useState<BrandKit | null>(null);
   const [kitReady, setKitReady] = useState(!preview);
@@ -49,6 +49,8 @@ export function OnboardingJourney({ preview }: { preview: boolean }) {
       preview={preview}
       savedKit={savedKit}
       kitReady={kitReady}
+      clerk={clerk}
+      admin={admin}
       onClose={() => {
         if (!preview && !savedKit) localStorage.setItem("brandkin.onboarding.status", "skipped");
         router.push("/");

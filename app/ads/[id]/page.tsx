@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 import { Detail } from "@/components/library-view";
 import { AppShell, Crumb } from "@/components/app-shell";
-import { supabaseConfigured } from "@/lib/auth";
+import { clerkConfigured, supabaseConfigured } from "@/lib/auth";
+import { currentActor } from "@/lib/actor";
 import { parseFilters } from "@/lib/filters";
 import { canOpenAd } from "@/lib/search";
 import { getAd } from "@/lib/store";
@@ -17,10 +18,10 @@ export default async function AdPage({
 }) {
   const { id } = await params;
   const filters = { ...parseFilters(await searchParams), ad: id };
-  const ad = await getAd(id);
+  const [ad, actor] = await Promise.all([getAd(id), currentActor()]);
   if (!ad || !canOpenAd(ad, filters)) notFound();
   return (
-    <AppShell crumb={<Crumb items={[ad.company, "Ad"]} />}>
+    <AppShell crumb={<Crumb items={[ad.company, "Ad"]} />} clerk={clerkConfigured()} admin={actor?.plan === "admin"}>
       <div className="mx-auto max-w-3xl">
         <Detail ad={ad} filters={filters} serveMedia={supabaseConfigured()} />
       </div>

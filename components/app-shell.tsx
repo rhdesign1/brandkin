@@ -2,9 +2,9 @@
 
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { UserButton } from "@clerk/nextjs";
-import { RiInboxLine, RiLayoutGridLine, RiPaletteLine, RiPriceTag3Line, RiSettings3Line, RiUser3Line, type RemixiconComponentType } from "@remixicon/react";
+import { RiInboxLine, RiLayoutGridLine, RiPaletteLine, RiPriceTag3Line, type RemixiconComponentType } from "@remixicon/react";
 import { Breadcrumbs, Divider, IconButton, StatusBadge, Tooltip } from "@wideset/react";
+import { AccountMenu, ClerkAccount, SignInControl, type AccountProfile } from "@/components/account-menu";
 import { ProductMark } from "@/components/product-mark";
 import type { BrandKit } from "@/lib/generate/types";
 
@@ -85,6 +85,24 @@ function IconTip({ label, icon, href, active, badge }: { label: string; icon: Re
   );
 }
 
+function ProfileControl({
+  wide,
+  admin,
+  clerk,
+  profile,
+  brandName,
+}: {
+  wide: boolean;
+  admin: boolean;
+  clerk: boolean;
+  profile?: AccountProfile | null;
+  brandName: string | null;
+}) {
+  if (profile) return <AccountMenu wide={wide} admin={admin} profile={profile} brandName={brandName} onSignOut={() => undefined} />;
+  if (clerk) return <ClerkAccount wide={wide} admin={admin} brandName={brandName} />;
+  return <SignInControl wide={wide} />;
+}
+
 export function AppShell({
   active,
   crumb,
@@ -97,6 +115,7 @@ export function AppShell({
   pending = null,
   clerk = false,
   scroll = true,
+  profile = undefined,
 }: {
   active?: "library" | "inbox" | "kit" | "tag" | "account";
   crumb: ReactNode;
@@ -109,6 +128,7 @@ export function AppShell({
   pending?: number | null;
   clerk?: boolean;
   scroll?: boolean;
+  profile?: AccountProfile | null;
 }) {
   const wide = Boolean(setup?.length);
   const current = useBrand(brand);
@@ -159,24 +179,9 @@ export function AppShell({
             </div>
           </>
         ) : null}
-        <div className={wide ? "mt-auto flex items-center gap-ws-4 rounded-ws-control-lg px-ws-3 py-ws-4" : "mt-auto flex w-full shrink-0 flex-col items-center gap-ws-4 pt-ws-2 pb-ws-2"}>
-          {wide ? null : <Divider weight="thin" emphasis="subtle" />}
-          {wide ? null : admin ? (
-            <IconTip href="/account" label="Account settings" icon={RiSettings3Line} active={active === "account"} />
-          ) : null}
-          {clerk ? (
-            <UserButton appearance={{ elements: { avatarBox: "size-7" } }} />
-          ) : wide ? (
-            <Link href="/sign-in" className="text-sm font-medium underline decoration-[#d4d4d4] underline-offset-[3px]">Sign in</Link>
-          ) : (
-            <IconTip href="/sign-in" label="Account" icon={RiUser3Line} active={false} />
-          )}
-          {wide ? (
-            <span className="min-w-0 flex-1 truncate text-sm font-medium" title={current.name === "New brand" ? undefined : `${current.name} · ${current.detail}`}>
-              {current.name === "New brand" ? "" : current.name}
-            </span>
-          ) : null}
-          {wide && admin ? <Link href="/account" aria-label="Account settings" className="text-[#8a8a8a]"><svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><circle cx="12" cy="12" r="3" /><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21" /></svg></Link> : null}
+        <div className={wide ? "mt-auto flex w-full flex-col gap-ws-4 pt-ws-4" : "mt-auto flex w-full shrink-0 flex-col items-center gap-ws-4 pt-ws-2 pb-ws-2"}>
+          <Divider weight="thin" emphasis="subtle" />
+          <ProfileControl wide={wide} admin={admin} clerk={clerk} profile={profile} brandName={current.name === "New brand" ? null : current.name} />
         </div>
       </aside>
       <div className="app-main">

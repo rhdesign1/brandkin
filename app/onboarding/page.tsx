@@ -19,5 +19,5 @@ export default async function OnboardingPage({
   const actor = await currentActor();
   if (!actor) redirect("/sign-in");
   if (preview && actor.plan !== "admin") redirect("/");
-  return <OnboardingJourney preview={preview} />;
+  return <OnboardingJourney preview={preview} clerk={clerkConfigured()} admin={actor.plan === "admin"} />;
 }
