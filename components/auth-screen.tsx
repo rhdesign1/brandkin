@@ -15,7 +15,7 @@ function Lockup() {
 
 export function AuthFrame({ aside, children }: { aside?: ReactNode; children: ReactNode }) {
   return (
-    <div className="grid min-h-screen grid-cols-1 bg-[#fafafa] text-[#0a0a0a] lg:grid-cols-[1fr_820px] lg:p-3" style={{ backgroundImage: "radial-gradient(circle, #e9e9e9 0.9px, transparent 1.1px)", backgroundSize: "20px 20px" }}>
+    <div className="grid min-h-screen grid-cols-1 bg-[#fafafa] text-[#0a0a0a] lg:grid-cols-[1fr_820px] lg:p-3">
       <div className="flex flex-col px-7 py-5">
         <div className="flex items-center justify-between">
           <Lockup />

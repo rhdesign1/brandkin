@@ -218,7 +218,7 @@ export function OnboardingKit({
   const account = step === "signup" || step === "signin" || step === "verify";
 
   return (
-    <div className="fixed inset-0 z-50 overflow-auto bg-[#fafafa] text-[#0a0a0a]" role="dialog" aria-label="Brand kit onboarding" data-onboarding-step={step} style={{ backgroundImage: "radial-gradient(circle, #e9e9e9 0.9px, transparent 1.1px)", backgroundSize: "20px 20px" }}>
+    <div className="fixed inset-0 z-50 overflow-auto bg-[#fafafa] text-[#0a0a0a]" role="dialog" aria-label="Brand kit onboarding" data-onboarding-step={step}>
       {account ? (
         <div className="grid min-h-full grid-cols-1 lg:grid-cols-[1fr_820px] lg:p-3">
           <div className="flex flex-col px-7 py-5">
