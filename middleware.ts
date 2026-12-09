@@ -1,8 +1,9 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { clerkConfigured } from "@/lib/auth";
+import { SITE_GATE_COOKIE, isSiteGateOpen, safeNextPath, siteGatePassword, siteGateToken, siteGateTokensMatch } from "@/lib/site-gate";
 
-const isPublic = createRouteMatcher(["/sign-in(.*)", "/sign-up(.*)", "/api/health(.*)", "/terms(.*)", "/robots.txt"]);
+const isPublic = createRouteMatcher(["/sign-in(.*)", "/sign-up(.*)", "/api/health(.*)", "/terms(.*)", "/robots.txt", "/gate", "/api/site-gate"]);
 
 const protect = clerkMiddleware(async (auth, req) => {
   if (isPublic(req)) return;
@@ -27,7 +28,32 @@ function closed(request: NextRequest) {
   return NextResponse.redirect(url);
 }
 
-export default function middleware(request: NextRequest, event: NextFetchEvent) {
+async function enforceSiteGate(request: NextRequest): Promise<NextResponse | null> {
+  const password = siteGatePassword();
+  if (!password) return null;
+  const path = request.nextUrl.pathname;
+  if (isSiteGateOpen(path)) {
+    if (path !== "/gate" || request.method !== "GET") return null;
+    const token = await siteGateToken(password);
+    const cookie = request.cookies.get(SITE_GATE_COOKIE)?.value ?? "";
+    if (!siteGateTokensMatch(cookie, token)) return null;
+    return NextResponse.redirect(new URL(safeNextPath(request.nextUrl.searchParams.get("next")), request.url), 303);
+  }
+  const token = await siteGateToken(password);
+  const cookie = request.cookies.get(SITE_GATE_COOKIE)?.value ?? "";
+  if (siteGateTokensMatch(cookie, token)) return null;
+  if (path.startsWith("/api/")) return NextResponse.json({ error: "Password required." }, { status: 401 });
+  const url = request.nextUrl.clone();
+  const next = `${path}${request.nextUrl.search}`;
+  url.pathname = "/gate";
+  url.search = "";
+  if (next !== "/") url.searchParams.set("next", next);
+  return NextResponse.redirect(url, 303);
+}
+
+export default async function middleware(request: NextRequest, event: NextFetchEvent) {
+  const gated = await enforceSiteGate(request);
+  if (gated) return gated;
   if (process.env.NODE_ENV === "development" && request.nextUrl.pathname.startsWith("/dev")) {
     return NextResponse.next();
   }
