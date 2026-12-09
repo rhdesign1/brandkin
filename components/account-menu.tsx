@@ -73,7 +73,7 @@ export function AccountMenu({
         <DropdownMenu.Separator />
         <DropdownMenu.Label>Brand kit</DropdownMenu.Label>
         {brandName ? (
-          <DropdownMenu.Item onSelect={() => router.push("/onboarding")}>{brandName}</DropdownMenu.Item>
+          <DropdownMenu.Item onSelect={() => router.push("/account/brand-kit")}>{brandName}</DropdownMenu.Item>
         ) : (
           <DropdownMenu.Item onSelect={() => router.push("/onboarding")}>Add a brand kit</DropdownMenu.Item>
         )}

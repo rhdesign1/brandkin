@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { BorderBeam } from "border-beam";
 import { motion, useReducedMotion } from "motion/react";
 import { OnboardingKit } from "@/components/onboarding-kit";
@@ -116,6 +117,7 @@ async function readLines(response: Response, onLine: (line: string) => void) {
 
 /** Bottom composer. A submitted prompt grows this bar into the chat. */
 export function GeneratePrompt() {
+  const router = useRouter();
   const reduce = useReducedMotion();
   const items = useChatItems();
   const editing = useEditingId();
@@ -400,7 +402,7 @@ export function GeneratePrompt() {
           >
             <span>Chat{credit ? ` · ${credit}` : ""}</span>
             <span className="flex items-center gap-3">
-              <button type="button" className="underline" onClick={() => setOnboarding(true)}>Brand kit</button>
+              <button type="button" className="underline" onClick={() => router.push(readKit() ? "/account/brand-kit" : "/onboarding")}>Brand kit</button>
               <button type="button" className="underline" onClick={() => setOpen(false)}>Collapse</button>
             </span>
           </div>

@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { RiAddLine, RiInboxLine, RiLayoutGridLine, RiPaletteLine, RiPriceTag3Line, type RemixiconComponentType } from "@remixicon/react";
+import { RiAddLine, RiInboxLine, RiLayoutGridLine, RiPriceTag3Line, type RemixiconComponentType } from "@remixicon/react";
 import { Breadcrumbs, Divider, IconButton, StatusBadge, Tooltip } from "@wideset/react";
 import { AccountMenu, ClerkAccount, SignInControl, type AccountProfile } from "@/components/account-menu";
 import { ProductMark } from "@/components/product-mark";
@@ -44,20 +44,18 @@ function countLabel(count: number, compact: boolean): string {
   return `${Math.floor(count / 1000)}k+`;
 }
 
-const NAV_ICON: Record<"library" | "inbox" | "kit" | "tag" | "add", RemixiconComponentType> = {
+const NAV_ICON: Record<"library" | "inbox" | "tag" | "add", RemixiconComponentType> = {
   library: RiLayoutGridLine,
   inbox: RiInboxLine,
-  kit: RiPaletteLine,
   tag: RiPriceTag3Line,
   add: RiAddLine,
 };
 
-function NavIcon({ name }: { name: "library" | "inbox" | "kit" | "tag" }) {
+function NavIcon({ name }: { name: "library" | "inbox" | "tag" }) {
   const common = { viewBox: "0 0 24 24", className: "size-ws-11", fill: "none", stroke: "currentColor", strokeWidth: 1.6, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   if (name === "library") return <svg {...common}><rect x="3.5" y="3.5" width="7" height="7" rx="1.5" /><rect x="13.5" y="3.5" width="7" height="7" rx="1.5" /><rect x="3.5" y="13.5" width="7" height="7" rx="1.5" /><rect x="13.5" y="13.5" width="7" height="7" rx="1.5" /></svg>;
   if (name === "inbox") return <svg {...common}><path d="M3.5 13.5h5l1.5 2.5h4l1.5-2.5h5" /><path d="M5.5 5.5h13l2 8v4.5a1.5 1.5 0 0 1-1.5 1.5h-14A1.5 1.5 0 0 1 3.5 18v-4.5z" /></svg>;
-  if (name === "tag") return <svg {...common}><path d="M4 12V5.5A1.5 1.5 0 0 1 5.5 4H12l8 8-7.5 7.5z" /><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor" stroke="none" /></svg>;
-  return <svg {...common}><circle cx="12" cy="12" r="8.5" /><circle cx="8.5" cy="10" r="1.2" /><circle cx="12" cy="7.5" r="1.2" /><circle cx="15.5" cy="10" r="1.2" /><path d="M12 20.5c-1.5 0-2-1-2-2s1-1.8 2.2-1.8" /></svg>;
+  return <svg {...common}><path d="M4 12V5.5A1.5 1.5 0 0 1 5.5 4H12l8 8-7.5 7.5z" /><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor" stroke="none" /></svg>;
 }
 
 function CountBadge({ count, compact, corner }: { count: number; compact: boolean; corner?: boolean }) {
@@ -133,9 +131,8 @@ export function AppShell({
 }) {
   const wide = Boolean(setup?.length);
   const current = useBrand(brand);
-  const links: { href: string; label: string; id: "library" | "inbox" | "kit" | "tag" | "add"; show: boolean }[] = [
+  const links: { href: string; label: string; id: "library" | "inbox" | "tag" | "add"; show: boolean }[] = [
     { href: "/", label: "Library", id: "library", show: true },
-    { href: "/onboarding", label: "Brand kit", id: "kit", show: true },
     { href: "/inbox", label: "Inbox", id: "inbox", show: admin },
     { href: "/ads/new", label: "Add ad", id: "add", show: admin },
     { href: "/tag", label: "Tag", id: "tag", show: admin },

@@ -43,6 +43,7 @@ export function OnboardingKit({
   clerk = false,
   admin = false,
   profile = undefined,
+  surface = "flow",
   onClose,
   onSaved,
 }: {
@@ -53,6 +54,8 @@ export function OnboardingKit({
   clerk?: boolean;
   admin?: boolean;
   profile?: AccountProfile | null;
+  /** First-time onboarding keeps the setup sidebar. A saved kit opens in the account area. */
+  surface?: "flow" | "account";
   onClose: () => void;
   onSaved: (kit: BrandKit) => void;
 }) {
@@ -227,6 +230,39 @@ export function OnboardingKit({
       : { name: "New brand", detail: "No source yet" };
   const account = step === "signup" || step === "signin" || step === "verify";
 
+  const kitBody = (
+    <>
+      {error ? <p className="px-8 pt-4 text-sm text-red-700">{error}</p> : null}
+      <div className="grid min-h-[calc(100vh-84px)] gap-10 px-8 pt-8 pb-8 lg:grid-cols-[minmax(0,1fr)_560px] lg:px-16">
+        <div className="max-w-[540px] pt-6">
+          {step === "source" ? <SourceStep website={website} figma={figma} showFigma={showFigma} busy={busy} onWebsite={setWebsite} onFigma={setFigma} onToggleFigma={() => setShowFigma(true)} onSubmit={() => void crawl()} /> : null}
+          {step === "reading" ? <ReadingStep stage={stage} seen={seenStages} found={found} busy={busy} onRetry={() => setStep("source")} /> : null}
+          {kit && step === "logo" ? <LogoStep kit={kit} setKit={setKit} onNext={() => setStep("colors")} onBack={goBack} /> : null}
+          {kit && step === "colors" ? <ColorsStep kit={kit} setKit={setKit} onNext={() => setStep("fonts")} onBack={goBack} /> : null}
+          {kit && step === "fonts" ? <FontsStep kit={kit} setKit={setKit} onNext={() => setStep("buttons")} onBack={goBack} /> : null}
+          {kit && step === "buttons" ? <ButtonsStep kit={kit} setKit={setKit} onNext={() => setStep("visual")} onBack={goBack} /> : null}
+          {kit && step === "visual" ? <VisualStep kit={kit} setKit={setKit} onNext={() => setStep("done")} onBack={goBack} /> : null}
+          {kit && step === "done" ? <DoneStep kit={kit} onStart={save} onReread={() => { setRevising(true); setKit(null); setStep("source"); }} onReview={() => setStep("logo")} /> : null}
+        </div>
+        <KitPanel step={step} kit={kit} found={found} website={website} />
+      </div>
+    </>
+  );
+
+  if (surface === "account") {
+    return (
+      <AppShell
+        crumb={<Crumb items={["Brand kit"]} />}
+        actions={<Button type="button" preset="border" variant="secondary" size="sm" onClick={onClose}>Browse the library</Button>}
+        clerk={clerk}
+        admin={admin}
+        profile={profile}
+      >
+        {kitBody}
+      </AppShell>
+    );
+  }
+
   return (
     <div className="fixed inset-0 z-50 overflow-auto bg-[#fafafa] text-[#0a0a0a]" role="dialog" aria-label="Brand kit onboarding" data-onboarding-step={step}>
       {account ? (
@@ -252,20 +288,7 @@ export function OnboardingKit({
           admin={admin}
           profile={profile}
         >
-          {error ? <p className="px-8 pt-4 text-sm text-red-700">{error}</p> : null}
-          <div className="grid min-h-[calc(100vh-84px)] gap-10 px-8 pt-8 pb-8 lg:grid-cols-[minmax(0,1fr)_560px] lg:px-16">
-            <div className="max-w-[540px] pt-6">
-              {step === "source" ? <SourceStep website={website} figma={figma} showFigma={showFigma} busy={busy} onWebsite={setWebsite} onFigma={setFigma} onToggleFigma={() => setShowFigma(true)} onSubmit={() => void crawl()} /> : null}
-              {step === "reading" ? <ReadingStep stage={stage} seen={seenStages} found={found} busy={busy} onRetry={() => setStep("source")} /> : null}
-              {kit && step === "logo" ? <LogoStep kit={kit} setKit={setKit} onNext={() => setStep("colors")} onBack={goBack} /> : null}
-              {kit && step === "colors" ? <ColorsStep kit={kit} setKit={setKit} onNext={() => setStep("fonts")} onBack={goBack} /> : null}
-              {kit && step === "fonts" ? <FontsStep kit={kit} setKit={setKit} onNext={() => setStep("buttons")} onBack={goBack} /> : null}
-              {kit && step === "buttons" ? <ButtonsStep kit={kit} setKit={setKit} onNext={() => setStep("visual")} onBack={goBack} /> : null}
-              {kit && step === "visual" ? <VisualStep kit={kit} setKit={setKit} onNext={() => setStep("done")} onBack={goBack} /> : null}
-              {kit && step === "done" ? <DoneStep kit={kit} onStart={save} onReread={() => { setRevising(true); setKit(null); setStep("source"); }} onReview={() => setStep("logo")} /> : null}
-            </div>
-            <KitPanel step={step} kit={kit} found={found} website={website} />
-          </div>
+          {kitBody}
         </AppShell>
       )}
     </div>
