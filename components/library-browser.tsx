@@ -49,7 +49,6 @@ const AdCard = memo(function AdCard({
   hrefTo,
   serveMedia,
   ratio,
-  reserved,
   allowSimilar = true,
   allowGenerate = false,
   priority = false,
@@ -60,7 +59,6 @@ const AdCard = memo(function AdCard({
   hrefTo: string;
   serveMedia: boolean;
   ratio: number;
-  reserved: boolean;
   onOpen: (ad: LibraryAd) => void;
   onRatio: (id: string, ratio: number) => void;
   allowSimilar?: boolean;
@@ -97,11 +95,9 @@ const AdCard = memo(function AdCard({
         event.preventDefault();
         onOpen(ad);
       }}
-      className={reserved
-        ? "group absolute inset-0 block overflow-hidden rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        : "group relative block overflow-hidden rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring"}
+      className="group absolute inset-0 block overflow-hidden rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <Creative ad={ad} serveMedia={serveMedia} fit={reserved ? "cover" : "natural"} lazy={!priority} priority={priority} onIntrinsic={ad.width && ad.height ? undefined : report} />
+      <Creative ad={ad} serveMedia={serveMedia} fit="cover" lazy={!priority} priority={priority} onIntrinsic={ad.width && ad.height ? undefined : report} />
       <div
         data-revealed={revealed}
         className="pointer-events-none absolute inset-x-0 bottom-0 flex translate-y-1 items-center gap-2 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-2.5 pt-8 opacity-0 transition duration-150 motion-reduce:transition-none group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100 data-[revealed=true]:translate-y-0 data-[revealed=true]:opacity-100"
@@ -156,7 +152,7 @@ const AdCard = memo(function AdCard({
     </Link>
   );
   return (
-    <div ref={box} className="relative w-full overflow-hidden rounded-xl" style={reserved ? { aspectRatio: ratio } : undefined}>
+    <div ref={box} className="relative w-full overflow-hidden rounded-xl" style={{ aspectRatio: ratio }}>
       {frame}
     </div>
   );
@@ -470,7 +466,6 @@ export function LibraryBrowser({
                   serveMedia={serveMedia}
                   priority={cardIndex === 0}
                   ratio={ratioOf(ad)}
-                  reserved={Boolean((ad.width && ad.height) || ratios[ad.id])}
                   onOpen={openNow}
                   onRatio={onRatio}
                   allowSimilar={allowSimilar}

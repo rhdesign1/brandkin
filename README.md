@@ -90,9 +90,7 @@ Examples: `/?plat=LinkedIn&fmt=video`, `/?arch=11`, `/?q=figma`, `/?brief=1&arch
 
 ## Tagging and adding
 
-`/tag` walks untagged ads. Type to jump to a value, Enter toggles it, ⌘Enter or Ctrl+Enter saves and opens the next. `n` skips, `p` goes back. `/tag?queue=review` is the 49 partially tagged ads.
-
-`/ads/new` uploads a file and stores it under its filename. Edits in preview mode are written to `data/added.json` and `data/overrides.json` (gitignored). On Vercel’s read-only disk, set `DATABASE_URL`.
+There is no Tag page and no Add ad form. `/tag` and `/ads/new` redirect to the library. Admins correct classification in the open ad. New ads are added to the Inbox by script. Edits in preview mode are written to `data/added.json` and `data/overrides.json` (gitignored). On Vercel’s read-only disk, set `DATABASE_URL`.
 
 ## Deploy on Vercel
 

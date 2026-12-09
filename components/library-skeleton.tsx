@@ -53,7 +53,7 @@ export function LibrarySkeleton({
           ) : null}
         >
           <h1 className="sr-only">Library</h1>
-          <div className={showFilters ? "flex min-h-0 flex-1" : "px-ws-9 pb-ws-28"}>
+          <div className={showFilters ? "flex min-h-0 flex-1" : "px-ws-9 pt-ws-9 pb-ws-28"}>
             {showFilters ? (
               <FilterColumn>
                 <LibraryFilterHeader
@@ -79,7 +79,7 @@ export function LibrarySkeleton({
                 </Accordion>
               </FilterColumn>
             ) : null}
-            <div className={showFilters ? "min-h-0 min-w-0 flex-1 overflow-auto px-ws-9 pb-ws-28" : undefined}>
+            <div className={showFilters ? "min-h-0 min-w-0 flex-1 overflow-auto px-ws-9 pt-ws-9 pb-ws-28" : undefined}>
               <GhostMasonry />
             </div>
           </div>

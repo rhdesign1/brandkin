@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { RiAddLine, RiInboxLine, RiLayoutGridLine, type RemixiconComponentType } from "@remixicon/react";
+import { RiInboxLine, RiLayoutGridLine, type RemixiconComponentType } from "@remixicon/react";
 import { Breadcrumbs, Divider, IconButton, StatusBadge, Tooltip } from "@wideset/react";
 import { AccountMenu, ClerkAccount, SignInControl, type AccountProfile } from "@/components/account-menu";
 import { ProductMark } from "@/components/product-mark";
@@ -44,10 +44,9 @@ function countLabel(count: number, compact: boolean): string {
   return `${Math.floor(count / 1000)}k+`;
 }
 
-const NAV_ICON: Record<"library" | "inbox" | "add", RemixiconComponentType> = {
+const NAV_ICON: Record<"library" | "inbox", RemixiconComponentType> = {
   library: RiLayoutGridLine,
   inbox: RiInboxLine,
-  add: RiAddLine,
 };
 
 function NavIcon({ name }: { name: "library" | "inbox" }) {
@@ -129,10 +128,9 @@ export function AppShell({
 }) {
   const wide = Boolean(setup?.length);
   const current = useBrand(brand);
-  const links: { href: string; label: string; id: "library" | "inbox" | "add"; show: boolean }[] = [
+  const links: { href: string; label: string; id: "library" | "inbox"; show: boolean }[] = [
     { href: "/", label: "Library", id: "library", show: true },
     { href: "/inbox", label: "Inbox", id: "inbox", show: admin },
-    { href: "/ads/new", label: "Add ad", id: "add", show: admin },
   ];
   return (
     <div className="app-frame">
@@ -151,7 +149,7 @@ export function AppShell({
             }
             return (
               <Link key={item.href} href={item.href} data-on={active === item.id} aria-label={item.label} className="flex h-[34px] items-center gap-2.5 rounded-lg px-2.5 text-[#262626] hover:bg-[#efefef] data-[on=true]:bg-[#efefef] data-[on=true]:font-medium data-[on=true]:text-[#0a0a0a]">
-                <span className="text-[#525252]">{item.id === "add" ? <RiAddLine className="size-ws-11" /> : <NavIcon name={item.id} />}</span>
+                <span className="text-[#525252]"><NavIcon name={item.id} /></span>
                 {item.label}
                 {badge ? <span className="ml-auto text-xs text-[#737373]">{countLabel(badge, false)}</span> : null}
               </Link>

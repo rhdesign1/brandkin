@@ -10,6 +10,8 @@ The Figma libraries (Core and Sand) are paid and are not in this repo. Do not co
 
 Screens built before this rule stay as they are until a change touches them. A change should not add a new non-Wideset piece.
 
-No Tag page. The left rail has no Tag icon, and `/tag` redirects to the library. Admins correct an ad's classification (archetype, hook, industry, format, and the rest) in the ad detail, with Wideset form controls. An ad added with Add ad waits in the Inbox as pending. It does not enter a tag queue.
+No Tag page. The left rail has no Tag icon, and `/tag` redirects to the library. Admins correct an ad's classification (archetype, hook, industry, format, and the rest) in the ad detail, with Wideset form controls.
+
+No Add ad. The left rail has no Add ad icon, and `/ads/new` redirects to the library. New ads are added to the Inbox by script, not from the app.
 
 Brand kit lives in the profile, not the rail. The left rail has no Brand kit icon. The profile menu at the bottom of the rail opens it: the current kit's name, or Add a brand kit when there is none. Returning people review and edit the kit at `/account/brand-kit`. First-time onboarding stays at `/onboarding`. `/kit` and `/onboarding/done` redirect to `/account/brand-kit`.

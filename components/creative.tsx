@@ -4,6 +4,16 @@ import { useEffect, useRef, useState } from "react";
 import { Poster } from "@/components/poster";
 import type { Ad } from "@/lib/types";
 
+function scrollRoot(node: HTMLElement): Element | null {
+  let current = node.parentElement;
+  while (current) {
+    const style = getComputedStyle(current);
+    if (style.overflowY === "auto" || style.overflowY === "scroll" || style.overflow === "auto" || style.overflow === "scroll") return current;
+    current = current.parentElement;
+  }
+  return null;
+}
+
 function useNear(defer: boolean) {
   const ref = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(!defer);
@@ -19,7 +29,7 @@ function useNear(defer: boolean) {
         setNear(true);
         observer.disconnect();
       }
-    }, { rootMargin: "800px 0px" });
+    }, { root: scrollRoot(node), rootMargin: "800px 0px" });
     observer.observe(node);
     return () => observer.disconnect();
   }, [defer]);
@@ -74,24 +84,17 @@ export function Creative({
   }, [src]);
 
   useEffect(() => {
-    if (fit !== "cover" || ad.mediaType === "video") return;
+    if (!showMedia || ad.mediaType === "video") return;
     const el = image.current;
-    if (!el) return;
-    let cancel = false;
-    const reveal = () => {
-      if (cancel || !el.naturalWidth || !el.naturalHeight) return;
-      if (!knownSize) report.current?.(el.naturalWidth, el.naturalHeight);
-      el.decode().then(() => { if (!cancel) setReady(true); }).catch(() => { if (!cancel) setReady(true); });
-    };
-    if (el.complete) reveal();
-    else el.addEventListener("load", reveal, { once: true });
-    return () => { cancel = true; };
-  }, [fit, src, ad.mediaType, knownSize]);
+    if (!el?.complete) return;
+    if (el.naturalWidth > 0) setReady(true);
+    else setFailed(true);
+  }, [showMedia, src, ad.mediaType]);
 
   if (fit === "cover") {
     return (
       <div ref={nearRef} className="relative h-full w-full bg-muted">
-        {!showFile ? <div className="absolute inset-0"><Poster ad={ad} /></div> : null}
+        {!ready || failed ? <div className="absolute inset-0"><Poster ad={ad} /></div> : null}
         {showMedia && ad.mediaType === "video" ? (
           <>
             <video
@@ -131,6 +134,12 @@ export function Creative({
             decoding="async"
             {...shield}
             className={`hdr-limit absolute inset-0 h-full w-full object-cover select-none transition-opacity duration-200 motion-reduce:transition-none ${ready ? "opacity-100" : "opacity-0"}`}
+            onLoad={(event) => {
+              const el = event.currentTarget;
+              if (!knownSize && el.naturalWidth && el.naturalHeight) report.current?.(el.naturalWidth, el.naturalHeight);
+              if (el.naturalWidth > 0) setReady(true);
+              else setFailed(true);
+            }}
             onError={() => setFailed(true)}
           />
         ) : null}

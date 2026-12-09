@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Images, Inbox, Plus, SlidersHorizontal, UserRound } from "lucide-react";
+import { Images, Inbox, SlidersHorizontal, UserRound } from "lucide-react";
 import { FACET_ICON, ICON_STROKE } from "@/components/facet-icons";
 import { ProductMark } from "@/components/product-mark";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, Tooltip, TooltipContent, TooltipTrigger, buttonVariants } from "@/components/primitives";
@@ -14,7 +14,6 @@ export type RailGroup = { id: string; label: string; count: number };
 
 const NAV = [
   { href: "/inbox", label: "Inbox", icon: Inbox },
-  { href: "/ads/new", label: "Add ad", icon: Plus },
   { href: "/account", label: "Account", icon: UserRound },
 ] as const;
 
