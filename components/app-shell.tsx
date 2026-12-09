@@ -31,29 +31,15 @@ function Logo({ wide }: { wide: boolean }) {
   );
 }
 
-function BrandSwitch({ brand, wide }: { brand?: ShellBrand | null; wide: boolean }) {
+function useBrand(brand?: ShellBrand | null): ShellBrand {
   const [saved, setSaved] = useState<ShellBrand>({ name: "New brand", detail: "No source yet" });
   useEffect(() => { if (!brand) setSaved(readBrand()); }, [brand]);
-  const current = brand ?? saved;
-  const letter = current.mark ?? (current.name === "New brand" ? "" : current.name.slice(0, 1).toUpperCase());
-  const mark = (
-    <span className={`grid size-[30px] place-items-center rounded-lg text-[13px] font-semibold ${letter ? "bg-[#08090a] text-[#f7f8f8]" : "bg-[#f0f0f0] text-[#a3a3a3] shadow-[inset_0_0_0_1px_#e5e5e5]"}`}>
-      {letter || (
-        <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
-      )}
-    </span>
-  );
-  if (!wide) return null;
-  return (
-    <div className="mt-3.5 flex items-center gap-2.5 rounded-xl bg-white px-2.5 py-2 shadow-[inset_0_0_0_1px_#e5e5e5,0_1px_3px_#0a0a0a0d]">
-      {mark}
-      <span className="min-w-0 flex-1 leading-[17px]">
-        <b className="block truncate text-sm font-medium">{current.name}</b>
-        <span className="block truncate text-xs text-[#737373]">{current.detail}</span>
-      </span>
-      <svg viewBox="0 0 24 24" className="size-4 text-[#8a8a8a]" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M8 9l4-4 4 4M8 15l4 4 4-4" /></svg>
-    </div>
-  );
+  return brand ?? saved;
+}
+
+function countLabel(count: number, compact: boolean): string {
+  if (!compact || count < 1000) return String(count);
+  return `${Math.floor(count / 1000)}k+`;
 }
 
 function NavIcon({ name }: { name: "library" | "inbox" | "kit" | "tag" }) {
@@ -88,6 +74,7 @@ export function AppShell({
   clerk?: boolean;
 }) {
   const wide = Boolean(setup?.length);
+  const current = useBrand(brand);
   const links: { href: string; label: string; id: "library" | "inbox" | "kit" | "tag"; show: boolean }[] = [
     { href: "/", label: "Library", id: "library", show: true },
     { href: "/inbox", label: "Inbox", id: "inbox", show: admin },
@@ -98,17 +85,18 @@ export function AppShell({
     <div className="app-frame">
       <aside className="app-side" data-wide={wide ? "" : undefined}>
         <Logo wide={wide} />
-        <BrandSwitch brand={brand} wide={wide} />
-        <nav className={wide ? "mt-4 flex flex-col gap-0.5" : "mt-3 flex flex-col items-center gap-0.5"}>
+        {rail && !wide ? <div className="mt-3 flex w-full shrink-0 flex-col items-center gap-1">{rail}</div> : null}
+        <nav className={wide ? "mt-4 flex flex-col gap-0.5" : `flex shrink-0 flex-col items-center gap-1.5 ${rail ? "mt-3 border-t border-[#ebebeb] pt-3" : "mt-3"}`}>
           {links.filter((item) => item.show).map((item) => (
-            <Link key={item.href} href={item.href} data-on={active === item.id} aria-label={item.label} title={item.label} className={wide ? "flex h-[34px] items-center gap-2.5 rounded-lg px-2.5 text-[#262626] hover:bg-[#efefef] data-[on=true]:bg-[#efefef] data-[on=true]:font-medium data-[on=true]:text-[#0a0a0a]" : "relative grid size-[34px] place-items-center rounded-lg text-[#525252] hover:bg-[#efefef] data-[on=true]:bg-[#efefef] data-[on=true]:text-[#0a0a0a]"}>
+            <Link key={item.href} href={item.href} data-on={active === item.id} aria-label={item.label} title={item.label} className={wide ? "flex h-[34px] items-center gap-2.5 rounded-lg px-2.5 text-[#262626] hover:bg-[#efefef] data-[on=true]:bg-[#efefef] data-[on=true]:font-medium data-[on=true]:text-[#0a0a0a]" : "relative grid size-[34px] shrink-0 place-items-center rounded-lg text-[#525252] hover:bg-[#efefef] data-[on=true]:bg-[#efefef] data-[on=true]:text-[#0a0a0a]"}>
               <span className="text-[#525252]"><NavIcon name={item.id} /></span>
               {wide ? item.label : null}
-              {item.id === "inbox" && pending ? <span className={wide ? "ml-auto text-xs text-[#737373]" : "absolute top-0 right-0 grid min-w-4 place-items-center rounded-full bg-[#0a0a0a] px-1 text-[9px] font-semibold text-white"}>{pending}</span> : null}
+              {item.id === "inbox" && pending ? (
+                <span className={wide ? "ml-auto text-xs text-[#737373]" : "pointer-events-none absolute top-0 right-0 z-10 inline-flex h-4 min-w-4 translate-x-1/4 -translate-y-1/4 items-center justify-center rounded-full bg-[#0a0a0a] px-1 text-[9px] leading-none font-semibold whitespace-nowrap text-white"}>{countLabel(pending, !wide)}</span>
+              ) : null}
             </Link>
           ))}
         </nav>
-        {rail && !wide ? <div className="mt-3 flex w-full flex-col items-center gap-1 border-t border-[#ebebeb] pt-3">{rail}</div> : null}
         {setup?.length ? (
           <>
             <p className="mt-5 mb-1.5 px-2.5 text-xs font-medium text-[#8a8a8a]">Setup</p>
@@ -126,18 +114,22 @@ export function AppShell({
             </div>
           </>
         ) : null}
-        <div className={wide ? "mt-auto flex items-center gap-2.5 rounded-[10px] px-1.5 py-2" : "mt-auto flex flex-col items-center gap-2 py-2"}>
+        <div className={wide ? "mt-auto flex items-center gap-2.5 rounded-[10px] px-1.5 py-2" : "mt-auto flex shrink-0 flex-col items-center gap-2 border-t border-[#ebebeb] pt-3 pb-1"}>
           {wide ? null : admin ? <Link href="/account" aria-label="Account settings" title="Account settings" className="grid size-[34px] place-items-center rounded-lg text-[#8a8a8a] hover:bg-[#efefef]"><svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><circle cx="12" cy="12" r="3" /><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21" /></svg></Link> : null}
           {clerk ? (
             <UserButton appearance={{ elements: { avatarBox: "size-7" } }} />
           ) : wide ? (
             <Link href="/sign-in" className="text-sm font-medium underline decoration-[#d4d4d4] underline-offset-[3px]">Sign in</Link>
           ) : (
-            <Link href="/sign-in" aria-label="Account" title="Account" className="grid size-[34px] place-items-center rounded-lg text-[#525252] hover:bg-[#efefef]">
+            <Link href="/sign-in" aria-label="Account" title={current.name === "New brand" ? "Account" : `${current.name} · ${current.detail}`} className="grid size-[34px] place-items-center rounded-lg text-[#525252] hover:bg-[#efefef]">
               <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="3.2" /><path d="M5.5 19.2a6.8 6.8 0 0 1 13 0" /></svg>
             </Link>
           )}
-          {wide ? <span className="flex-1" /> : null}
+          {wide ? (
+            <span className="min-w-0 flex-1 truncate text-sm font-medium" title={current.name === "New brand" ? undefined : `${current.name} · ${current.detail}`}>
+              {current.name === "New brand" ? "" : current.name}
+            </span>
+          ) : null}
           {wide && admin ? <Link href="/account" aria-label="Account settings" className="text-[#8a8a8a]"><svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><circle cx="12" cy="12" r="3" /><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21" /></svg></Link> : null}
         </div>
       </aside>
