@@ -12,9 +12,9 @@ import { Badge } from "@/components/primitives";
 import { clerkConfigured } from "@/lib/auth";
 import { pendingCandidateCount } from "@/lib/inbox";
 import { ActiveFilterBar } from "@/components/active-filters";
-import { FilterPop } from "@/components/filter-pop";
 import { clearFacet, filterKey, hiddenFields, href, toggleString } from "@/lib/filters";
-import { FACET_ICON, ICON_STROKE } from "@/components/facet-icons";
+import { LibraryRail } from "@/components/library-rail";
+import { RiBuilding2Line, RiColorFilterLine, RiDoubleQuotesL, RiImageLine, RiShapesLine, RiSmartphoneLine, type RemixiconComponentType } from "@remixicon/react";
 import { archetypeLabel, ARCHETYPE_FULL, facetOf, FORMATS, taxonomy, valueLabel, valueTitle } from "@/lib/taxonomy";
 import type { Ad, FacetCount, Filters, QueryResult } from "@/lib/types";
 import { capabilities, type Plan } from "@/lib/plan";
@@ -199,36 +199,31 @@ export async function LibraryView({
   const title = filters.brief ? "Brief" : filters.q ? `“${filters.q}”` : "All references";
 
   const rail = caps.filters ? (
-    <>
-      {["archetype", "format", "industry_code", "hook_type", "platform", "color_tags"].map((key) => SIDEBAR.find((facet) => facet.key === key)).filter((facet): facet is (typeof SIDEBAR)[number] => Boolean(facet)).map((facet) => (
-        <FilterPop key={facet.key} label={facet.label} on={selected(filters, facet.key).length > 0} panel={<FacetSidebar filters={filters} result={result} keys={[facet.key]} />}>
-          <FacetGlyph facet={facet.key} />
-        </FilterPop>
-      ))}
-      <FilterPop
-        label="Search"
-        panelClassName="p-3"
-        panel={
-          <>
-            <SearchBox q={filters.q} hidden={hidden} />
-            <div className="mt-3 flex flex-wrap gap-1">
-              {([
-                ["relevance", "Relevance"],
-                ["quality", "Quality"],
-                ["run_days", "Longest"],
-                ["newest", "Newest"],
-              ] as const).map(([value, label]) => (
-                <Link key={value} href={href(filters, { sort: value, ad: null })} data-on={filters.sort === value} className="rounded-full px-2.5 py-1 text-xs text-muted-foreground hover:bg-muted data-[on=true]:bg-primary data-[on=true]:text-primary-foreground">
-                  {label}
-                </Link>
-              ))}
-            </div>
-          </>
-        }
-      >
-        <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></svg>
-      </FilterPop>
-    </>
+    <LibraryRail
+      items={["archetype", "format", "industry_code", "hook_type", "platform", "color_tags"].map((key) => SIDEBAR.find((facet) => facet.key === key)).filter((facet): facet is (typeof SIDEBAR)[number] => Boolean(facet)).map((facet) => ({
+        key: facet.key,
+        label: facet.label,
+        on: selected(filters, facet.key).length > 0,
+        panel: <FacetSidebar filters={filters} result={result} keys={[facet.key]} />,
+      }))}
+      search={
+        <>
+          <SearchBox q={filters.q} hidden={hidden} />
+          <div className="mt-3 flex flex-wrap gap-1">
+            {([
+              ["relevance", "Relevance"],
+              ["quality", "Quality"],
+              ["run_days", "Longest"],
+              ["newest", "Newest"],
+            ] as const).map(([value, label]) => (
+              <Link key={value} href={href(filters, { sort: value, ad: null })} data-on={filters.sort === value} className="rounded-full px-2.5 py-1 text-xs text-muted-foreground hover:bg-muted data-[on=true]:bg-primary data-[on=true]:text-primary-foreground">
+                {label}
+              </Link>
+            ))}
+          </div>
+        </>
+      }
+    />
   ) : null;
   return (
     <>
@@ -284,10 +279,19 @@ export async function LibraryView({
   );
 }
 
+const FACET_ICON: Record<string, RemixiconComponentType> = {
+  industry_code: RiBuilding2Line,
+  archetype: RiShapesLine,
+  hook_type: RiDoubleQuotesL,
+  platform: RiSmartphoneLine,
+  format: RiImageLine,
+  color_tags: RiColorFilterLine,
+};
+
 function FacetGlyph({ facet }: { facet: string }) {
   const Icon = FACET_ICON[facet];
   if (!Icon) return null;
-  return <Icon className="size-4 shrink-0" strokeWidth={ICON_STROKE} />;
+  return <Icon className="size-4 shrink-0" />;
 }
 
 function FacetSidebar({ filters, result, keys }: { filters: Filters; result: QueryResult; keys?: string[] }) {

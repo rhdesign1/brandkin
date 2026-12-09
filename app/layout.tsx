@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/primitives";
 import { Toaster } from "sonner";
 import { clerkConfigured } from "@/lib/auth";
 import { brandkinClerkLocalization } from "@/lib/clerk-appearance";
+import "@wideset/react/styles";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });

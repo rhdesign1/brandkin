@@ -1,54 +1,58 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
+import type { RemixiconComponentType } from "@remixicon/react";
+import { IconButton, Popup, Tooltip } from "@wideset/react";
 
-/** Icon button that opens its panel on hover and pins it on click. The panel stays in the column's hover area. */
+/** Icon filter that opens its list on hover and pins it on click. */
 export function FilterPop({
   label,
   on = false,
-  panelClassName = "",
+  icon,
   panel,
-  children,
 }: {
   label: string;
   on?: boolean;
-  panelClassName?: string;
+  icon: RemixiconComponentType;
   panel: ReactNode;
-  children: ReactNode;
 }) {
-  const [hover, setHover] = useState(false);
-  const [pinned, setPinned] = useState(false);
-  const open = hover || pinned;
+  const [open, setOpen] = useState(false);
+  const timer = useRef<number | null>(null);
 
-  useEffect(() => {
-    if (!pinned) return;
-    function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") setPinned(false);
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [pinned]);
+  function show() {
+    if (timer.current) window.clearTimeout(timer.current);
+    setOpen(true);
+  }
+
+  function hide() {
+    if (timer.current) window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setOpen(false), 140);
+  }
 
   return (
-    <div className="relative shrink-0" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
-      <button
-        type="button"
-        aria-label={label}
-        aria-expanded={open}
-        title={label}
-        data-on={on || pinned}
-        onClick={() => setPinned((value) => !value)}
-        className="grid size-[34px] cursor-pointer place-items-center rounded-lg text-[#525252] hover:bg-[#efefef] data-[on=true]:bg-[#efefef] data-[on=true]:text-[#0a0a0a]"
-      >
-        {children}
-      </button>
-      {open ? (
-        <div className="absolute top-0 left-full z-40 pl-2.5">
-          <div className={`max-h-[70vh] w-72 overflow-auto rounded-xl bg-white shadow-[0_8px_28px_#0a0a0a14,0_0_0_1px_#e5e5e5] ${panelClassName || "p-2"}`}>
-            {panel}
-          </div>
-        </div>
-      ) : null}
-    </div>
+    <Popup open={open} onOpenChange={setOpen}>
+      <Tooltip size="sm" delayDuration={500}>
+        <Tooltip.Trigger asChild>
+          <Popup.Trigger asChild>
+            <IconButton
+              icon={icon}
+              aria-label={label}
+              preset="ghost"
+              variant="secondary"
+              size="sm"
+              className={on || open ? "bg-ws-dynamic-secondary-hover" : undefined}
+              onMouseEnter={show}
+              onMouseLeave={hide}
+            />
+          </Popup.Trigger>
+        </Tooltip.Trigger>
+        <Tooltip.Content side="right">
+          <Tooltip.Label>{label}</Tooltip.Label>
+        </Tooltip.Content>
+      </Tooltip>
+      <Popup.Container side="right" align="start" aria-label={label} onMouseEnter={show} onMouseLeave={hide}>
+        <Popup.Content className="max-h-[70vh] w-72">{panel}</Popup.Content>
+      </Popup.Container>
+    </Popup>
   );
 }
