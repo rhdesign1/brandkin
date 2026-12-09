@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
-import { Check } from "lucide-react";
-import { ActiveFilterBar, type ActiveFilter } from "@/components/active-filters";
+import { RiCheckLine } from "@remixicon/react";
+import { ActionBar, Button, Chip, StatusBadge, Tag } from "@wideset/react";
+import type { ActiveFilter } from "@/components/active-filters";
 import { Creative } from "@/components/creative";
-import { Button } from "@/components/primitives";
 import type { AdvertiserReview } from "@/lib/advertisers";
 import { isLowQuality } from "@/lib/image-quality";
 import { groupBrands } from "@/lib/brand-groups";
@@ -60,16 +61,15 @@ export function InboxBoard({
   status,
   serveMedia,
   filterChips = [],
-  clearFiltersHref = "/inbox",
 }: {
   candidates: Candidate[];
   reviews?: AdvertiserReview[];
   status: CandidateStatus;
   serveMedia: boolean;
   filterChips?: ActiveFilter[];
-  clearFiltersHref?: string;
 }) {
   const reduce = useReducedMotion();
+  const router = useRouter();
   const [items, setItems] = useState(candidates);
   const [focus, setFocus] = useState(0);
   const [anchor, setAnchor] = useState(0);
@@ -352,7 +352,16 @@ export function InboxBoard({
   return (
     <div className={pending ? "pb-24" : ""}>
       <div ref={bar} data-inbox-bar className="sticky top-0 z-30">
-        <ActiveFilterBar chips={filterChips} clearHref={clearFiltersHref} sticky={false} />
+        {filterChips.length ? (
+          <div className="flex flex-wrap gap-ws-4 bg-white py-ws-4">
+            {filterChips.map((chip) => (
+              <Chip key={chip.key} size="sm" variant="secondary">
+                <Chip.Label>{chip.label}</Chip.Label>
+                <Chip.IconButton aria-label={`Remove ${chip.label}`} onClick={() => router.push(chip.href)} />
+              </Chip>
+            ))}
+          </div>
+        ) : null}
       </div>
       {visual.length === 0 ? (
         <p className="py-16 text-sm text-muted-foreground">Nothing in this queue.</p>
@@ -366,7 +375,6 @@ export function InboxBoard({
           {visual.map((candidate, index) => {
             const marked = selectedIds.has(candidate.id);
             const leaving = passIds.includes(candidate.id);
-            const dim = choosing && !marked;
             const low = isLowQuality(candidate.image_quality_flags ?? []);
             return (
               <motion.article
@@ -374,8 +382,8 @@ export function InboxBoard({
                 data-candidate-id={candidate.id}
                 data-inbox-focus={index === focus}
                 data-selected={marked}
-                className={`mb-2 break-inside-avoid rounded-md ${marked ? "ring-[3px] ring-foreground ring-offset-2 ring-offset-background" : ""}`}
-                animate={leaving && !reduce ? { opacity: 0, scale: 0.96 } : { opacity: dim ? 0.55 : 1, scale: 1 }}
+                className={`mb-2 break-inside-avoid rounded-ws-control-md ${marked ? "outline outline-2 outline-offset-2 outline-ws-dynamic-primary-strong-default" : ""}`}
+                animate={leaving && !reduce ? { opacity: 0, scale: 0.96 } : { opacity: 1, scale: 1 }}
                 transition={reduce ? { duration: 0 } : { duration: 0.16 }}
                 onClick={(event) => {
                   if (!pending) return;
@@ -391,17 +399,21 @@ export function InboxBoard({
                   <div className="absolute inset-0">
                     <Creative ad={asPreview(candidate)} serveMedia={serveMedia} fit="cover" lazy />
                   </div>
-                  <span className="absolute bottom-1 left-1 max-w-[calc(100%-8px)] truncate rounded-full bg-black/75 px-1.5 py-0.5 text-[10px] font-medium text-white">
-                    {candidate.company || "Unknown"}
+                  <span className="absolute bottom-1 left-1 max-w-[calc(100%-8px)]">
+                    <Tag size="sm" shape="rounded" color="secondary" truncate>
+                      {candidate.company || "Unknown"}
+                    </Tag>
                   </span>
                   {low ? (
-                    <span className="absolute top-1 left-1 rounded-full bg-amber-500 px-1.5 py-0.5 text-[9px] font-semibold tracking-wide text-white uppercase">
-                      Low quality
+                    <span className="absolute top-1 left-1">
+                      <StatusBadge color="notice" size="sm" shape="rounded">Low quality</StatusBadge>
                     </span>
                   ) : null}
                   {marked ? (
-                    <span className="absolute top-1 right-1 grid size-5 place-items-center rounded-full bg-foreground text-background">
-                      <Check className="size-3" strokeWidth={3} />
+                    <span className="absolute top-1 right-1">
+                      <StatusBadge color="positive" emphasis="high" size="sm" shape="rounded" role="img" aria-label="Selected">
+                        <StatusBadge.Icon icon={RiCheckLine} />
+                      </StatusBadge>
                     </span>
                   ) : null}
                 </div>
@@ -411,26 +423,24 @@ export function InboxBoard({
         </div>
       )}
       {pending ? (
-        <div
+        <ActionBar
           data-inbox-actions
-          className="fixed inset-x-0 bottom-0 z-40 border-t border-foreground/10 bg-[rgba(250,249,246,0.94)] px-4 py-3 shadow-[0_-12px_40px_rgba(0,0,0,0.08)] backdrop-blur-md md:pl-24"
+          isOpen={choosing}
+          amountSelected={selectedCount}
+          onClose={() => setSelected([])}
+          closeAriaLabel="Clear"
         >
-          <div className="flex flex-wrap items-center gap-2">
-            <p data-selected-count className="min-w-24 text-sm font-medium tabular-nums">{selectedCount} selected</p>
-            {error ? <p className="text-sm text-destructive">{error}</p> : null}
-            <div className="ml-auto flex flex-wrap items-center gap-2">
-              <Button type="button" variant="outline" size="sm" disabled={!choosing} onClick={() => setSelected([])}>
-                Clear
-              </Button>
-              <Button type="button" variant="outline" size="sm" data-confirm="approve" disabled={!choosing} onClick={() => confirmApproveOnly(selected)}>
-                Approve {selectedCount} only
-              </Button>
-              <Button type="button" size="sm" data-confirm="reject-rest" disabled={!choosing} onClick={() => confirmRest()}>
-                Approve {selectedCount}, reject the other {restCount}
-              </Button>
-            </div>
-          </div>
-        </div>
+          {error ? <p className="text-sm text-ws-semantic-negative">{error}</p> : null}
+          <Button type="button" preset="ghost" variant="secondary" size="sm" disabled={!choosing} onClick={() => setSelected([])}>
+            Clear
+          </Button>
+          <Button type="button" preset="border" variant="secondary" size="sm" data-confirm="approve" disabled={!choosing} onClick={() => confirmApproveOnly(selected)}>
+            Approve {selectedCount} only
+          </Button>
+          <Button type="button" size="sm" data-confirm="reject-rest" disabled={!choosing} onClick={() => confirmRest()}>
+            Approve {selectedCount}, reject the other {restCount}
+          </Button>
+        </ActionBar>
       ) : null}
       {undo ? (
         <div

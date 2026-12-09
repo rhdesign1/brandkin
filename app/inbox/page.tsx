@@ -1,20 +1,16 @@
-import Link from "next/link";
 import { currentActor } from "@/lib/actor";
 import { capabilities } from "@/lib/plan";
 import { redirect } from "next/navigation";
 import { InboxBoard } from "@/components/inbox-board";
+import { InboxFilters } from "@/components/inbox-filters";
 import { AppShell, Crumb } from "@/components/app-shell";
-import { buttonVariants } from "@/components/primitives";
 import { clerkConfigured, supabaseConfigured } from "@/lib/auth";
 import type { CandidateStatus } from "@/lib/candidates";
 import { candidateCounts, listAdvertiserReviews, listCandidates } from "@/lib/inbox";
 import type { ActiveFilter } from "@/components/active-filters";
 import { ARCHETYPE_EN, ARCHETYPE_FULL } from "@/lib/taxonomy";
-import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
-
-const STATUSES: CandidateStatus[] = ["pending", "approved", "rejected"];
 
 export default async function InboxPage({
   searchParams,
@@ -59,31 +55,22 @@ export default async function InboxPage({
           </p>
         ) : (
           <>
-            <div className="mb-3 flex flex-wrap gap-1.5">
-              {STATUSES.map((item) => (
-                <Link key={item} href={href({ status: item })} data-on={status === item} className="rounded-full px-2.5 py-1 text-xs text-muted-foreground data-[on=true]:bg-primary data-[on=true]:text-primary-foreground">
-                  {item} {counts ? counts[item] : ""}
-                </Link>
-              ))}
-              <Link href={href({ plat: null })} data-on={!platform} className="rounded-full px-2.5 py-1 text-xs text-muted-foreground data-[on=true]:bg-primary data-[on=true]:text-primary-foreground">Any platform</Link>
-              {(["LinkedIn", "Meta"] as const).map((item) => (
-                <Link key={item} href={href({ plat: item })} data-on={platform === item} className="rounded-full px-2.5 py-1 text-xs text-muted-foreground data-[on=true]:bg-primary data-[on=true]:text-primary-foreground">{item}</Link>
-              ))}
-            </div>
-            <div className="mb-4 flex flex-wrap gap-1.5">
-              <Link href={href({ arch: null })} className={cn(buttonVariants({ size: "sm", variant: archetype ? "outline" : "secondary" }))}>Any archetype</Link>
-              {Object.entries(ARCHETYPE_EN).map(([no, label]) => (
-                <Link key={no} href={href({ arch: Number(no) })} title={ARCHETYPE_FULL[Number(no)]} className={cn(buttonVariants({ size: "sm", variant: archetype === Number(no) ? "default" : "outline" }))}>
-                  {label}
-                </Link>
-              ))}
-            </div>
+            <InboxFilters
+              status={status}
+              platform={platform}
+              archetype={archetype}
+              counts={counts}
+              archetypes={Object.entries(ARCHETYPE_EN).map(([no, label]) => ({
+                no: Number(no),
+                label,
+                title: ARCHETYPE_FULL[Number(no)] ?? label,
+              }))}
+            />
             <InboxBoard
               candidates={candidates}
               reviews={reviews}
               status={status}
               serveMedia={configured}
-              clearFiltersHref="/inbox"
               filterChips={[
                 ...(status !== "pending" ? [{ key: "status", label: status === "approved" ? "Approved" : "Rejected", href: href({ status: "pending" }) }] : []),
                 ...(platform ? [{ key: "platform", label: `Platform: ${platform}`, href: href({ plat: null }) }] : []),
