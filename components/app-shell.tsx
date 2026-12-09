@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { UserButton } from "@clerk/nextjs";
 import { RiInboxLine, RiLayoutGridLine, RiPaletteLine, RiPriceTag3Line, RiSettings3Line, RiUser3Line, type RemixiconComponentType } from "@remixicon/react";
@@ -96,6 +96,7 @@ export function AppShell({
   admin = false,
   pending = null,
   clerk = false,
+  scroll = true,
 }: {
   active?: "library" | "inbox" | "kit" | "tag" | "account";
   crumb: ReactNode;
@@ -107,25 +108,31 @@ export function AppShell({
   admin?: boolean;
   pending?: number | null;
   clerk?: boolean;
+  scroll?: boolean;
 }) {
   const wide = Boolean(setup?.length);
   const current = useBrand(brand);
   const links: { href: string; label: string; id: "library" | "inbox" | "kit" | "tag"; show: boolean }[] = [
     { href: "/", label: "Library", id: "library", show: true },
-    { href: "/inbox", label: "Inbox", id: "inbox", show: admin },
     { href: "/onboarding", label: "Brand kit", id: "kit", show: true },
+    { href: "/inbox", label: "Inbox", id: "inbox", show: admin },
     { href: "/tag", label: "Tag", id: "tag", show: admin },
   ];
   return (
     <div className="app-frame">
       <aside className="app-side" data-wide={wide ? "" : undefined}>
         <Logo wide={wide} />
-        {rail && !wide ? <div className="mt-ws-6 flex w-full shrink-0 flex-col items-center gap-ws-2">{rail}</div> : null}
-        {rail && !wide ? <Divider weight="thin" emphasis="subtle" className="mt-ws-6" /> : null}
         <nav className={wide ? "mt-4 flex flex-col gap-0.5" : "mt-ws-6 flex shrink-0 flex-col items-center gap-ws-4"}>
           {links.filter((item) => item.show).map((item) => {
             const badge = item.id === "inbox" ? pending : null;
-            if (!wide) return <IconTip key={item.href} href={item.href} label={item.label} icon={NAV_ICON[item.id]} active={active === item.id} badge={badge} />;
+            if (!wide) {
+              return (
+                <Fragment key={item.href}>
+                  <IconTip href={item.href} label={item.label} icon={NAV_ICON[item.id]} active={active === item.id} badge={badge} />
+                  {item.id === "library" ? rail : null}
+                </Fragment>
+              );
+            }
             return (
               <Link key={item.href} href={item.href} data-on={active === item.id} aria-label={item.label} className="flex h-[34px] items-center gap-2.5 rounded-lg px-2.5 text-[#262626] hover:bg-[#efefef] data-[on=true]:bg-[#efefef] data-[on=true]:font-medium data-[on=true]:text-[#0a0a0a]">
                 <span className="text-[#525252]"><NavIcon name={item.id} /></span>
@@ -178,7 +185,7 @@ export function AppShell({
           <div className="flex-1" />
           <div className="flex items-center gap-2">{actions}</div>
         </div>
-        <div className="min-h-0 flex-1 overflow-auto">{children}</div>
+        <div className={scroll ? "min-h-0 flex-1 overflow-auto" : "flex min-h-0 flex-1 overflow-hidden"}>{children}</div>
       </div>
     </div>
   );

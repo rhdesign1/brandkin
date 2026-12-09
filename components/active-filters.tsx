@@ -22,7 +22,7 @@ export function ActiveFilterBar({
       data-active-filters
       className={
         sticky
-          ? "border-ws-static-base bg-ws-static-container px-ws-9 py-ws-5 sticky top-0 z-20 -mx-5 mb-ws-6 border-b"
+          ? "border-ws-static-base bg-ws-static-container px-ws-9 py-ws-5 sticky top-0 z-20 -mx-ws-9 mb-ws-6 border-b"
           : "border-ws-static-base py-ws-4 border-b"
       }
     >

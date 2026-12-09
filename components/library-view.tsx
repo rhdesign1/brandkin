@@ -7,14 +7,14 @@ import { LibraryBrowser } from "@/components/library-browser";
 import { Hotkeys } from "@/components/hotkeys";
 import { ReferenceButton, ReferenceTray } from "@/components/references";
 import { FacetValueList } from "@/components/facet-values";
-import { SearchBox } from "@/components/search-box";
 import { Badge } from "@/components/primitives";
 import { clerkConfigured } from "@/lib/auth";
 import { pendingCandidateCount } from "@/lib/inbox";
 import { ActiveFilterBar } from "@/components/active-filters";
 import { clearFacet, filterKey, hiddenFields, href, toggleString } from "@/lib/filters";
-import { LibraryRail } from "@/components/library-rail";
-import { Button, Chip } from "@wideset/react";
+import { Button, LinkButton } from "@wideset/react";
+import { FilterColumn, FilterPanelProvider, FilterToggle } from "@/components/filter-panel";
+import { LibraryFilterHeader } from "@/components/library-filter-header";
 import { RiBuilding2Line, RiColorFilterLine, RiDoubleQuotesL, RiImageLine, RiShapesLine, RiSmartphoneLine, type RemixiconComponentType } from "@remixicon/react";
 import { archetypeLabel, ARCHETYPE_FULL, facetOf, FORMATS, taxonomy, valueLabel, valueTitle } from "@/lib/taxonomy";
 import type { Ad, FacetCount, Filters, QueryResult } from "@/lib/types";
@@ -199,43 +199,27 @@ export async function LibraryView({
   const [hidden, pending] = [hiddenFields({ ...filters, ad: null }), await pendingCandidateCount()];
   const title = filters.brief ? "Brief" : filters.q ? `“${filters.q}”` : "All references";
 
-  const rail = caps.filters ? (
-    <LibraryRail
-      items={["archetype", "format", "industry_code", "hook_type", "platform", "color_tags"].map((key) => SIDEBAR.find((facet) => facet.key === key)).filter((facet): facet is (typeof SIDEBAR)[number] => Boolean(facet)).map((facet) => ({
-        key: facet.key,
-        label: facet.label,
-        on: selected(filters, facet.key).length > 0,
-        panel: <FacetSidebar filters={filters} result={result} keys={[facet.key]} />,
-      }))}
-      search={
-        <>
-          <SearchBox q={filters.q} hidden={hidden} />
-          <div className="mt-3 flex flex-wrap gap-1">
-            {([
-              ["relevance", "Relevance"],
-              ["quality", "Quality"],
-              ["run_days", "Longest"],
-              ["newest", "Newest"],
-            ] as const).map(([value, label]) => (
-                <Chip key={value} size="sm" variant="secondary" style={filters.sort === value ? "filled" : "border"}>
-                  <Chip.Label><Link href={href(filters, { sort: value, ad: null })} aria-current={filters.sort === value ? "page" : undefined}>{label}</Link></Chip.Label>
-                </Chip>
-            ))}
-          </div>
-        </>
-      }
-    />
-  ) : null;
-  return (
-    <>
-      <Hotkeys />
+  const platform = filters.platform.length === 1 && (filters.platform[0] === "LinkedIn" || filters.platform[0] === "Meta") ? filters.platform[0] : "all";
+  const sorts = ([
+    ["relevance", "Relevance"],
+    ["quality", "Quality"],
+    ["run_days", "Longest"],
+    ["newest", "Newest"],
+  ] as const).map(([value, label]) => ({
+    value,
+    label,
+    href: href(filters, { sort: value, ad: null }),
+    on: filters.sort === value,
+  }));
+  const shell = (
       <AppShell
         active="library"
         admin={caps.inbox}
         pending={caps.inbox ? pending : null}
         clerk={clerkConfigured()}
         crumb={<LibraryCrumb />}
-        rail={rail}
+        scroll={!caps.filters}
+        rail={caps.filters ? <FilterToggle /> : null}
         actions={
           <>
             {caps.inbox ? <Button asChild preset="border" variant="secondary" size="sm"><Link href="/inbox">Inbox</Link></Button> : null}
@@ -244,7 +228,24 @@ export async function LibraryView({
         }
       >
         <h1 className="sr-only">{title}</h1>
-        <div className="px-5 pb-36">
+        <div className={caps.filters ? "flex min-h-0 flex-1" : "px-ws-9 pb-36"}>
+          {caps.filters ? (
+            <FilterColumn>
+              <LibraryFilterHeader
+                platform={platform}
+                platformHrefs={{
+                  all: href(filters, { platform: [], ad: null }),
+                  LinkedIn: href(filters, { platform: ["LinkedIn"], ad: null }),
+                  Meta: href(filters, { platform: ["Meta"], ad: null }),
+                }}
+                q={filters.q}
+                hidden={hidden}
+                sorts={sorts}
+              />
+              <FacetSidebar filters={filters} result={result} keys={["industry_code", "archetype", "hook_type", "format", "color_tags"]} />
+            </FilterColumn>
+          ) : null}
+          <div className={caps.filters ? "min-h-0 min-w-0 flex-1 overflow-auto px-ws-9 pb-36" : undefined}>
           <ActiveFilterBar
             chips={chips(filters).map((chip) => ({
               key: chip.label,
@@ -272,8 +273,14 @@ export async function LibraryView({
             allowGenerate={caps.generate}
             canRemove={caps.inbox}
           />
+          </div>
         </div>
       </AppShell>
+  );
+  return (
+    <>
+      <Hotkeys />
+      {caps.filters ? <FilterPanelProvider>{shell}</FilterPanelProvider> : shell}
       <OnboardingGate />
       {caps.generate ? <GeneratePrompt /> : null}
     </>
@@ -292,19 +299,17 @@ const FACET_ICON: Record<string, RemixiconComponentType> = {
 function FacetGlyph({ facet }: { facet: string }) {
   const Icon = FACET_ICON[facet];
   if (!Icon) return null;
-  return <Icon className="size-4 shrink-0" />;
+  return <Icon className="size-ws-9 shrink-0" />;
 }
 
 function FacetSidebar({ filters, result, keys }: { filters: Filters; result: QueryResult; keys?: string[] }) {
   const facets = keys ? SIDEBAR.filter((facet) => keys.includes(facet.key)) : SIDEBAR;
   return (
-    <div className="px-2 py-3">
+    <div className="gap-ws-8 flex flex-col">
       {facets.map((facet) => {
         const options = valuesFor(facet.key);
         const counts = result.counts[facet.key] ?? [];
         const chosen = selected(filters, facet.key);
-        const mode = modeOf(filters, facet.key);
-        const modes = facet.multi ? ["any", "all", "none"] : ["any", "none"];
         const rows = options.map((option) => ({
           code: option.code,
           label: option.label,
@@ -314,25 +319,13 @@ function FacetSidebar({ filters, result, keys }: { filters: Filters; result: Que
           selected: chosen.includes(option.code),
         }));
         return (
-          <details id={`filter-${facet.key}`} key={facet.key} open={facet.open || chosen.length > 0} className="border-t border-border py-1">
-            <summary className="flex cursor-pointer list-none items-center gap-2 px-2 py-2 text-sm font-medium">
+          <section id={`filter-${facet.key}`} key={facet.key} className="gap-ws-2 flex flex-col">
+            <h2 className="typography-label-strong-sm gap-ws-3 text-ws-static-strong flex items-center">
               <FacetGlyph facet={facet.key} />
-              <span>{facet.label}</span>
-              {chosen.length ? <span className="ml-auto font-mono text-[11px] text-muted-foreground">{chosen.length}</span> : null}
-            </summary>
+              {facet.label}
+            </h2>
             {chosen.length ? (
-              <Link href={href(clearFacet(filters, facet.key), { ad: null })} className="mb-1 inline-flex px-2 text-xs text-muted-foreground underline">
-                Reset
-              </Link>
-            ) : null}
-            {facet.multi ? (
-              <div className="flex gap-1 px-2 pb-1">
-                {modes.map((item) => (
-                  <Chip key={item} size="sm" variant="secondary" style={mode === item ? "filled" : "border"}>
-                    <Chip.Label><Link href={href(filters, { ...withMode(facet.key, item), ad: null })} aria-current={mode === item ? "page" : undefined}>{item === "any" ? "Any" : item === "all" ? "All" : "None"}</Link></Chip.Label>
-                  </Chip>
-                ))}
-              </div>
+              <LinkButton href={href(clearFacet(filters, facet.key), { ad: null })}>Reset</LinkButton>
             ) : null}
             <FacetValueList
               facet={facet.key}
@@ -343,7 +336,7 @@ function FacetSidebar({ filters, result, keys }: { filters: Filters; result: Que
                 selected: filters.untagged === facet.key,
               }}
             />
-          </details>
+          </section>
         );
       })}
     </div>

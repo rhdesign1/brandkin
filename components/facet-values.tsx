@@ -2,7 +2,20 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { FORMAT_ICON, ICON_STROKE, LinkedInMark, MetaMark, SWATCH } from "@/components/facet-icons";
+import { RiCalendarEventLine, RiFileTextLine, RiGalleryLine, RiImageLine, RiShapesLine, RiText, RiUserStarLine, RiVideoLine, type RemixiconComponentType } from "@remixicon/react";
+import { LinkedInMark, MetaMark, SWATCH } from "@/components/facet-icons";
+import { Button, ListItem } from "@/components/ws";
+
+const FORMAT_ICON: Record<string, RemixiconComponentType> = {
+  "single image": RiImageLine,
+  carousel: RiGalleryLine,
+  video: RiVideoLine,
+  document: RiFileTextLine,
+  "thought leader": RiUserStarLine,
+  event: RiCalendarEventLine,
+  text: RiText,
+  other: RiShapesLine,
+};
 
 export type FacetRow = {
   code: string;
@@ -23,16 +36,20 @@ function Mark({ facet, code }: { facet: string; code: string }) {
   if (facet === "platform" && code === "Meta") return <MetaMark />;
   if (facet === "format") {
     const Icon = FORMAT_ICON[code];
-    if (Icon) return <Icon className="size-4 shrink-0" strokeWidth={ICON_STROKE} />;
+    if (Icon) return <Icon className="size-ws-9 shrink-0" />;
   }
   return null;
 }
 
 function Row({ facet, row }: { facet: string; row: FacetRow }) {
+  const mark = <Mark facet={facet} code={row.code} />;
   return (
-    <Link href={row.href} title={row.title} data-on={row.selected} className="flex items-center justify-between gap-2 rounded-lg px-2 py-1 text-sm hover:bg-muted data-[on=true]:bg-primary data-[on=true]:text-primary-foreground">
-      <span className="flex min-w-0 items-center gap-2 truncate"><Mark facet={facet} code={row.code} />{row.label}</span>
-      <span className="font-mono text-[11px] text-muted-foreground data-[on=true]:text-primary-foreground/70">{numberFormat.format(row.count)}</span>
+    <Link href={row.href} title={row.title} className="block">
+      <ListItem data-state={row.selected ? "checked" : undefined}>
+        {mark ? <ListItem.Prefix>{mark}</ListItem.Prefix> : null}
+        <ListItem.Label>{row.label}</ListItem.Label>
+        <ListItem.Suffix>{numberFormat.format(row.count)}</ListItem.Suffix>
+      </ListItem>
     </Link>
   );
 }
@@ -60,20 +77,19 @@ export function FacetValueList({
       <div className={`grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none ${expanded ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
         <div className="overflow-hidden">
           {rest.map((row) => <Row key={row.code} facet={facet} row={row} />)}
-          <Link href={untagged.href} data-on={untagged.selected} className="flex items-center justify-between rounded-lg px-2 py-1 text-sm hover:bg-muted data-[on=true]:bg-primary data-[on=true]:text-primary-foreground">
-            <span>Untagged</span>
-            <span className="font-mono text-[11px] text-muted-foreground">{numberFormat.format(untagged.count)}</span>
+          <Link href={untagged.href} className="block">
+            <ListItem data-state={untagged.selected ? "checked" : undefined}>
+              <ListItem.Label>Untagged</ListItem.Label>
+              <ListItem.Suffix>{numberFormat.format(untagged.count)}</ListItem.Suffix>
+            </ListItem>
           </Link>
         </div>
       </div>
-      <button
-        type="button"
-        className="px-2 py-1 text-xs text-muted-foreground underline"
-        aria-expanded={expanded}
-        onClick={() => setExpanded((current) => !current)}
-      >
-        {expanded ? "Show less" : `Show all (${ranked.length})`}
-      </button>
+      {rest.length ? (
+        <Button type="button" preset="ghost" variant="secondary" size="sm" aria-expanded={expanded} onClick={() => setExpanded((current) => !current)}>
+          {expanded ? "Show less" : `Show all (${ranked.length})`}
+        </Button>
+      ) : null}
     </div>
   );
 }

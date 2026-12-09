@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { Input } from "@/components/primitives";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { TextInput } from "@/components/ws";
 
 export function SearchBox({ q, hidden }: { q: string; hidden: { name: string; value: string }[] }) {
   const form = useRef<HTMLFormElement>(null);
   const timer = useRef<number | null>(null);
+  const [text, setText] = useState(q);
+  useEffect(() => setText(q), [q]);
   useEffect(() => () => {
     if (timer.current) window.clearTimeout(timer.current);
   }, []);
@@ -14,19 +16,21 @@ export function SearchBox({ q, hidden }: { q: string; hidden: { name: string; va
       {hidden.map((field) => (
         <input key={field.name} type="hidden" name={field.name} value={field.value} />
       ))}
-      <Input
-        name="q"
-        defaultValue={q}
-        key={q}
-        placeholder="Search hooks, brands, words on the ad"
-        aria-label="Search the library"
-        className="h-9 bg-card pr-10"
-        onChange={() => {
-          if (timer.current) window.clearTimeout(timer.current);
-          timer.current = window.setTimeout(() => form.current?.requestSubmit(), 280);
-        }}
-      />
-      <kbd className="pointer-events-none absolute top-1.5 right-2 rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">/</kbd>
+      <TextInput>
+        <TextInput.Input
+          type="search"
+          name="q"
+          value={text}
+          placeholder="Search hooks, brands, words on the ad"
+          aria-label="Search the library"
+          onChange={(event: ChangeEvent<HTMLInputElement>) => {
+            setText(event.target.value);
+            if (timer.current) window.clearTimeout(timer.current);
+            timer.current = window.setTimeout(() => form.current?.requestSubmit(), 280);
+          }}
+        />
+        <TextInput.Suffix inner>/</TextInput.Suffix>
+      </TextInput>
     </form>
   );
 }
