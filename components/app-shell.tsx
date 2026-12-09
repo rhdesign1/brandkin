@@ -53,7 +53,7 @@ const NAV_ICON: Record<"library" | "inbox" | "kit" | "tag" | "add", RemixiconCom
 };
 
 function NavIcon({ name }: { name: "library" | "inbox" | "kit" | "tag" }) {
-  const common = { viewBox: "0 0 24 24", className: "size-4", fill: "none", stroke: "currentColor", strokeWidth: 1.6, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  const common = { viewBox: "0 0 24 24", className: "size-ws-11", fill: "none", stroke: "currentColor", strokeWidth: 1.6, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   if (name === "library") return <svg {...common}><rect x="3.5" y="3.5" width="7" height="7" rx="1.5" /><rect x="13.5" y="3.5" width="7" height="7" rx="1.5" /><rect x="3.5" y="13.5" width="7" height="7" rx="1.5" /><rect x="13.5" y="13.5" width="7" height="7" rx="1.5" /></svg>;
   if (name === "inbox") return <svg {...common}><path d="M3.5 13.5h5l1.5 2.5h4l1.5-2.5h5" /><path d="M5.5 5.5h13l2 8v4.5a1.5 1.5 0 0 1-1.5 1.5h-14A1.5 1.5 0 0 1 3.5 18v-4.5z" /></svg>;
   if (name === "tag") return <svg {...common}><path d="M4 12V5.5A1.5 1.5 0 0 1 5.5 4H12l8 8-7.5 7.5z" /><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor" stroke="none" /></svg>;
@@ -73,7 +73,7 @@ function IconTip({ label, icon, href, active, badge }: { label: string; icon: Re
     <span className="relative">
       <Tooltip size="sm" delayDuration={500}>
         <Tooltip.Trigger asChild>
-          <IconButton asChild icon={icon} aria-label={badge ? `${label}, ${badge}` : label} preset="ghost" variant="secondary" size="sm" className={active ? "bg-ws-dynamic-secondary-hover" : undefined}>
+          <IconButton asChild icon={icon} aria-label={badge ? `${label}, ${badge}` : label} preset="ghost" variant="secondary" size="md" className={active ? "bg-ws-dynamic-secondary-hover" : undefined}>
             <Link href={href} aria-current={active ? "page" : undefined} />
           </IconButton>
         </Tooltip.Trigger>
@@ -157,7 +157,7 @@ export function AppShell({
             }
             return (
               <Link key={item.href} href={item.href} data-on={active === item.id} aria-label={item.label} className="flex h-[34px] items-center gap-2.5 rounded-lg px-2.5 text-[#262626] hover:bg-[#efefef] data-[on=true]:bg-[#efefef] data-[on=true]:font-medium data-[on=true]:text-[#0a0a0a]">
-                <span className="text-[#525252]">{item.id === "add" ? <RiAddLine className="size-ws-9" /> : <NavIcon name={item.id} />}</span>
+                <span className="text-[#525252]">{item.id === "add" ? <RiAddLine className="size-ws-11" /> : <NavIcon name={item.id} />}</span>
                 {item.label}
                 {badge ? <span className="ml-auto text-xs text-[#737373]">{countLabel(badge, false)}</span> : null}
               </Link>

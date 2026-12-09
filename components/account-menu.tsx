@@ -22,7 +22,7 @@ function initials(name: string, email: string): string {
 
 export function SignInControl({ wide }: { wide: boolean }) {
   return (
-    <Button asChild preset="border" variant="secondary" size={wide ? "sm" : "xs"}>
+    <Button asChild preset="border" variant="secondary" size={wide ? "md" : "sm"}>
       <Link href="/sign-in">Sign in</Link>
     </Button>
   );
@@ -44,9 +44,9 @@ export function AccountMenu({
   const router = useRouter();
   const mark = initials(profile.name, profile.email);
   const avatar = profile.imageUrl ? (
-    <Avatar size="md" shape="round" src={profile.imageUrl} alt="" initials={mark} />
+    <Avatar size="lg" shape="round" src={profile.imageUrl} alt="" initials={mark} />
   ) : (
-    <Avatar size="md" shape="round" initials={mark} />
+    <Avatar size="lg" shape="round" initials={mark} />
   );
   return (
     <DropdownMenu>
@@ -55,9 +55,9 @@ export function AccountMenu({
           type="button"
           preset="ghost"
           variant="secondary"
-          size="sm"
+          size="md"
           aria-label={wide ? `Account, ${profile.name}` : "Account"}
-          className={wide ? "w-full min-w-0 justify-start px-ws-3" : "px-ws-3"}
+          className={wide ? "w-full min-w-0 justify-start" : "w-ws-forms-md px-ws-0"}
         >
           {avatar}
           {wide ? <span className="min-w-0 truncate">{profile.name}</span> : null}
@@ -96,7 +96,7 @@ export function ClerkAccount({
 }) {
   const { isLoaded, isSignedIn, user } = useUser();
   const { signOut } = useClerk();
-  if (!isLoaded) return <Avatar size="md" shape="round" icon={<RiUser3Line />} aria-label="Account" />;
+  if (!isLoaded) return <Avatar size="lg" shape="round" icon={<RiUser3Line />} aria-label="Account" />;
   if (!isSignedIn || !user) return <SignInControl wide={wide} />;
   const email = user.primaryEmailAddress?.emailAddress || "";
   const name = user.fullName || email || "Account";

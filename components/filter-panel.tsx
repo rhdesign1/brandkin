@@ -37,7 +37,7 @@ export function FilterToggle() {
           aria-controls="library-filters"
           preset="ghost"
           variant="secondary"
-          size="sm"
+          size="md"
           onClick={panel.toggle}
           className={panel.open ? "bg-ws-dynamic-secondary-hover" : undefined}
         />
