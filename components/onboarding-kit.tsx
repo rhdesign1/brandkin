@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AppShell, Crumb, type SetupStep } from "@/components/app-shell";
 import { AccountPreview } from "@/components/auth-screen";
 import { AuthCollage } from "@/components/auth-collage";
+import { ProductMark } from "@/components/product-mark";
 import { shapeFromRadius } from "@/lib/generate/kit-shape";
 import { continueAccount, previewSteps, switchAccount } from "@/lib/onboarding-path";
 import type { BrandKit, KitButton, KitColor, KitFont, KitLogo, VisualStyle } from "@/lib/generate/types";
@@ -222,7 +223,7 @@ export function OnboardingKit({
       {account ? (
         <div className="grid min-h-full grid-cols-1 lg:grid-cols-[1fr_820px] lg:p-3">
           <div className="flex flex-col px-7 py-5">
-            <p className="flex items-center gap-2.5 text-[16px] font-medium tracking-[-0.015em]"><span className="grid size-7 place-items-center rounded-lg bg-[#0a0a0a] pb-px text-[16px] leading-none font-semibold text-white">a</span>Adkin</p>
+            <p className="flex items-center gap-2.5 text-[16px] font-medium tracking-[-0.015em]"><ProductMark className="h-7 w-[31px] shrink-0 text-[#0a0a0a]" />Adkin</p>
             <div className="mx-auto w-full max-w-[380px] pt-16">
               {error ? <p className="mb-4 text-sm text-red-700">{error}</p> : null}
               {step === "signup" ? <AccountPreview kind="signup" onContinue={() => leaveAccount("signup")} onAlternate={() => setStep(switchAccount("signup"))} /> : null}

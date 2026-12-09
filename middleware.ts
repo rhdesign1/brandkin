@@ -2,7 +2,7 @@ import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { clerkConfigured } from "@/lib/auth";
 
-const isPublic = createRouteMatcher(["/sign-in(.*)", "/sign-up(.*)", "/api/health(.*)", "/terms(.*)"]);
+const isPublic = createRouteMatcher(["/sign-in(.*)", "/sign-up(.*)", "/api/health(.*)", "/terms(.*)", "/robots.txt"]);
 
 const protect = clerkMiddleware(async (auth, req) => {
   if (isPublic(req)) return;
