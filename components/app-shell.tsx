@@ -25,7 +25,7 @@ function readBrand(): ShellBrand {
 function Logo({ wide }: { wide: boolean }) {
   return (
     <Link href="/" className={wide ? "flex h-10 items-center gap-2.5 px-1" : "grid size-10 place-items-center"} aria-label="Adkin">
-      <ProductMark className="h-7 w-[31px] shrink-0 text-[#0a0a0a]" />
+      <ProductMark />
       {wide ? <span className="text-[16px] font-medium tracking-[-0.015em]">Adkin</span> : null}
     </Link>
   );

@@ -121,7 +121,7 @@ export function FilterRail({
       >
         <div className="relative z-10 flex h-full w-14 flex-col items-center gap-1 border-r border-border bg-background py-3">
           <Link href="/" aria-label="Adkin" className="mb-2 grid size-8 place-items-center text-foreground">
-            <ProductMark className="h-7 w-[31px]" />
+            <ProductMark />
           </Link>
           <div className="flex min-h-0 flex-1 flex-col items-center gap-1 overflow-auto">
             {groups.map((group) => {

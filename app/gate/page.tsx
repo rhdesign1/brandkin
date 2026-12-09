@@ -21,7 +21,7 @@ export default async function GatePage({
     <main className="flex min-h-screen items-center justify-center bg-[#fafafa] px-6 text-[#0a0a0a]">
       <form action="/api/site-gate" method="post" className="w-full max-w-[380px]">
         <div className="mb-8 flex items-center gap-2.5">
-          <ProductMark className="h-7 w-[31px] shrink-0 text-[#0a0a0a]" />
+          <ProductMark />
           <span className="text-[16px] font-medium tracking-[-0.015em]">Adkin</span>
         </div>
         <h1 className="text-[32px] leading-[38px] font-medium tracking-[-0.02em]">This preview is private</h1>

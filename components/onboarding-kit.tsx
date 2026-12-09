@@ -223,7 +223,7 @@ export function OnboardingKit({
       {account ? (
         <div className="grid min-h-full grid-cols-1 lg:grid-cols-[1fr_820px] lg:p-3">
           <div className="flex flex-col px-7 py-5">
-            <p className="flex items-center gap-2.5 text-[16px] font-medium tracking-[-0.015em]"><ProductMark className="h-7 w-[31px] shrink-0 text-[#0a0a0a]" />Adkin</p>
+            <p className="flex items-center gap-2.5 text-[16px] font-medium tracking-[-0.015em]"><ProductMark />Adkin</p>
             <div className="mx-auto w-full max-w-[380px] pt-16">
               {error ? <p className="mb-4 text-sm text-red-700">{error}</p> : null}
               {step === "signup" ? <AccountPreview kind="signup" onContinue={() => leaveAccount("signup")} onAlternate={() => setStep(switchAccount("signup"))} /> : null}
