@@ -44,7 +44,7 @@ export default async function InboxPage({
 
   return (
     <AppShell active="inbox" admin crumb={<Crumb items={["Inbox"]} />} clerk={clerkConfigured()} pending={counts?.pending ?? null}>
-      <div className="px-5 py-4">
+      <div className="flex min-h-full flex-col px-ws-9 py-ws-9">
         <h1 className="typography-title-md">Inbox</h1>
         <p className="typography-body-sm text-ws-static-subtle mt-ws-2 mb-ws-8 max-w-2xl">
           Candidates waiting for the library. Click a card to mark that brand, then approve those and reject every other ad still in this view.

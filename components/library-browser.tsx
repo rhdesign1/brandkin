@@ -3,7 +3,8 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Bookmark01Icon, BookmarkCheck01Icon, SparklesIcon } from "@hugeicons/core-free-icons";
-import { IconButton } from "@wideset/react";
+import { Button, IconButton } from "@wideset/react";
+import { EmptyState } from "@/components/empty-state";
 import { Hi, hi } from "@/components/hugeicon";
 import { VirtualColumn } from "@/components/virtual-column";
 import { AdModal, mediaSrc } from "@/components/ad-modal";
@@ -462,28 +463,27 @@ export function LibraryBrowser({
   return (
     <>
       {shown.length === 0 ? (
-        <div className="py-16 text-sm text-muted-foreground">
-          {onlySaved && !narrowed ? (
-            <>
-              <p>No saved ads yet.</p>
-              <Link href="/" className="mt-2 inline-block underline">Browse the library</Link>
-            </>
-          ) : onlySaved ? (
-            <>
-              <p>Nothing saved matches these filters.</p>
-              {onReset ? <button type="button" className="mt-2 inline-block underline" onClick={onReset}>Clear filters</button> : null}
-            </>
-          ) : (
-            <>
-              <p>Nothing in the library matches.</p>
-              {onReset ? (
-                <button type="button" className="mt-2 inline-block underline" onClick={onReset}>Back to the full library</button>
-              ) : (
-                <Link href="/" className="mt-2 inline-block underline">Back to the full library</Link>
-              )}
-            </>
-          )}
-        </div>
+        onlySaved && !narrowed ? (
+          <EmptyState
+            title="No saved ads yet"
+            description="Bookmark ads in the library to keep them here."
+            action={<Button asChild><Link href="/">Browse the library</Link></Button>}
+          />
+        ) : onlySaved ? (
+          <EmptyState
+            title="Nothing saved matches"
+            description="Try a different filter, or clear them to see everything you saved."
+            action={onReset ? <Button type="button" preset="border" variant="secondary" onClick={onReset}>Clear filters</Button> : undefined}
+          />
+        ) : (
+          <EmptyState
+            title="Nothing matches"
+            description="Try a different filter, or go back to the full library."
+            action={onReset
+              ? <Button type="button" onClick={onReset}>Back to the full library</Button>
+              : <Button asChild><Link href="/">Back to the full library</Link></Button>}
+          />
+        )
       ) : (
         <div>
           {slots.length ? (

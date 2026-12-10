@@ -240,7 +240,7 @@ export async function LibraryView({
         ) : null}
       >
         <h1 className="sr-only">{title}</h1>
-        <div className={caps.filters ? "flex min-h-0 flex-1" : "px-ws-9 pt-ws-9 pb-ws-28"}>
+        <div className={caps.filters ? "flex min-h-0 flex-1" : "flex min-h-full flex-1 flex-col px-ws-9 pt-ws-9 pb-ws-28"}>
           {caps.filters ? (
             <FilterColumn>
               <LibraryFilterHeader
@@ -256,7 +256,7 @@ export async function LibraryView({
               <FacetSidebar filters={filters} result={result} path={path} keys={["industry_code", "archetype", "hook_type", "format", "color_tags"]} />
             </FilterColumn>
           ) : null}
-          <div className={caps.filters ? "min-h-0 min-w-0 flex-1 overflow-auto px-ws-9 pt-ws-9 pb-ws-28" : undefined}>
+          <div className={caps.filters ? "flex min-h-0 min-w-0 flex-1 flex-col overflow-auto px-ws-9 pt-ws-9 pb-ws-28" : "flex min-h-full flex-1 flex-col"}>
           {caps.filters ? <LivePinned /> : (
             <ActiveFilterBar
               chips={chips(filters).map((chip) => ({

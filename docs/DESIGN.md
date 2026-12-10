@@ -20,4 +20,6 @@ The logo is the library. The left rail has no Library icon. The Adkin logo at th
 
 Saved ads. A bookmark button under the filter toggle opens `/saved`. The button is active on that page. Every signed-in person, including trial, can save an ad from the card (bookmark on hover, top right) and from the ad detail. The choice is stored for that account. The saved page uses the library grid. Filters apply to the saved set when the plan has filters.
 
+Empty states sit in the center of the content area. They use one component: an illustration, a short heading, one line of help, and a Wideset button when there is a next step. The saved and library illustration is three neutral cards, fanned, with no badge.
+
 Brand kit lives in the profile, not the rail. The left rail has no Brand kit icon. The profile menu at the bottom of the rail opens it: the current kit's name, or Add a brand kit when there is none. Returning people review and edit the kit at `/account/brand-kit`. First-time onboarding stays at `/onboarding`. `/kit` and `/onboarding/done` redirect to `/account/brand-kit`.

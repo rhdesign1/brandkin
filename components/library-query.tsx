@@ -173,7 +173,7 @@ export function LiveLibrary({
   const onReset = useCallback(() => reset.current(), []);
   if (!results) return null;
   return (
-    <div data-pending={results.showPending || undefined} data-result-total={results.result.total} data-filter-ready={results.ready ? "" : undefined} aria-busy={results.showPending || undefined}>
+    <div className="flex min-h-full flex-1 flex-col" data-pending={results.showPending || undefined} data-result-total={results.result.total} data-filter-ready={results.ready ? "" : undefined} aria-busy={results.showPending || undefined}>
       <ResetBridge slot={reset} />
       {results.showPending ? <p className="typography-caption-md text-ws-static-subtle mb-ws-4">Updating results</p> : null}
       <LibraryBrowser

@@ -5,9 +5,8 @@ import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
 import { Tick02Icon } from "@hugeicons/core-free-icons";
 import { hi } from "@/components/hugeicon";
+import { EmptyState } from "@/components/empty-state";
 import { ActionBar, Button, Chip, StatusBadge, Tag } from "@wideset/react";
-
-const ApprovedIcon = hi(Tick02Icon);
 import type { ActiveFilter } from "@/components/active-filters";
 import { Creative } from "@/components/creative";
 import type { AdvertiserReview } from "@/lib/advertisers";
@@ -18,6 +17,8 @@ import { creativeRatio } from "@/lib/feed";
 import { selectBrandCard, toggleId, triageSplit } from "@/lib/inbox-select";
 import type { Ad } from "@/lib/types";
 import { normalizeAd } from "@/lib/validate";
+
+const ApprovedIcon = hi(Tick02Icon);
 
 function asPreview(candidate: Candidate): Ad {
   return normalizeAd({
@@ -366,7 +367,7 @@ export function InboxBoard({
   const choosing = selectedCount > 0;
 
   return (
-    <div className={pending ? "pb-24" : ""}>
+    <div className={pending ? "flex min-h-full flex-1 flex-col pb-24" : "flex min-h-full flex-1 flex-col"}>
       <div ref={bar} data-inbox-bar className="sticky top-0 z-30">
         {filterChips.length ? (
           <div className="flex flex-wrap gap-ws-4 bg-white py-ws-4">
@@ -380,7 +381,10 @@ export function InboxBoard({
         ) : null}
       </div>
       {visual.length === 0 ? (
-        <p className="py-16 text-sm text-muted-foreground">Nothing in this queue.</p>
+        <EmptyState
+          title="Nothing in this queue"
+          description="Ads you add will wait here until they are ready for the library."
+        />
       ) : (
         <div
           ref={grid}
