@@ -1,7 +1,7 @@
 import { readFile, writeFile, mkdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { supabaseConfigured } from "@/lib/auth";
-import { fetchAllAds } from "@/lib/supabase-rest";
+import { fetchAllAds, supabaseRest } from "@/lib/supabase-rest";
 import { queryAds } from "@/lib/search";
 import type { Ad, FacetKey, Filters, QueryResult } from "@/lib/types";
 import { normalizeAd, validateAd } from "@/lib/validate";
@@ -354,6 +354,30 @@ async function savePostgres(ad: Ad, isNew: boolean): Promise<void> {
   }
 }
 
+/** Update an existing ad through the Supabase REST API with the service role. Used when DATABASE_URL is unset. */
+async function saveSupabase(ad: Ad): Promise<void> {
+  const row: Record<string, unknown> = {};
+  for (const [key, column] of WRITE_COLUMNS) row[column] = ad[key] ?? null;
+  try {
+    const { data: advertisers } = await supabaseRest<{ id: number }[]>("advertisers?on_conflict=name", {
+      method: "POST",
+      headers: { Prefer: "resolution=merge-duplicates,return=representation" },
+      body: JSON.stringify({ name: ad.company }),
+    });
+    if (advertisers?.[0]?.id != null) row.advertiser_id = advertisers[0].id;
+    const { data } = await supabaseRest<{ id: string }[]>(`ads?id=eq.${encodeURIComponent(ad.id)}&select=id`, {
+      method: "PATCH",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify(row),
+    });
+    if (!data?.length) throw new StoreError("This ad is not in the database yet, so the change cannot be saved.", 404);
+  } catch (error) {
+    if (error instanceof StoreError) throw error;
+    const message = error instanceof Error ? error.message : "Database rejected the ad.";
+    throw new StoreError(message.slice(0, 400));
+  }
+}
+
 async function saveJson(ad: Ad, isNew: boolean): Promise<void> {
   const library = await readJson<{ ads?: Ad[] }>(LIBRARY, { ads: [] });
   const inLibrary = (library.ads ?? []).some((item) => item.id === ad.id);
@@ -387,6 +411,7 @@ export async function saveAd(input: Partial<Ad> & { id: string }, isNew: boolean
   const errors = validateAd(ad);
   if (errors.length) throw new StoreError(errors.join(" "));
   if (databaseUrl()) await savePostgres(ad, isNew);
+  else if (supabaseConfigured()) await saveSupabase(ad);
   else await saveJson(ad, isNew);
   invalidateCache();
   return ad;

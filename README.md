@@ -90,7 +90,7 @@ Examples: `/?plat=LinkedIn&fmt=video`, `/?arch=11`, `/?q=figma`, `/?brief=1&arch
 
 ## Tagging and adding
 
-There is no Tag page and no Add ad form. `/tag` and `/ads/new` redirect to the library. Admins correct classification in the open ad. New ads are added to the Inbox by script. Edits in preview mode are written to `data/added.json` and `data/overrides.json` (gitignored). On Vercel’s read-only disk, set `DATABASE_URL`.
+There is no Tag page and no Add ad form. `/tag` and `/ads/new` redirect to the library. Admins correct classification in the open ad. New ads are added to the Inbox by script. Edits go to Postgres when `DATABASE_URL` is set, otherwise to the Supabase `ads` table through the REST API with `SUPABASE_SERVICE_ROLE_KEY`. Only with neither are they written to `data/added.json` and `data/overrides.json` (gitignored), which does not work on Vercel’s read-only disk.
 
 ## Deploy on Vercel
 
@@ -104,7 +104,7 @@ There is no Tag page and no Add ad form. `/tag` and `/ads/new` redirect to the l
 
 - **Clerk keys**, or the app stays in preview mode and anyone with the URL can open it.
 - **`SUPABASE_SERVICE_ROLE_KEY`**, or the 1,128 uploaded creatives cannot be signed and the grid keeps the placeholders. The project URL is known; the key is not in this repo.
-- **`DATABASE_URL`**, or new tags and added ads only persist on a writable local disk, not on Vercel.
+- **`DATABASE_URL`** is optional. Without it, classification edits are saved through the Supabase REST API with the service role.
 - **`NEXT_PUBLIC_SUPABASE_ANON_KEY`** is unused. Add it later if a browser client should talk to Supabase directly. Do not use it for the private bucket.
 
 Embeddings (`embedding`, `embedding_image`) are empty. `search_ads()` will re-rank with them once they are filled. The app’s “more like this” uses archetype, layout, tags, and text overlap until then.
