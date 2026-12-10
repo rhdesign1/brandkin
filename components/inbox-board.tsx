@@ -3,8 +3,11 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
-import { RiCheckLine } from "@remixicon/react";
+import { Tick02Icon } from "@hugeicons/core-free-icons";
+import { hi } from "@/components/hugeicon";
 import { ActionBar, Button, Chip, StatusBadge, Tag } from "@wideset/react";
+
+const ApprovedIcon = hi(Tick02Icon);
 import type { ActiveFilter } from "@/components/active-filters";
 import { Creative } from "@/components/creative";
 import type { AdvertiserReview } from "@/lib/advertisers";
@@ -418,7 +421,7 @@ export function InboxBoard({
                   {marked ? (
                     <span className="absolute top-1 right-1">
                       <StatusBadge color="positive" emphasis="high" size="sm" shape="rounded" role="img" aria-label="Selected">
-                        <StatusBadge.Icon icon={RiCheckLine} />
+                        <StatusBadge.Icon icon={ApprovedIcon} />
                       </StatusBadge>
                     </span>
                   ) : null}

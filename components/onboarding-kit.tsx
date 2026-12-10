@@ -9,6 +9,8 @@ import { ProductMark } from "@/components/product-mark";
 import { Button, TextInput } from "@wideset/react";
 import { shapeFromRadius } from "@/lib/generate/kit-shape";
 import { continueAccount, previewSteps, switchAccount } from "@/lib/onboarding-path";
+import { ArrowDown01Icon, Globe02Icon, SparklesIcon } from "@hugeicons/core-free-icons";
+import { Hi } from "@/components/hugeicon";
 import { coerceBrandKit, emptyLogo, emptyVisual, type BrandKit, type KitButton, type KitColor, type KitFont, type KitLogo, type VisualStyle } from "@/lib/generate/types";
 
 type Step = "signup" | "signin" | "verify" | "source" | "reading" | "logo" | "colors" | "fonts" | "buttons" | "visual" | "done";
@@ -365,17 +367,7 @@ function KitPanel({ step, kit, found, website }: { step: Step; kit: BrandKit | n
 function Mark() {
   return (
     <span className="grid size-12 place-items-center rounded-2xl bg-brand text-brand-foreground">
-      <svg viewBox="0 0 24 24" className="size-6" aria-hidden>
-        <circle cx="12" cy="12" r="3" fill="currentColor" />
-        <circle cx="12" cy="4" r="1.4" fill="currentColor" />
-        <circle cx="12" cy="20" r="1.4" fill="currentColor" />
-        <circle cx="4" cy="12" r="1.4" fill="currentColor" />
-        <circle cx="20" cy="12" r="1.4" fill="currentColor" />
-        <circle cx="6.2" cy="6.2" r="1.2" fill="currentColor" />
-        <circle cx="17.8" cy="6.2" r="1.2" fill="currentColor" />
-        <circle cx="6.2" cy="17.8" r="1.2" fill="currentColor" />
-        <circle cx="17.8" cy="17.8" r="1.2" fill="currentColor" />
-      </svg>
+      <Hi icon={SparklesIcon} size={24} className="size-6" />
     </span>
   );
 }
@@ -399,7 +391,7 @@ function SourceStep({
       <p className="mt-3 max-w-md text-[15px] leading-[23px] text-[#737373]">Paste a website. Adkin reads the logo, colors, type, buttons, and the pictures the ads should feel like.</p>
       <div className="mt-8 flex gap-2">
         <label className="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-xl bg-white px-3.5 shadow-[inset_0_0_0_1px_#0a0a0a,0_0_0_4px_#0a0a0a0f]">
-          <svg viewBox="0 0 24 24" className="size-4 text-[#8a8a8a]" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c2.5 2.6 3.6 5.4 3.6 8.5s-1.1 5.9-3.6 8.5c-2.5-2.6-3.6-5.4-3.6-8.5S9.5 6.1 12 3.5z" /></svg>
+          <Hi icon={Globe02Icon} size={16} className="size-4 text-[#8a8a8a]" />
           <input aria-label="Website URL" value={website} onChange={(event) => onWebsite(event.target.value)} placeholder="https://linear.app" className="min-w-0 flex-1 bg-transparent text-[15px] outline-none" />
         </label>
         <Button type="submit" disabled={busy || (!website.trim() && !figma.trim())}>Read the site</Button>
@@ -547,7 +539,7 @@ function ColorGroup({ title, colors, all, onChange, onAdd, empty }: { title: str
                 <input aria-label={`${title} ${color.usage}`} value={color.hex} onChange={(event) => onChange(index, event.target.value)} className="h-[30px] w-[84px] rounded-[7px] bg-white px-2 font-mono text-[13px] shadow-[inset_0_0_0_1px_#e5e5e5] outline-none" />
                 <span className="w-[84px] text-[13px] font-medium">{color.usage}</span>
                 <span className="flex-1 text-[13px] text-[#8a8a8a]">{color.textOn ? `text ${color.textOn}` : ""}</span>
-                <svg viewBox="0 0 24 24" className="size-4 text-[#b5b5b5]" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M7 10l5 5 5-5" /></svg>
+                <Hi icon={ArrowDown01Icon} size={16} className="size-4 text-[#b5b5b5]" />
               </label>
             );
           })}

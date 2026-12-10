@@ -2,7 +2,8 @@
 
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { Bookmark, Sparkles } from "lucide-react";
+import { Bookmark01Icon, BookmarkCheck01Icon, SparklesIcon } from "@hugeicons/core-free-icons";
+import { Hi } from "@/components/hugeicon";
 import { VirtualColumn } from "@/components/virtual-column";
 import { AdModal, mediaSrc } from "@/components/ad-modal";
 import { BrandMark } from "@/components/brand-mark";
@@ -116,7 +117,7 @@ const AdCard = memo(function AdCard({
             toggleShortlist(ad.id);
           }}
         >
-          <Bookmark className="size-3.5" fill={saved ? "currentColor" : "none"} />
+          <Hi icon={saved ? BookmarkCheck01Icon : Bookmark01Icon} size={14} className="size-3.5" />
         </button>
         {allowSimilar ? (
         <button
@@ -130,7 +131,7 @@ const AdCard = memo(function AdCard({
             openSimilarPrompt(ad);
           }}
         >
-          <Sparkles className="size-3.5" />
+          <Hi icon={SparklesIcon} size={14} className="size-3.5" />
         </button>
         ) : null}
         {allowGenerate ? (

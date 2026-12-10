@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { ThumbsDown, ThumbsUp } from "lucide-react";
+import { ThumbsDownIcon, ThumbsUpIcon } from "@hugeicons/core-free-icons";
+import { Hi } from "@/components/hugeicon";
 import { logSignal } from "@/lib/generate/signals";
 
 export function VariantVote({
@@ -28,7 +29,7 @@ export function VariantVote({
         className="grid size-6 place-items-center rounded-full bg-white/85 text-neutral-800 shadow-sm aria-pressed:bg-neutral-950 aria-pressed:text-white"
         onClick={() => choose("liked")}
       >
-        <ThumbsUp className="size-3" />
+        <Hi icon={ThumbsUpIcon} size={12} className="size-3" />
       </button>
       <button
         type="button"
@@ -37,7 +38,7 @@ export function VariantVote({
         className="grid size-6 place-items-center rounded-full bg-white/85 text-neutral-800 shadow-sm aria-pressed:bg-neutral-950 aria-pressed:text-white"
         onClick={() => choose("disliked")}
       >
-        <ThumbsDown className="size-3" />
+        <Hi icon={ThumbsDownIcon} size={12} className="size-3" />
       </button>
     </span>
   );

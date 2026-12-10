@@ -5,7 +5,8 @@ import { Dialog as SheetPrimitive } from "@base-ui/react/dialog"
 import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
-import { XIcon } from "lucide-react"
+import { Cancel01Icon } from "@hugeicons/core-free-icons"
+import { Hi } from "@/components/hugeicon"
 
 function Sheet({ ...props }: SheetPrimitive.Root.Props) {
   return <SheetPrimitive.Root data-slot="sheet" {...props} />
@@ -70,8 +71,7 @@ function SheetContent({
               />
             }
           >
-            <XIcon
-            />
+            <Hi icon={Cancel01Icon} size={16} />
             <span className="sr-only">Close</span>
           </SheetPrimitive.Close>
         )}

@@ -3,8 +3,9 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Inbox, SlidersHorizontal, UserRound } from "lucide-react";
-import { FACET_ICON, ICON_STROKE } from "@/components/facet-icons";
+import { InboxIcon, SlidersHorizontalIcon, UserIcon } from "@hugeicons/core-free-icons";
+import { FACET_ICON } from "@/components/filter-column-icons";
+import { Hi, hi } from "@/components/hugeicon";
 import { ProductMark } from "@/components/product-mark";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, Tooltip, TooltipContent, TooltipTrigger, buttonVariants } from "@/components/primitives";
 import { RailAccount } from "@/components/rail-account";
@@ -13,9 +14,10 @@ import { cn } from "@/lib/utils";
 export type RailGroup = { id: string; label: string; count: number };
 
 const NAV = [
-  { href: "/inbox", label: "Inbox", icon: Inbox },
-  { href: "/account", label: "Account", icon: UserRound },
+  { href: "/inbox", label: "Inbox", icon: hi(InboxIcon) },
+  { href: "/account", label: "Account", icon: hi(UserIcon) },
 ] as const;
+const FallbackFacet = hi(SlidersHorizontalIcon);
 
 export function FilterRail({
   groups,
@@ -72,7 +74,7 @@ export function FilterRail({
                 : "relative grid size-10 place-items-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground data-[on=true]:bg-muted data-[on=true]:text-foreground",
             )}
           >
-            <Icon className="size-4" strokeWidth={ICON_STROKE} />
+            <Icon className="size-4" />
             {list ? item.label : null}
             {item.href === "/inbox" && pending ? (
               <span className={cn(
@@ -103,7 +105,7 @@ export function FilterRail({
           <Link href="/sign-in" aria-label="Preview" className="grid size-10 place-items-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground" />
         }
       >
-        <UserRound className="size-4" strokeWidth={ICON_STROKE} />
+        <Hi icon={UserIcon} size={16} className="size-4" />
       </TooltipTrigger>
       <TooltipContent side="right">Preview</TooltipContent>
     </Tooltip>
@@ -121,7 +123,7 @@ export function FilterRail({
           </Link>
           <div className="flex min-h-0 flex-1 flex-col items-center gap-1 overflow-auto">
             {groups.map((group) => {
-              const Icon = FACET_ICON[group.id] ?? SlidersHorizontal;
+              const Icon = FACET_ICON[group.id] ?? FallbackFacet;
               const active = pinned === group.id || hover === group.id;
               return (
                 <Tooltip key={group.id}>
@@ -148,7 +150,7 @@ export function FilterRail({
                       />
                     }
                   >
-                    <Icon className="size-4" strokeWidth={ICON_STROKE} />
+                    <Icon className="size-4" />
                     {group.count > 0 ? (
                       <span className="absolute top-0.5 right-0.5 grid min-w-4 place-items-center rounded-full bg-primary px-1 text-[9px] font-semibold text-primary-foreground">
                         {group.count}

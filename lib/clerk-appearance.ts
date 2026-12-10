@@ -1,18 +1,29 @@
+import { Mail01Icon, SquareLock01Icon } from "@hugeicons/core-free-icons";
+import type { IconSvgElement } from "@hugeicons/react";
+
 /**
  * Clerk paints with its own stylesheet after Tailwind, so utility class names
  * on `elements` never win. These are style objects Clerk merges into that
  * stylesheet, plus `options.elevation: "flush"` which removes the card chrome.
  */
-function icon(svg: string) {
+function icon(glyph: IconSvgElement) {
+  const body = glyph.map(([tag, attrs]) => {
+    const pairs = Object.entries(attrs)
+      .filter(([key]) => key !== "key")
+      .map(([key, value]) => {
+        const name = key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+        const painted = value === "currentColor" ? "#8a8a8a" : value;
+        return `${name}="${painted}"`;
+      })
+      .join(" ");
+    return `<${tag} ${pairs}/>`;
+  }).join("");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none">${body}</svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
 
-const mailIcon = icon(
-  `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8a8a8a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M4 7l8 6 8-6"/></svg>`,
-);
-const lockIcon = icon(
-  `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8a8a8a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>`,
-);
+const mailIcon = icon(Mail01Icon);
+const lockIcon = icon(SquareLock01Icon);
 
 const field = {
   height: "44px !important",

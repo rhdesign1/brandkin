@@ -2,8 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useClerk, useUser } from "@clerk/nextjs";
-import { RiUser3Line } from "@remixicon/react";
+import { UserIcon } from "@hugeicons/core-free-icons";
 import { Avatar, Button, DropdownMenu } from "@wideset/react";
+import { Hi } from "@/components/hugeicon";
 import Link from "next/link";
 
 export type AccountProfile = {
@@ -96,7 +97,7 @@ export function ClerkAccount({
 }) {
   const { isLoaded, isSignedIn, user } = useUser();
   const { signOut } = useClerk();
-  if (!isLoaded) return <Avatar size="lg" shape="round" icon={<RiUser3Line />} aria-label="Account" />;
+  if (!isLoaded) return <Avatar size="lg" shape="round" icon={<Hi icon={UserIcon} size={20} />} aria-label="Account" />;
   if (!isSignedIn || !user) return <SignInControl wide={wide} />;
   const email = user.primaryEmailAddress?.emailAddress || "";
   const name = user.fullName || email || "Account";

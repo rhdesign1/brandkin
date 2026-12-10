@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Bookmark, ChevronLeft, ChevronRight, ExternalLink, X } from "lucide-react";
+import { ArrowLeft01Icon, ArrowRight01Icon, Bookmark01Icon, BookmarkCheck01Icon, Cancel01Icon, SquareArrowUpRightIcon } from "@hugeicons/core-free-icons";
+import { Hi } from "@/components/hugeicon";
 import { BrandMark } from "@/components/brand-mark";
 import { ClassificationEditor } from "@/components/classification-editor";
 import { Poster } from "@/components/poster";
@@ -160,7 +161,7 @@ export function AdModal({
                 onClick={() => onStep(-1)}
                 disabled={index <= 0}
               >
-                <ChevronLeft className="size-5" />
+                <Hi icon={ArrowLeft01Icon} size={20} className="size-5" />
               </button>
               <div
                 role="dialog"
@@ -176,7 +177,7 @@ export function AdModal({
                   onClick={onClose}
                   className="absolute -top-9 -right-9 z-10 grid size-8 place-items-center rounded-full bg-card text-foreground shadow-md ring-1 ring-border"
                 >
-                  <X className="size-4" />
+                  <Hi icon={Cancel01Icon} size={16} className="size-4" />
                 </button>
                 <div className="px-3 pt-3">
                   <div
@@ -286,11 +287,11 @@ export function AdModal({
                       className="grid size-8 place-items-center rounded-full bg-muted"
                       onClick={() => toggleShortlist(ad.id)}
                     >
-                      <Bookmark className="size-3.5" fill={saved ? "currentColor" : "none"} />
+                      <Hi icon={saved ? BookmarkCheck01Icon : Bookmark01Icon} size={14} className="size-3.5" />
                     </button>
                     {source ? (
                       <a href={source} target="_blank" rel="noreferrer" aria-label="Source" title="Source" className="grid size-8 place-items-center rounded-full bg-muted">
-                        <ExternalLink className="size-3.5" />
+                        <Hi icon={SquareArrowUpRightIcon} size={14} className="size-3.5" />
                       </a>
                     ) : null}
                   </div>
@@ -305,7 +306,7 @@ export function AdModal({
                 onClick={() => onStep(1)}
                 disabled={!canNext}
               >
-                <ChevronRight className="size-5" />
+                <Hi icon={ArrowRight01Icon} size={20} className="size-5" />
               </button>
             </motion.div>
           </div>

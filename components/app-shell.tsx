@@ -2,8 +2,9 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { RiInboxLine, type RemixiconComponentType } from "@remixicon/react";
+import { InboxIcon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { Breadcrumbs, Divider, IconButton, StatusBadge, Tooltip } from "@wideset/react";
+import { Hi, hi } from "@/components/hugeicon";
 import { AccountMenu, ClerkAccount, SignInControl, type AccountProfile } from "@/components/account-menu";
 import { ProductMark } from "@/components/product-mark";
 import type { BrandKit } from "@/lib/generate/types";
@@ -44,14 +45,7 @@ function countLabel(count: number, compact: boolean): string {
   return `${Math.floor(count / 1000)}k+`;
 }
 
-const NAV_ICON: Record<"inbox", RemixiconComponentType> = {
-  inbox: RiInboxLine,
-};
-
-function NavIcon() {
-  const common = { viewBox: "0 0 24 24", className: "size-ws-11", fill: "none", stroke: "currentColor", strokeWidth: 1.6, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
-  return <svg {...common}><path d="M3.5 13.5h5l1.5 2.5h4l1.5-2.5h5" /><path d="M5.5 5.5h13l2 8v4.5a1.5 1.5 0 0 1-1.5 1.5h-14A1.5 1.5 0 0 1 3.5 18v-4.5z" /></svg>;
-}
+const InboxSlot = hi(InboxIcon);
 
 function CountBadge({ count, compact, corner }: { count: number; compact: boolean; corner?: boolean }) {
   return (
@@ -61,7 +55,7 @@ function CountBadge({ count, compact, corner }: { count: number; compact: boolea
   );
 }
 
-function IconTip({ label, icon, href, active, badge }: { label: string; icon: RemixiconComponentType; href: string; active: boolean; badge?: number | null }) {
+function IconTip({ label, icon, href, active, badge }: { label: string; icon: typeof InboxSlot; href: string; active: boolean; badge?: number | null }) {
   return (
     <span className="relative">
       <Tooltip size="sm" delayDuration={500}>
@@ -138,11 +132,11 @@ export function AppShell({
           {links.filter((item) => item.show).map((item) => {
             const badge = pending;
             if (!wide) {
-              return <IconTip key={item.href} href={item.href} label={item.label} icon={NAV_ICON[item.id]} active={active === item.id} badge={badge} />;
+              return <IconTip key={item.href} href={item.href} label={item.label} icon={InboxSlot} active={active === item.id} badge={badge} />;
             }
             return (
               <Link key={item.href} href={item.href} data-on={active === item.id} aria-label={item.label} className="flex h-[34px] items-center gap-2.5 rounded-lg px-2.5 text-[#262626] hover:bg-[#efefef] data-[on=true]:bg-[#efefef] data-[on=true]:font-medium data-[on=true]:text-[#0a0a0a]">
-                <span className="text-[#525252]"><NavIcon /></span>
+                <span className="text-[#525252]"><Hi icon={InboxIcon} size={20} className="size-ws-11" /></span>
                 {item.label}
                 {badge ? <span className="ml-auto text-xs text-[#737373]">{countLabel(badge, false)}</span> : null}
               </Link>
@@ -157,7 +151,7 @@ export function AppShell({
                 <div key={step.label} data-state={step.state} className="flex h-[30px] items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] text-[#a3a3a3] data-[state=done]:text-[#525252] data-[state=on]:bg-[#efefef] data-[state=on]:font-medium data-[state=on]:text-[#0a0a0a]">
                   <span className="grid size-4 place-items-center rounded-full shadow-[inset_0_0_0_1.5px_#d4d4d4] data-[state=done]:bg-[#0a0a0a] data-[state=done]:shadow-none data-[state=on]:shadow-[inset_0_0_0_1.5px_#0a0a0a]" data-state={step.state}>
                     {step.state === "done" ? (
-                      <svg viewBox="0 0 24 24" className="size-2.5" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                      <Hi icon={Tick02Icon} size={10} className="size-2.5 text-white" />
                     ) : step.state === "on" ? <span className="size-1.5 rounded-full bg-[#0a0a0a]" /> : null}
                   </span>
                   {step.label}
