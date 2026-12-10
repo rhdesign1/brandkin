@@ -1,4 +1,4 @@
-import "@/styles/wideset.css";
+import "@wideset/react/styles";
 import type { Metadata } from "next";
 import { GeistMono } from "geist/font/mono";
 import { Inter } from "next/font/google";
@@ -9,7 +9,7 @@ import { clerkConfigured } from "@/lib/auth";
 import { brandkinClerkLocalization } from "@/lib/clerk-appearance";
 import "./globals.css";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
+const inter = Inter({ subsets: ["latin"], variable: "--font-ws-sans" });
 
 export const metadata: Metadata = {
   title: "Adkin",
