@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { SWATCH } from "@/components/facet-icons";
 import { FACET_ICON, FILTER_TRIGGER, FORMAT_ICON, FilterChevron } from "@/components/filter-column-icons";
-import { Accordion, Button, Checkbox, ListItem } from "@wideset/react";
+import { Accordion, Button, Checkbox, ListItem, Tag } from "@wideset/react";
 import { facetSelected } from "@/lib/filters";
 import { useFilterSelection, useFilterResults } from "@/components/library-query";
 
@@ -98,7 +98,12 @@ export function FacetValueList({
       </div>
       {rest.length ? (
         <Button type="button" preset="ghost" variant="secondary" size="sm" className="self-start px-ws-0" aria-expanded={expanded} onClick={() => setExpanded((current) => !current)}>
-          {expanded ? "Show less" : `Show all (${ranked.length})`}
+          {expanded ? "Show less" : (
+            <span className="flex items-center gap-ws-3">
+              Show all
+              <Tag color="secondary" size="sm" shape="rounded" aria-label={`${ranked.length} values`}>{numberFormat.format(ranked.length)}</Tag>
+            </span>
+          )}
         </Button>
       ) : null}
     </div>

@@ -44,7 +44,6 @@ const OPEN_RADIUS = 24;
 const BOX_H = 156;
 const BOX_W = 640;
 const PILL_W = 376;
-const SCROLL_GROW = 120;
 const RemoveIcon = hi(Cancel01Icon);
 
 export type SimilarRequest = {
@@ -141,7 +140,6 @@ export function GeneratePrompt() {
   const [draft, setDraft] = useState("");
   const [open, setOpen] = useState(false);
   const [focused, setFocused] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
   const [height, setHeight] = useState(480);
   const [busy, setBusy] = useState(false);
   const [formatId, setFormatId] = useState("meta-1-1");
@@ -160,7 +158,8 @@ export function GeneratePrompt() {
   const field = useRef<HTMLTextAreaElement>(null);
 
   const engaged = open || focused || Boolean(draft.trim()) || Boolean(reference);
-  const grown = engaged || scrolled;
+  // Grows only when the person reaches in (click, focus, a draft or a reference), never on page scroll.
+  const grown = engaged;
   // The fade comes in as soon as the person reaches for the composer, not only once they type.
   const [hovered, setHovered] = useState(false);
   const faded = grown || hovered;
@@ -196,17 +195,6 @@ export function GeneratePrompt() {
     if (items.length) setOpen(true);
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight });
   }, [items.length]);
-
-  useEffect(() => {
-    function onScroll(event: Event) {
-      const target = event.target;
-      if (target instanceof Node && box.current?.contains(target)) return;
-      const top = target === document || target === document.documentElement ? window.scrollY : (target as HTMLElement).scrollTop ?? 0;
-      setScrolled(top > SCROLL_GROW);
-    }
-    document.addEventListener("scroll", onScroll, { capture: true, passive: true });
-    return () => document.removeEventListener("scroll", onScroll, { capture: true });
-  }, []);
 
   useEffect(() => {
     function onGenerate(event: Event) {
