@@ -1,8 +1,8 @@
 "use client";
 
-import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { RiInboxLine, RiLayoutGridLine, type RemixiconComponentType } from "@remixicon/react";
+import { RiInboxLine, type RemixiconComponentType } from "@remixicon/react";
 import { Breadcrumbs, Divider, IconButton, StatusBadge, Tooltip } from "@wideset/react";
 import { AccountMenu, ClerkAccount, SignInControl, type AccountProfile } from "@/components/account-menu";
 import { ProductMark } from "@/components/product-mark";
@@ -44,14 +44,12 @@ function countLabel(count: number, compact: boolean): string {
   return `${Math.floor(count / 1000)}k+`;
 }
 
-const NAV_ICON: Record<"library" | "inbox", RemixiconComponentType> = {
-  library: RiLayoutGridLine,
+const NAV_ICON: Record<"inbox", RemixiconComponentType> = {
   inbox: RiInboxLine,
 };
 
-function NavIcon({ name }: { name: "library" | "inbox" }) {
+function NavIcon() {
   const common = { viewBox: "0 0 24 24", className: "size-ws-11", fill: "none", stroke: "currentColor", strokeWidth: 1.6, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
-  if (name === "library") return <svg {...common}><rect x="3.5" y="3.5" width="7" height="7" rx="1.5" /><rect x="13.5" y="3.5" width="7" height="7" rx="1.5" /><rect x="3.5" y="13.5" width="7" height="7" rx="1.5" /><rect x="13.5" y="13.5" width="7" height="7" rx="1.5" /></svg>;
   return <svg {...common}><path d="M3.5 13.5h5l1.5 2.5h4l1.5-2.5h5" /><path d="M5.5 5.5h13l2 8v4.5a1.5 1.5 0 0 1-1.5 1.5h-14A1.5 1.5 0 0 1 3.5 18v-4.5z" /></svg>;
 }
 
@@ -128,8 +126,7 @@ export function AppShell({
 }) {
   const wide = Boolean(setup?.length);
   const current = useBrand(brand);
-  const links: { href: string; label: string; id: "library" | "inbox"; show: boolean }[] = [
-    { href: "/", label: "Library", id: "library", show: true },
+  const links: { href: string; label: string; id: "inbox"; show: boolean }[] = [
     { href: "/inbox", label: "Inbox", id: "inbox", show: admin },
   ];
   return (
@@ -137,19 +134,15 @@ export function AppShell({
       <aside className="app-side" data-wide={wide ? "" : undefined}>
         <Logo wide={wide} />
         <nav className={wide ? "mt-4 flex flex-col gap-0.5" : "mt-ws-6 flex shrink-0 flex-col items-center gap-ws-4"}>
+          {!wide ? rail : null}
           {links.filter((item) => item.show).map((item) => {
-            const badge = item.id === "inbox" ? pending : null;
+            const badge = pending;
             if (!wide) {
-              return (
-                <Fragment key={item.href}>
-                  <IconTip href={item.href} label={item.label} icon={NAV_ICON[item.id]} active={active === item.id} badge={badge} />
-                  {item.id === "library" ? rail : null}
-                </Fragment>
-              );
+              return <IconTip key={item.href} href={item.href} label={item.label} icon={NAV_ICON[item.id]} active={active === item.id} badge={badge} />;
             }
             return (
               <Link key={item.href} href={item.href} data-on={active === item.id} aria-label={item.label} className="flex h-[34px] items-center gap-2.5 rounded-lg px-2.5 text-[#262626] hover:bg-[#efefef] data-[on=true]:bg-[#efefef] data-[on=true]:font-medium data-[on=true]:text-[#0a0a0a]">
-                <span className="text-[#525252]"><NavIcon name={item.id} /></span>
+                <span className="text-[#525252]"><NavIcon /></span>
                 {item.label}
                 {badge ? <span className="ml-auto text-xs text-[#737373]">{countLabel(badge, false)}</span> : null}
               </Link>

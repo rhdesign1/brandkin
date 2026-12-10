@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Images, Inbox, SlidersHorizontal, UserRound } from "lucide-react";
+import { Inbox, SlidersHorizontal, UserRound } from "lucide-react";
 import { FACET_ICON, ICON_STROKE } from "@/components/facet-icons";
 import { ProductMark } from "@/components/product-mark";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, Tooltip, TooltipContent, TooltipTrigger, buttonVariants } from "@/components/primitives";
@@ -52,9 +52,7 @@ export function FilterRail({
   }
 
   const nav = (list: boolean) => {
-    const entries = list
-      ? [{ href: "/", label: "Library", icon: Images }, ...(admin ? NAV : [])]
-      : (admin ? NAV : []);
+    const entries = admin ? NAV : [];
     return (
     <nav
       className={list ? "flex flex-col gap-1 px-2 py-2" : "flex flex-col items-center gap-1"}
@@ -62,7 +60,7 @@ export function FilterRail({
     >
       {entries.map((item) => {
         const Icon = item.icon;
-        const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+        const active = pathname.startsWith(item.href);
         const control = (
           <Link
             href={item.href}
