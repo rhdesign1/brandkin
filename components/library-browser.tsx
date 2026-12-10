@@ -166,6 +166,7 @@ export function LibraryBrowser({
   onReset,
   path = "/",
   onlySaved = false,
+  onlyGenerated = false,
 }: {
   filters: Filters;
   initialAds: LibraryAd[];
@@ -178,6 +179,7 @@ export function LibraryBrowser({
   onReset?: () => void;
   path?: string;
   onlySaved?: boolean;
+  onlyGenerated?: boolean;
 }) {
   const columns = useColumnCount();
   const [ratios, setRatios] = useState<Record<string, number>>({});
@@ -214,8 +216,9 @@ export function LibraryBrowser({
       }
       return ad;
     });
+    if (onlyGenerated) return lead;
     return onlySaved ? visibleAds : [...lead, ...visibleAds];
-  }, [onlySaved, slots, visibleAds]);
+  }, [onlyGenerated, onlySaved, slots, visibleAds]);
   const [opened, setOpened] = useState<Ad | null>(focus && filters.ad === focus.id ? focus : null);
   const [loading, setLoading] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -453,7 +456,12 @@ export function LibraryBrowser({
   return (
     <>
       {shown.length === 0 ? (
-        onlySaved && !narrowed ? (
+        onlyGenerated ? (
+          <EmptyState
+            title="No generated ads yet"
+            description="Pick a type and a goal in the prompt below and press Generate. New ads land here."
+          />
+        ) : onlySaved && !narrowed ? (
           <EmptyState
             title="No saved ads yet"
             description="Bookmark ads in the library to keep them here."

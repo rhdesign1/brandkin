@@ -527,14 +527,15 @@
 }
 .gen-matrix-dot {
   border-radius: 9999px;
-  background: #3b82f6;
-  opacity: 0.18;
+  background: #ffffff;
+  box-shadow: 0 0 3px rgba(15, 23, 42, 0.18);
+  opacity: 0.3;
   animation: gen-twinkle 1.6s ease-in-out infinite;
 }
 @keyframes gen-twinkle {
-  0%, 100% { opacity: 0.18; }
+  0%, 100% { opacity: 0.3; }
   30% { opacity: 1; }
-  60% { opacity: 0.35; }
+  60% { opacity: 0.45; }
 }
 @media (prefers-reduced-motion: reduce) {
   .gen-swirl, .gen-blob, .gen-matrix-dot { animation: none; }

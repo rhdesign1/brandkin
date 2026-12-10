@@ -34,6 +34,7 @@ import { formatById, type Platform } from "@/lib/generate/types";
 import { storedKit } from "@/lib/generate/stored-kit";
 import { DEFAULTS_EVENT, readDefaults, type GenerationDefaults } from "@/lib/generate/defaults";
 import { ARCHETYPE_FULL } from "@/lib/taxonomy";
+import { RefThumb } from "@/components/ref-thumb";
 
 const spring = { type: "spring" as const, visualDuration: 0.35, bounce: 0.08 };
 /** 48px collapsed bar. Radius is half the height, so the pill is fully round. */
@@ -601,7 +602,7 @@ export function GeneratePrompt() {
           if (item.role === "reference") {
             return (
               <div key={item.id} data-reference={item.adId} className="flex items-center gap-ws-5 rounded-ws-control-md bg-ws-static-container p-ws-5">
-                {item.thumb ? <img src={item.thumb} alt="" className="size-10 rounded-ws-control-sm object-cover" /> : null}
+                {item.thumb ? <RefThumb src={item.thumb} company={item.company} className="size-10 shrink-0 rounded-ws-control-sm object-cover" /> : null}
                 <div className="min-w-0">
                   <p className="typography-label-sm text-ws-static-subtle">Reference · {item.company}</p>
                   <p className="truncate typography-body-sm text-ws-static-strong">{item.label}</p>
@@ -616,7 +617,7 @@ export function GeneratePrompt() {
                 <div className="flex gap-ws-5">
                   {item.refs.map((ref) => (
                     <a key={ref.id} href={`/?ad=${encodeURIComponent(ref.id)}`} title={ref.company} aria-label={ref.company} className="block overflow-hidden rounded-ws-control-sm">
-                      {ref.thumb ? <img src={ref.thumb} alt="" className="size-12 rounded-ws-control-sm object-cover" /> : <span className="grid size-12 place-items-center rounded-ws-control-sm bg-ws-static-container typography-label-sm">{ref.company.slice(0, 1)}</span>}
+                      <RefThumb src={ref.thumb} company={ref.company} className="size-12 rounded-ws-control-sm object-cover" />
                     </a>
                   ))}
                 </div>
@@ -671,7 +672,7 @@ export function GeneratePrompt() {
 
   const slot = reference ? (
     <div data-reference-pin={reference.id} role="img" aria-label={`Reference: ${reference.company} ad`} className="relative h-full w-[88px] shrink-0 overflow-hidden rounded-ws-control-md bg-ws-static-container">
-      {reference.thumb ? <img src={reference.thumb} alt="" className="size-full object-cover" /> : <span className="grid size-full place-items-center typography-title-sm text-ws-static-strong">{reference.company.slice(0, 1)}</span>}
+      <RefThumb key={reference.id} src={reference.thumb} company={reference.company} className="size-full object-cover" />
       <IconButton type="button" icon={RemoveIcon} aria-label={`Remove ${reference.company} reference`} size="xs" preset="filled" variant="secondary" className="absolute top-ws-3 right-ws-3" onClick={clearReference} />
       {dragging ? (
         <span className={`absolute inset-0 grid place-items-center p-ws-3 text-center typography-caption-sm text-ws-static-strong transition-colors ${dropOver ? "bg-ws-static-alpha-strong" : "bg-[rgba(18,18,18,0.6)]"}`}>Drop to replace</span>

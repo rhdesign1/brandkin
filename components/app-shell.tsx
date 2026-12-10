@@ -2,13 +2,14 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { Bookmark01Icon, InboxIcon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { AiMagicIcon, Bookmark01Icon, InboxIcon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { Breadcrumbs, IconButton, StatusBadge, Tooltip } from "@wideset/react";
 import { Hi, hi } from "@/components/hugeicon";
 import { AccountMenu, ClerkAccount, SignInControl, type AccountProfile } from "@/components/account-menu";
 import { ProductMark } from "@/components/product-mark";
 import type { BrandKit } from "@/lib/generate/types";
 import { syncSaved } from "@/lib/shortlist";
+import { useCanvasSlots } from "@/lib/generate/canvas-store";
 
 export type SetupStep = { label: string; state: "done" | "on" | "idle" };
 export type ShellBrand = { name: string; detail: string; mark?: string };
@@ -48,6 +49,22 @@ function countLabel(count: number, compact: boolean): string {
 
 const InboxSlot = hi(InboxIcon);
 const SavedSlot = hi(Bookmark01Icon);
+const GeneratedSlot = hi(AiMagicIcon);
+
+/** Ads generated this session: live slots from the canvas, or what the session kept on a page without the composer. */
+function useGeneratedCount(): number {
+  const slots = useCanvasSlots();
+  const [kept, setKept] = useState(0);
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem("brandkin.canvas") || "[]") as unknown[];
+      setKept(Array.isArray(saved) ? saved.length : 0);
+    } catch {
+      setKept(0);
+    }
+  }, [slots]);
+  return Math.max(slots.length, kept);
+}
 
 function CountBadge({ count, compact, corner }: { count: number; compact: boolean; corner?: boolean }) {
   return (
@@ -107,7 +124,7 @@ export function AppShell({
   scroll = true,
   profile = undefined,
 }: {
-  active?: "library" | "inbox" | "account" | "saved";
+  active?: "library" | "inbox" | "account" | "saved" | "generated";
   crumb: ReactNode;
   actions?: ReactNode;
   setup?: SetupStep[];
@@ -123,6 +140,8 @@ export function AppShell({
   const wide = Boolean(setup?.length);
   const current = useBrand(brand);
   useEffect(() => { syncSaved(); }, []);
+  const generated = useGeneratedCount();
+  const showGenerated = generated > 0 || active === "generated";
   const links: { href: string; label: string; id: "inbox"; show: boolean }[] = [
     { href: "/inbox", label: "Inbox", id: "inbox", show: admin },
   ];
@@ -133,7 +152,10 @@ export function AppShell({
         <nav className={wide ? "mt-4 flex flex-col gap-0.5" : "mt-ws-6 flex shrink-0 flex-col items-center gap-ws-4"}>
           {!wide ? rail : null}
           {!wide ? (
-            <IconTip href="/saved" label="Saved" icon={SavedSlot} active={active === "saved"} />
+            <>
+              <IconTip href="/saved" label="Saved" icon={SavedSlot} active={active === "saved"} />
+              {showGenerated ? <IconTip href="/generated" label="Generated" icon={GeneratedSlot} active={active === "generated"} badge={generated || null} /> : null}
+            </>
           ) : (
             <Link href="/saved" data-on={active === "saved"} aria-label="Saved" className="flex h-[34px] items-center gap-2.5 rounded-lg px-2.5 text-[#262626] hover:bg-[#efefef] data-[on=true]:bg-[#efefef] data-[on=true]:font-medium data-[on=true]:text-[#0a0a0a]">
               <span className="text-[#525252]"><Hi icon={Bookmark01Icon} size={20} className="size-ws-11" /></span>

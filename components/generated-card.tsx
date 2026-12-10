@@ -7,6 +7,7 @@ import { fontFace, primaryButton } from "@/lib/generate/templates";
 import type { BrandKit } from "@/lib/generate/types";
 import { storedKit } from "@/lib/generate/stored-kit";
 import type { CanvasSlot } from "@/lib/generate/canvas-store";
+import { RefThumb } from "@/components/ref-thumb";
 
 const DOT_ROWS = 2;
 const DOT_COLUMNS = 9;
@@ -148,7 +149,7 @@ export function GeneratedCard({ slot, onOpen }: { slot: CanvasSlot; onOpen?: () 
         href={`/?ad=${encodeURIComponent(slot.variant.basedOn.id)}`}
         className="mt-ws-3 flex items-center gap-ws-3 typography-caption-sm text-ws-static-subtle"
       >
-        {slot.variant.basedOn.thumb ? <img src={slot.variant.basedOn.thumb} alt="" className="size-5 rounded-ws-control-sm object-cover" /> : null}
+        {slot.variant.basedOn.thumb ? <RefThumb src={slot.variant.basedOn.thumb} company={slot.variant.basedOn.company} className="size-5 rounded-ws-control-sm object-cover" /> : null}
         <span className="truncate">Based on {slot.variant.basedOn.company}</span>
       </a>
     ) : null}

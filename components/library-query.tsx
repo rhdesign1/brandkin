@@ -159,6 +159,7 @@ export function LiveLibrary({
   canRemove,
   path = "/",
   onlySaved = false,
+  onlyGenerated = false,
 }: {
   serveMedia: boolean;
   focus: Ad | null;
@@ -167,6 +168,7 @@ export function LiveLibrary({
   canRemove: boolean;
   path?: string;
   onlySaved?: boolean;
+  onlyGenerated?: boolean;
 }) {
   const results = useFilterResults();
   const reset = useRef<() => void>(() => {});
@@ -189,6 +191,7 @@ export function LiveLibrary({
         canRemove={canRemove}
         path={path}
         onlySaved={onlySaved}
+        onlyGenerated={onlyGenerated}
       />
     </div>
   );

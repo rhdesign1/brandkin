@@ -208,7 +208,7 @@ export async function LibraryView({
   catalog?: Ad[] | null;
   pendingCount?: number | null;
   path?: string;
-  active?: "library" | "saved";
+  active?: "library" | "saved" | "generated";
   onlySaved?: boolean;
 }) {
   const caps = capabilities(plan);
@@ -223,11 +223,11 @@ export async function LibraryView({
         admin={caps.inbox}
         pending={caps.inbox ? pending : null}
         clerk={clerkConfigured()}
-        crumb={active === "saved" ? <Crumb items={["Saved"]} /> : <LibraryCrumb />}
+        crumb={active === "saved" ? <Crumb items={["Saved"]} /> : active === "generated" ? <Crumb items={["Generated"]} /> : <LibraryCrumb />}
         scroll={!caps.filters}
         rail={caps.filters ? <FilterToggle /> : null}
         profile={profile}
-        actions={caps.filters ? (
+        actions={caps.filters && active !== "generated" ? (
           <LibrarySort
             value={filters.sort}
             hrefs={{
@@ -241,7 +241,7 @@ export async function LibraryView({
       >
         <h1 className="sr-only">{title}</h1>
         <div className={caps.filters ? "flex min-h-0 flex-1" : "flex min-h-full flex-1 flex-col px-ws-9 pt-ws-9 pb-ws-28"}>
-          {caps.filters ? (
+          {caps.filters && active !== "generated" ? (
             <FilterColumn>
               <LibraryFilterHeader
                 platform={platform}
@@ -257,7 +257,7 @@ export async function LibraryView({
             </FilterColumn>
           ) : null}
           <div className={caps.filters ? "flex min-h-0 min-w-0 flex-1 flex-col overflow-auto px-ws-9 pt-ws-9 pb-ws-28" : "flex min-h-full flex-1 flex-col"}>
-          {caps.filters ? <LivePinned /> : (
+          {active === "generated" ? null : caps.filters ? <LivePinned /> : (
             <ActiveFilterBar
               chips={chips(filters).map((chip) => ({
                 key: chip.label,
@@ -284,6 +284,7 @@ export async function LibraryView({
               canRemove={caps.inbox}
               path={path}
               onlySaved={onlySaved}
+              onlyGenerated={active === "generated"}
             />
           ) : (
             <LibraryBrowser
@@ -298,6 +299,7 @@ export async function LibraryView({
               canRemove={caps.inbox}
               path={path}
               onlySaved={onlySaved}
+              onlyGenerated={active === "generated"}
             />
           )}
           </div>
