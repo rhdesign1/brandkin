@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { InboxIcon, Tick02Icon } from "@hugeicons/core-free-icons";
-import { Breadcrumbs, Divider, IconButton, StatusBadge, Tooltip } from "@wideset/react";
+import { Breadcrumbs, IconButton, StatusBadge, Tooltip } from "@wideset/react";
 import { Hi, hi } from "@/components/hugeicon";
 import { AccountMenu, ClerkAccount, SignInControl, type AccountProfile } from "@/components/account-menu";
 import { ProductMark } from "@/components/product-mark";
@@ -129,19 +129,6 @@ export function AppShell({
         <Logo wide={wide} />
         <nav className={wide ? "mt-4 flex flex-col gap-0.5" : "mt-ws-6 flex shrink-0 flex-col items-center gap-ws-4"}>
           {!wide ? rail : null}
-          {links.filter((item) => item.show).map((item) => {
-            const badge = pending;
-            if (!wide) {
-              return <IconTip key={item.href} href={item.href} label={item.label} icon={InboxSlot} active={active === item.id} badge={badge} />;
-            }
-            return (
-              <Link key={item.href} href={item.href} data-on={active === item.id} aria-label={item.label} className="flex h-[34px] items-center gap-2.5 rounded-lg px-2.5 text-[#262626] hover:bg-[#efefef] data-[on=true]:bg-[#efefef] data-[on=true]:font-medium data-[on=true]:text-[#0a0a0a]">
-                <span className="text-[#525252]"><Hi icon={InboxIcon} size={20} className="size-ws-11" /></span>
-                {item.label}
-                {badge ? <span className="ml-auto text-xs text-[#737373]">{countLabel(badge, false)}</span> : null}
-              </Link>
-            );
-          })}
         </nav>
         {setup?.length ? (
           <>
@@ -161,7 +148,19 @@ export function AppShell({
           </>
         ) : null}
         <div className={wide ? "mt-auto flex w-full flex-col gap-ws-4 pt-ws-4" : "mt-auto flex w-full shrink-0 flex-col items-center gap-ws-4 pt-ws-2 pb-ws-2"}>
-          <Divider weight="thin" emphasis="subtle" />
+          {links.filter((item) => item.show).map((item) => {
+            const badge = pending;
+            if (!wide) {
+              return <IconTip key={item.href} href={item.href} label={item.label} icon={InboxSlot} active={active === item.id} badge={badge} />;
+            }
+            return (
+              <Link key={item.href} href={item.href} data-on={active === item.id} aria-label={item.label} className="flex h-[34px] items-center gap-2.5 rounded-lg px-2.5 text-[#262626] hover:bg-[#efefef] data-[on=true]:bg-[#efefef] data-[on=true]:font-medium data-[on=true]:text-[#0a0a0a]">
+                <span className="text-[#525252]"><Hi icon={InboxIcon} size={20} className="size-ws-11" /></span>
+                {item.label}
+                {badge ? <span className="ml-auto text-xs text-[#737373]">{countLabel(badge, false)}</span> : null}
+              </Link>
+            );
+          })}
           <ProfileControl wide={wide} admin={admin} clerk={clerk} profile={profile} brandName={current.name === "New brand" ? null : current.name} />
         </div>
       </aside>
