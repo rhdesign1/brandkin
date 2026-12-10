@@ -1,6 +1,6 @@
 # Generation prototype
 
-The composer at the bottom of the library is a chat. Submitting a prompt grows the bar into the thread: a clarifying question, hook chips, then status lines while four variants appear in the top of the library grid. Further messages stay in that thread. The brand kit is a separate onboarding window that renders the site in a headless browser.
+The composer at the bottom of the library is a chat. Submitting a prompt grows the bar into the thread, with status lines while four variants appear as the first row of the library grid (the grid scrolls them into view). Each card builds inside a slowly drifting haze of the brand's colours with a light sweep; the ad sharpens a little with every build phase and the haze lifts when it is done. Further messages stay in that thread. The brand kit is a separate onboarding window that renders the site in a headless browser.
 
 ## What runs today
 

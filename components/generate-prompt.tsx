@@ -29,6 +29,7 @@ import { readTightness, type AdStructure } from "@/lib/generate/structure";
 import { panelCredit } from "@/lib/generate/types";
 import type { BrandKit, GeneratedVariant, HookIdea, ProviderStatus } from "@/lib/generate/types";
 import { formatById, type Platform } from "@/lib/generate/types";
+import { storedKit } from "@/lib/generate/stored-kit";
 import { DEFAULTS_EVENT, readDefaults, type GenerationDefaults } from "@/lib/generate/defaults";
 import { ARCHETYPE_FULL } from "@/lib/taxonomy";
 
@@ -86,12 +87,7 @@ export function attachReference(ad: SimilarSource) {
 }
 
 function readKit(): BrandKit | null {
-  try {
-    const parsed = JSON.parse(localStorage.getItem("brandkin.kit") || "null") as BrandKit | null;
-    return parsed?.name ? parsed : null;
-  } catch {
-    return null;
-  }
+  return storedKit();
 }
 
 async function readLines(response: Response, onLine: (line: string) => void) {
@@ -347,6 +343,8 @@ export function GeneratePrompt() {
     pushChat({ id: `s-${Date.now()}`, role: "status", text: `Generating 4 variants. ${credit}.` });
     const format = formatById(formatIds[0] ?? "meta-1-1");
     const ids = beginRun(4, { width: format.width, height: format.height });
+    // The new cards open the first row of the grid; bring it into view if the person had scrolled down.
+    requestAnimationFrame(() => document.querySelector("[data-build]")?.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" }));
     const seen = ["", "", "", ""];
     try {
       const response = await fetch("/api/generate/stream", {

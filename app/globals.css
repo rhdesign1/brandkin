@@ -470,3 +470,38 @@
   margin-inline-start: 0.125rem !important;
   padding-inline: 0 !important;
 }
+
+/* Generated cards while they build: a drifting haze of the brand's colours and the composer's glow, with a light sweep. */
+.gen-haze {
+  overflow: hidden;
+  mix-blend-mode: normal;
+}
+.gen-blob {
+  position: absolute;
+  width: 75%;
+  aspect-ratio: 1;
+  border-radius: 9999px;
+  filter: blur(36px);
+  opacity: 0.85;
+  will-change: transform;
+}
+.gen-blob-a { background: var(--haze-a); top: -20%; left: -20%; animation: gen-drift-a 7s ease-in-out infinite alternate; }
+.gen-blob-b { background: var(--haze-b); bottom: -25%; right: -20%; animation: gen-drift-b 8s ease-in-out infinite alternate; }
+.gen-blob-c { background: #36d6ff; top: 30%; left: 35%; width: 55%; opacity: 0.55; animation: gen-drift-c 9s ease-in-out infinite alternate; }
+.gen-blob-d { background: #ffb84d; top: 55%; left: -15%; width: 50%; opacity: 0.45; animation: gen-drift-d 10s ease-in-out infinite alternate; }
+@keyframes gen-drift-a { to { transform: translate(35%, 30%) scale(1.15); } }
+@keyframes gen-drift-b { to { transform: translate(-30%, -35%) scale(0.9); } }
+@keyframes gen-drift-c { to { transform: translate(-45%, -25%) scale(1.25); } }
+@keyframes gen-drift-d { to { transform: translate(50%, -40%) scale(1.1); } }
+.gen-sheen {
+  position: absolute;
+  inset: -50% -100%;
+  background: linear-gradient(105deg, transparent 40%, rgba(255, 255, 255, 0.45) 50%, transparent 60%);
+  animation: gen-sheen 2.4s ease-in-out infinite;
+}
+@keyframes gen-sheen { from { transform: translateX(-40%); } to { transform: translateX(40%); } }
+.gen-dot { animation: gen-dot 1.2s ease-in-out infinite; }
+@keyframes gen-dot { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) {
+  .gen-blob, .gen-sheen, .gen-dot { animation: none; }
+}
