@@ -46,7 +46,7 @@ export function VariantEditor({ id, busy, onMore }: { id: string; busy: boolean;
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/55 p-4" role="dialog" aria-label="Edit variant">
       <div className={`max-h-[86vh] w-[min(860px,calc(100vw-32px))] overflow-auto rounded-2xl p-4 ${glass}`}>
         <div className="mb-3 flex items-center justify-between">
-          <p className="text-xs tracking-[0.14em] text-white/80 uppercase">Edit variant · {variant.providers.copy === "anthropic" ? "Claude" : "Mock copy"}</p>
+          <p className="text-xs tracking-[0.14em] text-white/80 uppercase">Edit variant · {variant.providers.copy === "gemini" ? "Gemini" : variant.providers.copy === "anthropic" ? "Claude" : "Mock copy"}</p>
           <div className="flex items-center gap-2">
             <VariantVote generationId={variant.generationId} variantId={variant.logId} />
             <button type="button" className="text-xs text-white/80 underline" onClick={close}>Close</button>

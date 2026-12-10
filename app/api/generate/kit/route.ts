@@ -25,7 +25,7 @@ function asKit(value: unknown): BrandKit | null {
     visual: kit.visual ?? { kind: "product-ui", notes: "", references: [] },
     notes: kit.notes ?? [],
     source: kit.source === "extracted" || kit.source === "figma" || kit.source === "scraped" ? kit.source : "mock",
-    summaryProvider: kit.summaryProvider === "anthropic" ? "anthropic" : "extracted",
+    summaryProvider: kit.summaryProvider === "gemini" || kit.summaryProvider === "anthropic" ? kit.summaryProvider : "extracted",
     headlines: (kit.headlines ?? []).map(String).slice(0, 8),
     tagline: kit.tagline ?? "",
     ctas: (kit.ctas ?? []).map(String).slice(0, 6),

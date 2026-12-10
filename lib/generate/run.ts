@@ -1,6 +1,6 @@
 import { phaseLabel, type BuildPhase } from "@/lib/generate/build";
 import { visualPrompt } from "@/lib/generate/kit-shape";
-import { anthropicDeltas, anthropicText, generateSupportingImage, providerStatus } from "@/lib/generate/providers";
+import { composeDeltas, composeText, generateSupportingImage, providerStatus } from "@/lib/generate/providers";
 import type { AdStructure } from "@/lib/generate/structure";
 import { palette } from "@/lib/generate/templates";
 import type { AdFormat, BrandKit, GeneratedVariant, HookIdea } from "@/lib/generate/types";
@@ -37,10 +37,12 @@ export function mockHooks(brief: string, kit: BrandKit | null): HookIdea[] {
 
 export async function suggestHooks(brief: string, kit: BrandKit | null): Promise<{ ideas: HookIdea[]; provider: string }> {
   const fallback = mockHooks(brief, kit);
-  const text = await anthropicText(
+  const composed = await composeText(
     "You write B2B ad hooks. Return JSON only: {\"ideas\":[{\"hook\":\"\",\"archetypeNo\":1}]}. archetypeNo is 1, 3, 4, 7, or 10. No markdown.",
     `Brand: ${kit?.name ?? "unknown"}. Voice: ${kit?.voice ?? ""}. Brief: ${brief}`,
+    { json: true },
   ).catch(() => null);
+  const text = composed?.text ?? null;
   if (!text) return { ideas: fallback, provider: "mock" };
   try {
     const parsed = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as { ideas?: { hook: string; archetypeNo: number }[] };
@@ -51,7 +53,7 @@ export async function suggestHooks(brief: string, kit: BrandKit | null): Promise
       archetype: ARCHETYPE_FULL[item.archetypeNo] ?? ARCHETYPE_FULL[ARCHETYPES[index] ?? 1] ?? "Outcome",
       example: fallback[index]?.example ?? null,
     }));
-    return { ideas: ideas.length ? ideas : fallback, provider: "anthropic" };
+    return { ideas: ideas.length ? ideas : fallback, provider: composed?.provider ?? "mock" };
   } catch {
     return { ideas: fallback, provider: "mock" };
   }
@@ -86,11 +88,13 @@ export async function* eachVariant(input: {
       copy.body = "Say the outcome in fewer words, and make the claim harder to ignore.";
       copy.cta = "Start now";
     }
-    if (status.copy === "anthropic" && index < 3) {
-      const text = await anthropicText(
+    if (status.copy !== "mock" && index < 3) {
+      const composed = await composeText(
         "Write one B2B ad. JSON only: {\"headline\":\"\",\"body\":\"\",\"cta\":\"\"}. Headline is the hook. No hashtags.",
         `Hook: ${input.hook.hook}. Brand: ${input.kit?.name}. Brief: ${input.brief}. Direction: ${input.direction || "none"}. Variation ${index + 1}.`,
+        { json: true },
       ).catch(() => null);
+      const text = composed?.text ?? null;
       if (text) {
         try {
           const parsed = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as { headline?: string; body?: string; cta?: string };
@@ -161,8 +165,8 @@ async function* headlineStream(input: {
   fallback: string;
 }): AsyncGenerator<string> {
   let streamed = false;
-  if (providerStatus().copy === "anthropic") {
-    for await (const text of anthropicDeltas(
+  if (providerStatus().copy !== "mock") {
+    for await (const text of composeDeltas(
       "Write one B2B ad headline. Output only the headline, one line, no quotes. Do not copy another brand's name, wording, or imagery.",
       input.user,
     )) {
@@ -222,11 +226,13 @@ export async function* streamBuild(input: {
       headline = line;
       yield { index, phase: "headline", status: phaseLabel("headline"), headline };
     }
-    if (status.copy === "anthropic") {
-      const text = await anthropicText(
+    if (status.copy !== "mock") {
+      const composed = await composeText(
         "Write the body and CTA for this B2B ad. JSON only: {\"body\":\"\",\"cta\":\"\"}. No hashtags. Do not copy another brand's name, wording, or imagery.",
         `Headline: ${headline}. ${userPrompt}`,
+        { json: true },
       ).catch(() => null);
+      const text = composed?.text ?? null;
       if (text) {
         try {
           const parsed = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as { body?: string; cta?: string };
@@ -274,14 +280,16 @@ export async function* streamBuild(input: {
 
 /** A second copy pass. Does not call an image model and does not spend a generation run. */
 export async function rewriteCopy(current: { headline: string; body: string; cta: string }, kit: BrandKit | null): Promise<{ headline: string; body: string; cta: string; provider: string }> {
-  const text = await anthropicText(
+  const composed = await composeText(
     "Rewrite this B2B ad. JSON only: {\"headline\":\"\",\"body\":\"\",\"cta\":\"\"}. Keep the same offer. No hashtags.",
     `Headline: ${current.headline}. Body: ${current.body}. CTA: ${current.cta}. Brand: ${kit?.name ?? ""}`,
+    { json: true },
   ).catch(() => null);
+  const text = composed?.text ?? null;
   if (text) {
     try {
       const parsed = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as { headline?: string; body?: string; cta?: string };
-      if (parsed.headline && parsed.body && parsed.cta) return { headline: parsed.headline, body: parsed.body, cta: parsed.cta, provider: "anthropic" };
+      if (parsed.headline && parsed.body && parsed.cta) return { headline: parsed.headline, body: parsed.body, cta: parsed.cta, provider: composed?.provider ?? "mock" };
     } catch { /* mock below */ }
   }
   return {
@@ -293,10 +301,10 @@ export async function rewriteCopy(current: { headline: string; body: string; cta
 }
 
 export async function clarify(brief: string, kit: BrandKit | null): Promise<{ question: string; provider: string }> {
-  const text = await anthropicText(
+  const composed = await composeText(
     "Ask one short clarifying question before writing ads. One sentence. No preamble.",
     `Brand: ${kit?.name ?? "unknown"}. Brief: ${brief}`,
   ).catch(() => null);
-  if (text?.trim()) return { question: text.trim().slice(0, 280), provider: "anthropic" };
+  if (composed?.text?.trim()) return { question: composed.text.trim().slice(0, 280), provider: composed.provider };
   return { question: "Who is this for, and what should they do next?", provider: "mock" };
 }

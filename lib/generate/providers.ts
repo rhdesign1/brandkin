@@ -13,22 +13,148 @@ export function higgsfieldCredentials(env: NodeJS.ProcessEnv = process.env): { i
   return null;
 }
 
+export const GEMINI_COPY_MODEL = "gemini-4-neon";
+
+const THINKING_LEVELS = new Set(["LOW", "MEDIUM", "HIGH", "XHIGH"]);
+
+/** Neon is the composer. Claude is only used when Gemini is unset and an Anthropic key is present. */
+export function copyBackend(env: NodeJS.ProcessEnv = process.env): ProviderStatus["copy"] {
+  if (env.GEMINI_API_KEY?.trim()) return "gemini";
+  if (env.ANTHROPIC_API_KEY?.trim()) return "anthropic";
+  return "mock";
+}
+
+export function copyModelId(env: NodeJS.ProcessEnv = process.env): string {
+  const backend = copyBackend(env);
+  if (backend === "gemini") return env.GEMINI_MODEL?.trim() || GEMINI_COPY_MODEL;
+  if (backend === "anthropic") return env.ANTHROPIC_MODEL?.trim() || "claude-sonnet-4-5";
+  return "mock";
+}
+
+/** HIGH is Neon's high setting. XHIGH is the maximum and is opt-in, because a generate route stops at 60 seconds. */
+export function geminiThinkingLevel(env: NodeJS.ProcessEnv = process.env): string {
+  const raw = env.GEMINI_THINKING_LEVEL?.trim().toUpperCase();
+  return raw && THINKING_LEVELS.has(raw) ? raw : "HIGH";
+}
+
 export function providerStatus(env: NodeJS.ProcessEnv = process.env): ProviderStatus {
-  const anthropic = Boolean(env.ANTHROPIC_API_KEY?.trim());
+  const copy = copyBackend(env);
   const higgsfield = Boolean(higgsfieldCredentials(env));
   const gemini = Boolean(env.GEMINI_API_KEY?.trim());
   const missing: string[] = [];
-  if (!anthropic) missing.push("ANTHROPIC_API_KEY");
+  if (copy === "mock") missing.push("GEMINI_API_KEY");
   if (!higgsfield && !gemini) missing.push("HIGGSFIELD_API_KEY (key id and secret as id:secret) or HIGGSFIELD_KEY_ID and HIGGSFIELD_KEY_SECRET");
   return {
-    copy: anthropic ? "anthropic" : "mock",
+    copy,
     image: higgsfield ? "higgsfield" : gemini ? "gemini" : "mock",
-    critic: anthropic ? "anthropic" : "mock",
+    critic: copy,
     missing,
   };
 }
 
-export async function anthropicText(system: string, user: string): Promise<string | null> {
+type GeminiPart = { text?: string; thought?: boolean };
+type GeminiPayload = { candidates?: { content?: { parts?: GeminiPart[] } }[] };
+
+function geminiAnswer(payload: GeminiPayload): string | null {
+  const parts = payload.candidates?.[0]?.content?.parts ?? [];
+  const text = parts.filter((part) => part.text && part.thought !== true).map((part) => part.text).join("");
+  const trimmed = text.trim();
+  return trimmed || null;
+}
+
+function geminiBody(system: string, user: string, options: { json: boolean; maxOutputTokens: number }, env: NodeJS.ProcessEnv): string {
+  const generationConfig: Record<string, unknown> = {
+    maxOutputTokens: options.maxOutputTokens,
+    thinkingConfig: { thinkingLevel: geminiThinkingLevel(env), includeThoughts: false },
+  };
+  if (options.json) generationConfig.responseMimeType = "application/json";
+  return JSON.stringify({
+    systemInstruction: { parts: [{ text: system }] },
+    contents: [{ role: "user", parts: [{ text: user }] }],
+    generationConfig,
+  });
+}
+
+async function geminiText(system: string, user: string, options: { json: boolean; maxOutputTokens: number }): Promise<string | null> {
+  const key = process.env.GEMINI_API_KEY?.trim();
+  if (!key) return null;
+  const model = process.env.GEMINI_MODEL?.trim() || GEMINI_COPY_MODEL;
+  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-goog-api-key": key },
+    body: geminiBody(system, user, options, process.env),
+  });
+  if (!response.ok) return null;
+  return geminiAnswer((await response.json()) as GeminiPayload);
+}
+
+async function* geminiDeltas(system: string, user: string): AsyncGenerator<string> {
+  const key = process.env.GEMINI_API_KEY?.trim();
+  if (!key) return;
+  const model = process.env.GEMINI_MODEL?.trim() || GEMINI_COPY_MODEL;
+  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-goog-api-key": key },
+    body: geminiBody(system, user, { json: false, maxOutputTokens: 2048 }, process.env),
+  });
+  if (!response.ok || !response.body) return;
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let text = "";
+  while (true) {
+    const step = await reader.read();
+    if (step.done) break;
+    buffer += decoder.decode(step.value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() || "";
+    for (const line of lines) {
+      if (!line.startsWith("data:")) continue;
+      const data = line.slice(5).trim();
+      if (!data || data === "[DONE]") continue;
+      try {
+        const chunk = geminiAnswer(JSON.parse(data) as GeminiPayload);
+        if (!chunk) continue;
+        text += chunk;
+        const lineText = text.replace(/\s+/g, " ").trim();
+        if (lineText) yield lineText;
+      } catch {
+        // Ignore a partial SSE line.
+      }
+    }
+  }
+}
+
+/** Compose copy. Gemini 4 Neon is first. Claude runs only when Neon is unset or its call returns nothing and an Anthropic key is present. */
+export async function composeText(system: string, user: string, options: { json?: boolean; maxOutputTokens?: number } = {}): Promise<{ text: string | null; provider: ProviderStatus["copy"] }> {
+  const json = options.json === true;
+  const maxOutputTokens = options.maxOutputTokens ?? (json ? 8192 : 2048);
+  if (process.env.GEMINI_API_KEY?.trim()) {
+    const text = await geminiText(system, user, { json, maxOutputTokens }).catch(() => null);
+    if (text) return { text, provider: "gemini" };
+  }
+  if (process.env.ANTHROPIC_API_KEY?.trim()) {
+    const text = await anthropicText(system, user, maxOutputTokens).catch(() => null);
+    if (text) return { text, provider: "anthropic" };
+  }
+  return { text: null, provider: "mock" };
+}
+
+export async function* composeDeltas(system: string, user: string): AsyncGenerator<string> {
+  if (process.env.GEMINI_API_KEY?.trim()) {
+    let yielded = false;
+    for await (const text of geminiDeltas(system, user)) {
+      yielded = true;
+      yield text;
+    }
+    if (yielded) return;
+  }
+  if (process.env.ANTHROPIC_API_KEY?.trim()) {
+    yield* anthropicDeltas(system, user);
+  }
+}
+
+async function anthropicText(system: string, user: string, maxTokens = 1200): Promise<string | null> {
   const key = process.env.ANTHROPIC_API_KEY?.trim();
   if (!key) return null;
   const model = process.env.ANTHROPIC_MODEL?.trim() || "claude-sonnet-4-5";
@@ -42,7 +168,7 @@ export async function anthropicText(system: string, user: string): Promise<strin
     },
     body: JSON.stringify({
       model,
-      max_tokens: 1200,
+      max_tokens: maxTokens,
       system,
       messages: [{ role: "user", content: user }],
     }),
@@ -53,7 +179,7 @@ export async function anthropicText(system: string, user: string): Promise<strin
 }
 
 /** Live text deltas. Yields the growing headline when a key is set. */
-export async function* anthropicDeltas(system: string, user: string): AsyncGenerator<string> {
+async function* anthropicDeltas(system: string, user: string): AsyncGenerator<string> {
   const key = process.env.ANTHROPIC_API_KEY?.trim();
   if (!key) return;
   const model = process.env.ANTHROPIC_MODEL?.trim() || "claude-sonnet-4-5";
@@ -139,9 +265,9 @@ export async function generateSupportingImage(prompt: string): Promise<{ url: st
   const key = process.env.GEMINI_API_KEY?.trim();
   if (!key) return { url: null, provider: "mock" };
   const model = process.env.GEMINI_IMAGE_MODEL?.trim() || "gemini-2.5-flash-image";
-  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`, {
+  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", "x-goog-api-key": key },
     body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }] }),
   }).catch(() => null);
   if (!response?.ok) return { url: null, provider: "mock" };

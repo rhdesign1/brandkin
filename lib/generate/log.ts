@@ -1,5 +1,5 @@
 import { supabaseConfigured } from "@/lib/auth";
-import { providerStatus } from "@/lib/generate/providers";
+import { copyModelId, providerStatus } from "@/lib/generate/providers";
 import { supabaseRest } from "@/lib/supabase-rest";
 import type { BrandKit, GeneratedVariant } from "@/lib/generate/types";
 
@@ -48,7 +48,7 @@ export function kitSnapshot(kit: BrandKit | null): Record<string, unknown> {
 
 export function generationModel(): { provider: string; model: string } {
   const status = providerStatus();
-  const copyModel = status.copy === "anthropic" ? (process.env.ANTHROPIC_MODEL || "claude-sonnet-4-5") : "mock";
+  const copyModel = copyModelId();
   const imageModel = status.image === "higgsfield"
     ? "higgsfield-ai/soul/v2/standard"
     : status.image === "gemini"

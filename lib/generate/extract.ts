@@ -1,7 +1,7 @@
 import sharp from "sharp";
 import { assignButtons, assignColors, assignFonts, guessVisual } from "@/lib/generate/kit-shape";
 import { classifyPalette } from "@/lib/generate/intent";
-import { anthropicText } from "@/lib/generate/providers";
+import { composeText } from "@/lib/generate/providers";
 import { mockKit, publicSiteUrl } from "@/lib/generate/scrape";
 import { blankKitFields, type BrandKit, type KitButton, type KitColor, type KitFont, type KitLogo, type VisualStyle } from "@/lib/generate/types";
 
@@ -255,11 +255,13 @@ function pickPages(home: string, links: string[]): string[] {
 }
 
 async function summarize(kit: BrandKit, notes: string): Promise<void> {
-  const text = await anthropicText(
+  const composed = await composeText(
     "Summarize a brand from crawled homepage copy. JSON only: {\"voice\":\"\",\"audience\":\"\",\"category\":\"\",\"claims\":[\"\"],\"proof\":[\"\"]}. No markdown.",
     notes,
+    { json: true },
   ).catch(() => null);
-  if (!text) return;
+  const text = composed?.text ?? null;
+  if (!text || composed?.provider === "mock") return;
   try {
     const parsed = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as {
       voice?: string; audience?: string; category?: string; claims?: string[]; proof?: string[];
@@ -269,8 +271,10 @@ async function summarize(kit: BrandKit, notes: string): Promise<void> {
     if (parsed.category) kit.category = parsed.category.slice(0, 120);
     if (parsed.claims?.length) kit.claims = parsed.claims.map(String).slice(0, 5);
     if (parsed.proof?.length) kit.proof = parsed.proof.map(String).slice(0, 5);
-    kit.summaryProvider = "anthropic";
-    kit.notes.push("Voice, audience, and claims were summarized by Claude from the crawled pages.");
+    kit.summaryProvider = composed?.provider === "anthropic" ? "anthropic" : "gemini";
+    kit.notes.push(composed?.provider === "anthropic"
+      ? "Voice, audience, and claims were summarized by Claude from the crawled pages."
+      : "Voice, audience, and claims were summarized by Gemini from the crawled pages.");
   } catch {
     // The extracted lines stay in the kit.
   }
@@ -409,7 +413,7 @@ export async function* extractBrandKit(website: string, figmaUrl: string | null)
     }
     if (kit.summaryProvider === "extracted") {
       kit.claims = headings.slice(0, 4);
-      kit.notes.push("Voice is a line from the site. A Claude summary needs ANTHROPIC_API_KEY.");
+      kit.notes.push("Voice is a line from the site. A model summary needs GEMINI_API_KEY.");
     }
     yield { kit };
   } finally {

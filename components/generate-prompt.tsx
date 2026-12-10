@@ -207,7 +207,7 @@ export function GeneratePrompt() {
     });
     const payload = await response.json() as { ideas?: HookIdea[]; provider?: string; error?: string };
     if (!response.ok) throw new Error(payload.error || "Could not suggest hooks.");
-    setProviders((current) => ({ ...current, copy: payload.provider === "anthropic" ? "anthropic" : "mock" }));
+    setProviders((current) => ({ ...current, copy: payload.provider === "gemini" || payload.provider === "anthropic" ? payload.provider : "mock" }));
     pushChat({ id: `h-${Date.now()}`, role: "hooks", ideas: payload.ideas ?? [] });
     waitingRef.current = "done";
   }
@@ -366,7 +366,7 @@ export function GeneratePrompt() {
           });
           const payload = await response.json() as { question?: string; provider?: string };
           pushChat({ id: `q-${Date.now()}`, role: "assistant", text: payload.question || "Who is this for, and what should they do next?" });
-          if (payload.provider === "mock") pushChat({ id: `m-${Date.now()}`, role: "status", text: "Mock copy. The question is a stand-in until ANTHROPIC_API_KEY is set." });
+          if (payload.provider === "mock") pushChat({ id: `m-${Date.now()}`, role: "status", text: "Mock copy. The question is a stand-in until GEMINI_API_KEY is set." });
           waitingRef.current = "hooks";
           return;
         }

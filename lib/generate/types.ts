@@ -83,7 +83,7 @@ export type BrandKit = {
   proof: string[];
   pages: string[];
   voice: string;
-  summaryProvider: "anthropic" | "extracted";
+  summaryProvider: "gemini" | "anthropic" | "extracted";
   source: "extracted" | "figma" | "scraped" | "mock";
   notes: string[];
 };
@@ -220,7 +220,7 @@ export function coerceBrandKit(value: unknown): BrandKit | null {
     proof: stringList(raw.proof, 6),
     pages: stringList(raw.pages, 4),
     voice: typeof raw.voice === "string" ? raw.voice : "",
-    summaryProvider: raw.summaryProvider === "anthropic" ? "anthropic" : blank.summaryProvider,
+    summaryProvider: raw.summaryProvider === "gemini" || raw.summaryProvider === "anthropic" ? raw.summaryProvider : blank.summaryProvider,
     source,
     notes: stringList(raw.notes, 8),
   };
@@ -257,15 +257,15 @@ export type GeneratedVariant = AdCopy & {
 };
 
 export type ProviderStatus = {
-  copy: "anthropic" | "mock";
+  copy: "gemini" | "anthropic" | "mock";
   image: "higgsfield" | "gemini" | "mock";
-  critic: "anthropic" | "mock";
+  critic: "gemini" | "anthropic" | "mock";
   missing: string[];
 };
 
 /** Header credit for one composer panel. The brand kit and the attachment step are not model calls. */
 export function panelCredit(stage: string, providers: { copy: string; image: string }): string {
-  const copy = providers.copy === "anthropic" ? "Claude" : "Mock copy";
+  const copy = providers.copy === "gemini" ? "Gemini" : providers.copy === "anthropic" ? "Claude" : "Mock copy";
   if (stage === "hooks") return copy;
   if (stage === "results" || stage === "editor") {
     const image = providers.image === "higgsfield" ? "Higgsfield image" : providers.image === "gemini" ? "Gemini image" : "Mock visual";
