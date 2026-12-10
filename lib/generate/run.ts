@@ -217,12 +217,15 @@ export async function* streamBuild(input: {
   references?: ReferenceAd[];
   /** The library ad behind a structure run, shown on its cards. */
   basedOn?: VariantReference | null;
+  /** Platforms picked together: variants take them in turn (Meta, LinkedIn, Meta, LinkedIn). */
+  formats?: AdFormat[];
 }): AsyncGenerator<BuildEvent> {
+  const formatAt = (index: number) => (input.formats?.length ? input.formats[index % input.formats.length] : input.format);
   const count = Math.min(8, Math.max(1, input.count ?? 4));
   const status = providerStatus();
   const runId = input.runId || Date.now().toString(36);
   for (let index = 0; index < count; index += 1) {
-    yield { index, phase: "frame", status: phaseLabel("frame"), width: input.format.width, height: input.format.height };
+    yield { index, phase: "frame", status: phaseLabel("frame"), width: formatAt(index).width, height: formatAt(index).height };
     await beat(110);
   }
   for (let index = 0; index < count; index += 1) {
@@ -295,7 +298,7 @@ export async function* streamBuild(input: {
       cta: copy.cta,
       score,
       critique: "Mock critic. Scores are deterministic stand-ins, highest first.",
-      format: input.format,
+      format: formatAt(index),
       colors,
       imagePrompt,
       imageUrl: image.url,

@@ -17,6 +17,23 @@ const GROUPS: { key: string; label: string; icon: (typeof FACET_ICON)[string] }[
   { key: "colour", label: "Colour", icon: FACET_ICON.color_tags },
 ];
 
+const ROW_WIDTHS = ["62%", "48%", "70%", "55%", "40%", "66%", "52%", "45%", "58%", "50%"];
+
+/** Grey rows where a filter's values will be, so open groups do not look empty while the library loads. */
+function FacetRowsPlaceholder() {
+  return (
+    <div aria-hidden className="flex w-full flex-col gap-ws-3 py-ws-4">
+      {ROW_WIDTHS.map((width, index) => (
+        <div key={index} className="flex animate-pulse items-center gap-ws-5 py-ws-3 motion-reduce:animate-none">
+          <span className="size-ws-9 shrink-0 rounded-ws-control-sm bg-ws-static-background" />
+          <span className="h-ws-5 rounded-full bg-ws-static-background" style={{ width }} />
+          <span className="ml-auto h-ws-5 w-ws-12 rounded-full bg-ws-static-background" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** The library chrome, with only the ad grid still empty. */
 export function LibrarySkeleton({
   admin = false,
@@ -74,7 +91,9 @@ export function LibrarySkeleton({
                         <Accordion.Title>{group.label}</Accordion.Title>
                         <FilterChevron />
                       </Accordion.Trigger>
-                      <Accordion.Content />
+                      <Accordion.Content>
+                        <FacetRowsPlaceholder />
+                      </Accordion.Content>
                     </Accordion.Item>
                   ))}
                 </Accordion>

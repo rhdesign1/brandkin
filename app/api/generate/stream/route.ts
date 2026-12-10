@@ -6,7 +6,7 @@ import { referenceOf, streamBuild } from "@/lib/generate/run";
 import { getAd, loadAds } from "@/lib/store";
 import { ARCHETYPE_FULL } from "@/lib/taxonomy";
 import { structureBrief, type AdStructure, type Tightness } from "@/lib/generate/structure";
-import { formatById, type BrandKit, type HookIdea } from "@/lib/generate/types";
+import { AD_FORMATS, formatById, type BrandKit, type HookIdea } from "@/lib/generate/types";
 
 function clip(value: unknown, max = 400): string | null {
   if (typeof value !== "string") return null;
@@ -51,6 +51,7 @@ export async function POST(request: Request) {
     kit?: BrandKit | null;
     hook?: HookIdea;
     formatId?: string;
+    formatIds?: unknown;
     direction?: string;
     structure?: unknown;
     note?: string;
@@ -70,7 +71,10 @@ export async function POST(request: Request) {
         ? { id: "library", hook: brief.slice(0, 160), archetypeNo: adRequest.archetypeNo ?? 1, archetype: ARCHETYPE_FULL[adRequest.archetypeNo ?? 1] ?? "Outcome scene", example: null }
         : undefined;
   if (!brief || !hook?.hook) return Response.json({ error: "Describe the ad first." }, { status: 400 });
-  const format = formatById(body.formatId || "meta-1-1");
+  const formats = Array.isArray(body.formatIds)
+    ? [...new Set(body.formatIds.filter((id): id is string => typeof id === "string" && AD_FORMATS.some((item) => item.id === id)))].slice(0, 2).map(formatById)
+    : [];
+  const format = formats[0] ?? formatById(body.formatId || "meta-1-1");
   const kit = body.kit ?? null;
   const runId = Date.now().toString(36);
   const basedOnAd = structure ? await getAd(structure.adId).catch(() => null) : null;
@@ -98,6 +102,7 @@ export async function POST(request: Request) {
           brief: adRequest.goal ? `${brief} Goal: ${goalById(adRequest.goal)?.label}.` : brief,
           hook,
           format,
+          formats,
           kit,
           count: 4,
           runId,

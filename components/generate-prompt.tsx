@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { BorderBeam } from "border-beam";
 import { motion, useReducedMotion } from "motion/react";
 import { OnboardingKit } from "@/components/onboarding-kit";
@@ -29,7 +28,7 @@ import { Hi, hi } from "@/components/hugeicon";
 import { readTightness, type AdStructure } from "@/lib/generate/structure";
 import { panelCredit } from "@/lib/generate/types";
 import type { BrandKit, GeneratedVariant, HookIdea, ProviderStatus } from "@/lib/generate/types";
-import { AD_FORMATS, formatById } from "@/lib/generate/types";
+import { formatById, type Platform } from "@/lib/generate/types";
 import { ARCHETYPE_FULL } from "@/lib/taxonomy";
 
 const spring = { type: "spring" as const, visualDuration: 0.35, bounce: 0.08 };
@@ -124,7 +123,7 @@ const ANY = "any";
 const PLATFORMS = [
   { platform: "Meta", icon: hi(MetaIcon), formatId: "meta-1-1" },
   { platform: "LinkedIn", icon: hi(Linkedin01Icon), formatId: "li-1-2-1" },
-] as const;
+] satisfies { platform: Platform; icon: ReturnType<typeof hi>; formatId: string }[];
 const TYPES = Object.entries(ARCHETYPE_FULL).map(([no, label]) => ({ no: Number(no), label }));
 
 /**
@@ -132,7 +131,6 @@ const TYPES = Object.entries(ARCHETYPE_FULL).map(([no, label]) => ({ no: Number(
  * or someone starts using it, holds one library ad as the reference, and opens into the chat.
  */
 export function GeneratePrompt() {
-  const router = useRouter();
   const reduce = useReducedMotion();
   const items = useChatItems();
   const editing = useEditingId();
@@ -140,9 +138,11 @@ export function GeneratePrompt() {
   const [draft, setDraft] = useState("");
   const [open, setOpen] = useState(false);
   const [focused, setFocused] = useState(false);
-  const [height, setHeight] = useState(480);
+  const height = 480;
   const [busy, setBusy] = useState(false);
-  const [formatId, setFormatId] = useState("meta-1-1");
+  // Platforms work as switches: Meta, LinkedIn or both. At least one stays on.
+  const [platforms, setPlatforms] = useState<Platform[]>(["Meta"]);
+  const formatIds = PLATFORMS.filter((item) => platforms.includes(item.platform)).map((item) => item.formatId);
   const [goal, setGoal] = useState<string | null>(null);
   const [archetypeNo, setArchetypeNo] = useState<number | null>(null);
   const [providers, setProviders] = useState<ProviderStatus>({ copy: "mock", image: "mock", critic: "mock", missing: [] });
@@ -157,7 +157,9 @@ export function GeneratePrompt() {
   const box = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
 
-  const engaged = open || focused || Boolean(draft.trim()) || Boolean(reference);
+  // Pinned from the first click inside until a click outside or Escape, so toolbar clicks do not fold it.
+  const [pinned, setPinned] = useState(false);
+  const engaged = open || pinned || focused || Boolean(draft.trim()) || Boolean(reference);
   // Grows only when the person reaches in (click, focus, a draft or a reference), never on page scroll.
   const grown = engaged;
   // The fade comes in as soon as the person reaches for the composer, not only once they type.
@@ -196,6 +198,37 @@ export function GeneratePrompt() {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight });
   }, [items.length]);
 
+  // When the pill turns into the box, put the caret in the prompt (the pill's own field is gone by then).
+  useEffect(() => {
+    if (!grown) return;
+    const active = document.activeElement;
+    if (active && box.current?.contains(active) && active !== document.body) return;
+    requestAnimationFrame(() => field.current?.focus());
+  }, [grown]);
+
+  // With no header, the chat folds back down on Escape or a click outside it.
+  useEffect(() => {
+    if (!open && !pinned) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== "Escape" || document.querySelector("[data-radix-popper-content-wrapper]")) return;
+      setOpen(false);
+      setPinned(false);
+    }
+    function onPointer(event: PointerEvent) {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (box.current?.contains(target) || target.closest("[data-radix-popper-content-wrapper], [role='dialog']")) return;
+      setOpen(false);
+      setPinned(false);
+    }
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointer);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointer);
+    };
+  }, [open, pinned]);
+
   useEffect(() => {
     function onGenerate(event: Event) {
       const detail = (event as CustomEvent<{ hook: HookIdea; direction?: string; note: string }>).detail;
@@ -215,7 +248,7 @@ export function GeneratePrompt() {
       window.removeEventListener("brandkin-generate", onGenerate);
       window.removeEventListener("brandkin-similar", onSimilar);
     };
-  }, [formatId, providers.copy]);
+  }, [platforms, providers.copy]);
 
   function clearReference() {
     setReference(null);
@@ -235,7 +268,7 @@ export function GeneratePrompt() {
     if (run.note) pushChat({ id: `a-${Date.now()}`, role: "assistant", text: run.note });
     const credit = panelCredit("results", { copy: providers.copy, image: providers.image });
     pushChat({ id: `s-${Date.now()}`, role: "status", text: `Generating 4 variants. ${credit}.` });
-    const format = AD_FORMATS.find((item) => item.id === formatId) ?? AD_FORMATS[0];
+    const format = formatById(formatIds[0] ?? "meta-1-1");
     const ids = beginRun(4, { width: format.width, height: format.height });
     const seen = ["", "", "", ""];
     try {
@@ -246,7 +279,8 @@ export function GeneratePrompt() {
           brief: briefRef.current || run.hook?.hook || "",
           kit,
           hook: run.hook,
-          formatId,
+          formatId: formatIds[0],
+          formatIds,
           direction: run.direction,
           structure: run.structure,
           note: run.ask,
@@ -383,35 +417,12 @@ export function GeneratePrompt() {
 
   const lastOptions = [...items].reverse().find((item) => item.role === "options")?.id;
 
-  const credit = panelCredit(open ? "hooks" : "kit", providers);
   const goalOptions = [{ value: ANY, label: "Any goal" }, ...GOALS.map((item) => ({ value: item.id, label: item.label }))];
   const typeOptions = [{ value: ANY, label: "Any ad type" }, ...TYPES.map((item) => ({ value: String(item.no), label: item.label }))];
 
   const thread = (
     <>
-      <div
-        className="flex h-ws-14 shrink-0 cursor-ns-resize items-center justify-between px-ws-9 typography-label-sm text-ws-static-subtle"
-        onPointerDown={(event) => {
-          const start = event.clientY;
-          const initial = height;
-          function move(next: PointerEvent) {
-            setHeight(Math.min(window.innerHeight * 0.78, Math.max(320, initial + start - next.clientY)));
-          }
-          function up() {
-            window.removeEventListener("pointermove", move);
-            window.removeEventListener("pointerup", up);
-          }
-          window.addEventListener("pointermove", move);
-          window.addEventListener("pointerup", up);
-        }}
-      >
-        <span>Chat{credit ? ` · ${credit}` : ""}</span>
-        <span className="flex items-center gap-ws-3">
-          <Button type="button" size="xs" preset="ghost" variant="secondary" onClick={() => router.push(readKit() ? "/account/brand-kit" : "/onboarding")}>Brand kit</Button>
-          <Button type="button" size="xs" preset="ghost" variant="secondary" onClick={() => setOpen(false)}>Collapse</Button>
-        </span>
-      </div>
-      <div ref={scroller} className="scroll-hide min-h-0 flex-1 space-y-ws-7 overflow-auto px-ws-9 pb-ws-7">
+      <div ref={scroller} className="scroll-hide min-h-0 flex-1 space-y-ws-7 overflow-auto px-ws-9 pt-ws-9 pb-ws-7">
         {items.map((item) => {
           if (item.role === "reference") {
             return (
@@ -464,13 +475,18 @@ export function GeneratePrompt() {
               </div>
             );
           }
+          if (item.role === "user") {
+            return (
+              <div key={item.id} data-role="user" className="flex justify-end">
+                <p className="max-w-[80%] rounded-ws-container-md rounded-br-ws-control-sm bg-ws-static-alpha-strong px-ws-9 py-ws-6 typography-body-md whitespace-pre-wrap text-ws-static-strong">{item.text}</p>
+              </div>
+            );
+          }
           return (
             <p
               key={item.id}
               data-role={item.role}
-              className={item.role === "user"
-                ? "ml-ws-14 rounded-ws-control-md bg-ws-static-container px-ws-7 py-ws-5 typography-body-sm text-ws-static-strong"
-                : item.role === "status"
+              className={item.role === "status"
                   ? "typography-caption-md text-ws-static-subtle"
                   : "mr-ws-12 typography-body-sm text-ws-static-base"}
             >{item.text}</p>
@@ -517,7 +533,7 @@ export function GeneratePrompt() {
           className="composer-bare min-h-0 flex-1"
           contentClassName="px-ws-3"
           onChange={(event) => setDraft(event.target.value)}
-          onFocus={() => setFocused(true)}
+          onFocus={() => { setFocused(true); if (items.length) setOpen(true); }}
           onBlur={() => setFocused(false)}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey) {
@@ -529,7 +545,7 @@ export function GeneratePrompt() {
         <div className="flex items-center justify-end gap-ws-5">
           <div data-platform role="group" aria-label="Platform" className="flex shrink-0 items-center gap-ws-1">
             {PLATFORMS.map((item) => {
-              const on = formatById(formatId).platform === item.platform;
+              const on = platforms.includes(item.platform);
               return (
                 <IconButton
                   key={item.platform}
@@ -541,7 +557,10 @@ export function GeneratePrompt() {
                   aria-label={item.platform}
                   aria-pressed={on}
                   title={item.platform}
-                  onClick={() => setFormatId(item.formatId)}
+                  onClick={() => setPlatforms((current) => {
+                    if (!current.includes(item.platform)) return [...current, item.platform];
+                    return current.length > 1 ? current.filter((value) => value !== item.platform) : current;
+                  })}
                 />
               );
             })}
@@ -562,7 +581,7 @@ export function GeneratePrompt() {
         readOnly
         placeholder="Describe an ad to generate..."
         className="composer-bare min-w-0 flex-1"
-        onFocus={() => { setFocused(true); requestAnimationFrame(() => field.current?.focus()); }}
+        onFocus={() => { setFocused(true); if (items.length) setOpen(true); requestAnimationFrame(() => field.current?.focus()); }}
       />
       <Button
         type="button"
@@ -594,6 +613,7 @@ export function GeneratePrompt() {
         data-chat={open ? "open" : "closed"}
         data-composer={grown ? "box" : "pill"}
         onPointerEnter={() => setHovered(true)}
+        onPointerDown={() => setPinned(true)}
         onPointerLeave={() => setHovered(false)}
         className="fixed inset-x-0 bottom-5 z-30 mx-auto shadow-[0_18px_48px_-12px_rgba(0,0,0,0.55)]"
         initial={false}
@@ -605,7 +625,10 @@ export function GeneratePrompt() {
           size="md"
           colorVariant="colorful"
           theme="dark"
-          strength={grown ? 0.7 : 0.6}
+          strength={1}
+          brightness={1.9}
+          saturation={1.5}
+          glowSize={1.4}
           active
           borderRadius={radius}
           className="h-full w-full"
@@ -615,7 +638,6 @@ export function GeneratePrompt() {
             [data-beam="{id}"]::after,
             [data-beam="{id}"] [data-beam-bloom] {
               border-radius: var(--prompt-r) !important;
-              clip-path: inset(0 round var(--prompt-r)) !important;
             }
           `}
         >
