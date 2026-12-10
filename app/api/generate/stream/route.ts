@@ -1,7 +1,10 @@
 import { generationActor } from "@/lib/generate/access";
 import { logVariant, startGeneration } from "@/lib/generate/log";
 import { takeRun } from "@/lib/generate/quota";
-import { streamBuild } from "@/lib/generate/run";
+import { goalById, pickReferences, type AdRequest } from "@/lib/generate/references";
+import { referenceOf, streamBuild } from "@/lib/generate/run";
+import { getAd, loadAds } from "@/lib/store";
+import { ARCHETYPE_FULL } from "@/lib/taxonomy";
 import { structureBrief, type AdStructure, type Tightness } from "@/lib/generate/structure";
 import { formatById, type BrandKit, type HookIdea } from "@/lib/generate/types";
 
@@ -29,6 +32,12 @@ function readStructure(value: unknown): AdStructure | null {
   };
 }
 
+function readRequest(value: { goal?: unknown; archetypeNo?: unknown } | undefined): AdRequest {
+  const goal = typeof value?.goal === "string" && goalById(value.goal) ? value.goal : null;
+  const number = typeof value?.archetypeNo === "number" ? Math.round(value.archetypeNo) : NaN;
+  return { goal, archetypeNo: ARCHETYPE_FULL[number] ? number : null };
+}
+
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
@@ -44,14 +53,30 @@ export async function POST(request: Request) {
     formatId?: string;
     direction?: string;
     structure?: unknown;
+    note?: string;
+    request?: { goal?: unknown; archetypeNo?: unknown };
   };
   const structure = readStructure(body.structure);
-  const brief = structure ? structureBrief(structure) : (body.brief?.trim() || "");
-  const hook = structure
+  const note = clip(body.note, 600);
+  const adRequest = readRequest(body.request);
+  const brief = structure
+    ? `${structureBrief(structure)}${note ? ` What the person asked for: ${note}.` : ""}`
+    : (body.brief?.trim().slice(0, 1200) || "");
+  const hook: HookIdea | undefined = structure
     ? { ...body.hook, id: body.hook?.id || "similar", hook: structure.hookType || "direct", archetypeNo: structure.archetypeNo ?? body.hook?.archetypeNo ?? 1, archetype: body.hook?.archetype || "Reference layout", example: null }
-    : body.hook;
-  if (!brief || !hook?.hook) return Response.json({ error: "Pick a hook first." }, { status: 400 });
+    : body.hook?.hook
+      ? body.hook
+      : brief
+        ? { id: "library", hook: brief.slice(0, 160), archetypeNo: adRequest.archetypeNo ?? 1, archetype: ARCHETYPE_FULL[adRequest.archetypeNo ?? 1] ?? "Outcome scene", example: null }
+        : undefined;
+  if (!brief || !hook?.hook) return Response.json({ error: "Describe the ad first." }, { status: 400 });
   const format = formatById(body.formatId || "meta-1-1");
+  const kit = body.kit ?? null;
+  const runId = Date.now().toString(36);
+  const basedOnAd = structure ? await getAd(structure.adId).catch(() => null) : null;
+  const references = structure || body.direction
+    ? []
+    : pickReferences((await loadAds()).ads, { brief, kit, format, request: adRequest, count: 4, seed: `${brief}:${runId}` });
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
     async start(controller) {
@@ -64,11 +89,23 @@ export async function POST(request: Request) {
           referenceAdId: structure?.adId ?? null,
           archetypeNo: structure?.archetypeNo ?? hook.archetypeNo,
           hook: structure?.hookType ?? hook.hook,
-          kit: body.kit ?? null,
+          kit,
           prompt: brief,
         });
         if (generationId) send({ generationId });
-        for await (const event of streamBuild({ brief, hook, format, kit: body.kit ?? null, count: 4, direction: structure ? undefined : body.direction, structure })) {
+        if (references.length) send({ references: references.map(referenceOf) });
+        for await (const event of streamBuild({
+          brief: adRequest.goal ? `${brief} Goal: ${goalById(adRequest.goal)?.label}.` : brief,
+          hook,
+          format,
+          kit,
+          count: 4,
+          runId,
+          direction: structure ? undefined : body.direction,
+          structure,
+          references,
+          basedOn: basedOnAd ? referenceOf(basedOnAd) : null,
+        })) {
           if (event.phase === "done" && event.variant && generationId) {
             const logId = await logVariant(generationId, event.index, event.variant);
             send({ ...event, variant: { ...event.variant, generationId, logId: logId ?? undefined } });

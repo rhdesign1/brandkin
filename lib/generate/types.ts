@@ -254,7 +254,11 @@ export type GeneratedVariant = AdCopy & {
   providers: { copy: string; image: string; critic: string };
   generationId?: string;
   logId?: string;
+  /** The library ad whose structure this variant follows. */
+  basedOn?: VariantReference | null;
 };
+
+export type VariantReference = { id: string; company: string; thumb: string };
 
 export type ProviderStatus = {
   copy: "gemini" | "anthropic" | "mock";

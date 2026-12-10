@@ -3,12 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowLeft01Icon, ArrowRight01Icon, Bookmark01Icon, BookmarkCheck01Icon, Cancel01Icon, SquareArrowUpRightIcon } from "@hugeicons/core-free-icons";
-import { IconButton } from "@wideset/react";
+import { Button, IconButton } from "@wideset/react";
 import { Hi, hi } from "@/components/hugeicon";
 import { BrandMark } from "@/components/brand-mark";
 import { ClassificationEditor } from "@/components/classification-editor";
 import { Poster } from "@/components/poster";
-import { openGenerateSimilar, openSimilarPrompt } from "@/components/generate-prompt";
+import { attachReference } from "@/components/generate-prompt";
 import { creativeRatio } from "@/lib/feed";
 import { toggleShortlist, useShortlisted } from "@/lib/shortlist";
 import { archetypeLabel, ARCHETYPE_FULL, valueLabel, valueTitle } from "@/lib/taxonomy";
@@ -260,27 +260,20 @@ export function AdModal({
                         Remove from library
                       </button>
                     ) : null}
-                    {allowGenerate ? (
-                      <button
+                    {allowSimilar || allowGenerate ? (
+                      <Button
                         type="button"
-                        data-generate-similar
-                        className="h-8 rounded-full bg-foreground px-3 text-xs font-medium text-background"
+                        data-create-similar
+                        size="sm"
+                        preset="filled"
+                        variant="primary"
                         onClick={() => {
-                          openGenerateSimilar(ad);
+                          attachReference(ad);
                           onClose();
                         }}
                       >
-                        Generate similar
-                      </button>
-                    ) : null}
-                    {allowSimilar ? (
-                    <button
-                      type="button"
-                      className="h-8 rounded-full bg-muted px-3 text-xs font-medium"
-                      onClick={() => openSimilarPrompt(ad)}
-                    >
-                      Create similar
-                    </button>
+                        Create similar
+                      </Button>
                     ) : null}
                     <IconButton
                       icon={saved ? SavedIcon : SaveIcon}

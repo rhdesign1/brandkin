@@ -1,9 +1,10 @@
 import { phaseLabel, type BuildPhase } from "@/lib/generate/build";
 import { visualPrompt } from "@/lib/generate/kit-shape";
 import { composeDeltas, composeText, generateSupportingImage, providerStatus } from "@/lib/generate/providers";
+import { referenceBrief, type ReferenceAd } from "@/lib/generate/references";
 import type { AdStructure } from "@/lib/generate/structure";
 import { palette } from "@/lib/generate/templates";
-import type { AdFormat, BrandKit, GeneratedVariant, HookIdea } from "@/lib/generate/types";
+import type { AdFormat, BrandKit, GeneratedVariant, HookIdea, VariantReference } from "@/lib/generate/types";
 import { ARCHETYPE_FULL } from "@/lib/taxonomy";
 
 const ARCHETYPES = [1, 4, 3, 10, 7];
@@ -140,6 +141,22 @@ export async function buildVariants(input: {
   return variants.sort((a, b) => b.score - a.score);
 }
 
+/** Short brand facts for every copy prompt: what the model may claim, and for whom. */
+function brandFacts(kit: BrandKit | null): string {
+  if (!kit) return "Brand: the brand.";
+  const parts = [`Brand: ${kit.name}.`];
+  if (kit.category) parts.push(`Category: ${kit.category}.`);
+  if (kit.audience) parts.push(`Audience: ${kit.audience}.`);
+  if (kit.voice) parts.push(`Voice: ${kit.voice.slice(0, 240)}.`);
+  const facts = [...kit.claims, ...kit.proof].filter(Boolean).slice(0, 6).join("; ");
+  if (facts) parts.push(`Claims and proof the brand makes, the only numbers you may use: ${facts.slice(0, 500)}.`);
+  return parts.join(" ");
+}
+
+export function referenceOf(ad: { id: string; company: string; storageKey: string | null }): VariantReference {
+  return { id: ad.id, company: ad.company, thumb: ad.storageKey ? `/api/media/preview/${encodeURIComponent(ad.storageKey)}` : "" };
+}
+
 export type BuildEvent = {
   index: number;
   phase: BuildPhase;
@@ -196,6 +213,10 @@ export async function* streamBuild(input: {
   direction?: string;
   runId?: string;
   structure?: AdStructure | null;
+  /** One library ad per variant. Used when there is no single structure to follow. */
+  references?: ReferenceAd[];
+  /** The library ad behind a structure run, shown on its cards. */
+  basedOn?: VariantReference | null;
 }): AsyncGenerator<BuildEvent> {
   const count = Math.min(8, Math.max(1, input.count ?? 4));
   const status = providerStatus();
@@ -205,7 +226,9 @@ export async function* streamBuild(input: {
     await beat(110);
   }
   for (let index = 0; index < count; index += 1) {
+    const reference = input.structure ? null : (input.references?.[index] ?? null);
     const archetypeNo = input.structure?.archetypeNo
+      ?? reference?.archetypeNo
       ?? (input.direction?.includes("stat") ? 3 : (ARCHETYPES[index % ARCHETYPES.length] ?? input.hook.archetypeNo));
     const seed = input.structure ? (input.kit?.name ? `${input.kit.name} in one line` : "A clearer offer") : input.hook.hook;
     const copy = mockCopy(seed, input.kit, input.structure ? index + 1 : index);
@@ -219,9 +242,12 @@ export async function* streamBuild(input: {
     yield { index, phase: "blocks", status: phaseLabel("blocks") };
     await beat(220);
     let headline = copy.headline;
+    const brand = brandFacts(input.kit);
     const userPrompt = input.structure
-      ? `${input.brief} Variation ${index + 1} of ${count}. Brand: ${input.kit?.name || "the brand"}.`
-      : `Hook: ${input.hook.hook}. Brand: ${input.kit?.name}. Brief: ${input.brief}. Variation ${index + 1}. Direction: ${input.direction || "none"}.`;
+      ? `${input.brief} Variation ${index + 1} of ${count}. ${brand}`
+      : reference
+        ? `${referenceBrief(reference)} Brief: ${input.brief}. ${brand} Direction: ${input.direction || "none"}.`
+        : `Hook: ${input.hook.hook}. ${brand} Brief: ${input.brief}. Variation ${index + 1}. Direction: ${input.direction || "none"}.`;
     for await (const line of headlineStream({ user: userPrompt, fallback: copy.headline })) {
       headline = line;
       yield { index, phase: "headline", status: phaseLabel("headline"), headline };
@@ -247,8 +273,9 @@ export async function* streamBuild(input: {
     await beat(180);
     const imagePending = providerStatus().image !== "mock" && index === 0;
     yield { index, phase: "visual", status: phaseLabel("visual"), imagePending, imageUrl: null };
-    const approach = input.structure
-      ? [input.structure.layout, input.structure.visualElements, input.structure.visualDescription].filter(Boolean).join(". ").slice(0, 400)
+    const shape = input.structure ?? reference;
+    const approach = shape
+      ? [shape.layout, shape.visualElements, shape.visualDescription].filter(Boolean).join(". ").slice(0, 400)
       : "";
     const imagePrompt = `${visualPrompt(input.kit?.visual.kind ?? "mixed", input.kit?.visual.notes ?? "", ARCHETYPE_FULL[archetypeNo] ?? input.hook.archetype)}${approach ? ` Composition only: ${approach}. Do not reproduce an existing brand, its logo, its text, or its imagery.` : ""}`;
     const image = imagePending ? await generateSupportingImage(imagePrompt).catch(() => ({ url: null, provider: "mock" as const })) : { url: null, provider: "mock" as const };
@@ -273,6 +300,7 @@ export async function* streamBuild(input: {
       imagePrompt,
       imageUrl: image.url,
       providers: { copy: status.copy, image: image.url ? image.provider : "mock", critic: "mock" },
+      basedOn: reference ? referenceOf(reference) : (input.basedOn ?? null),
     };
     yield { index, phase: "done", status: phaseLabel("done"), variant };
   }

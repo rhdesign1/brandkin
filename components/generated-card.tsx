@@ -80,6 +80,16 @@ export function GeneratedCard({ slot, onOpen }: { slot: CanvasSlot; onOpen?: () 
       </span>
     </button>
     {done ? <VariantVote generationId={slot.variant?.generationId} variantId={slot.variant?.logId} className="absolute right-2 bottom-2 z-10" /> : null}
+    {done && slot.variant?.basedOn ? (
+      <a
+        data-based-on={slot.variant.basedOn.id}
+        href={`/?ad=${encodeURIComponent(slot.variant.basedOn.id)}`}
+        className="mt-ws-3 flex items-center gap-ws-3 typography-caption-sm text-ws-static-subtle"
+      >
+        {slot.variant.basedOn.thumb ? <img src={slot.variant.basedOn.thumb} alt="" className="size-5 rounded-ws-control-sm object-cover" /> : null}
+        <span className="truncate">Based on {slot.variant.basedOn.company}</span>
+      </a>
+    ) : null}
     </div>
   );
 }

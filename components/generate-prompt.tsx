@@ -21,12 +21,16 @@ import {
   useOnboardingOpen,
 } from "@/lib/generate/canvas-store";
 import type { BuildEvent } from "@/lib/generate/run";
-import { needsQuestion, readFollowUp } from "@/lib/generate/intent";
+import { readFollowUp } from "@/lib/generate/intent";
+import { GOALS } from "@/lib/generate/references";
+import { Cancel01Icon, ImageAdd01Icon } from "@hugeicons/core-free-icons";
+import { Button, Chip, IconButton, Select, TextInput, Textarea } from "@/components/ws";
+import { Hi, hi } from "@/components/hugeicon";
 import { readTightness, type AdStructure } from "@/lib/generate/structure";
 import { panelCredit } from "@/lib/generate/types";
 import type { BrandKit, GeneratedVariant, HookIdea, ProviderStatus } from "@/lib/generate/types";
 import { AD_FORMATS } from "@/lib/generate/types";
-import { ARCHETYPE_FULL, valueLabel } from "@/lib/taxonomy";
+import { ARCHETYPE_FULL } from "@/lib/taxonomy";
 
 const spring = { type: "spring" as const, visualDuration: 0.35, bounce: 0.08 };
 /** 48px collapsed bar. Radius is half the height, so the pill is fully round. */
@@ -36,24 +40,12 @@ const PILL_PAD = 8;
 const PILL_EDGE = 1;
 const PILL_RADIUS = PILL_H / 2;
 const OPEN_RADIUS = 24;
-
-export function openSimilarPrompt(ad: {
-  id: string;
-  company: string;
-  hook: string | null;
-  format: string;
-  archetypeNo: number | null;
-  hookType: string | null;
-  layout: string | null;
-}) {
-  const name = ad.archetypeNo ? ARCHETYPE_FULL[ad.archetypeNo] ?? "ad" : "ad";
-  const hook = ad.hook?.trim();
-  const text = hook
-    ? `Create an ad like ${ad.company}'s "${hook}" (${name}) for my brand`
-    : `Create an ad like ${ad.company}'s ${valueLabel("format", ad.format)} (${name}) for my brand`;
-  const reference: Reference = { id: ad.id, company: ad.company, hook: ad.hook, archetypeNo: ad.archetypeNo, hookType: ad.hookType, layout: ad.layout };
-  window.dispatchEvent(new CustomEvent("brandkin-prompt", { detail: { text, reference } }));
-}
+/** The composer grows to this box once the page scrolls or someone starts using it. */
+const BOX_H = 156;
+const BOX_W = 640;
+const PILL_W = 376;
+const SCROLL_GROW = 120;
+const RemoveIcon = hi(Cancel01Icon);
 
 export type SimilarRequest = {
   id: string;
@@ -67,7 +59,7 @@ export type SimilarRequest = {
   visualDescription: string | null;
 };
 
-export function openGenerateSimilar(ad: {
+type SimilarSource = {
   id: string;
   company: string;
   storageKey: string | null;
@@ -76,11 +68,14 @@ export function openGenerateSimilar(ad: {
   layout: string | null;
   visualElements: string | null;
   visualDescription: string | null;
-}) {
+};
+
+/** Put a library ad into the composer as the reference. Nothing is generated until the person sends. */
+export function attachReference(ad: SimilarSource) {
   const detail: SimilarRequest = {
     id: ad.id,
     company: ad.company,
-    thumb: ad.storageKey ? `/api/media/${encodeURIComponent(ad.storageKey)}` : "",
+    thumb: ad.storageKey ? `/api/media/preview/${encodeURIComponent(ad.storageKey)}` : "",
     archetypeNo: ad.archetypeNo,
     archetype: ad.archetypeNo != null ? (ARCHETYPE_FULL[ad.archetypeNo] ?? `Archetype ${ad.archetypeNo}`) : "Unlabeled",
     hookType: ad.hookType,
@@ -115,7 +110,23 @@ async function readLines(response: Response, onLine: (line: string) => void) {
   }
 }
 
-/** Bottom composer. A submitted prompt grows this bar into the chat. */
+
+type RunOptions = {
+  hook?: HookIdea;
+  direction?: string;
+  note?: string;
+  structure?: AdStructure;
+  /** What the person typed with a reference attached. */
+  ask?: string;
+  request?: { goal: string | null; archetypeNo: number | null };
+};
+
+const TYPES = Object.entries(ARCHETYPE_FULL).map(([no, label]) => ({ no: Number(no), label }));
+
+/**
+ * Bottom composer. Dark glass with the gradient edge. It grows into a box when the page scrolls
+ * or someone starts using it, holds one library ad as the reference, and opens into the chat.
+ */
 export function GeneratePrompt() {
   const router = useRouter();
   const reduce = useReducedMotion();
@@ -124,26 +135,34 @@ export function GeneratePrompt() {
   const onboarding = useOnboardingOpen();
   const [draft, setDraft] = useState("");
   const [open, setOpen] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const [height, setHeight] = useState(480);
   const [busy, setBusy] = useState(false);
   const [formatId, setFormatId] = useState("meta-1-1");
+  const [goal, setGoal] = useState<string | null>(null);
+  const [archetypeNo, setArchetypeNo] = useState<number | null>(null);
   const [providers, setProviders] = useState<ProviderStatus>({ copy: "mock", image: "mock", critic: "mock", missing: [] });
   const [reference, setReference] = useState<SimilarRequest | null>(null);
   const [savedKit, setSavedKit] = useState<BrandKit | null>(null);
   const briefRef = useRef("");
   const hookRef = useRef<HookIdea | null>(null);
+  const lastRun = useRef<RunOptions | null>(null);
   const referenceRef = useRef<SimilarRequest | null>(null);
-  const pendingSimilar = useRef<SimilarRequest | null>(null);
-  const runSimilarRef = useRef<(request: SimilarRequest, tightness?: "closer" | "looser", options?: { quiet?: boolean }) => Promise<void>>(async () => undefined);
-  const waitingRef = useRef<"question" | "hooks" | "done">("question");
+  const pendingSimilar = useRef<{ request: SimilarRequest; ask?: string } | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
+
+  const engaged = open || focused || Boolean(draft.trim()) || Boolean(reference);
+  const grown = engaged || scrolled;
 
   useEffect(() => {
     hydrateStudio();
     setSavedKit(readKit());
     const pinned = [...chatItems()].reverse().find((item) => item.role === "reference");
     if (pinned && pinned.role === "reference") {
-      setReference({
+      const restored: SimilarRequest = {
         id: pinned.adId,
         company: pinned.company,
         thumb: pinned.thumb,
@@ -153,7 +172,9 @@ export function GeneratePrompt() {
         layout: null,
         visualElements: null,
         visualDescription: null,
-      });
+      };
+      setReference(restored);
+      referenceRef.current = restored;
     }
     void fetch("/api/generate/status").then(async (response) => {
       if (!response.ok) return;
@@ -169,60 +190,53 @@ export function GeneratePrompt() {
   }, [items.length]);
 
   useEffect(() => {
-    function onPrompt(event: Event) {
-      const detail = (event as CustomEvent<{ text?: string; reference?: Reference }>).detail;
-      if (!detail?.text) return;
-      setDraft(detail.text);
-      setOpen(true);
+    function onScroll(event: Event) {
+      const target = event.target;
+      if (target instanceof Node && box.current?.contains(target)) return;
+      const top = target === document || target === document.documentElement ? window.scrollY : (target as HTMLElement).scrollTop ?? 0;
+      setScrolled(top > SCROLL_GROW);
     }
+    document.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    return () => document.removeEventListener("scroll", onScroll, { capture: true });
+  }, []);
+
+  useEffect(() => {
     function onGenerate(event: Event) {
       const detail = (event as CustomEvent<{ hook: HookIdea; direction?: string; note: string }>).detail;
       if (!detail?.hook) return;
-      void generate(detail.hook, detail.direction, detail.note);
+      void generate({ hook: detail.hook, direction: detail.direction, note: detail.note });
     }
-    window.addEventListener("brandkin-prompt", onPrompt);
-    window.addEventListener("brandkin-generate", onGenerate);
-    return () => {
-      window.removeEventListener("brandkin-prompt", onPrompt);
-      window.removeEventListener("brandkin-generate", onGenerate);
-    };
-  }, [formatId, providers.copy]);
-
-  useEffect(() => {
     function onSimilar(event: Event) {
       const detail = (event as CustomEvent<SimilarRequest>).detail;
       if (!detail?.id) return;
-      void runSimilarRef.current(detail);
+      setReference(detail);
+      referenceRef.current = detail;
+      requestAnimationFrame(() => field.current?.focus());
     }
+    window.addEventListener("brandkin-generate", onGenerate);
     window.addEventListener("brandkin-similar", onSimilar);
-    return () => window.removeEventListener("brandkin-similar", onSimilar);
-  }, []);
+    return () => {
+      window.removeEventListener("brandkin-generate", onGenerate);
+      window.removeEventListener("brandkin-similar", onSimilar);
+    };
+  }, [formatId, providers.copy]);
 
-  async function showHooks(brief: string, kit: BrandKit) {
-    pushChat({ id: `s-${Date.now()}`, role: "status", text: "Looking for hooks." });
-    const response = await fetch("/api/generate/hooks", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ brief, kit }),
-    });
-    const payload = await response.json() as { ideas?: HookIdea[]; provider?: string; error?: string };
-    if (!response.ok) throw new Error(payload.error || "Could not suggest hooks.");
-    setProviders((current) => ({ ...current, copy: payload.provider === "gemini" || payload.provider === "anthropic" ? payload.provider : "mock" }));
-    pushChat({ id: `h-${Date.now()}`, role: "hooks", ideas: payload.ideas ?? [] });
-    waitingRef.current = "done";
+  function clearReference() {
+    setReference(null);
+    referenceRef.current = null;
   }
 
-  async function generate(hook: HookIdea, direction?: string, note?: string, structure?: AdStructure) {
+  async function generate(run: RunOptions) {
     const kit = readKit();
     if (!kit) {
       setOnboarding(true);
       return;
     }
-    hookRef.current = hook;
-    waitingRef.current = "done";
+    lastRun.current = run;
+    if (run.hook) hookRef.current = run.hook;
     setBusy(true);
     setOpen(true);
-    if (note) pushChat({ id: `a-${Date.now()}`, role: "assistant", text: note });
+    if (run.note) pushChat({ id: `a-${Date.now()}`, role: "assistant", text: run.note });
     const credit = panelCredit("results", { copy: providers.copy, image: providers.image });
     pushChat({ id: `s-${Date.now()}`, role: "status", text: `Generating 4 variants. ${credit}.` });
     const format = AD_FORMATS.find((item) => item.id === formatId) ?? AD_FORMATS[0];
@@ -232,7 +246,16 @@ export function GeneratePrompt() {
       const response = await fetch("/api/generate/stream", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ brief: briefRef.current || hook.hook, kit, hook, formatId, direction, structure }),
+        body: JSON.stringify({
+          brief: briefRef.current || run.hook?.hook || "",
+          kit,
+          hook: run.hook,
+          formatId,
+          direction: run.direction,
+          structure: run.structure,
+          note: run.ask,
+          request: run.request,
+        }),
       });
       if (!response.ok) {
         const payload = await response.json().catch(() => ({})) as { error?: string };
@@ -243,7 +266,7 @@ export function GeneratePrompt() {
       const play = async () => {
         if (playing) return;
         playing = true;
-        const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
         while (queue.length) {
           const event = queue.shift();
           if (!event || !ids[event.index]) continue;
@@ -252,13 +275,17 @@ export function GeneratePrompt() {
             seen[event.index] = event.status;
             pushChat({ id: `b-${ids[event.index]}-${event.phase}`, role: "status", text: `Card ${event.index + 1} · ${event.status}` });
           }
-          if (!reduce && queue.length) await new Promise((resolve) => setTimeout(resolve, event.phase === "headline" ? 36 : 180));
+          if (!still && queue.length) await new Promise((resolve) => setTimeout(resolve, event.phase === "headline" ? 36 : 180));
         }
         playing = false;
       };
       await readLines(response, (line) => {
-        const event = JSON.parse(line) as BuildEvent & { error?: string; quota?: unknown };
+        const event = JSON.parse(line) as BuildEvent & { error?: string; references?: { id: string; company: string; thumb: string }[] };
         if (event.error) throw new Error(event.error);
+        if (event.references?.length) {
+          pushChat({ id: `src-${Date.now()}`, role: "sources", refs: event.references });
+          return;
+        }
         if (event.phase) {
           queue.push(event);
           void play();
@@ -272,11 +299,9 @@ export function GeneratePrompt() {
     }
   }
 
-  async function runSimilar(request: SimilarRequest, tightness?: "closer" | "looser", options?: { quiet?: boolean }) {
+  async function runSimilar(request: SimilarRequest, options?: { tightness?: "closer" | "looser" | null; ask?: string; quiet?: boolean }) {
     setOpen(true);
-    setReference(request);
-    referenceRef.current = request;
-    if (!options?.quiet && !tightness) {
+    if (!options?.quiet) {
       pushChat({
         id: `r-${request.id}-${Date.now()}`,
         role: "reference",
@@ -287,12 +312,13 @@ export function GeneratePrompt() {
       });
     }
     if (!readKit()) {
-      pendingSimilar.current = request;
+      pendingSimilar.current = { request, ask: options?.ask };
       setOnboarding(true);
       pushChat({ id: `a-${Date.now()}`, role: "assistant", text: "I need a brand kit first. I'll generate four variants in that kit as soon as you save it." });
       return;
     }
     pendingSimilar.current = null;
+    const tightness = options?.tightness ?? null;
     const structure: AdStructure = {
       adId: request.id,
       archetypeNo: request.archetypeNo,
@@ -302,28 +328,32 @@ export function GeneratePrompt() {
       visualDescription: request.visualDescription,
       tightness: tightness || "match",
     };
-    const hook: HookIdea = {
-      id: "similar",
-      hook: request.hookType || "direct",
-      archetypeNo: request.archetypeNo ?? 1,
-      archetype: request.archetype,
-      example: null,
-    };
+    const hook: HookIdea = { id: "similar", hook: request.hookType || "direct", archetypeNo: request.archetypeNo ?? 1, archetype: request.archetype, example: null };
     briefRef.current = "Structure from the reference. Fresh copy in the brand kit.";
-    const note = tightness === "closer" ? "Staying closer to that layout." : tightness === "looser" ? "Loosening the composition." : "Four variants in your brand, using that structure.";
-    await generate(hook, undefined, note, structure);
+    const note = tightness === "closer" ? "Staying closer to that layout." : tightness === "looser" ? "Loosening the composition." : `Four variants in your brand, built on the ${request.company} ad's structure.`;
+    await generate({ hook, note, structure, ask: options?.ask });
   }
-  runSimilarRef.current = runSimilar;
+
+  function generateFromLibrary() {
+    void generate({
+      request: { goal, archetypeNo },
+      note: "Picking the closest ads from your library, one per variant.",
+    });
+  }
 
   async function submit() {
     const text = draft.trim();
-    if (!text || busy) return;
+    if (busy) return;
+    const attached = referenceRef.current;
+    if (!text && !attached) {
+      field.current?.focus();
+      return;
+    }
     setDraft("");
     setOpen(true);
-    pushChat({ id: `u-${Date.now()}`, role: "user", text });
-    const tightness = referenceRef.current ? readTightness(text) : null;
-    if (tightness && referenceRef.current) {
-      await runSimilar(referenceRef.current, tightness);
+    if (text) pushChat({ id: `u-${Date.now()}`, role: "user", text });
+    if (attached) {
+      await runSimilar(attached, { tightness: readTightness(text), ask: text || undefined });
       return;
     }
     const kit = readKit();
@@ -333,154 +363,254 @@ export function GeneratePrompt() {
       pushChat({ id: `a-${Date.now()}`, role: "assistant", text: "I need a brand kit before I can write. Paste the website in the window that just opened." });
       return;
     }
-    try {
-      if (waitingRef.current === "done") {
-        if (readyVariants().length) {
-          const intent = readFollowUp(text);
-          const previous = hookRef.current;
-          if (intent.kind === "like" && previous) {
-            const match = readyVariants()[intent.index - 1];
-            await generate({ ...previous, hook: match?.headline || previous.hook }, undefined, `Making four more like variant ${intent.index}.`);
-            return;
-          }
-          if (intent.kind === "stat" && previous) {
-            await generate({ ...previous, hook: "The number customers repeat", archetypeNo: 3, archetype: ARCHETYPE_FULL[3] ?? "Number" }, "stat", "Trying a stat hook.");
-            return;
-          }
-          if (intent.kind === "bolder" && previous) {
-            await generate(previous, "bolder", "Making the next set bolder.");
-            return;
-          }
-        }
-        briefRef.current = `${briefRef.current} ${text}`.trim();
-        await showHooks(briefRef.current, kit);
+    if (readyVariants().length) {
+      const intent = readFollowUp(text);
+      const previous = hookRef.current;
+      if (intent.kind === "like" && previous) {
+        const match = readyVariants()[intent.index - 1];
+        await generate({ hook: { ...previous, hook: match?.headline || previous.hook }, note: `Making four more like variant ${intent.index}.` });
         return;
       }
-      if (waitingRef.current === "question") {
-        briefRef.current = briefRef.current ? `${briefRef.current} ${text}` : text;
-        if (needsQuestion(text) && !briefRef.current.includes("?")) {
-          const response = await fetch("/api/generate/hooks", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ brief: text, kit, mode: "clarify" }),
-          });
-          const payload = await response.json() as { question?: string; provider?: string };
-          pushChat({ id: `q-${Date.now()}`, role: "assistant", text: payload.question || "Who is this for, and what should they do next?" });
-          if (payload.provider === "mock") pushChat({ id: `m-${Date.now()}`, role: "status", text: "Mock copy. The question is a stand-in until GEMINI_API_KEY is set." });
-          waitingRef.current = "hooks";
-          return;
-        }
+      if (intent.kind === "stat" && previous) {
+        await generate({ hook: { ...previous, hook: "The number customers repeat", archetypeNo: 3, archetype: ARCHETYPE_FULL[3] ?? "Number" }, direction: "stat", note: "Trying a stat hook." });
+        return;
       }
-      if (!briefRef.current) briefRef.current = text;
-      else if (waitingRef.current === "hooks") briefRef.current = `${briefRef.current} ${text}`.trim();
-      await showHooks(briefRef.current, kit);
-    } catch (caught) {
-      pushChat({ id: `e-${Date.now()}`, role: "assistant", text: caught instanceof Error ? caught.message : "Something went wrong." });
+      if (intent.kind === "bolder" && previous) {
+        await generate({ hook: previous, direction: "bolder", note: "Making the next set bolder." });
+        return;
+      }
     }
+    briefRef.current = text;
+    pushChat({ id: `a-${Date.now()}`, role: "assistant", text: "What should this ad do, and what kind of ad is it? Pick both, or leave them to me. I'll build on the closest ads in your library." });
+    pushChat({ id: `o-${Date.now()}`, role: "options", brief: text });
   }
 
+  const lastOptions = [...items].reverse().find((item) => item.role === "options")?.id;
   const credit = panelCredit(open ? "hooks" : "kit", providers);
-  const shell = (
-    <div className="flex h-full flex-col">
-      {open ? (
-        <>
-          <div
-            className="flex h-8 shrink-0 cursor-ns-resize items-center justify-between px-4 text-[11px] tracking-[0.14em] text-white/70 uppercase"
-            onPointerDown={(event) => {
-              const start = event.clientY;
-              const initial = height;
-              function move(next: PointerEvent) {
-                setHeight(Math.min(window.innerHeight * 0.74, Math.max(300, initial + start - next.clientY)));
-              }
-              function up() {
-                window.removeEventListener("pointermove", move);
-                window.removeEventListener("pointerup", up);
-              }
-              window.addEventListener("pointermove", move);
-              window.addEventListener("pointerup", up);
-            }}
-          >
-            <span>Chat{credit ? ` · ${credit}` : ""}</span>
-            <span className="flex items-center gap-3">
-              <button type="button" className="underline" onClick={() => router.push(readKit() ? "/account/brand-kit" : "/onboarding")}>Brand kit</button>
-              <button type="button" className="underline" onClick={() => setOpen(false)}>Collapse</button>
-            </span>
-          </div>
-          {reference ? (
-            <div data-reference={reference.id} data-reference-pin={reference.id} className="mx-4 mb-2 flex items-center gap-2 rounded-xl bg-white/10 p-2">
-              {reference.thumb ? <img src={reference.thumb} alt="" className="h-12 w-12 rounded-md object-cover" /> : <span className="grid h-12 w-12 place-items-center rounded-md bg-white/15 text-xs">{reference.company.slice(0, 1)}</span>}
-              <div className="min-w-0">
-                <p className="text-[11px] tracking-wide text-white/60 uppercase">Reference · {reference.company}</p>
-                <p className="truncate text-sm">{[reference.archetype, reference.hookType, reference.layout].filter(Boolean).join(" · ")}</p>
+  const formatOptions = AD_FORMATS.map((item) => ({ value: item.id, label: `${item.platform} ${item.label}` }));
+
+  const thread = (
+    <>
+      <div
+        className="flex h-ws-14 shrink-0 cursor-ns-resize items-center justify-between px-ws-9 typography-label-sm text-ws-static-subtle"
+        onPointerDown={(event) => {
+          const start = event.clientY;
+          const initial = height;
+          function move(next: PointerEvent) {
+            setHeight(Math.min(window.innerHeight * 0.78, Math.max(320, initial + start - next.clientY)));
+          }
+          function up() {
+            window.removeEventListener("pointermove", move);
+            window.removeEventListener("pointerup", up);
+          }
+          window.addEventListener("pointermove", move);
+          window.addEventListener("pointerup", up);
+        }}
+      >
+        <span>Chat{credit ? ` · ${credit}` : ""}</span>
+        <span className="flex items-center gap-ws-3">
+          <Button type="button" size="xs" preset="ghost" variant="secondary" onClick={() => router.push(readKit() ? "/account/brand-kit" : "/onboarding")}>Brand kit</Button>
+          <Button type="button" size="xs" preset="ghost" variant="secondary" onClick={() => setOpen(false)}>Collapse</Button>
+        </span>
+      </div>
+      <div ref={scroller} className="scroll-hide min-h-0 flex-1 space-y-ws-7 overflow-auto px-ws-9 pb-ws-7">
+        {items.map((item) => {
+          if (item.role === "reference") {
+            return (
+              <div key={item.id} data-reference={item.adId} className="flex items-center gap-ws-5 rounded-ws-control-md bg-ws-static-container p-ws-5">
+                {item.thumb ? <img src={item.thumb} alt="" className="size-10 rounded-ws-control-sm object-cover" /> : null}
+                <div className="min-w-0">
+                  <p className="typography-label-sm text-ws-static-subtle">Reference · {item.company}</p>
+                  <p className="truncate typography-body-sm text-ws-static-strong">{item.label}</p>
+                </div>
               </div>
-            </div>
-          ) : null}
-          <div ref={scroller} className="scroll-hide min-h-0 flex-1 space-y-3 overflow-auto px-4 pb-2">
-            {items.map((item) => item.role === "reference" ? null : item.role === "hooks" ? (
-              <div key={item.id} className="flex flex-wrap gap-2" data-hooks>
+            );
+          }
+          if (item.role === "sources") {
+            return (
+              <div key={item.id} data-sources className="space-y-ws-3">
+                <p className="typography-label-sm text-ws-static-subtle">Built on these library ads, one per variant</p>
+                <div className="flex gap-ws-5">
+                  {item.refs.map((ref) => (
+                    <a key={ref.id} href={`/?ad=${encodeURIComponent(ref.id)}`} title={ref.company} className="block">
+                      {ref.thumb ? <img src={ref.thumb} alt={ref.company} className="size-12 rounded-ws-control-sm object-cover" /> : <span className="grid size-12 place-items-center rounded-ws-control-sm bg-ws-static-container typography-label-sm">{ref.company.slice(0, 1)}</span>}
+                    </a>
+                  ))}
+                </div>
+              </div>
+            );
+          }
+          if (item.role === "options") {
+            const live = item.id === lastOptions && !busy;
+            return (
+              <div key={item.id} data-options className="space-y-ws-7">
+                <div className="space-y-ws-3">
+                  <p className="typography-label-sm text-ws-static-subtle">Goal</p>
+                  <div className="flex flex-wrap gap-ws-3">
+                    {[{ id: null, label: "Any goal" }, ...GOALS].map((option) => (
+                      <Chip key={option.id ?? "any"} size="sm" variant={goal === option.id ? "primary" : "secondary"} style={goal === option.id ? "filled" : "border"} disabled={!live}>
+                        <Chip.Action aria-pressed={goal === option.id} onClick={() => setGoal(option.id)}>
+                          <Chip.Label>{option.label}</Chip.Label>
+                        </Chip.Action>
+                      </Chip>
+                    ))}
+                  </div>
+                </div>
+                <div className="space-y-ws-3">
+                  <p className="typography-label-sm text-ws-static-subtle">Ad type</p>
+                  <div className="flex flex-wrap gap-ws-3">
+                    {[{ no: null, label: "Let Adkin pick" }, ...TYPES].map((option) => (
+                      <Chip key={option.no ?? "any"} size="sm" variant={archetypeNo === option.no ? "primary" : "secondary"} style={archetypeNo === option.no ? "filled" : "border"} disabled={!live}>
+                        <Chip.Action aria-pressed={archetypeNo === option.no} onClick={() => setArchetypeNo(option.no)}>
+                          <Chip.Label>{option.label}</Chip.Label>
+                        </Chip.Action>
+                      </Chip>
+                    ))}
+                  </div>
+                </div>
+                {live ? <Button type="button" size="sm" preset="filled" variant="primary" data-generate-library onClick={generateFromLibrary}>Generate 4 variants</Button> : null}
+              </div>
+            );
+          }
+          if (item.role === "hooks") {
+            return (
+              <div key={item.id} className="flex flex-wrap gap-ws-3" data-hooks>
                 {item.ideas.map((idea) => (
-                  <button key={idea.id} type="button" disabled={busy} data-hook={idea.id} className="max-w-xs rounded-2xl border border-white/20 bg-white/15 px-3 py-2 text-left text-sm disabled:opacity-50" onClick={() => {
-                    const hook = idea as HookIdea;
-                    pushChat({ id: `u-${idea.id}`, role: "user", text: idea.hook });
-                    void generate(hook, undefined, "Using that hook.");
-                  }}>
-                    <span className="block font-medium">{idea.hook}</span>
-                    <span className="mt-1 block text-xs text-white/75">{idea.archetype}{idea.example ? ` · like ${idea.example.company}: ${idea.example.hook}` : ""}</span>
-                  </button>
+                  <Chip key={idea.id} size="sm" variant="secondary" style="border" disabled={busy}>
+                    <Chip.Action data-hook={idea.id} onClick={() => {
+                      pushChat({ id: `u-${idea.id}`, role: "user", text: idea.hook });
+                      void generate({ hook: idea as HookIdea, note: "Using that hook." });
+                    }}>
+                      <Chip.Label>{idea.hook}</Chip.Label>
+                    </Chip.Action>
+                  </Chip>
                 ))}
               </div>
-            ) : (
-              <p key={item.id} data-role={item.role} className={item.role === "user" ? "ml-8 rounded-2xl bg-white px-3 py-2 text-sm text-neutral-950" : item.role === "status" ? "text-xs text-white/70" : "mr-6 text-sm text-white/90"}>{item.text}</p>
-            ))}
-          </div>
-          <div className="scroll-hide flex gap-1 overflow-auto px-4 pb-2">
-            {AD_FORMATS.map((item) => (
-              <button key={item.id} type="button" data-on={formatId === item.id} className="h-7 shrink-0 rounded-full border border-white/20 px-2 text-[11px] text-white data-[on=true]:bg-white data-[on=true]:text-neutral-950" onClick={() => setFormatId(item.id)}>{item.platform} {item.label}</button>
-            ))}
-          </div>
-        </>
-      ) : null}
-      <form
-        className={open ? "flex items-center gap-2 px-3 pt-1 pb-2" : "flex h-full items-center gap-2 pl-4"}
-        style={open ? undefined : { paddingRight: PILL_PAD }}
-        onSubmit={(event) => { event.preventDefault(); void submit(); }}
-      >
-        <input
-          aria-label="Prompt"
-          value={draft}
-          placeholder={reference ? "Closer to the reference, or looser" : open ? "Reply, or say make it bolder" : "Describe an ad to generate..."}
-          className="h-9 min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-white/50"
-          onChange={(event) => setDraft(event.target.value)}
-          onFocus={() => { if (items.length) setOpen(true); }}
-        />
-        <button
-          type="submit"
-          className="shrink-0 bg-white px-4 text-[13px] font-semibold text-neutral-950"
-          style={open
-            ? { height: 32, borderRadius: 999 }
-            : { height: `calc(100% - ${PILL_PAD * 2}px)`, borderRadius: PILL_RADIUS - PILL_PAD - PILL_EDGE }}
-        >{open ? "Send" : "Generate"}</button>
-      </form>
+            );
+          }
+          return (
+            <p
+              key={item.id}
+              data-role={item.role}
+              className={item.role === "user"
+                ? "ml-ws-14 rounded-ws-control-md bg-ws-static-container px-ws-7 py-ws-5 typography-body-sm text-ws-static-strong"
+                : item.role === "status"
+                  ? "typography-caption-md text-ws-static-subtle"
+                  : "mr-ws-12 typography-body-sm text-ws-static-base"}
+            >{item.text}</p>
+          );
+        })}
+      </div>
+    </>
+  );
+
+  const slot = reference ? (
+    <div data-reference-pin={reference.id} role="img" aria-label={`Reference: ${reference.company} ad`} className="relative size-[88px] shrink-0 overflow-hidden rounded-ws-control-md bg-ws-static-container">
+      {reference.thumb ? <img src={reference.thumb} alt="" className="size-full object-cover" /> : <span className="grid size-full place-items-center typography-title-sm text-ws-static-strong">{reference.company.slice(0, 1)}</span>}
+      <IconButton type="button" icon={RemoveIcon} aria-label={`Remove ${reference.company} reference`} size="xs" preset="filled" variant="secondary" className="absolute top-ws-3 right-ws-3" onClick={clearReference} />
+    </div>
+  ) : (
+    <div
+      data-reference-slot
+      title="Open an ad in the library and choose Create similar"
+      className="grid size-[88px] shrink-0 place-items-center rounded-ws-control-md border border-dashed border-ws-static-base p-ws-3 text-center text-ws-static-subtle"
+    >
+      <span className="flex flex-col items-center gap-ws-3">
+        <Hi icon={ImageAdd01Icon} size={20} />
+        <span className="typography-caption-sm">Add an ad</span>
+      </span>
     </div>
   );
+
+  const composer = grown ? (
+    <form
+      className="flex shrink-0 gap-ws-7 p-ws-7"
+      style={{ height: BOX_H }}
+      onSubmit={(event) => { event.preventDefault(); void submit(); }}
+    >
+      {slot}
+      <div className="flex min-w-0 flex-1 flex-col gap-ws-5">
+        <Textarea
+          ref={field}
+          aria-label="Prompt"
+          value={draft}
+          rows={2}
+          resize="none"
+          size="md"
+          placeholder={reference ? `Make it like the ${reference.company} ad. Add a note, or just press Generate.` : open ? "Reply, or say make it bolder" : "Describe the ad you want, or add one from the library"}
+          className="min-h-0 flex-1"
+          onChange={(event) => setDraft(event.target.value)}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.shiftKey) {
+              event.preventDefault();
+              void submit();
+            }
+          }}
+        />
+        <div className="flex items-center justify-between gap-ws-5">
+          <Select aria-label="Format" size="sm" options={formatOptions} value={formatId} onValueChange={(value) => setFormatId(String(value))} className="w-40" />
+          <Button type="submit" size="sm" preset="filled" variant="primary" disabled={busy || (!draft.trim() && !reference)}>
+            {busy ? "Generating" : "Generate"}
+          </Button>
+        </div>
+      </div>
+    </form>
+  ) : (
+    <form className="flex h-full items-center gap-ws-5 pl-ws-9" style={{ paddingRight: PILL_PAD }} onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+      <TextInput
+        aria-label="Prompt"
+        preset="ghost"
+        size="sm"
+        value=""
+        readOnly
+        placeholder="Describe an ad to generate..."
+        className="min-w-0 flex-1"
+        onFocus={() => { setFocused(true); requestAnimationFrame(() => field.current?.focus()); }}
+      />
+      <Button
+        type="button"
+        size="sm"
+        preset="filled"
+        variant="primary"
+        style={{ height: `calc(100% - ${PILL_PAD * 2}px)`, borderRadius: PILL_RADIUS - PILL_PAD - PILL_EDGE }}
+        onClick={() => { setFocused(true); requestAnimationFrame(() => field.current?.focus()); }}
+      >Generate</Button>
+    </form>
+  );
+
+  const width = grown ? BOX_W : PILL_W;
+  const boxHeight = open ? height : grown ? BOX_H : PILL_H;
+  const radius = grown ? OPEN_RADIUS : PILL_RADIUS;
 
   return (
     <>
       <motion.div
-        data-chat={open ? "open" : "closed"}
-        className="fixed inset-x-0 bottom-5 z-30 mx-auto text-white shadow-[0_18px_48px_-12px_rgba(0,0,0,0.55)]"
+        aria-hidden
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-20 h-[60vh]"
+        style={{ background: "linear-gradient(to top, var(--ws-static-fill-background) 18%, color-mix(in srgb, var(--ws-static-fill-background) 72%, transparent) 52%, transparent)" }}
         initial={false}
-        animate={{ height: open ? height : PILL_H, width: open ? 480 : 376, borderRadius: open ? OPEN_RADIUS : PILL_RADIUS }}
+        animate={{ opacity: engaged ? 1 : 0 }}
+        transition={reduce ? { duration: 0 } : { duration: 0.25 }}
+      />
+      <motion.div
+        ref={box}
+        data-chat={open ? "open" : "closed"}
+        data-composer={grown ? "box" : "pill"}
+        className="fixed inset-x-0 bottom-5 z-30 mx-auto shadow-[0_18px_48px_-12px_rgba(0,0,0,0.55)]"
+        initial={false}
+        animate={{ height: boxHeight, width, borderRadius: radius }}
         transition={reduce ? { duration: 0 } : spring}
-        style={{ maxWidth: "calc(100vw - 24px)", ["--prompt-r" as string]: `${open ? OPEN_RADIUS : PILL_RADIUS}px` }}
+        style={{ maxWidth: "calc(100vw - 24px)", ["--prompt-r" as string]: `${radius}px` }}
       >
         <BorderBeam
           size="md"
           colorVariant="colorful"
           theme="dark"
-          strength={open ? 0.7 : 0.6}
+          strength={grown ? 0.7 : 0.6}
           active
-          borderRadius={open ? OPEN_RADIUS : PILL_RADIUS}
+          borderRadius={radius}
           className="h-full w-full"
           css={`
             [data-beam="{id}"],
@@ -492,8 +622,11 @@ export function GeneratePrompt() {
             }
           `}
         >
-          <div className="h-full w-full overflow-hidden border border-white/20 bg-[rgba(18,18,18,0.94)] backdrop-blur-md" style={{ borderRadius: "var(--prompt-r)" }}>
-            {shell}
+          <div className="dark h-full w-full overflow-hidden border border-white/20 bg-[rgba(18,18,18,0.94)] text-ws-static-strong backdrop-blur-md" style={{ borderRadius: "var(--prompt-r)" }}>
+            <div className="flex h-full flex-col">
+              {open ? thread : null}
+              {composer}
+            </div>
           </div>
         </BorderBeam>
       </motion.div>
@@ -506,7 +639,7 @@ export function GeneratePrompt() {
         const pending = pendingSimilar.current;
         if (!pending) return;
         pendingSimilar.current = null;
-        void runSimilar(pending, undefined, { quiet: true });
+        void runSimilar(pending.request, { ask: pending.ask, quiet: true });
       }} />
       {editing ? <VariantEditor id={editing} busy={busy} onMore={(variant) => {
         window.dispatchEvent(new CustomEvent("brandkin-generate", { detail: { hook: { id: "more", hook: variant.headline, archetypeNo: variant.archetypeNo, archetype: variant.archetype, example: null }, note: "Making four more like this one." } }));

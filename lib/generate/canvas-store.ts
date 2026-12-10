@@ -25,7 +25,9 @@ export type CanvasSlot = {
 type ChatItem =
   | { id: string; role: "user" | "assistant" | "status"; text: string }
   | { id: string; role: "hooks"; ideas: { id: string; hook: string; archetype: string; example: { company: string; hook: string } | null }[] }
-  | { id: string; role: "reference"; adId: string; company: string; thumb: string; label: string };
+  | { id: string; role: "reference"; adId: string; company: string; thumb: string; label: string }
+  | { id: string; role: "options"; brief: string }
+  | { id: string; role: "sources"; refs: { id: string; company: string; thumb: string }[] };
 
 const slotsKey = "brandkin.canvas";
 const chatKey = "brandkin.chat";
