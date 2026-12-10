@@ -471,39 +471,74 @@
   padding-inline: 0 !important;
 }
 
-/* Generated cards while they build: a drifting haze of the brand's colours and the composer's glow, with a light sweep. */
+/* Generated cards while they build: a fluid gradient that keeps turning and flowing, with a dot-matrix loader (after Paper). */
 .gen-haze {
   overflow: hidden;
-  mix-blend-mode: normal;
+}
+.gen-swirl {
+  position: absolute;
+  inset: -40%;
+  animation: gen-swirl 9s linear infinite;
+  animation-delay: var(--gen-offset, 0s);
+}
+.gen-swirl > .gen-blob {
+  animation-delay: var(--gen-offset, 0s);
 }
 .gen-blob {
   position: absolute;
-  width: 75%;
+  width: 55%;
   aspect-ratio: 1;
   border-radius: 9999px;
-  filter: blur(36px);
-  opacity: 0.85;
+  filter: blur(32px);
+  opacity: 0.9;
   will-change: transform;
 }
-.gen-blob-a { background: var(--haze-a); top: -20%; left: -20%; animation: gen-drift-a 7s ease-in-out infinite alternate; }
-.gen-blob-b { background: var(--haze-b); bottom: -25%; right: -20%; animation: gen-drift-b 8s ease-in-out infinite alternate; }
-.gen-blob-c { background: #36d6ff; top: 30%; left: 35%; width: 55%; opacity: 0.55; animation: gen-drift-c 9s ease-in-out infinite alternate; }
-.gen-blob-d { background: #ffb84d; top: 55%; left: -15%; width: 50%; opacity: 0.45; animation: gen-drift-d 10s ease-in-out infinite alternate; }
-@keyframes gen-drift-a { to { transform: translate(35%, 30%) scale(1.15); } }
-@keyframes gen-drift-b { to { transform: translate(-30%, -35%) scale(0.9); } }
-@keyframes gen-drift-c { to { transform: translate(-45%, -25%) scale(1.25); } }
-@keyframes gen-drift-d { to { transform: translate(50%, -40%) scale(1.1); } }
-.gen-sheen {
-  position: absolute;
-  inset: -50% -100%;
-  background: linear-gradient(105deg, transparent 40%, rgba(255, 255, 255, 0.45) 50%, transparent 60%);
-  animation: gen-sheen 2.4s ease-in-out infinite;
+.gen-blob-a { background: var(--haze-a); top: 15%; left: 15%; animation: gen-flow-a 4.2s ease-in-out infinite; }
+.gen-blob-b { background: var(--haze-b); top: 40%; left: 40%; animation: gen-flow-b 5.1s ease-in-out infinite; }
+.gen-blob-c { background: #36d6ff; top: 20%; left: 45%; width: 45%; opacity: 0.7; animation: gen-flow-c 3.7s ease-in-out infinite; }
+.gen-blob-d { background: #ff8fd1; top: 45%; left: 15%; width: 42%; opacity: 0.65; animation: gen-flow-d 4.6s ease-in-out infinite; }
+@keyframes gen-swirl { to { transform: rotate(360deg); } }
+@keyframes gen-flow-a {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(30%, 20%) scale(1.2); }
+  66% { transform: translate(10%, 45%) scale(0.85); }
 }
-@keyframes gen-sheen { from { transform: translateX(-40%); } to { transform: translateX(40%); } }
-.gen-dot { animation: gen-dot 1.2s ease-in-out infinite; }
-@keyframes gen-dot { 50% { opacity: 0.25; } }
+@keyframes gen-flow-b {
+  0%, 100% { transform: translate(0, 0) scale(1.1); }
+  33% { transform: translate(-35%, -15%) scale(0.9); }
+  66% { transform: translate(-10%, -40%) scale(1.25); }
+}
+@keyframes gen-flow-c {
+  0%, 100% { transform: translate(0, 0) scale(0.9); }
+  50% { transform: translate(-40%, 35%) scale(1.3); }
+}
+@keyframes gen-flow-d {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(45%, -30%) scale(1.2); }
+}
+.gen-building {
+  box-shadow: inset 0 0 0 1px rgba(59, 130, 246, 0.55);
+}
+.gen-matrix {
+  display: grid;
+  grid-template-columns: repeat(9, 4px);
+  grid-auto-rows: 4px;
+  gap: 3px;
+}
+.gen-matrix-dot {
+  border-radius: 9999px;
+  background: #3b82f6;
+  opacity: 0.18;
+  animation: gen-twinkle 1.6s ease-in-out infinite;
+}
+@keyframes gen-twinkle {
+  0%, 100% { opacity: 0.18; }
+  30% { opacity: 1; }
+  60% { opacity: 0.35; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .gen-blob, .gen-sheen, .gen-dot { animation: none; }
+  .gen-swirl, .gen-blob, .gen-matrix-dot { animation: none; }
+  .gen-matrix-dot { opacity: 0.6; }
 }
 
 /* The composer's status line while ads build: a soft light running through the words. */

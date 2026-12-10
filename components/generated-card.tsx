@@ -8,6 +8,21 @@ import type { BrandKit } from "@/lib/generate/types";
 import { storedKit } from "@/lib/generate/stored-kit";
 import type { CanvasSlot } from "@/lib/generate/canvas-store";
 
+const DOT_ROWS = 2;
+const DOT_COLUMNS = 9;
+
+// TODO(custom): dot-matrix loader, after Paper's; no loader of this kind in Wideset.
+/** Two rows of small dots that twinkle out of step: the card is still being made. */
+function DotMatrix() {
+  return (
+    <span aria-hidden className="gen-matrix">
+      {Array.from({ length: DOT_ROWS * DOT_COLUMNS }, (_, index) => (
+        <span key={index} className="gen-matrix-dot" style={{ animationDelay: `${(index * 397) % 1600}ms` }} />
+      ))}
+    </span>
+  );
+}
+
 const PHASES: BuildPhase[] = ["frame", "ground", "blocks", "headline", "copy", "logo", "visual", "review", "done"];
 
 /** 0 while the frame appears, 1 once the ad is done. */
@@ -60,7 +75,7 @@ export function GeneratedCard({ slot, onOpen }: { slot: CanvasSlot; onOpen?: () 
       data-generated={done ? slot.id : undefined}
       data-archetype={done ? slot.variant?.archetypeNo : undefined}
       onClick={done ? onOpen : undefined}
-      className="relative w-full overflow-hidden rounded-xl text-left"
+      className={`relative w-full overflow-hidden rounded-xl text-left ${done ? "" : "gen-building"}`}
       style={{ aspectRatio: `${slot.width} / ${slot.height}`, color: colors.fg, background: "#f3f2f0" }}
     >
       <motion.div className="absolute inset-0" initial={false} animate={{ opacity: show("ground") ? 1 : 0 }} transition={fade} style={{ background: colors.bg }} />
@@ -106,20 +121,23 @@ export function GeneratedCard({ slot, onOpen }: { slot: CanvasSlot; onOpen?: () 
         style={{
           ["--haze-a" as string]: tint?.accent ?? "#7c5cff",
           ["--haze-b" as string]: tint ? tint.bg : "#ff7ac6",
+          // Each card of a run flows out of step with the others.
+          ["--gen-offset" as string]: `-${orderOf(slot.id) * 2.3}s`,
         }}
       >
-        <span className="gen-blob gen-blob-a" />
-        <span className="gen-blob gen-blob-b" />
-        <span className="gen-blob gen-blob-c" />
-        <span className="gen-blob gen-blob-d" />
-        {!done ? <span className="gen-sheen" /> : null}
+        <span className="gen-swirl">
+          <span className="gen-blob gen-blob-a" />
+          <span className="gen-blob gen-blob-b" />
+          <span className="gen-blob gen-blob-c" />
+          <span className="gen-blob gen-blob-d" />
+        </span>
       </motion.div>
       {done ? (
         <span className="absolute top-2 left-2 z-10 rounded-full bg-white/95 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-neutral-950 uppercase">Generated</span>
       ) : (
-        <span className="absolute bottom-2 left-2 z-10 flex items-center gap-1.5 rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-medium text-neutral-900 backdrop-blur-sm">
-          <span className="gen-dot size-1.5 rounded-full bg-neutral-900" />
-          {slot.status}
+        <span role="status" title={slot.status} className="absolute top-3 left-3 z-10">
+          <DotMatrix />
+          <span className="sr-only">{slot.status}</span>
         </span>
       )}
     </button>
