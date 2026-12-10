@@ -430,3 +430,13 @@
   --ws-dynamic-text-on-primary-hover: var(--ws-colors-dark-neutral-1100);
   --ws-dynamic-text-on-primary-pressed: var(--ws-colors-dark-neutral-1100);
 }
+
+/* Composer fields sit straight on the glass: no frame, fill or focus ring in any state. */
+.composer-bare,
+.composer-bare:hover,
+.composer-bare:active,
+.composer-bare:focus-within {
+  border-color: transparent !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+}

@@ -23,13 +23,13 @@ import {
 import type { BuildEvent } from "@/lib/generate/run";
 import { readFollowUp } from "@/lib/generate/intent";
 import { GOALS } from "@/lib/generate/references";
-import { Cancel01Icon, ImageAdd01Icon } from "@hugeicons/core-free-icons";
+import { Cancel01Icon, ImageAdd01Icon, Linkedin01Icon, MetaIcon } from "@hugeicons/core-free-icons";
 import { Button, Chip, IconButton, Select, TextInput, Textarea } from "@/components/ws";
 import { Hi, hi } from "@/components/hugeicon";
 import { readTightness, type AdStructure } from "@/lib/generate/structure";
 import { panelCredit } from "@/lib/generate/types";
 import type { BrandKit, GeneratedVariant, HookIdea, ProviderStatus } from "@/lib/generate/types";
-import { AD_FORMATS } from "@/lib/generate/types";
+import { AD_FORMATS, formatById } from "@/lib/generate/types";
 import { ARCHETYPE_FULL } from "@/lib/taxonomy";
 
 const spring = { type: "spring" as const, visualDuration: 0.35, bounce: 0.08 };
@@ -121,6 +121,11 @@ type RunOptions = {
   request?: { goal: string | null; archetypeNo: number | null };
 };
 
+const ANY = "any";
+const PLATFORMS = [
+  { platform: "Meta", icon: hi(MetaIcon), formatId: "meta-1-1" },
+  { platform: "LinkedIn", icon: hi(Linkedin01Icon), formatId: "li-1-2-1" },
+] as const;
 const TYPES = Object.entries(ARCHETYPE_FULL).map(([no, label]) => ({ no: Number(no), label }));
 
 /**
@@ -156,6 +161,9 @@ export function GeneratePrompt() {
 
   const engaged = open || focused || Boolean(draft.trim()) || Boolean(reference);
   const grown = engaged || scrolled;
+  // The fade comes in as soon as the person reaches for the composer, not only once they type.
+  const [hovered, setHovered] = useState(false);
+  const faded = grown || hovered;
 
   useEffect(() => {
     hydrateStudio();
@@ -381,13 +389,12 @@ export function GeneratePrompt() {
       }
     }
     briefRef.current = text;
-    pushChat({ id: `a-${Date.now()}`, role: "assistant", text: "What should this ad do, and what kind of ad is it? Pick both, or leave them to me. I'll build on the closest ads in your library." });
-    pushChat({ id: `o-${Date.now()}`, role: "options", brief: text });
+    generateFromLibrary();
   }
 
-  const lastOptions = [...items].reverse().find((item) => item.role === "options")?.id;
   const credit = panelCredit(open ? "hooks" : "kit", providers);
-  const formatOptions = AD_FORMATS.map((item) => ({ value: item.id, label: `${item.platform} ${item.label}` }));
+  const goalOptions = [{ value: ANY, label: "Any goal" }, ...GOALS.map((item) => ({ value: item.id, label: item.label }))];
+  const typeOptions = [{ value: ANY, label: "Any ad type" }, ...TYPES.map((item) => ({ value: String(item.no), label: item.label }))];
 
   const thread = (
     <>
@@ -440,38 +447,7 @@ export function GeneratePrompt() {
               </div>
             );
           }
-          if (item.role === "options") {
-            const live = item.id === lastOptions && !busy;
-            return (
-              <div key={item.id} data-options className="space-y-ws-7">
-                <div className="space-y-ws-3">
-                  <p className="typography-label-sm text-ws-static-subtle">Goal</p>
-                  <div className="flex flex-wrap gap-ws-3">
-                    {[{ id: null, label: "Any goal" }, ...GOALS].map((option) => (
-                      <Chip key={option.id ?? "any"} size="sm" variant={goal === option.id ? "primary" : "secondary"} style={goal === option.id ? "filled" : "border"} disabled={!live}>
-                        <Chip.Action aria-pressed={goal === option.id} onClick={() => setGoal(option.id)}>
-                          <Chip.Label>{option.label}</Chip.Label>
-                        </Chip.Action>
-                      </Chip>
-                    ))}
-                  </div>
-                </div>
-                <div className="space-y-ws-3">
-                  <p className="typography-label-sm text-ws-static-subtle">Ad type</p>
-                  <div className="flex flex-wrap gap-ws-3">
-                    {[{ no: null, label: "Let Adkin pick" }, ...TYPES].map((option) => (
-                      <Chip key={option.no ?? "any"} size="sm" variant={archetypeNo === option.no ? "primary" : "secondary"} style={archetypeNo === option.no ? "filled" : "border"} disabled={!live}>
-                        <Chip.Action aria-pressed={archetypeNo === option.no} onClick={() => setArchetypeNo(option.no)}>
-                          <Chip.Label>{option.label}</Chip.Label>
-                        </Chip.Action>
-                      </Chip>
-                    ))}
-                  </div>
-                </div>
-                {live ? <Button type="button" size="sm" preset="filled" variant="primary" data-generate-library onClick={generateFromLibrary}>Generate 4 variants</Button> : null}
-              </div>
-            );
-          }
+          if (item.role === "options") return null;
           if (item.role === "hooks") {
             return (
               <div key={item.id} className="flex flex-wrap gap-ws-3" data-hooks>
@@ -538,7 +514,8 @@ export function GeneratePrompt() {
           resize="none"
           size="md"
           placeholder={reference ? `Make it like the ${reference.company} ad. Add a note, or just press Generate.` : open ? "Reply, or say make it bolder" : "Describe the ad you want, or add one from the library"}
-          className="min-h-0 flex-1"
+          className="composer-bare min-h-0 flex-1"
+          contentClassName="px-ws-3"
           onChange={(event) => setDraft(event.target.value)}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
@@ -550,7 +527,33 @@ export function GeneratePrompt() {
           }}
         />
         <div className="flex items-center justify-between gap-ws-5">
-          <Select aria-label="Format" size="sm" options={formatOptions} value={formatId} onValueChange={(value) => setFormatId(String(value))} className="w-40" />
+          <div data-choices className="flex min-w-0 flex-1 items-center gap-ws-1">
+            {reference ? null : (
+              <>
+                <Select aria-label="Goal" size="sm" preset="ghost" options={goalOptions} value={goal ?? ANY} onValueChange={(value) => setGoal(String(value) === ANY ? null : String(value))} className="min-w-0 max-w-44" />
+                <Select aria-label="Ad type" size="sm" preset="ghost" options={typeOptions} value={archetypeNo == null ? ANY : String(archetypeNo)} onValueChange={(value) => setArchetypeNo(String(value) === ANY ? null : Number(value))} className="min-w-0 max-w-52" />
+              </>
+            )}
+          </div>
+          <div data-platform role="group" aria-label="Platform" className="flex shrink-0 items-center gap-ws-1">
+            {PLATFORMS.map((item) => {
+              const on = formatById(formatId).platform === item.platform;
+              return (
+                <IconButton
+                  key={item.platform}
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  preset={on ? "filled" : "ghost"}
+                  icon={item.icon}
+                  aria-label={item.platform}
+                  aria-pressed={on}
+                  title={item.platform}
+                  onClick={() => setFormatId(item.formatId)}
+                />
+              );
+            })}
+          </div>
           <Button type="submit" size="sm" preset="filled" variant="primary" disabled={busy || (!draft.trim() && !reference)}>
             {busy ? "Generating" : "Generate"}
           </Button>
@@ -566,7 +569,7 @@ export function GeneratePrompt() {
         value=""
         readOnly
         placeholder="Describe an ad to generate..."
-        className="min-w-0 flex-1"
+        className="composer-bare min-w-0 flex-1"
         onFocus={() => { setFocused(true); requestAnimationFrame(() => field.current?.focus()); }}
       />
       <Button
@@ -591,13 +594,15 @@ export function GeneratePrompt() {
         className="pointer-events-none fixed inset-x-0 bottom-0 z-20 h-[60vh]"
         style={{ background: "linear-gradient(to top, var(--ws-static-fill-background) 18%, color-mix(in srgb, var(--ws-static-fill-background) 72%, transparent) 52%, transparent)" }}
         initial={false}
-        animate={{ opacity: engaged ? 1 : 0 }}
+        animate={{ opacity: faded ? 1 : 0 }}
         transition={reduce ? { duration: 0 } : { duration: 0.25 }}
       />
       <motion.div
         ref={box}
         data-chat={open ? "open" : "closed"}
         data-composer={grown ? "box" : "pill"}
+        onPointerEnter={() => setHovered(true)}
+        onPointerLeave={() => setHovered(false)}
         className="fixed inset-x-0 bottom-5 z-30 mx-auto shadow-[0_18px_48px_-12px_rgba(0,0,0,0.55)]"
         initial={false}
         animate={{ height: boxHeight, width, borderRadius: radius }}
