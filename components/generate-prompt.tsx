@@ -120,7 +120,6 @@ type RunOptions = {
   request?: { goal: string | null; archetypeNo: number | null };
 };
 
-const ANY = "any";
 /** "All formats" gives each of the four variants its own format, Meta and LinkedIn. */
 const ALL = "all";
 const ALL_IDS = ["meta-1-1", "meta-4-5", "meta-9-16", "li-1-2-1"];
@@ -457,6 +456,9 @@ export function GeneratePrompt() {
       field.current?.focus();
       return;
     }
+    // A new ad from a prompt needs a type and a goal; follow-ups on the last set ("bolder", "more like 2") do not.
+    const followUp = readyVariants().length > 0 && hookRef.current !== null && readFollowUp(text).kind !== "refine";
+    if (!attached && needsPicks && !followUp) return;
     setDraft("");
     setOpen(true);
     if (text) pushChat({ id: `u-${Date.now()}`, role: "user", text });
@@ -492,13 +494,10 @@ export function GeneratePrompt() {
     generateFromLibrary();
   }
 
-  const lastOptions = [...items].reverse().find((item) => item.role === "options")?.id;
-
-  const goalOptions = [{ value: ANY, label: "Any goal" }, ...GOALS.map((item) => ({ value: item.id, label: item.label }))];
-  const typeOptions = [{ value: ANY, label: "Any ad type" }, ...TYPES.map((item) => ({ value: String(item.no), label: item.label }))];
-  // In the bar the Any choice reads short: the trigger shows Type or Goal, the menu says Any type / Any goal.
-  const barTypeOptions = [{ value: ANY, label: "Any type" }, ...TYPES.map((item) => ({ value: String(item.no), label: item.label }))];
-  const barGoalOptions = [{ value: ANY, label: "Any goal" }, ...GOALS.map((item) => ({ value: item.id, label: item.label }))];
+  // Type and goal are required before generating from a prompt; a reference ad brings its own.
+  const barTypeOptions = TYPES.map((item) => ({ value: String(item.no), label: item.label }));
+  const barGoalOptions = GOALS.map((item) => ({ value: item.id, label: item.label }));
+  const needsPicks = !reference && (archetypeNo == null || goal == null);
   const formatOptions = FORMAT_CHOICES.map((item) => ({ value: item.value, label: item.label, prefix: <FormatShapes shapes={item.shapes} /> }));
 
   const thread = (
@@ -530,16 +529,8 @@ export function GeneratePrompt() {
               </div>
             );
           }
-          if (item.role === "options") {
-            const live = item.id === lastOptions && !busy;
-            return (
-              <div key={item.id} data-options className="flex flex-wrap items-center gap-ws-5">
-                <Select aria-label="Goal" size="sm" options={goalOptions} value={goal ?? ANY} disabled={!live} onValueChange={(value) => setGoal(String(value) === ANY ? null : String(value))} className="w-44" />
-                <Select aria-label="Ad type" size="sm" options={typeOptions} value={archetypeNo == null ? ANY : String(archetypeNo)} disabled={!live} onValueChange={(value) => setArchetypeNo(String(value) === ANY ? null : Number(value))} className="w-52" />
-                {live ? <Button type="button" size="sm" preset="filled" variant="primary" data-generate-library onClick={generateFromLibrary}>Generate 4 variants</Button> : null}
-              </div>
-            );
-          }
+          // Old chats may still hold the retired "pick a goal and type" step; it is not shown any more.
+          if (item.role === "options") return null;
           if (item.role === "hooks") {
             return (
               <div key={item.id} className="flex flex-wrap gap-ws-3" data-hooks>
@@ -625,11 +616,11 @@ export function GeneratePrompt() {
         />
         <div className="flex items-center justify-between gap-ws-5">
           <div data-settings className="flex min-w-0 items-center gap-ws-1">
-            <ComposerSelect label="Ad type" placeholder="Type" options={barTypeOptions} value={archetypeNo == null ? "" : String(archetypeNo)} onChange={(value) => setArchetypeNo(value === ANY || !value ? null : Number(value))} className="max-w-[11rem]" />
-            <ComposerSelect label="Goal" placeholder="Goal" options={barGoalOptions} value={goal ?? ""} onChange={(value) => setGoal(value === ANY || !value ? null : value)} className="max-w-[10rem]" />
+            <ComposerSelect label="Ad type" placeholder="Type" options={barTypeOptions} value={archetypeNo == null ? "" : String(archetypeNo)} onChange={(value) => setArchetypeNo(value ? Number(value) : null)} className="max-w-[11rem]" />
+            <ComposerSelect label="Goal" placeholder="Goal" options={barGoalOptions} value={goal ?? ""} onChange={(value) => setGoal(value || null)} className="max-w-[10rem]" />
             <ComposerSelect label="Format" options={formatOptions} value={formatChoice} onChange={setFormatChoice} className="shrink-0" />
           </div>
-          <Button type="submit" size="sm" preset="filled" variant="primary" disabled={busy || (!draft.trim() && !reference)}>
+          <Button type="submit" size="sm" preset="filled" variant="primary" disabled={busy || (!draft.trim() && !reference) || needsPicks} title={needsPicks ? "Pick a type and a goal first" : undefined}>
             {busy ? "Generating" : "Generate"}
           </Button>
         </div>

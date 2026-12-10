@@ -238,8 +238,8 @@ function DefaultsSection() {
     update({ ...defaults, platforms: (["Meta", "LinkedIn"] as const).filter((item) => platforms.includes(item)) }, `${platform} ${on ? "on" : "off"} by default`);
   }
 
-  const goalOptions = [{ value: ANY, label: "Any goal" }, ...GOALS.map((item) => ({ value: item.id, label: item.label }))];
-  const typeOptions = [{ value: ANY, label: "Any ad type" }, ...Object.entries(ARCHETYPE_FULL).map(([no, label]) => ({ value: no, label }))];
+  const goalOptions = [{ value: ANY, label: "No default" }, ...GOALS.map((item) => ({ value: item.id, label: item.label }))];
+  const typeOptions = [{ value: ANY, label: "No default" }, ...Object.entries(ARCHETYPE_FULL).map(([no, label]) => ({ value: no, label }))];
   const only = defaults.platforms.length === 1;
 
   return (
