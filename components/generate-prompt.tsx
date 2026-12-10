@@ -389,8 +389,11 @@ export function GeneratePrompt() {
       }
     }
     briefRef.current = text;
-    generateFromLibrary();
+    pushChat({ id: `a-${Date.now()}`, role: "assistant", text: "What should this ad do, and what kind of ad is it? Leave either on Any and I'll pick from your library." });
+    pushChat({ id: `o-${Date.now()}`, role: "options", brief: text });
   }
+
+  const lastOptions = [...items].reverse().find((item) => item.role === "options")?.id;
 
   const credit = panelCredit(open ? "hooks" : "kit", providers);
   const goalOptions = [{ value: ANY, label: "Any goal" }, ...GOALS.map((item) => ({ value: item.id, label: item.label }))];
@@ -439,15 +442,24 @@ export function GeneratePrompt() {
                 <p className="typography-label-sm text-ws-static-subtle">Built on these library ads, one per variant</p>
                 <div className="flex gap-ws-5">
                   {item.refs.map((ref) => (
-                    <a key={ref.id} href={`/?ad=${encodeURIComponent(ref.id)}`} title={ref.company} className="block">
-                      {ref.thumb ? <img src={ref.thumb} alt={ref.company} className="size-12 rounded-ws-control-sm object-cover" /> : <span className="grid size-12 place-items-center rounded-ws-control-sm bg-ws-static-container typography-label-sm">{ref.company.slice(0, 1)}</span>}
+                    <a key={ref.id} href={`/?ad=${encodeURIComponent(ref.id)}`} title={ref.company} aria-label={ref.company} className="block overflow-hidden rounded-ws-control-sm">
+                      {ref.thumb ? <img src={ref.thumb} alt="" className="size-12 rounded-ws-control-sm object-cover" /> : <span className="grid size-12 place-items-center rounded-ws-control-sm bg-ws-static-container typography-label-sm">{ref.company.slice(0, 1)}</span>}
                     </a>
                   ))}
                 </div>
               </div>
             );
           }
-          if (item.role === "options") return null;
+          if (item.role === "options") {
+            const live = item.id === lastOptions && !busy;
+            return (
+              <div key={item.id} data-options className="flex flex-wrap items-center gap-ws-5">
+                <Select aria-label="Goal" size="sm" options={goalOptions} value={goal ?? ANY} disabled={!live} onValueChange={(value) => setGoal(String(value) === ANY ? null : String(value))} className="w-44" />
+                <Select aria-label="Ad type" size="sm" options={typeOptions} value={archetypeNo == null ? ANY : String(archetypeNo)} disabled={!live} onValueChange={(value) => setArchetypeNo(String(value) === ANY ? null : Number(value))} className="w-52" />
+                {live ? <Button type="button" size="sm" preset="filled" variant="primary" data-generate-library onClick={generateFromLibrary}>Generate 4 variants</Button> : null}
+              </div>
+            );
+          }
           if (item.role === "hooks") {
             return (
               <div key={item.id} className="flex flex-wrap gap-ws-3" data-hooks>
@@ -526,15 +538,7 @@ export function GeneratePrompt() {
             }
           }}
         />
-        <div className="flex items-center justify-between gap-ws-5">
-          <div data-choices className="flex min-w-0 flex-1 items-center gap-ws-1">
-            {reference ? null : (
-              <>
-                <Select aria-label="Goal" size="sm" preset="ghost" options={goalOptions} value={goal ?? ANY} onValueChange={(value) => setGoal(String(value) === ANY ? null : String(value))} className="min-w-0 max-w-44" />
-                <Select aria-label="Ad type" size="sm" preset="ghost" options={typeOptions} value={archetypeNo == null ? ANY : String(archetypeNo)} onValueChange={(value) => setArchetypeNo(String(value) === ANY ? null : Number(value))} className="min-w-0 max-w-52" />
-              </>
-            )}
-          </div>
+        <div className="flex items-center justify-end gap-ws-5">
           <div data-platform role="group" aria-label="Platform" className="flex shrink-0 items-center gap-ws-1">
             {PLATFORMS.map((item) => {
               const on = formatById(formatId).platform === item.platform;
