@@ -440,3 +440,30 @@
   background-color: transparent !important;
   box-shadow: none !important;
 }
+
+/* Composer dropdowns: text only, no container. Brighten on hover; the chevron stays faintly visible so they read as menus. */
+.composer-select,
+.composer-select:hover,
+.composer-select:active,
+.composer-select:focus-visible {
+  border-color: transparent !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+}
+/* Keyboard focus still shows, as an underline instead of a box. */
+.composer-select:focus-visible > div {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.composer-select {
+  opacity: 0.72;
+  transition: opacity 0.15s ease;
+}
+.composer-select:hover,
+.composer-select[data-state="open"],
+.composer-select:focus-visible {
+  opacity: 1;
+}
+.composer-select > svg {
+  opacity: 1 !important;
+}

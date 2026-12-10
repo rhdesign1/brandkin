@@ -22,7 +22,7 @@ import {
 import type { BuildEvent } from "@/lib/generate/run";
 import { readFollowUp } from "@/lib/generate/intent";
 import { GOALS } from "@/lib/generate/references";
-import { Cancel01Icon, ImageAdd01Icon, Linkedin01Icon, MetaIcon } from "@hugeicons/core-free-icons";
+import { Cancel01Icon, ImageAdd01Icon } from "@hugeicons/core-free-icons";
 import { Button, Chip, IconButton, Select, TextInput, Textarea } from "@/components/ws";
 import { Hi, hi } from "@/components/hugeicon";
 import { readTightness, type AdStructure } from "@/lib/generate/structure";
@@ -121,10 +121,34 @@ type RunOptions = {
 };
 
 const ANY = "any";
-const PLATFORMS = [
-  { platform: "Meta", icon: hi(MetaIcon), formatId: "meta-1-1" },
-  { platform: "LinkedIn", icon: hi(Linkedin01Icon), formatId: "li-1-2-1" },
-] satisfies { platform: Platform; icon: ReturnType<typeof hi>; formatId: string }[];
+/** "Meta + LinkedIn" alternates the two default formats across the four variants. */
+const BOTH = "both";
+const BOTH_IDS = ["meta-1-1", "li-1-2-1"];
+const FORMAT_CHOICES = [
+  { value: "meta-1-1", label: "Meta 1:1", shapes: [[1, 1]] },
+  { value: "meta-4-5", label: "Meta 4:5", shapes: [[4, 5]] },
+  { value: "meta-9-16", label: "Meta 9:16", shapes: [[9, 16]] },
+  { value: "li-1-2-1", label: "LinkedIn 1.2:1", shapes: [[1.2, 1]] },
+  { value: "li-1-1", label: "LinkedIn 1:1", shapes: [[1, 1]] },
+  { value: BOTH, label: "Meta + LinkedIn", shapes: [[1, 1], [1.2, 1]] },
+] satisfies { value: string; label: string; shapes: [number, number][] }[];
+
+function choiceFor(platforms: Platform[]): string {
+  if (platforms.includes("Meta") && platforms.includes("LinkedIn")) return BOTH;
+  return platforms.includes("LinkedIn") ? "li-1-2-1" : "meta-1-1";
+}
+
+// TODO(custom): aspect-ratio outline before each format, as in the format pickers of ad tools; no such icon in Hugeicons.
+function FormatShapes({ shapes }: { shapes: [number, number][] }) {
+  return (
+    <span aria-hidden className="flex min-w-[14px] items-center justify-center gap-ws-1">
+      {shapes.map(([w, h], index) => {
+        const scale = 14 / Math.max(w, h);
+        return <span key={index} className="rounded-[2px] bg-current opacity-45" style={{ width: Math.round(w * scale), height: Math.round(h * scale) }} />;
+      })}
+    </span>
+  );
+}
 const TYPES = Object.entries(ARCHETYPE_FULL).map(([no, label]) => ({ no: Number(no), label }));
 
 /**
@@ -141,16 +165,16 @@ export function GeneratePrompt() {
   const [focused, setFocused] = useState(false);
   const height = 480;
   const [busy, setBusy] = useState(false);
-  // Platforms work as switches: Meta, LinkedIn or both. At least one stays on.
-  const [platforms, setPlatforms] = useState<Platform[]>(["Meta"]);
-  const formatIds = PLATFORMS.filter((item) => platforms.includes(item.platform)).map((item) => item.formatId);
+  // One format, or Meta + LinkedIn alternating. Starts from the platforms chosen in Settings.
+  const [formatChoice, setFormatChoice] = useState("meta-1-1");
+  const formatIds = formatChoice === BOTH ? BOTH_IDS : [formatChoice];
   const [goal, setGoal] = useState<string | null>(null);
   const [archetypeNo, setArchetypeNo] = useState<number | null>(null);
 
   // Start from the defaults chosen in Settings, and follow them if they change in another tab.
   useEffect(() => {
     function apply(next: GenerationDefaults) {
-      setPlatforms(next.platforms);
+      setFormatChoice(choiceFor(next.platforms));
       setGoal(next.goal);
       setArchetypeNo(next.archetypeNo);
     }
@@ -267,7 +291,7 @@ export function GeneratePrompt() {
       window.removeEventListener("brandkin-generate", onGenerate);
       window.removeEventListener("brandkin-similar", onSimilar);
     };
-  }, [platforms, providers.copy]);
+  }, [formatChoice, providers.copy]);
 
   function clearReference() {
     setReference(null);
@@ -430,14 +454,14 @@ export function GeneratePrompt() {
       }
     }
     briefRef.current = text;
-    pushChat({ id: `a-${Date.now()}`, role: "assistant", text: "What should this ad do, and what kind of ad is it? Leave either on Any and I'll pick from your library." });
-    pushChat({ id: `o-${Date.now()}`, role: "options", brief: text });
+    generateFromLibrary();
   }
 
   const lastOptions = [...items].reverse().find((item) => item.role === "options")?.id;
 
   const goalOptions = [{ value: ANY, label: "Any goal" }, ...GOALS.map((item) => ({ value: item.id, label: item.label }))];
   const typeOptions = [{ value: ANY, label: "Any ad type" }, ...TYPES.map((item) => ({ value: String(item.no), label: item.label }))];
+  const formatOptions = FORMAT_CHOICES.map((item) => ({ value: item.value, label: item.label, prefix: <FormatShapes shapes={item.shapes} /> }));
 
   const thread = (
     <>
@@ -516,7 +540,7 @@ export function GeneratePrompt() {
   );
 
   const slot = reference ? (
-    <div data-reference-pin={reference.id} role="img" aria-label={`Reference: ${reference.company} ad`} className="relative size-[88px] shrink-0 overflow-hidden rounded-ws-control-md bg-ws-static-container">
+    <div data-reference-pin={reference.id} role="img" aria-label={`Reference: ${reference.company} ad`} className="relative h-full w-[88px] shrink-0 overflow-hidden rounded-ws-control-md bg-ws-static-container">
       {reference.thumb ? <img src={reference.thumb} alt="" className="size-full object-cover" /> : <span className="grid size-full place-items-center typography-title-sm text-ws-static-strong">{reference.company.slice(0, 1)}</span>}
       <IconButton type="button" icon={RemoveIcon} aria-label={`Remove ${reference.company} reference`} size="xs" preset="filled" variant="secondary" className="absolute top-ws-3 right-ws-3" onClick={clearReference} />
     </div>
@@ -524,7 +548,7 @@ export function GeneratePrompt() {
     <div
       data-reference-slot
       title="Open an ad in the library and choose Create similar"
-      className="grid size-[88px] shrink-0 place-items-center rounded-ws-control-md border border-dashed border-ws-static-base p-ws-3 text-center text-ws-static-subtle"
+      className="grid h-full w-[88px] shrink-0 place-items-center rounded-ws-control-md border border-dashed border-ws-static-base p-ws-3 text-center text-ws-static-subtle"
     >
       <span className="flex flex-col items-center gap-ws-3">
         <Hi icon={ImageAdd01Icon} size={20} />
@@ -561,28 +585,11 @@ export function GeneratePrompt() {
             }
           }}
         />
-        <div className="flex items-center justify-end gap-ws-5">
-          <div data-platform role="group" aria-label="Platform" className="flex shrink-0 items-center gap-ws-1">
-            {PLATFORMS.map((item) => {
-              const on = platforms.includes(item.platform);
-              return (
-                <IconButton
-                  key={item.platform}
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  preset={on ? "filled" : "ghost"}
-                  icon={item.icon}
-                  aria-label={item.platform}
-                  aria-pressed={on}
-                  title={item.platform}
-                  onClick={() => setPlatforms((current) => {
-                    if (!current.includes(item.platform)) return [...current, item.platform];
-                    return current.length > 1 ? current.filter((value) => value !== item.platform) : current;
-                  })}
-                />
-              );
-            })}
+        <div className="flex items-center justify-between gap-ws-5">
+          <div data-settings className="flex min-w-0 items-center gap-ws-1">
+            <Select aria-label="Ad type" size="sm" preset="ghost" options={typeOptions} value={archetypeNo == null ? ANY : String(archetypeNo)} onValueChange={(value) => setArchetypeNo(String(value) === ANY ? null : Number(value))} className="composer-select w-auto max-w-[11rem] min-w-0 px-ws-5" />
+            <Select aria-label="Goal" size="sm" preset="ghost" options={goalOptions} value={goal ?? ANY} onValueChange={(value) => setGoal(String(value) === ANY ? null : String(value))} className="composer-select w-auto max-w-[10rem] min-w-0 px-ws-5" />
+            <Select aria-label="Format" size="sm" preset="ghost" options={formatOptions} value={formatChoice} onValueChange={(value) => setFormatChoice(String(value))} className="composer-select w-auto min-w-0 shrink-0 px-ws-5" />
           </div>
           <Button type="submit" size="sm" preset="filled" variant="primary" disabled={busy || (!draft.trim() && !reference)}>
             {busy ? "Generating" : "Generate"}
