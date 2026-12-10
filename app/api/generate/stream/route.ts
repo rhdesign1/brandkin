@@ -72,7 +72,7 @@ export async function POST(request: Request) {
         : undefined;
   if (!brief || !hook?.hook) return Response.json({ error: "Describe the ad first." }, { status: 400 });
   const formats = Array.isArray(body.formatIds)
-    ? [...new Set(body.formatIds.filter((id): id is string => typeof id === "string" && AD_FORMATS.some((item) => item.id === id)))].slice(0, 2).map(formatById)
+    ? [...new Set(body.formatIds.filter((id): id is string => typeof id === "string" && AD_FORMATS.some((item) => item.id === id)))].slice(0, 4).map(formatById)
     : [];
   const format = formats[0] ?? formatById(body.formatId || "meta-1-1");
   const kit = body.kit ?? null;

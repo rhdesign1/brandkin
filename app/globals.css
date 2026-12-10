@@ -466,4 +466,7 @@
 }
 .composer-select > svg {
   opacity: 1 !important;
+  /* Sit right after the text, not at the far edge. */
+  margin-inline-start: 0.125rem !important;
+  padding-inline: 0 !important;
 }

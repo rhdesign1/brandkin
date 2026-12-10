@@ -121,20 +121,20 @@ type RunOptions = {
 };
 
 const ANY = "any";
-/** "Meta + LinkedIn" alternates the two default formats across the four variants. */
-const BOTH = "both";
-const BOTH_IDS = ["meta-1-1", "li-1-2-1"];
+/** "All formats" gives each of the four variants its own format, Meta and LinkedIn. */
+const ALL = "all";
+const ALL_IDS = ["meta-1-1", "meta-4-5", "meta-9-16", "li-1-2-1"];
 const FORMAT_CHOICES = [
   { value: "meta-1-1", label: "Meta 1:1", shapes: [[1, 1]] },
   { value: "meta-4-5", label: "Meta 4:5", shapes: [[4, 5]] },
   { value: "meta-9-16", label: "Meta 9:16", shapes: [[9, 16]] },
   { value: "li-1-2-1", label: "LinkedIn 1.2:1", shapes: [[1.2, 1]] },
   { value: "li-1-1", label: "LinkedIn 1:1", shapes: [[1, 1]] },
-  { value: BOTH, label: "Meta + LinkedIn", shapes: [[1, 1], [1.2, 1]] },
+  { value: ALL, label: "All formats", shapes: [[1, 1], [4, 5], [9, 16]] },
 ] satisfies { value: string; label: string; shapes: [number, number][] }[];
 
 function choiceFor(platforms: Platform[]): string {
-  if (platforms.includes("Meta") && platforms.includes("LinkedIn")) return BOTH;
+  if (platforms.includes("Meta") && platforms.includes("LinkedIn")) return ALL;
   return platforms.includes("LinkedIn") ? "li-1-2-1" : "meta-1-1";
 }
 
@@ -178,7 +178,7 @@ function FormatShapes({ shapes }: { shapes: [number, number][] }) {
   return (
     <span aria-hidden className="flex min-w-[14px] items-center justify-center gap-ws-1">
       {shapes.map(([w, h], index) => {
-        const scale = 14 / Math.max(w, h);
+        const scale = (shapes.length > 1 ? 10 : 14) / Math.max(w, h);
         return <span key={index} className="rounded-[2px] bg-current opacity-45" style={{ width: Math.round(w * scale), height: Math.round(h * scale) }} />;
       })}
     </span>
@@ -202,7 +202,7 @@ export function GeneratePrompt() {
   const [busy, setBusy] = useState(false);
   // One format, or Meta + LinkedIn alternating. Starts from the platforms chosen in Settings.
   const [formatChoice, setFormatChoice] = useState("meta-1-1");
-  const formatIds = formatChoice === BOTH ? BOTH_IDS : [formatChoice];
+  const formatIds = formatChoice === ALL ? ALL_IDS : [formatChoice];
   const [goal, setGoal] = useState<string | null>(null);
   const [archetypeNo, setArchetypeNo] = useState<number | null>(null);
 

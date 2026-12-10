@@ -256,7 +256,7 @@ function DefaultsSection() {
         <SwitchRow
           icon={<Hi icon={Linkedin01Icon} size={16} />}
           label="LinkedIn"
-          description="Single image, 1.2:1. With both on, variants alternate between them."
+          description="Single image, 1.2:1. With both on, the prompt starts on All formats."
           checked={defaults.platforms.includes("LinkedIn")}
           disabled={only && defaults.platforms.includes("LinkedIn")}
           onCheckedChange={(on) => togglePlatform("LinkedIn", on)}
