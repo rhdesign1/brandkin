@@ -159,7 +159,7 @@ function readLocalKit(): BrandKit | null {
 }
 
 function BrandKitSection({ stored }: { stored: BrandKit | null }) {
-  const [kit, setKit] = useState<BrandKit | null>(stored);
+  const [kit, setKit] = useState<BrandKit | null>(() => coerceBrandKit(stored));
   useEffect(() => {
     if (!stored) setKit(readLocalKit());
   }, [stored]);
