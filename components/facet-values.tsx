@@ -2,22 +2,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { RiBuilding2Line, RiCalendarEventLine, RiColorFilterLine, RiDoubleQuotesL, RiFileTextLine, RiGalleryLine, RiImageLine, RiShapesLine, RiSmartphoneLine, RiText, RiUserStarLine, RiVideoLine, type RemixiconComponentType } from "@remixicon/react";
 import { SWATCH } from "@/components/facet-icons";
+import { FACET_ICON, FILTER_TRIGGER, FORMAT_ICON, FilterChevron } from "@/components/filter-column-icons";
 import { Accordion, Button, Checkbox, ListItem } from "@wideset/react";
 import { facetSelected } from "@/lib/filters";
 import { useFilterSelection, useFilterResults } from "@/components/library-query";
-
-const FORMAT_ICON: Record<string, RemixiconComponentType> = {
-  "single image": RiImageLine,
-  carousel: RiGalleryLine,
-  video: RiVideoLine,
-  document: RiFileTextLine,
-  "thought leader": RiUserStarLine,
-  event: RiCalendarEventLine,
-  text: RiText,
-  other: RiShapesLine,
-};
 
 export type FacetRow = {
   code: string;
@@ -37,7 +26,7 @@ function markFor(facet: string, code: string) {
   }
   if (facet === "format") {
     const Icon = FORMAT_ICON[code];
-    if (Icon) return <Icon className="size-ws-9 shrink-0" />;
+    if (Icon) return <Icon className="size-ws-9" />;
   }
   return null;
 }
@@ -55,10 +44,8 @@ function Row({ facet, row }: { facet: string; row: FacetRow }) {
   const count = untagged ? (results?.result.untagged[facet] ?? row.count) : (counted ?? row.count);
   return (
     <ListItem shouldDisplayCheckmark={false} title={row.title} className="w-full justify-start px-ws-0">
-      {mark ? <ListItem.Prefix>{mark}</ListItem.Prefix> : null}
       <Checkbox
         size="sm"
-        label={row.label}
         checked={checked}
         onCheckedChange={() => {
           if (!selection) {
@@ -68,7 +55,12 @@ function Row({ facet, row }: { facet: string; row: FacetRow }) {
           if (untagged) selection.patch({ untagged: checked ? null : facet });
           else selection.toggle(facet, row.code);
         }}
-      />
+      >
+        <Checkbox.Label className="gap-ws-5 flex items-center">
+          <span aria-hidden className="grid size-ws-9 shrink-0 place-items-center">{mark}</span>
+          {row.label}
+        </Checkbox.Label>
+      </Checkbox>
       <ListItem.Suffix className="ml-auto">
         <span className="typography-number-sm text-ws-static-subtle tabular-nums">{numberFormat.format(count)}</span>
       </ListItem.Suffix>
@@ -113,15 +105,6 @@ export function FacetValueList({
   );
 }
 
-const FACET_ICON: Record<string, RemixiconComponentType> = {
-  industry_code: RiBuilding2Line,
-  archetype: RiShapesLine,
-  hook_type: RiDoubleQuotesL,
-  platform: RiSmartphoneLine,
-  format: RiImageLine,
-  color_tags: RiColorFilterLine,
-};
-
 export type FacetGroup = {
   key: string;
   label: string;
@@ -143,10 +126,11 @@ export function FacetAccordion({ groups }: { groups: FacetGroup[] }) {
           : group.selectedCount;
         return (
           <Accordion.Item key={group.key} value={group.key}>
-            <Accordion.Trigger>
+            <Accordion.Trigger className={FILTER_TRIGGER}>
               {Icon ? <Accordion.Icon icon={Icon} /> : null}
               <Accordion.Title>{group.label}</Accordion.Title>
               {selectedCount ? <span className="typography-number-sm text-ws-static-subtle">{selectedCount}</span> : null}
+              <FilterChevron />
             </Accordion.Trigger>
             <Accordion.Content>
               <Checkbox.Group aria-label={group.label} className="gap-ws-3 py-ws-4 flex w-full flex-col items-stretch">

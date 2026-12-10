@@ -1,7 +1,7 @@
 "use client";
 
-import { RiBuilding2Line, RiColorFilterLine, RiDoubleQuotesL, RiImageLine, RiShapesLine, type RemixiconComponentType } from "@remixicon/react";
 import { Accordion } from "@wideset/react";
+import { FACET_ICON, FILTER_TRIGGER, FilterChevron } from "@/components/filter-column-icons";
 import { AppShell, LibraryCrumb } from "@/components/app-shell";
 import { FilterColumn, FilterPanelProvider, FilterToggle } from "@/components/filter-panel";
 import { GeneratePrompt } from "@/components/generate-prompt";
@@ -9,12 +9,12 @@ import { GhostMasonry } from "@/components/ghost-card";
 import { LibraryFilterHeader, LibrarySort } from "@/components/library-filter-header";
 import { defaultFilters, href } from "@/lib/filters";
 
-const GROUPS: { key: string; label: string; icon: RemixiconComponentType }[] = [
-  { key: "industry", label: "Industry", icon: RiBuilding2Line },
-  { key: "archetype", label: "Archetype", icon: RiShapesLine },
-  { key: "hook", label: "Hook", icon: RiDoubleQuotesL },
-  { key: "format", label: "Format", icon: RiImageLine },
-  { key: "colour", label: "Colour", icon: RiColorFilterLine },
+const GROUPS: { key: string; label: string; icon: (typeof FACET_ICON)[string] }[] = [
+  { key: "industry", label: "Industry", icon: FACET_ICON.industry_code },
+  { key: "archetype", label: "Archetype", icon: FACET_ICON.archetype },
+  { key: "hook", label: "Hook", icon: FACET_ICON.hook_type },
+  { key: "format", label: "Format", icon: FACET_ICON.format },
+  { key: "colour", label: "Colour", icon: FACET_ICON.color_tags },
 ];
 
 /** The library chrome, with only the ad grid still empty. */
@@ -69,9 +69,10 @@ export function LibrarySkeleton({
                 <Accordion type="multiple" defaultValue={["industry", "archetype"]}>
                   {GROUPS.map((group) => (
                     <Accordion.Item key={group.key} value={group.key}>
-                      <Accordion.Trigger>
+                      <Accordion.Trigger className={FILTER_TRIGGER}>
                         <Accordion.Icon icon={group.icon} />
                         <Accordion.Title>{group.label}</Accordion.Title>
+                        <FilterChevron />
                       </Accordion.Trigger>
                       <Accordion.Content />
                     </Accordion.Item>

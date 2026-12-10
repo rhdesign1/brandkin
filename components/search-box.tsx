@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
-import { RiSearchLine } from "@remixicon/react";
+import { SearchIcon } from "@/components/filter-column-icons";
 import { TextInput } from "@/components/ws";
 
 export function SearchBox({ q, hidden, onSearch }: { q: string; hidden: { name: string; value: string }[]; onSearch?: (query: string) => void }) {
@@ -23,7 +23,7 @@ export function SearchBox({ q, hidden, onSearch }: { q: string; hidden: { name: 
       ))}
       <TextInput>
         <TextInput.Prefix inner>
-          <TextInput.Icon icon={RiSearchLine} />
+          <TextInput.Icon icon={SearchIcon} />
         </TextInput.Prefix>
         <TextInput.Input
           type="search"
