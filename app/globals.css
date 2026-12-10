@@ -400,3 +400,33 @@
   transition: none !important;
 }
 
+
+/* Wideset brand = black. Light: black primary actions. Dark (composer glass):
+   white primary actions with dark text. Unlayered, so it wins over Wideset's
+   @layer theme / @layer base definitions. */
+:root {
+  --ws-colors-light-brand-100: #f5f5f5;
+  --ws-colors-light-brand-200: #ebebeb;
+  --ws-colors-light-brand-300: #d4d4d4;
+  --ws-colors-light-brand-400: #a3a3a3;
+  --ws-colors-light-brand-500: #737373;
+  --ws-colors-light-brand-600: #0a0a0a;
+  --ws-colors-light-brand-700: #1f1f1f;
+  --ws-colors-light-brand-800: #262626;
+  --ws-colors-light-brand-900: #333333;
+  --ws-colors-light-brand-1000: #171717;
+  --ws-colors-light-brand-1100: #0a0a0a;
+}
+.dark {
+  --ws-colors-dark-brand-100: #ffffff;
+  --ws-colors-dark-brand-200: #f5f5f5;
+  --ws-colors-dark-brand-300: #d4d4d4;
+  --ws-colors-dark-brand-400: #a3a3a3;
+  --ws-colors-dark-brand-500: #e5e5e5;
+  --ws-colors-dark-brand-600: #ffffff;
+  --ws-colors-dark-brand-700: #d4d4d4;
+  --ws-colors-dark-brand-1000: #262626;
+  --ws-dynamic-text-on-primary-default: var(--ws-colors-dark-neutral-1100);
+  --ws-dynamic-text-on-primary-hover: var(--ws-colors-dark-neutral-1100);
+  --ws-dynamic-text-on-primary-pressed: var(--ws-colors-dark-neutral-1100);
+}
