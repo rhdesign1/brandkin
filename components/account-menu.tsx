@@ -78,7 +78,7 @@ export function AccountMenu({
         ) : (
           <DropdownMenu.Item onSelect={() => router.push("/onboarding")}>Add a brand kit</DropdownMenu.Item>
         )}
-        {admin ? <DropdownMenu.Item onSelect={() => router.push("/account")}>Settings</DropdownMenu.Item> : null}
+        <DropdownMenu.Item onSelect={() => router.push("/account")}>Settings</DropdownMenu.Item>
         <DropdownMenu.Separator />
         <DropdownMenu.Item variant="danger" onSelect={onSignOut}>Sign out</DropdownMenu.Item>
       </DropdownMenu.Content>

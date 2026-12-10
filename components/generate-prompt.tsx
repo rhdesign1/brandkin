@@ -29,6 +29,7 @@ import { readTightness, type AdStructure } from "@/lib/generate/structure";
 import { panelCredit } from "@/lib/generate/types";
 import type { BrandKit, GeneratedVariant, HookIdea, ProviderStatus } from "@/lib/generate/types";
 import { formatById, type Platform } from "@/lib/generate/types";
+import { DEFAULTS_EVENT, readDefaults, type GenerationDefaults } from "@/lib/generate/defaults";
 import { ARCHETYPE_FULL } from "@/lib/taxonomy";
 
 const spring = { type: "spring" as const, visualDuration: 0.35, bounce: 0.08 };
@@ -145,6 +146,24 @@ export function GeneratePrompt() {
   const formatIds = PLATFORMS.filter((item) => platforms.includes(item.platform)).map((item) => item.formatId);
   const [goal, setGoal] = useState<string | null>(null);
   const [archetypeNo, setArchetypeNo] = useState<number | null>(null);
+
+  // Start from the defaults chosen in Settings, and follow them if they change in another tab.
+  useEffect(() => {
+    function apply(next: GenerationDefaults) {
+      setPlatforms(next.platforms);
+      setGoal(next.goal);
+      setArchetypeNo(next.archetypeNo);
+    }
+    apply(readDefaults());
+    const onChange = (event: Event) => apply((event as CustomEvent<GenerationDefaults>).detail ?? readDefaults());
+    const onStorage = (event: StorageEvent) => { if (event.key === "brandkin.defaults") apply(readDefaults()); };
+    window.addEventListener(DEFAULTS_EVENT, onChange);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener(DEFAULTS_EVENT, onChange);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, []);
   const [providers, setProviders] = useState<ProviderStatus>({ copy: "mock", image: "mock", critic: "mock", missing: [] });
   const [reference, setReference] = useState<SimilarRequest | null>(null);
   const [savedKit, setSavedKit] = useState<BrandKit | null>(null);
