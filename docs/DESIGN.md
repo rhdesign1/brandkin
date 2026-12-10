@@ -16,6 +16,6 @@ No Tag page. The left rail has no Tag icon, and `/tag` redirects to the library.
 
 No Add ad. The left rail has no Add ad icon, and `/ads/new` redirects to the library. New ads are added to the Inbox by script, not from the app.
 
-The logo is the library. The left rail has no Library icon. The Adkin logo at the top of the rail links to `/`, and that is the way back to the library. The rail keeps the filter toggle and, for an admin, the Inbox button.
+The logo is the library. The left rail has no Library icon. The Adkin logo at the top of the rail links to `/`, and that is the way back to the library. The rail keeps the filter toggle and, for an admin, the Inbox button. The filter toggle uses the Hugeicons funnel in both states. The open column is shown by the button's selected background.
 
 Brand kit lives in the profile, not the rail. The left rail has no Brand kit icon. The profile menu at the bottom of the rail opens it: the current kit's name, or Add a brand kit when there is none. Returning people review and edit the kit at `/account/brand-kit`. First-time onboarding stays at `/onboarding`. `/kit` and `/onboarding/done` redirect to `/account/brand-kit`.

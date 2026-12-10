@@ -1,13 +1,12 @@
 "use client";
 
 import { createContext, useContext, useState, type ReactNode } from "react";
-import { PanelLeftCloseIcon, PanelLeftOpenIcon } from "@hugeicons/core-free-icons";
+import { FilterIcon } from "@hugeicons/core-free-icons";
 import { IconButton, Tooltip } from "@wideset/react";
 import { hi } from "@/components/hugeicon";
 import { FILTER_PANEL_COOKIE } from "@/lib/filter-panel-state";
 
-const CollapseFilters = hi(PanelLeftCloseIcon);
-const ExpandFilters = hi(PanelLeftOpenIcon);
+const FiltersIcon = hi(FilterIcon);
 
 const FilterPanelContext = createContext<{ open: boolean; toggle: () => void } | null>(null);
 
@@ -35,7 +34,7 @@ export function FilterToggle() {
     <Tooltip size="sm" delayDuration={500}>
       <Tooltip.Trigger asChild>
         <IconButton
-          icon={panel.open ? CollapseFilters : ExpandFilters}
+          icon={FiltersIcon}
           aria-label={label}
           aria-expanded={panel.open}
           aria-controls="library-filters"
