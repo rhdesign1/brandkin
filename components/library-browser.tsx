@@ -12,7 +12,7 @@ import { BrandMark } from "@/components/brand-mark";
 import { Creative } from "@/components/creative";
 import { GeneratedCard } from "@/components/generated-card";
 import { GhostCard } from "@/components/ghost-card";
-import { attachReference } from "@/components/generate-prompt";
+import { attachReference, endAdDrag, startAdDrag } from "@/components/generate-prompt";
 import { clearCanvas, setEditing, useCanvasSlots } from "@/lib/generate/canvas-store";
 import { appendAds, cardHeadline, creativeRatio } from "@/lib/feed";
 import { readShortlist, toggleShortlist, useShortlisted } from "@/lib/shortlist";
@@ -87,6 +87,11 @@ const AdCard = memo(function AdCard({
       scroll={false}
       data-card
       aria-label={`${ad.company}, ${cardHeadline(ad.hook, ad.format)}`}
+      draggable={allowSimilar || allowGenerate}
+      onDragStart={(event) => {
+        if (allowSimilar || allowGenerate) startAdDrag(event, ad);
+      }}
+      onDragEnd={endAdDrag}
       onPointerEnter={() => preloadMedia(ad)}
       onPointerDown={() => preloadMedia(ad)}
       onClick={(event) => {

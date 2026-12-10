@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { BorderBeam } from "border-beam";
 import { motion, useReducedMotion } from "motion/react";
 import { OnboardingKit } from "@/components/onboarding-kit";
@@ -9,12 +9,14 @@ import type { Reference } from "@/components/references";
 import {
   applyBuild,
   beginRun,
+  canvasSlots,
   hydrateStudio,
   pushChat,
   readyVariants,
   setEditing,
   setOnboarding,
   chatItems,
+  useCanvasSlots,
   useChatItems,
   useEditingId,
   useOnboardingOpen,
@@ -45,6 +47,8 @@ const OPEN_RADIUS = 24;
 const BOX_H = 156;
 const BOX_W = 640;
 const PILL_W = 376;
+/** The status pill while ads build is a little wider, for the line it carries. */
+const STATUS_W = 440;
 const RemoveIcon = hi(Cancel01Icon);
 
 export type SimilarRequest = {
@@ -69,6 +73,31 @@ type SimilarSource = {
   visualElements: string | null;
   visualDescription: string | null;
 };
+
+/** Library ads can be dragged onto the composer; this is the drag payload's type. */
+export const AD_DRAG_TYPE = "application/x-adkin-ad";
+const AD_DRAG_EVENT = "brandkin-ad-drag";
+
+/** Start dragging a library ad towards the composer: carries what the reference needs, and tells the composer to open. */
+export function startAdDrag(event: DragEvent, ad: SimilarSource) {
+  const payload: SimilarSource = {
+    id: ad.id,
+    company: ad.company,
+    storageKey: ad.storageKey,
+    archetypeNo: ad.archetypeNo,
+    hookType: ad.hookType,
+    layout: ad.layout,
+    visualElements: ad.visualElements,
+    visualDescription: ad.visualDescription,
+  };
+  event.dataTransfer.setData(AD_DRAG_TYPE, JSON.stringify(payload));
+  event.dataTransfer.effectAllowed = "copy";
+  window.dispatchEvent(new CustomEvent(AD_DRAG_EVENT, { detail: true }));
+}
+
+export function endAdDrag() {
+  window.dispatchEvent(new CustomEvent(AD_DRAG_EVENT, { detail: false }));
+}
 
 /** Put a library ad into the composer as the reference. Nothing is generated until the person sends. */
 export function attachReference(ad: SimilarSource) {
@@ -131,6 +160,23 @@ const FORMAT_CHOICES = [
 function choiceFor(platforms: Platform[]): string {
   if (platforms.includes("Meta") && platforms.includes("LinkedIn")) return ALL;
   return platforms.includes("LinkedIn") ? "li-1-2-1" : "meta-1-1";
+}
+
+const GLYPHS = ["·", "✢", "✳", "✶", "✻", "✽", "✻", "✶", "✳", "✢"];
+
+/** A small turning star while work runs, as Claude shows it; a still dot when done. */
+function StatusGlyph({ active }: { active: boolean }) {
+  const [frame, setFrame] = useState(0);
+  useEffect(() => {
+    if (!active) return;
+    const timer = window.setInterval(() => setFrame((value) => (value + 1) % GLYPHS.length), 120);
+    return () => window.clearInterval(timer);
+  }, [active]);
+  return (
+    <span aria-hidden className="grid w-ws-9 shrink-0 place-items-center typography-body-md text-ws-static-strong">
+      {active ? GLYPHS[frame] : "✻"}
+    </span>
+  );
 }
 
 type ComposerOption = { value: string; label: string; prefix?: ReactNode };
@@ -232,9 +278,21 @@ export function GeneratePrompt() {
 
   // Pinned from the first click inside until a click outside or Escape, so toolbar clicks do not fold it.
   const [pinned, setPinned] = useState(false);
-  const engaged = open || pinned || focused || Boolean(draft.trim()) || Boolean(reference);
+  // An ad being dragged from the library opens the composer, so the Add an ad slot is there to drop on.
+  const [dragging, setDragging] = useState(false);
+  const [dropOver, setDropOver] = useState(false);
+  const engaged = open || pinned || focused || dragging || Boolean(draft.trim()) || Boolean(reference);
   // Grows only when the person reaches in (click, focus, a draft or a reference), never on page scroll.
-  const grown = engaged;
+  // While four ads build, the composer folds into a pill that says what is happening; a click opens the thread.
+  const [peek, setPeek] = useState(false);
+  const collapsed = busy && !peek;
+  // After a run it rests as a pill ("4 ads ready") until the person reaches for it again.
+  const [resting, setResting] = useState(false);
+  const [doneNote, setDoneNote] = useState<string | null>(null);
+  const slots = useCanvasSlots();
+  const [runIds, setRunIds] = useState<string[]>([]);
+  const grown = engaged && !collapsed && !resting;
+  const showThread = open && !collapsed && !resting;
   // The fade comes in as soon as the person reaches for the composer, not only once they type.
   const [hovered, setHovered] = useState(false);
   const faded = grown || hovered;
@@ -266,6 +324,28 @@ export function GeneratePrompt() {
     }).catch(() => undefined);
   }, []);
 
+  // Follow ads dragged out of the library, and fold back if the drag ends anywhere else.
+  useEffect(() => {
+    function onAdDrag(event: Event) {
+      const on = Boolean((event as CustomEvent<boolean>).detail);
+      setDragging(on);
+      if (on) setResting(false);
+      if (!on) setDropOver(false);
+    }
+    function stopDrag() {
+      setDragging(false);
+      setDropOver(false);
+    }
+    window.addEventListener(AD_DRAG_EVENT, onAdDrag);
+    window.addEventListener("dragend", stopDrag);
+    window.addEventListener("drop", stopDrag);
+    return () => {
+      window.removeEventListener(AD_DRAG_EVENT, onAdDrag);
+      window.removeEventListener("dragend", stopDrag);
+      window.removeEventListener("drop", stopDrag);
+    };
+  }, []);
+
   useEffect(() => {
     if (items.length) setOpen(true);
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight });
@@ -273,11 +353,11 @@ export function GeneratePrompt() {
 
   // When the pill turns into the box, put the caret in the prompt (the pill's own field is gone by then).
   useEffect(() => {
-    if (!grown) return;
+    if (!grown || dragging) return;
     const active = document.activeElement;
     if (active && box.current?.contains(active) && active !== document.body) return;
     requestAnimationFrame(() => field.current?.focus());
-  }, [grown]);
+  }, [grown, dragging]);
 
   // With no header, the chat folds back down on Escape or a click outside it.
   useEffect(() => {
@@ -286,6 +366,7 @@ export function GeneratePrompt() {
       if (event.key !== "Escape" || document.querySelector("[data-radix-popper-content-wrapper]")) return;
       setOpen(false);
       setPinned(false);
+      setPeek(false);
     }
     function onPointer(event: PointerEvent) {
       const target = event.target;
@@ -293,6 +374,7 @@ export function GeneratePrompt() {
       if (box.current?.contains(target) || target.closest("[data-radix-popper-content-wrapper], [role='dialog']")) return;
       setOpen(false);
       setPinned(false);
+      setPeek(false);
     }
     document.addEventListener("keydown", onKey);
     document.addEventListener("pointerdown", onPointer);
@@ -313,6 +395,7 @@ export function GeneratePrompt() {
       if (!detail?.id) return;
       setReference(detail);
       referenceRef.current = detail;
+      setResting(false);
       requestAnimationFrame(() => field.current?.focus());
     }
     window.addEventListener("brandkin-generate", onGenerate);
@@ -338,11 +421,19 @@ export function GeneratePrompt() {
     if (run.hook) hookRef.current = run.hook;
     setBusy(true);
     setOpen(true);
+    // Fold into the status pill while the ads build; the cards themselves are the thing to watch.
+    setPeek(false);
+    setResting(false);
+    setDoneNote(null);
+    setPinned(false);
+    setFocused(false);
+    field.current?.blur();
     if (run.note) pushChat({ id: `a-${Date.now()}`, role: "assistant", text: run.note });
     const credit = panelCredit("results", { copy: providers.copy, image: providers.image });
     pushChat({ id: `s-${Date.now()}`, role: "status", text: `Generating 4 variants. ${credit}.` });
     const format = formatById(formatIds[0] ?? "meta-1-1");
     const ids = beginRun(4, { width: format.width, height: format.height });
+    setRunIds(ids);
     // The new cards open the first row of the grid; bring it into view if the person had scrolled down.
     requestAnimationFrame(() => document.querySelector("[data-build]")?.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" }));
     const seen = ["", "", "", ""];
@@ -401,6 +492,11 @@ export function GeneratePrompt() {
       pushChat({ id: `e-${Date.now()}`, role: "assistant", text: caught instanceof Error ? caught.message : "Could not generate." });
     } finally {
       setBusy(false);
+      setResting(true);
+      setOpen(false);
+      setPeek(false);
+      const made = ids.filter((id) => canvasSlots().some((slot) => slot.id === id && slot.state === "ready")).length;
+      setDoneNote(made ? `${made} ${made === 1 ? "ad" : "ads"} ready in the grid` : "Nothing came back. Open the chat to see why.");
     }
   }
 
@@ -566,20 +662,31 @@ export function GeneratePrompt() {
     </>
   );
 
+  function acceptDrag(event: DragEvent) {
+    if (!event.dataTransfer.types.includes(AD_DRAG_TYPE)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+    setDropOver(true);
+  }
+
   const slot = reference ? (
     <div data-reference-pin={reference.id} role="img" aria-label={`Reference: ${reference.company} ad`} className="relative h-full w-[88px] shrink-0 overflow-hidden rounded-ws-control-md bg-ws-static-container">
       {reference.thumb ? <img src={reference.thumb} alt="" className="size-full object-cover" /> : <span className="grid size-full place-items-center typography-title-sm text-ws-static-strong">{reference.company.slice(0, 1)}</span>}
       <IconButton type="button" icon={RemoveIcon} aria-label={`Remove ${reference.company} reference`} size="xs" preset="filled" variant="secondary" className="absolute top-ws-3 right-ws-3" onClick={clearReference} />
+      {dragging ? (
+        <span className={`absolute inset-0 grid place-items-center p-ws-3 text-center typography-caption-sm text-ws-static-strong transition-colors ${dropOver ? "bg-ws-static-alpha-strong" : "bg-[rgba(18,18,18,0.6)]"}`}>Drop to replace</span>
+      ) : null}
     </div>
   ) : (
     <div
       data-reference-slot
-      title="Open an ad in the library and choose Create similar"
-      className="grid h-full w-[88px] shrink-0 place-items-center rounded-ws-control-md border border-dashed border-ws-static-base p-ws-3 text-center text-ws-static-subtle"
+      data-drop={dragging ? (dropOver ? "over" : "ready") : undefined}
+      title="Drag an ad here from the library, or open one and choose Create similar"
+      className={`grid h-full w-[88px] shrink-0 place-items-center rounded-ws-control-md border border-dashed p-ws-3 text-center transition-colors ${dropOver ? "border-solid border-ws-static-strong bg-ws-static-alpha-strong text-ws-static-strong" : dragging ? "border-ws-static-strong text-ws-static-base" : "border-ws-static-base text-ws-static-subtle"}`}
     >
       <span className="flex flex-col items-center gap-ws-3">
         <Hi icon={ImageAdd01Icon} size={20} />
-        <span className="typography-caption-sm">Add an ad</span>
+        <span className="typography-caption-sm">{dragging ? "Drop the ad here" : "Add an ad"}</span>
       </span>
     </div>
   );
@@ -647,8 +754,40 @@ export function GeneratePrompt() {
     </form>
   );
 
-  const width = grown ? BOX_W : PILL_W;
-  const boxHeight = open ? height : grown ? BOX_H : PILL_H;
+  // What the pill says while building: the latest status line, and how many of this run's cards are done.
+  const lastStatus = [...items].reverse().find((item) => item.role === "status");
+  const rawStatus = lastStatus && lastStatus.role === "status" ? lastStatus.text : "";
+  const liveStatus = !rawStatus || rawStatus.startsWith("Generating") ? "Starting four ads" : rawStatus.replace(/\.$/, "");
+  const runTotal = runIds.length || 4;
+  const runReady = slots.filter((slot) => runIds.includes(slot.id) && slot.state === "ready").length;
+
+  const statusPill = collapsed || (resting && doneNote) ? (
+    <button
+      type="button"
+      data-status-pill
+      aria-live="polite"
+      className="flex h-full w-full items-center gap-ws-5 px-ws-9 text-left"
+      onClick={() => {
+        if (busy) {
+          setPeek(true);
+          setPinned(true);
+          setOpen(true);
+          return;
+        }
+        setResting(false);
+        setDoneNote(null);
+        setFocused(true);
+        requestAnimationFrame(() => field.current?.focus());
+      }}
+    >
+      <StatusGlyph active={busy} />
+      <span className={`min-w-0 flex-1 truncate typography-body-sm ${busy ? "status-shimmer" : "text-ws-static-strong"}`}>{busy ? liveStatus : doneNote}</span>
+      <span className="shrink-0 typography-caption-md tabular-nums text-ws-static-subtle">{busy ? `${runReady}/${runTotal}` : "New ad"}</span>
+    </button>
+  ) : null;
+
+  const width = statusPill ? STATUS_W : grown ? BOX_W : PILL_W;
+  const boxHeight = showThread ? height : grown ? BOX_H : PILL_H;
   const radius = grown ? OPEN_RADIUS : PILL_RADIUS;
 
   return (
@@ -666,7 +805,24 @@ export function GeneratePrompt() {
         data-chat={open ? "open" : "closed"}
         data-composer={grown ? "box" : "pill"}
         onPointerEnter={() => setHovered(true)}
-        onPointerDown={() => setPinned(true)}
+        onPointerDown={() => { setPinned(true); if (!busy) setResting(false); }}
+        onDragEnter={acceptDrag}
+        onDragOver={acceptDrag}
+        onDragLeave={(event) => {
+          if (!box.current?.contains(event.relatedTarget as Node | null)) setDropOver(false);
+        }}
+        onDrop={(event) => {
+          const raw = event.dataTransfer.getData(AD_DRAG_TYPE);
+          if (!raw) return;
+          event.preventDefault();
+          setDropOver(false);
+          setDragging(false);
+          try {
+            attachReference(JSON.parse(raw) as SimilarSource);
+          } catch {
+            // Not one of our ads; ignore.
+          }
+        }}
         onPointerLeave={() => setHovered(false)}
         className="fixed inset-x-0 bottom-5 z-30 mx-auto shadow-[0_18px_48px_-12px_rgba(0,0,0,0.55)]"
         initial={false}
@@ -696,8 +852,8 @@ export function GeneratePrompt() {
         >
           <div className="dark h-full w-full overflow-hidden border border-white/20 bg-[rgba(18,18,18,0.94)] text-ws-static-strong backdrop-blur-md" style={{ borderRadius: "var(--prompt-r)" }}>
             <div className="flex h-full flex-col">
-              {open ? thread : null}
-              {composer}
+              {showThread ? thread : null}
+              {statusPill ?? composer}
             </div>
           </div>
         </BorderBeam>

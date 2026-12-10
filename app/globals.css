@@ -505,3 +505,17 @@
 @media (prefers-reduced-motion: reduce) {
   .gen-blob, .gen-sheen, .gen-dot { animation: none; }
 }
+
+/* The composer's status line while ads build: a soft light running through the words. */
+.status-shimmer {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.5) 35%, #fff 50%, rgba(255, 255, 255, 0.5) 65%, rgba(255, 255, 255, 0.5) 100%);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: status-shimmer 2.2s linear infinite;
+}
+@keyframes status-shimmer { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .status-shimmer { animation: none; color: #fff; }
+}
