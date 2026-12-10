@@ -56,8 +56,8 @@ function Row({ facet, row }: { facet: string; row: FacetRow }) {
           else selection.toggle(facet, row.code);
         }}
       >
-        <Checkbox.Label className="gap-ws-5 flex items-center">
-          <span aria-hidden className="grid size-ws-9 shrink-0 place-items-center">{mark}</span>
+        <Checkbox.Label className={mark ? "gap-ws-5 flex items-center" : undefined}>
+          {mark}
           {row.label}
         </Checkbox.Label>
       </Checkbox>
