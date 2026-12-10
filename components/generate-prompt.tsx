@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BorderBeam } from "border-beam";
 import { motion, useReducedMotion } from "motion/react";
 import { OnboardingKit } from "@/components/onboarding-kit";
@@ -23,7 +23,7 @@ import type { BuildEvent } from "@/lib/generate/run";
 import { readFollowUp } from "@/lib/generate/intent";
 import { GOALS } from "@/lib/generate/references";
 import { Cancel01Icon, ImageAdd01Icon } from "@hugeicons/core-free-icons";
-import { Button, Chip, IconButton, Select, TextInput, Textarea } from "@/components/ws";
+import { Button, Chip, IconButton, ListItem, Select, TextInput, Textarea } from "@/components/ws";
 import { Hi, hi } from "@/components/hugeicon";
 import { readTightness, type AdStructure } from "@/lib/generate/structure";
 import { panelCredit } from "@/lib/generate/types";
@@ -136,6 +136,41 @@ const FORMAT_CHOICES = [
 function choiceFor(platforms: Platform[]): string {
   if (platforms.includes("Meta") && platforms.includes("LinkedIn")) return BOTH;
   return platforms.includes("LinkedIn") ? "li-1-2-1" : "meta-1-1";
+}
+
+type ComposerOption = { value: string; label: string; prefix?: ReactNode };
+
+/**
+ * A quiet dropdown for the composer's bottom row: text only on the dark glass, and a dark menu to match.
+ * With nothing picked ("") the trigger shows the short placeholder (Type, Goal).
+ */
+function ComposerSelect({ label, placeholder, options, value, onChange, className }: {
+  label: string;
+  placeholder?: string;
+  options: ComposerOption[];
+  value: string;
+  onChange: (value: string) => void;
+  className?: string;
+}) {
+  const selected = options.find((item) => item.value === value);
+  return (
+    <Select value={value} onValueChange={(next) => onChange(String(next))}>
+      <Select.Trigger aria-label={label} size="sm" preset="ghost" className={`composer-select w-auto min-w-0 px-ws-5 ${className ?? ""}`}>
+        <span className="flex min-w-0 flex-1 items-center gap-ws-3">
+          {selected?.prefix}
+          <span className="min-w-0 truncate">{selected ? selected.label : placeholder}</span>
+        </span>
+      </Select.Trigger>
+      <Select.Content className="dark">
+        {options.map((item) => (
+          <Select.Option key={item.value} value={item.value} textValue={item.label}>
+            {item.prefix ? <ListItem.Prefix>{item.prefix}</ListItem.Prefix> : null}
+            <ListItem.Label>{item.label}</ListItem.Label>
+          </Select.Option>
+        ))}
+      </Select.Content>
+    </Select>
+  );
 }
 
 // TODO(custom): aspect-ratio outline before each format, as in the format pickers of ad tools; no such icon in Hugeicons.
@@ -461,6 +496,9 @@ export function GeneratePrompt() {
 
   const goalOptions = [{ value: ANY, label: "Any goal" }, ...GOALS.map((item) => ({ value: item.id, label: item.label }))];
   const typeOptions = [{ value: ANY, label: "Any ad type" }, ...TYPES.map((item) => ({ value: String(item.no), label: item.label }))];
+  // In the bar the Any choice reads short: the trigger shows Type or Goal, the menu says Any type / Any goal.
+  const barTypeOptions = [{ value: ANY, label: "Any type" }, ...TYPES.map((item) => ({ value: String(item.no), label: item.label }))];
+  const barGoalOptions = [{ value: ANY, label: "Any goal" }, ...GOALS.map((item) => ({ value: item.id, label: item.label }))];
   const formatOptions = FORMAT_CHOICES.map((item) => ({ value: item.value, label: item.label, prefix: <FormatShapes shapes={item.shapes} /> }));
 
   const thread = (
@@ -587,9 +625,9 @@ export function GeneratePrompt() {
         />
         <div className="flex items-center justify-between gap-ws-5">
           <div data-settings className="flex min-w-0 items-center gap-ws-1">
-            <Select aria-label="Ad type" size="sm" preset="ghost" options={typeOptions} value={archetypeNo == null ? ANY : String(archetypeNo)} onValueChange={(value) => setArchetypeNo(String(value) === ANY ? null : Number(value))} className="composer-select w-auto max-w-[11rem] min-w-0 px-ws-5" />
-            <Select aria-label="Goal" size="sm" preset="ghost" options={goalOptions} value={goal ?? ANY} onValueChange={(value) => setGoal(String(value) === ANY ? null : String(value))} className="composer-select w-auto max-w-[10rem] min-w-0 px-ws-5" />
-            <Select aria-label="Format" size="sm" preset="ghost" options={formatOptions} value={formatChoice} onValueChange={(value) => setFormatChoice(String(value))} className="composer-select w-auto min-w-0 shrink-0 px-ws-5" />
+            <ComposerSelect label="Ad type" placeholder="Type" options={barTypeOptions} value={archetypeNo == null ? "" : String(archetypeNo)} onChange={(value) => setArchetypeNo(value === ANY || !value ? null : Number(value))} className="max-w-[11rem]" />
+            <ComposerSelect label="Goal" placeholder="Goal" options={barGoalOptions} value={goal ?? ""} onChange={(value) => setGoal(value === ANY || !value ? null : value)} className="max-w-[10rem]" />
+            <ComposerSelect label="Format" options={formatOptions} value={formatChoice} onChange={setFormatChoice} className="shrink-0" />
           </div>
           <Button type="submit" size="sm" preset="filled" variant="primary" disabled={busy || (!draft.trim() && !reference)}>
             {busy ? "Generating" : "Generate"}
