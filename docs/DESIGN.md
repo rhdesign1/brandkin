@@ -18,4 +18,6 @@ No Add ad. The left rail has no Add ad icon, and `/ads/new` redirects to the lib
 
 The logo is the library. The left rail has no Library icon. The Adkin logo at the top of the rail links to `/`, and that is the way back to the library. The filter toggle uses the Hugeicons funnel in both states. The open column is shown by the button's selected background. The admin Inbox button, with its count, sits at the bottom of the rail directly above the profile. There is no divider above the profile.
 
+Saved ads. A bookmark button under the filter toggle opens `/saved`. The button is active on that page. Every signed-in person, including trial, can save an ad from the card (bookmark on hover, top right) and from the ad detail. The choice is stored for that account. The saved page uses the library grid. Filters apply to the saved set when the plan has filters.
+
 Brand kit lives in the profile, not the rail. The left rail has no Brand kit icon. The profile menu at the bottom of the rail opens it: the current kit's name, or Add a brand kit when there is none. Returning people review and edit the kit at `/account/brand-kit`. First-time onboarding stays at `/onboarding`. `/kit` and `/onboarding/done` redirect to `/account/brand-kit`.

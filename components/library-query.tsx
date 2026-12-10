@@ -64,11 +64,13 @@ export function LibraryQuery({
   initialFilters,
   initialResult,
   catalog: provided,
+  path = "/",
   children,
 }: {
   initialFilters: Filters;
   initialResult: QueryResult;
   catalog?: Ad[] | null;
+  path?: string;
   children: ReactNode;
 }) {
   const [filters, setFilters] = useState(initialFilters);
@@ -121,9 +123,9 @@ export function LibraryQuery({
     const value = { ...next, page: 1, ad };
     setFilters(value);
     const qs = serialize(value);
-    window.history.replaceState(window.history.state, "", qs ? `/?${qs}` : "/");
+    window.history.replaceState(window.history.state, "", qs ? `${path}?${qs}` : path);
     startTransition(() => setDeferred(value));
-  }, []);
+  }, [path]);
   const patch = useCallback((partial: Partial<Filters>) => commit({ ...filtersRef.current, ...partial }), [commit]);
   const toggle = useCallback((facet: string, code: string) => {
     const current = filtersRef.current;
@@ -155,12 +157,16 @@ export function LiveLibrary({
   allowSimilar,
   allowGenerate,
   canRemove,
+  path = "/",
+  onlySaved = false,
 }: {
   serveMedia: boolean;
   focus: Ad | null;
   allowSimilar: boolean;
   allowGenerate: boolean;
   canRemove: boolean;
+  path?: string;
+  onlySaved?: boolean;
 }) {
   const results = useFilterResults();
   const reset = useRef<() => void>(() => {});
@@ -181,6 +187,8 @@ export function LiveLibrary({
         allowSimilar={allowSimilar}
         allowGenerate={allowGenerate}
         canRemove={canRemove}
+        path={path}
+        onlySaved={onlySaved}
       />
     </div>
   );

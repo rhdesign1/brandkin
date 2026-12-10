@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import Link from "next/link";
-import { AppShell, LibraryCrumb } from "@/components/app-shell";
+import { AppShell, Crumb, LibraryCrumb } from "@/components/app-shell";
 import { Creative } from "@/components/creative";
 import { GeneratePrompt } from "@/components/generate-prompt";
 import { OnboardingGate } from "@/components/onboarding-gate";
@@ -194,6 +194,9 @@ export async function LibraryView({
   profile,
   catalog = null,
   pendingCount,
+  path = "/",
+  active = "library",
+  onlySaved = false,
 }: {
   filters: Filters;
   result: QueryResult;
@@ -204,6 +207,9 @@ export async function LibraryView({
   profile?: AccountProfile | null;
   catalog?: Ad[] | null;
   pendingCount?: number | null;
+  path?: string;
+  active?: "library" | "saved";
+  onlySaved?: boolean;
 }) {
   const caps = capabilities(plan);
   const hidden = hiddenFields({ ...filters, ad: null });
@@ -213,11 +219,11 @@ export async function LibraryView({
   const platform = filters.platform.length === 1 && (filters.platform[0] === "LinkedIn" || filters.platform[0] === "Meta") ? filters.platform[0] : "all";
   const shell = (
       <AppShell
-        active="library"
+        active={active}
         admin={caps.inbox}
         pending={caps.inbox ? pending : null}
         clerk={clerkConfigured()}
-        crumb={<LibraryCrumb />}
+        crumb={active === "saved" ? <Crumb items={["Saved"]} /> : <LibraryCrumb />}
         scroll={!caps.filters}
         rail={caps.filters ? <FilterToggle /> : null}
         profile={profile}
@@ -225,10 +231,10 @@ export async function LibraryView({
           <LibrarySort
             value={filters.sort}
             hrefs={{
-              relevance: href(filters, { sort: "relevance", ad: null }),
-              quality: href(filters, { sort: "quality", ad: null }),
-              run_days: href(filters, { sort: "run_days", ad: null }),
-              newest: href(filters, { sort: "newest", ad: null }),
+              relevance: href(filters, { sort: "relevance", ad: null }, path),
+              quality: href(filters, { sort: "quality", ad: null }, path),
+              run_days: href(filters, { sort: "run_days", ad: null }, path),
+              newest: href(filters, { sort: "newest", ad: null }, path),
             }}
           />
         ) : null}
@@ -240,14 +246,14 @@ export async function LibraryView({
               <LibraryFilterHeader
                 platform={platform}
                 platformHrefs={{
-                  all: href(filters, { platform: [], ad: null }),
-                  LinkedIn: href(filters, { platform: ["LinkedIn"], ad: null }),
-                  Meta: href(filters, { platform: ["Meta"], ad: null }),
+                  all: href(filters, { platform: [], ad: null }, path),
+                  LinkedIn: href(filters, { platform: ["LinkedIn"], ad: null }, path),
+                  Meta: href(filters, { platform: ["Meta"], ad: null }, path),
                 }}
                 q={filters.q}
                 hidden={hidden}
               />
-              <FacetSidebar filters={filters} result={result} keys={["industry_code", "archetype", "hook_type", "format", "color_tags"]} />
+              <FacetSidebar filters={filters} result={result} path={path} keys={["industry_code", "archetype", "hook_type", "format", "color_tags"]} />
             </FilterColumn>
           ) : null}
           <div className={caps.filters ? "min-h-0 min-w-0 flex-1 overflow-auto px-ws-9 pt-ws-9 pb-ws-28" : undefined}>
@@ -257,7 +263,7 @@ export async function LibraryView({
                 key: chip.label,
                 label: chip.label,
                 title: chip.title,
-                href: href(filters, { ...chip.patch, ad: null }),
+                href: href(filters, { ...chip.patch, ad: null }, path),
               }))}
               clearHref="/"
             />
@@ -265,7 +271,7 @@ export async function LibraryView({
           {similarTo ? (
             <div className="typography-body-sm bg-ws-static-container mb-ws-6 rounded-ws-container-md px-ws-6 py-ws-4">
               More like <b>{similarTo.company}</b> by {filters.axis}. Similarity only reorders what the filters already kept.{" "}
-              {caps.filters ? <ClearSimilar /> : <Link href={href(filters, { similar: null })} className="underline">Clear</Link>}
+              {caps.filters ? <ClearSimilar /> : <Link href={href(filters, { similar: null }, path)} className="underline">Clear</Link>}
             </div>
           ) : null}
           <ReferenceTray />
@@ -276,6 +282,8 @@ export async function LibraryView({
               allowSimilar={caps.similar}
               allowGenerate={caps.generate}
               canRemove={caps.inbox}
+              path={path}
+              onlySaved={onlySaved}
             />
           ) : (
             <LibraryBrowser
@@ -288,6 +296,8 @@ export async function LibraryView({
               allowSimilar={caps.similar}
               allowGenerate={caps.generate}
               canRemove={caps.inbox}
+              path={path}
+              onlySaved={onlySaved}
             />
           )}
           </div>
@@ -298,7 +308,7 @@ export async function LibraryView({
     <>
       <Hotkeys />
       {caps.filters ? (
-        <LibraryQuery initialFilters={filters} initialResult={result} catalog={catalog}>
+        <LibraryQuery initialFilters={filters} initialResult={result} catalog={catalog} path={path}>
           <FilterPanelProvider initialOpen={filterPanelOpen((await cookies()).get(FILTER_PANEL_COOKIE)?.value)}>{shell}</FilterPanelProvider>
         </LibraryQuery>
       ) : shell}
@@ -308,7 +318,7 @@ export async function LibraryView({
   );
 }
 
-function FacetSidebar({ filters, result, keys }: { filters: Filters; result: QueryResult; keys?: string[] }) {
+function FacetSidebar({ filters, result, keys, path = "/" }: { filters: Filters; result: QueryResult; keys?: string[]; path?: string }) {
   const facets = keys ? SIDEBAR.filter((facet) => keys.includes(facet.key)) : SIDEBAR;
   const groups: FacetGroup[] = facets.map((facet) => {
     const options = valuesFor(facet.key);
@@ -319,17 +329,17 @@ function FacetSidebar({ filters, result, keys }: { filters: Filters; result: Que
       key: facet.key,
       label: facet.label,
       selectedCount: chosen.length + (untagged ? 1 : 0),
-      clearHref: href(clearFacet(filters, facet.key), { ad: null }),
+      clearHref: href(clearFacet(filters, facet.key), { ad: null }, path),
       rows: options.map((option) => ({
         code: option.code,
         label: option.label,
         title: option.title,
         count: countOf(counts, option.code),
-        href: href(filters, { ...toggled(filters, facet.key, option.code), ad: null }),
+        href: href(filters, { ...toggled(filters, facet.key, option.code), ad: null }, path),
         selected: chosen.includes(option.code),
       })),
       untagged: {
-        href: href(clearFacet(filters, facet.key), { untagged: untagged ? null : facet.key, ad: null }),
+        href: href(clearFacet(filters, facet.key), { untagged: untagged ? null : facet.key, ad: null }, path),
         count: result.untagged[facet.key] ?? 0,
         selected: untagged,
       },
@@ -338,7 +348,7 @@ function FacetSidebar({ filters, result, keys }: { filters: Filters; result: Que
   return <FacetAccordion groups={groups} />;
 }
 
-export function Detail({ ad, filters, serveMedia, canEdit = false }: { ad: Ad; filters: Filters; serveMedia: boolean; canEdit?: boolean }) {
+export function Detail({ ad, filters, serveMedia, canEdit = false, path = "/" }: { ad: Ad; filters: Filters; serveMedia: boolean; canEdit?: boolean; path?: string }) {
   const chip = (facet: string, code: string) => ({ text: valueLabel(facet, code), title: valueTitle(facet, code) });
   const groups: [string, { text: string; title: string }[]][] = [
     ["Archetype", [
@@ -365,11 +375,11 @@ export function Detail({ ad, filters, serveMedia, canEdit = false }: { ad: Ad; f
         <p className="text-[11px] tracking-widest text-muted-foreground uppercase">{ad.company} · <span title={valueTitle("platform", ad.platform)}>{valueLabel("platform", ad.platform)}</span> · <span title={valueTitle("format", ad.format)}>{valueLabel("format", ad.format)}</span></p>
         <h2 className="mt-1 font-serif text-3xl leading-none tracking-tight">{ad.hook || ad.company}</h2>
         <div className="mt-3 flex flex-wrap gap-1.5">
-          <Button asChild preset="ghost" variant="secondary" size="xs"><Link data-close-detail href={href(filters, { ad: null, page: filters.page })}>Close</Link></Button>
+          <Button asChild preset="ghost" variant="secondary" size="xs"><Link data-close-detail href={href(filters, { ad: null, page: filters.page }, path)}>Close</Link></Button>
           {canEdit ? <Button asChild preset="border" variant="secondary" size="xs"><Link href={`/ads/${ad.id}/edit`}>Edit all fields</Link></Button> : null}
-          <Button asChild size="xs"><Link href={href(filters, { similar: ad.id, axis: "structure", ad: null, brief: false })}>Structure</Link></Button>
-          <Button asChild size="xs"><Link href={href(filters, { similar: ad.id, axis: "visual", ad: null, brief: false })}>Visual</Link></Button>
-          <Button asChild size="xs"><Link href={href(filters, { similar: ad.id, axis: "text", ad: null, brief: false })}>Text</Link></Button>
+          <Button asChild size="xs"><Link href={href(filters, { similar: ad.id, axis: "structure", ad: null, brief: false }, path)}>Structure</Link></Button>
+          <Button asChild size="xs"><Link href={href(filters, { similar: ad.id, axis: "visual", ad: null, brief: false }, path)}>Visual</Link></Button>
+          <Button asChild size="xs"><Link href={href(filters, { similar: ad.id, axis: "text", ad: null, brief: false }, path)}>Text</Link></Button>
           <ReferenceButton reference={{ id: ad.id, company: ad.company, hook: ad.hook, archetypeNo: ad.archetypeNo, hookType: ad.hookType, layout: ad.layout }} />
           {ad.sourceUrl ? <a href={ad.sourceUrl} target="_blank" rel="noreferrer" className="rounded-full bg-muted px-2.5 py-1 text-xs">Source</a> : null}
         </div>

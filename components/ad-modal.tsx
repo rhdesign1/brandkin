@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowLeft01Icon, ArrowRight01Icon, Bookmark01Icon, BookmarkCheck01Icon, Cancel01Icon, SquareArrowUpRightIcon } from "@hugeicons/core-free-icons";
-import { Hi } from "@/components/hugeicon";
+import { IconButton } from "@wideset/react";
+import { Hi, hi } from "@/components/hugeicon";
 import { BrandMark } from "@/components/brand-mark";
 import { ClassificationEditor } from "@/components/classification-editor";
 import { Poster } from "@/components/poster";
@@ -14,6 +15,8 @@ import { archetypeLabel, ARCHETYPE_FULL, valueLabel, valueTitle } from "@/lib/ta
 import type { Ad } from "@/lib/types";
 
 const spring = { type: "spring" as const, visualDuration: 0.28, bounce: 0.1 };
+const SaveIcon = hi(Bookmark01Icon);
+const SavedIcon = hi(BookmarkCheck01Icon);
 
 export function mediaSrc(ad: Ad): string {
   return `/api/media/${encodeURIComponent(ad.storageKey || "")}`;
@@ -279,16 +282,16 @@ export function AdModal({
                       Create similar
                     </button>
                     ) : null}
-                    <button
-                      type="button"
+                    <IconButton
+                      icon={saved ? SavedIcon : SaveIcon}
                       aria-pressed={saved}
-                      aria-label={saved ? "Saved to shortlist" : "Save to shortlist"}
-                      title={saved ? "Saved to shortlist" : "Save to shortlist"}
-                      className="grid size-8 place-items-center rounded-full bg-muted"
+                      aria-label={saved ? "Saved" : "Save"}
+                      title={saved ? "Saved" : "Save"}
+                      size="sm"
+                      preset="border"
+                      variant="secondary"
                       onClick={() => toggleShortlist(ad.id)}
-                    >
-                      <Hi icon={saved ? BookmarkCheck01Icon : Bookmark01Icon} size={14} className="size-3.5" />
-                    </button>
+                    />
                     {source ? (
                       <a href={source} target="_blank" rel="noreferrer" aria-label="Source" title="Source" className="grid size-8 place-items-center rounded-full bg-muted">
                         <Hi icon={SquareArrowUpRightIcon} size={14} className="size-3.5" />

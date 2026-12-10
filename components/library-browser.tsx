@@ -3,7 +3,8 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Bookmark01Icon, BookmarkCheck01Icon, SparklesIcon } from "@hugeicons/core-free-icons";
-import { Hi } from "@/components/hugeicon";
+import { IconButton } from "@wideset/react";
+import { Hi, hi } from "@/components/hugeicon";
 import { VirtualColumn } from "@/components/virtual-column";
 import { AdModal, mediaSrc } from "@/components/ad-modal";
 import { BrandMark } from "@/components/brand-mark";
@@ -13,12 +14,14 @@ import { GhostCard } from "@/components/ghost-card";
 import { openGenerateSimilar, openSimilarPrompt } from "@/components/generate-prompt";
 import { clearCanvas, setEditing, useCanvasSlots } from "@/lib/generate/canvas-store";
 import { appendAds, cardHeadline, creativeRatio } from "@/lib/feed";
-import { toggleShortlist, useShortlisted } from "@/lib/shortlist";
+import { readShortlist, toggleShortlist, useShortlisted } from "@/lib/shortlist";
 import { emptyAd } from "@/lib/validate";
 import { href, serialize } from "@/lib/filters";
 import type { Ad, Filters, LibraryAd } from "@/lib/types";
 
 const GHOST_RATIOS = [1, 4 / 5, 1.91];
+const SaveIcon = hi(Bookmark01Icon);
+const SavedIcon = hi(BookmarkCheck01Icon);
 
 function preloadMedia(ad: Ad) {
   if (!ad.storageKey) return;
@@ -99,26 +102,27 @@ const AdCard = memo(function AdCard({
       className="group absolute inset-0 block overflow-hidden rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <Creative ad={ad} serveMedia={serveMedia} fit="cover" lazy={!priority} priority={priority} onIntrinsic={ad.width && ad.height ? undefined : report} />
+      <IconButton
+        icon={saved ? SavedIcon : SaveIcon}
+        aria-label={saved ? "Saved" : "Save"}
+        aria-pressed={saved}
+        title={saved ? "Saved" : "Save"}
+        size="sm"
+        preset="border"
+        variant="secondary"
+        className="absolute top-2 right-2 z-10 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 aria-pressed:opacity-100"
+        onClick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          toggleShortlist(ad.id);
+        }}
+      />
       <div
         data-revealed={revealed}
         className="pointer-events-none absolute inset-x-0 bottom-0 flex translate-y-1 items-center gap-2 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-2.5 pt-8 opacity-0 transition duration-150 motion-reduce:transition-none group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100 data-[revealed=true]:translate-y-0 data-[revealed=true]:opacity-100"
       >
         <BrandMark company={ad.company} />
         <p className="min-w-0 flex-1 truncate text-sm font-medium text-white">{ad.company}</p>
-        <button
-          type="button"
-          aria-pressed={saved}
-          aria-label={saved ? "Saved to shortlist" : "Save to shortlist"}
-          title={saved ? "Saved to shortlist" : "Save to shortlist"}
-          className="pointer-events-auto grid size-7 place-items-center rounded-full bg-white/15 text-white"
-          onClick={(event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            toggleShortlist(ad.id);
-          }}
-        >
-          <Hi icon={saved ? BookmarkCheck01Icon : Bookmark01Icon} size={14} className="size-3.5" />
-        </button>
         {allowSimilar ? (
         <button
           type="button"
@@ -169,6 +173,8 @@ export function LibraryBrowser({
   canRemove = false,
   allowGenerate = false,
   onReset,
+  path = "/",
+  onlySaved = false,
 }: {
   filters: Filters;
   initialAds: LibraryAd[];
@@ -179,6 +185,8 @@ export function LibraryBrowser({
   canRemove?: boolean;
   allowGenerate?: boolean;
   onReset?: () => void;
+  path?: string;
+  onlySaved?: boolean;
 }) {
   const columns = useColumnCount();
   const [ratios, setRatios] = useState<Record<string, number>>({});
@@ -188,7 +196,13 @@ export function LibraryBrowser({
   }, []);
   const ratioOf = useCallback((ad: LibraryAd) => ratios[ad.id] ?? creativeRatio(ad), [ratios]);
   const [ads, setAds] = useState(initialAds);
+  const [dropped, setDropped] = useState<string[]>([]);
   const slots = useCanvasSlots();
+  const visibleAds = useMemo(() => {
+    if (!onlySaved || dropped.length === 0) return ads;
+    const gone = new Set(dropped);
+    return ads.filter((ad) => !gone.has(ad.id));
+  }, [ads, dropped, onlySaved]);
   const shown = useMemo(() => {
     const lead = slots.map((slot) => {
       const ad = emptyAd(slot.id);
@@ -209,8 +223,8 @@ export function LibraryBrowser({
       }
       return ad;
     });
-    return [...lead, ...ads];
-  }, [ads, slots]);
+    return onlySaved ? visibleAds : [...lead, ...visibleAds];
+  }, [onlySaved, slots, visibleAds]);
   const [opened, setOpened] = useState<Ad | null>(focus && filters.ad === focus.id ? focus : null);
   const [loading, setLoading] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -221,7 +235,17 @@ export function LibraryBrowser({
   const loadingRef = useRef(false);
   const sentinel = useRef<HTMLDivElement>(null);
   const pushed = useRef(false);
+  useEffect(() => {
+    if (!onlySaved) return;
+    const sync = () => {
+      const saved = readShortlist();
+      setDropped(adsRef.current.filter((ad) => !saved.has(ad.id)).map((ad) => ad.id));
+    };
+    window.addEventListener("brandkin-shortlist", sync);
+    return () => window.removeEventListener("brandkin-shortlist", sync);
+  }, [onlySaved]);
   const brief = filters.brief;
+  const narrowed = Boolean(filters.q || filters.industry.length || filters.archetype.length || filters.hook.length || filters.format.length || filters.platform.length || filters.untagged || filters.similar);
   const done = ads.length >= total;
 
   const dropRemoved = useCallback((ids: string[]) => {
@@ -231,12 +255,12 @@ export function LibraryBrowser({
     setAds(next);
     setOpened((current) => {
       if (current && gone.has(current.id)) {
-        window.history.replaceState(null, "", href(filters, { ad: null, page: 1 }));
+        window.history.replaceState(null, "", href(filters, { ad: null, page: 1 }, path));
         return null;
       }
       return current;
     });
-  }, [filters]);
+  }, [filters, path]);
 
   const removeAds = useCallback(async (targets: { id: string }[]) => {
     if (!targets.length || removing) return;
@@ -284,13 +308,13 @@ export function LibraryBrowser({
   const openNow = useCallback((ad: Ad) => {
     performance.mark("modal-click");
     setOpened(ad);
-    const url = href(filters, { ad: ad.id, page: 1 });
+    const url = href(filters, { ad: ad.id, page: 1 }, path);
     if (pushed.current) window.history.replaceState({ brandkinAd: ad.id }, "", url);
     else {
       window.history.pushState({ brandkinAd: ad.id }, "", url);
       pushed.current = true;
     }
-  }, [filters]);
+  }, [filters, path]);
 
   const closeNow = useCallback(() => {
     setOpened(null);
@@ -299,8 +323,8 @@ export function LibraryBrowser({
       window.history.back();
       return;
     }
-    window.history.replaceState(null, "", href(filters, { ad: null, page: 1 }));
-  }, [filters]);
+    window.history.replaceState(null, "", href(filters, { ad: null, page: 1 }, path));
+  }, [filters, path]);
 
   useEffect(() => {
     function onPop() {
@@ -439,11 +463,25 @@ export function LibraryBrowser({
     <>
       {shown.length === 0 ? (
         <div className="py-16 text-sm text-muted-foreground">
-          <p>Nothing in the library matches.</p>
-          {onReset ? (
-            <button type="button" className="mt-2 inline-block underline" onClick={onReset}>Back to the full library</button>
+          {onlySaved && !narrowed ? (
+            <>
+              <p>No saved ads yet.</p>
+              <Link href="/" className="mt-2 inline-block underline">Browse the library</Link>
+            </>
+          ) : onlySaved ? (
+            <>
+              <p>Nothing saved matches these filters.</p>
+              {onReset ? <button type="button" className="mt-2 inline-block underline" onClick={onReset}>Clear filters</button> : null}
+            </>
           ) : (
-            <Link href="/" className="mt-2 inline-block underline">Back to the full library</Link>
+            <>
+              <p>Nothing in the library matches.</p>
+              {onReset ? (
+                <button type="button" className="mt-2 inline-block underline" onClick={onReset}>Back to the full library</button>
+              ) : (
+                <Link href="/" className="mt-2 inline-block underline">Back to the full library</Link>
+              )}
+            </>
           )}
         </div>
       ) : (
@@ -463,7 +501,7 @@ export function LibraryBrowser({
                 <AdCard
                   key={ad.id}
                   ad={ad}
-                  hrefTo={href(filters, { ad: ad.id, page: 1 })}
+                  hrefTo={href(filters, { ad: ad.id, page: 1 }, path)}
                   serveMedia={serveMedia}
                   priority={cardIndex === 0}
                   ratio={ratioOf(ad)}
@@ -491,7 +529,7 @@ export function LibraryBrowser({
       )}
       <div ref={sentinel} className="h-px" />
       {!brief && done && total > 0 ? (
-        <p className="py-8 text-center text-xs text-muted-foreground">End of the library</p>
+        <p className="py-8 text-center text-xs text-muted-foreground">{onlySaved ? "End of saved ads" : "End of the library"}</p>
       ) : null}
       {brief && done && total > 0 ? (
         <p className="py-8 text-center text-xs text-muted-foreground">End of this brief</p>
