@@ -245,8 +245,9 @@ export async function higgsfieldImage(prompt: string): Promise<string | null> {
   const job = (await submitted.json()) as { request_id?: string; status_url?: string };
   const statusUrl = job.status_url || (job.request_id ? `https://api.higgsfield.ai/requests/${job.request_id}/status` : "");
   if (!statusUrl) return null;
-  for (let attempt = 0; attempt < 8; attempt += 1) {
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+  // Soul usually needs 15-30 s; twelve seconds of polling gave up on nearly every image.
+  for (let attempt = 0; attempt < 14; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
     const status = await fetch(statusUrl, { headers: { Authorization: `Key ${creds.id}:${creds.secret}` } });
     if (!status.ok) return null;
     const body = (await status.json()) as { status?: string; images?: HiggsfieldImage[] };
@@ -260,7 +261,8 @@ export async function higgsfieldImage(prompt: string): Promise<string | null> {
 export async function generateSupportingImage(prompt: string): Promise<{ url: string | null; provider: "higgsfield" | "gemini" | "mock" }> {
   if (higgsfieldCredentials()) {
     const url = await higgsfieldImage(prompt).catch(() => null);
-    return { url, provider: url ? "higgsfield" : "mock" };
+    if (url) return { url, provider: "higgsfield" };
+    // Fall through to Gemini: a slow or failed Higgsfield job should not leave the ad without a visual.
   }
   const key = process.env.GEMINI_API_KEY?.trim();
   if (!key) return { url: null, provider: "mock" };

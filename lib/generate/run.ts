@@ -154,7 +154,7 @@ function brandFacts(kit: BrandKit | null): string {
 }
 
 export function referenceOf(ad: { id: string; company: string; storageKey: string | null }): VariantReference {
-  return { id: ad.id, company: ad.company, thumb: ad.storageKey ? `/api/media/preview/${encodeURIComponent(ad.storageKey)}` : "" };
+  return { id: ad.id, company: ad.company, thumb: ad.storageKey ? `/api/media/preview/${encodeURIComponent(ad.storageKey)}?w=480` : "" };
 }
 
 export type BuildEvent = {
@@ -172,6 +172,9 @@ export type BuildEvent = {
   height?: number;
   variant?: GeneratedVariant;
 };
+
+/** The stream route may run 60 s; images get what is left of 50 s from the start of the run. */
+const IMAGE_BUDGET_MS = 50_000;
 
 function beat(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -224,15 +227,35 @@ export async function* streamBuild(input: {
   const count = Math.min(8, Math.max(1, input.count ?? 4));
   const status = providerStatus();
   const runId = input.runId || Date.now().toString(36);
+  const started = Date.now();
+  const plans = Array.from({ length: count }, (_, index) => {
+    const reference = input.structure ? null : (input.references?.[index] ?? null);
+    const archetypeNo = input.structure?.archetypeNo
+      ?? reference?.archetypeNo
+      ?? (input.direction?.includes("stat") ? 3 : (ARCHETYPES[index % ARCHETYPES.length] ?? input.hook.archetypeNo));
+    const shape = input.structure ?? reference;
+    const approach = shape
+      ? [shape.layout, shape.visualElements, shape.visualDescription].filter(Boolean).join(". ").slice(0, 400)
+      : "";
+    const imagePrompt = `${visualPrompt(input.kit?.visual.kind ?? "mixed", input.kit?.visual.notes ?? "", ARCHETYPE_FULL[archetypeNo] ?? input.hook.archetype)}${approach ? ` Composition only: ${approach}. Do not reproduce an existing brand, its logo, its text, or its imagery.` : ""}`;
+    return { reference, archetypeNo, imagePrompt };
+  });
+  // Every card gets its own visual. The images are slow, so all of them start now and run while the copy streams;
+  // each card waits for its own only at the visual phase, and never past the function's time budget.
+  const noImage = { url: null, provider: "mock" as const };
+  const images = plans.map((plan) => status.image === "mock"
+    ? Promise.resolve(noImage)
+    : generateSupportingImage(plan.imagePrompt).catch(() => noImage));
+  const imageFor = (index: number) => Promise.race([
+    images[index],
+    beat(Math.max(0, IMAGE_BUDGET_MS - (Date.now() - started))).then(() => noImage),
+  ]);
   for (let index = 0; index < count; index += 1) {
     yield { index, phase: "frame", status: phaseLabel("frame"), width: formatAt(index).width, height: formatAt(index).height };
     await beat(110);
   }
   for (let index = 0; index < count; index += 1) {
-    const reference = input.structure ? null : (input.references?.[index] ?? null);
-    const archetypeNo = input.structure?.archetypeNo
-      ?? reference?.archetypeNo
-      ?? (input.direction?.includes("stat") ? 3 : (ARCHETYPES[index % ARCHETYPES.length] ?? input.hook.archetypeNo));
+    const { reference, archetypeNo, imagePrompt } = plans[index];
     const seed = input.structure ? (input.kit?.name ? `${input.kit.name} in one line` : "A clearer offer") : input.hook.hook;
     const copy = mockCopy(seed, input.kit, input.structure ? index + 1 : index);
     if (input.direction === "bolder") {
@@ -274,14 +297,9 @@ export async function* streamBuild(input: {
     await beat(200);
     yield { index, phase: "logo", status: phaseLabel("logo"), logoUrl: input.kit?.logo.primary ?? input.kit?.logo.icon ?? null };
     await beat(180);
-    const imagePending = providerStatus().image !== "mock" && index === 0;
+    const imagePending = status.image !== "mock";
     yield { index, phase: "visual", status: phaseLabel("visual"), imagePending, imageUrl: null };
-    const shape = input.structure ?? reference;
-    const approach = shape
-      ? [shape.layout, shape.visualElements, shape.visualDescription].filter(Boolean).join(". ").slice(0, 400)
-      : "";
-    const imagePrompt = `${visualPrompt(input.kit?.visual.kind ?? "mixed", input.kit?.visual.notes ?? "", ARCHETYPE_FULL[archetypeNo] ?? input.hook.archetype)}${approach ? ` Composition only: ${approach}. Do not reproduce an existing brand, its logo, its text, or its imagery.` : ""}`;
-    const image = imagePending ? await generateSupportingImage(imagePrompt).catch(() => ({ url: null, provider: "mock" as const })) : { url: null, provider: "mock" as const };
+    const image = await imageFor(index);
     if (!imagePending) await beat(280);
     yield { index, phase: "visual", status: phaseLabel("visual"), imagePending: false, imageUrl: image.url };
     await beat(160);

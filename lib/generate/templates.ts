@@ -20,6 +20,23 @@ export function fontFace(kit: BrandKit | null, role: "display" | "text"): KitFon
   return kit?.fonts.find((item) => item.role === role) ?? kit?.fonts[0] ?? null;
 }
 
+/**
+ * The brand site's tracking, made safe for a headline at another size. Sites often give it in px for a 64 px display face;
+ * applied as is to a smaller line it eats the spaces and words run together. Keep em values within a sane range, turn px into em
+ * against the size it was measured at, and drop anything else.
+ */
+export function safeTracking(font: KitFont | null): string | undefined {
+  const raw = font?.letterSpacing?.trim();
+  if (!raw || raw === "normal") return undefined;
+  const value = Number.parseFloat(raw);
+  if (!Number.isFinite(value)) return undefined;
+  let em: number | null = null;
+  if (raw.endsWith("em")) em = value;
+  else if (raw.endsWith("px") && font?.sizePx) em = value / font.sizePx;
+  if (em == null) return undefined;
+  return `${Math.min(0.08, Math.max(-0.03, em)).toFixed(3)}em`;
+}
+
 export function primaryButton(kit: BrandKit | null): KitButton {
   return kit?.buttons.find((item) => item.role === "primary") ?? kit?.buttons[0] ?? {
     role: "primary",
@@ -65,9 +82,8 @@ export function archetypeHtml(input: {
   const border = button.treatment === "outline" ? `1.5px solid ${button.border || label}` : "0";
   const transform = button.casing === "upper" ? "uppercase" : "none";
   const arrow = button.hasIcon ? " →" : "";
-  const bg = imageUrl
-    ? `background-image:linear-gradient(180deg, ${colors.bg}cc, ${colors.bg}f2), url('${imageUrl}');background-size:cover;`
-    : `background:${colors.bg};`;
+  // The visual is its own block between the copy and the button, not a wash behind the text that nobody could see.
+  const bg = `background:${colors.bg};`;
   const fontLinks = [display?.cssUrl, text?.cssUrl].filter((item, index, list): item is string => Boolean(item) && list.indexOf(item) === index);
   return `<!doctype html>
 <html>
@@ -79,8 +95,9 @@ ${fontLinks.map((href) => `<link rel="stylesheet" href="${escapeHtml(href)}" />`
   html, body { margin: 0; }
   .ad { width: ${format.width}px; height: ${format.height}px; ${bg} color: ${colors.fg}; font-family: ${fontStack(text, "Arial, sans-serif")}; box-sizing: border-box; padding: 8%; display: flex; flex-direction: column; }
   .logo { height: ${Math.round(format.width / 28)}px; width: auto; max-width: 42%; object-fit: contain; margin-bottom: 4%; ${logoPlacement(input.archetypeNo)} }
-  h1 { font-family: ${fontStack(display, "Georgia, serif")}; font-weight: ${display?.weight ?? 500}; font-size: ${display?.sizePx ? Math.round(display.sizePx * (format.width / 1280)) : Math.round(format.width / 14)}px; letter-spacing: ${display?.letterSpacing ?? "normal"}; line-height: 0.95; margin: 0; }
-  p { font-weight: ${text?.weight ?? 400}; font-size: ${text?.sizePx ? Math.round(text.sizePx * (format.width / 1280)) : Math.round(format.width / 32)}px; letter-spacing: ${text?.letterSpacing ?? "normal"}; line-height: 1.35; max-width: 34em; }
+  h1 { font-family: ${fontStack(display, "Georgia, serif")}; font-weight: ${display?.weight ?? 500}; font-size: ${display?.sizePx ? Math.round(display.sizePx * (format.width / 1280)) : Math.round(format.width / 14)}px; letter-spacing: ${safeTracking(display) ?? "normal"}; line-height: 0.95; margin: 0; }
+  p { font-weight: ${text?.weight ?? 400}; font-size: ${text?.sizePx ? Math.round(text.sizePx * (format.width / 1280)) : Math.round(format.width / 32)}px; letter-spacing: ${safeTracking(text) ?? "normal"}; line-height: 1.35; max-width: 34em; }
+  .visual { flex: 1; min-height: 0; margin: 5% 0; border-radius: ${Math.round(format.width / 60)}px; background: center / cover no-repeat; }
   .cta { margin-top: auto; align-self: flex-start; background: ${fill}; color: ${label}; border: ${border}; font-size: ${Math.round(format.width / 36)}px; border-radius: ${radius}px; padding: ${button.padding}; text-transform: ${transform}; }
 </style>
 </head>
@@ -89,6 +106,7 @@ ${fontLinks.map((href) => `<link rel="stylesheet" href="${escapeHtml(href)}" />`
     ${logo ? `<img class="logo" alt="" src="${escapeHtml(logo)}" />` : ""}
     <h1>${escapeHtml(copy.headline)}</h1>
     <p>${escapeHtml(copy.body)}</p>
+    ${imageUrl ? `<div class="visual" style="background-image:url('${escapeHtml(imageUrl)}')"></div>` : ""}
     <span class="cta">${escapeHtml(copy.cta)}${arrow}</span>
   </article>
 </body>

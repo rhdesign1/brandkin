@@ -3,7 +3,7 @@
 import { motion, useReducedMotion } from "motion/react";
 import { VariantVote } from "@/components/variant-vote";
 import { phaseAtLeast, type BuildPhase } from "@/lib/generate/build";
-import { fontFace, primaryButton } from "@/lib/generate/templates";
+import { fontFace, primaryButton, safeTracking } from "@/lib/generate/templates";
 import type { BrandKit } from "@/lib/generate/types";
 import { storedKit } from "@/lib/generate/stored-kit";
 import type { CanvasSlot } from "@/lib/generate/canvas-store";
@@ -64,7 +64,7 @@ export function GeneratedCard({ slot, onOpen }: { slot: CanvasSlot; onOpen?: () 
 
   return (
     <motion.div
-      className="relative"
+      className="group/gen relative"
       initial={reduce ? false : { opacity: 0, scale: 0.96, y: 8 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
       transition={reduce ? { duration: 0 } : { duration: 0.5, delay: orderOf(slot.id) * 0.08, ease: [0.22, 1, 0.36, 1] }}
@@ -86,9 +86,6 @@ export function GeneratedCard({ slot, onOpen }: { slot: CanvasSlot; onOpen?: () 
         animate={{ filter: `blur(${blur}px)`, opacity: show("ground") ? 1 : 0.6 }}
         transition={reduce ? { duration: 0 } : { duration: 0.6, ease: "easeOut" }}
       >
-        {show("visual") && image ? (
-          <motion.img src={image} alt="" className="absolute inset-0 h-full w-full object-cover" initial={reduce ? false : { opacity: 0, scale: 1.04 }} animate={{ opacity: 1, scale: 1 }} transition={reduce ? { duration: 0 } : { duration: 0.9, ease: "easeOut" }} />
-        ) : null}
         {show("blocks") && !show("headline") ? (
           <motion.div className="absolute inset-0 flex flex-col gap-3 p-4 pt-10" initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={fade}>
             <span className="h-5 w-4/5 rounded-sm bg-current opacity-20" />
@@ -102,13 +99,16 @@ export function GeneratedCard({ slot, onOpen }: { slot: CanvasSlot; onOpen?: () 
             <motion.img src={logo} alt="" className="mb-3 h-6 w-auto max-w-[40%] object-contain object-left" initial={reduce ? false : { opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={fade} />
           ) : <span className="h-6" />}
           {show("headline") ? (
-            <motion.span className="font-serif text-2xl leading-none" style={{ fontFamily: display?.family, fontWeight: display?.weight, letterSpacing: display?.letterSpacing || undefined }} initial={reduce ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={fade}>{headline}</motion.span>
+            <motion.span className={`font-serif leading-none ${image ? "text-xl" : "text-2xl"}`} style={{ fontFamily: display?.family, fontWeight: display?.weight, letterSpacing: safeTracking(display) }} initial={reduce ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={fade}>{headline}</motion.span>
           ) : null}
           {show("copy") ? (
-            <motion.span className="mt-3 line-clamp-4 text-xs leading-snug" style={{ fontFamily: textFont?.family, fontWeight: textFont?.weight }} initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 0.8 }} transition={fade}>{body}</motion.span>
+            <motion.span className={`mt-3 text-xs leading-snug ${image ? "line-clamp-2" : "line-clamp-4"}`} style={{ fontFamily: textFont?.family, fontWeight: textFont?.weight }} initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 0.8 }} transition={fade}>{body}</motion.span>
+          ) : null}
+          {show("visual") && image ? (
+            <motion.img src={image} alt="" className="mt-3 min-h-0 w-full flex-1 rounded-md object-cover" initial={reduce ? false : { opacity: 0, scale: 1.04 }} animate={{ opacity: 1, scale: 1 }} transition={reduce ? { duration: 0 } : { duration: 0.9, ease: "easeOut" }} />
           ) : null}
           {show("copy") && cta ? (
-            <motion.span className="mt-auto inline-flex w-fit px-2.5 py-1 text-[11px]" style={{ background: button.treatment === "fill" ? (button.fill || colors.accent) : "transparent", color: button.text || colors.bg, borderRadius: button.shape === "pill" ? 999 : button.radiusPx, border: button.treatment === "outline" ? `1px solid ${button.border || button.text}` : undefined, fontFamily: textFont?.family }} initial={reduce ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={fade}>{cta}{button.hasIcon ? " →" : ""}</motion.span>
+            <motion.span className={`${show("visual") && image ? "mt-3" : "mt-auto"} inline-flex w-fit px-2.5 py-1 text-[11px]`} style={{ background: button.treatment === "fill" ? (button.fill || colors.accent) : "transparent", color: button.text || colors.bg, borderRadius: button.shape === "pill" ? 999 : button.radiusPx, border: button.treatment === "outline" ? `1px solid ${button.border || button.text}` : undefined, fontFamily: textFont?.family }} initial={reduce ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={fade}>{cta}{button.hasIcon ? " →" : ""}</motion.span>
           ) : null}
         </motion.div>
       </motion.div>
@@ -142,12 +142,12 @@ export function GeneratedCard({ slot, onOpen }: { slot: CanvasSlot; onOpen?: () 
         </span>
       )}
     </button>
-    {done ? <VariantVote generationId={slot.variant?.generationId} variantId={slot.variant?.logId} className="absolute right-2 bottom-2 z-10" /> : null}
+    {done ? <VariantVote generationId={slot.variant?.generationId} variantId={slot.variant?.logId} className="absolute right-2 bottom-2 z-10 opacity-0 transition-opacity group-hover/gen:opacity-100 focus-within:opacity-100 motion-reduce:transition-none" /> : null}
     {done && slot.variant?.basedOn ? (
       <a
         data-based-on={slot.variant.basedOn.id}
         href={`/?ad=${encodeURIComponent(slot.variant.basedOn.id)}`}
-        className="mt-ws-3 flex items-center gap-ws-3 typography-caption-sm text-ws-static-subtle"
+        className="mt-ws-3 flex items-center gap-ws-3 typography-caption-sm text-ws-static-subtle opacity-0 transition-opacity group-hover/gen:opacity-100 focus-visible:opacity-100 motion-reduce:transition-none"
       >
         {slot.variant.basedOn.thumb ? <RefThumb src={slot.variant.basedOn.thumb} company={slot.variant.basedOn.company} className="size-5 rounded-ws-control-sm object-cover" /> : null}
         <span className="truncate">Based on {slot.variant.basedOn.company}</span>

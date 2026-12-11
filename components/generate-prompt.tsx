@@ -68,6 +68,8 @@ type SimilarSource = {
   id: string;
   company: string;
   storageKey: string | null;
+  /** The file the library card already shows, when there is one: the reference reuses it instead of asking for another size. */
+  thumb?: string;
   archetypeNo: number | null;
   hookType: string | null;
   layout: string | null;
@@ -81,8 +83,11 @@ const AD_DRAG_EVENT = "brandkin-ad-drag";
 
 /** Start dragging a library ad towards the composer: carries what the reference needs, and tells the composer to open. */
 export function startAdDrag(event: DragEvent, ad: SimilarSource) {
+  const media = (event.currentTarget as HTMLElement | null)?.querySelector<HTMLImageElement | HTMLVideoElement>("img, video");
+  const shown = media ? media.currentSrc || media.getAttribute("src") || "" : "";
   const payload: SimilarSource = {
     id: ad.id,
+    thumb: shown || undefined,
     company: ad.company,
     storageKey: ad.storageKey,
     archetypeNo: ad.archetypeNo,
@@ -105,7 +110,7 @@ export function attachReference(ad: SimilarSource) {
   const detail: SimilarRequest = {
     id: ad.id,
     company: ad.company,
-    thumb: ad.storageKey ? `/api/media/preview/${encodeURIComponent(ad.storageKey)}` : "",
+    thumb: ad.thumb || (ad.storageKey ? `/api/media/preview/${encodeURIComponent(ad.storageKey)}?w=480` : ""),
     archetypeNo: ad.archetypeNo,
     archetype: ad.archetypeNo != null ? (ARCHETYPE_FULL[ad.archetypeNo] ?? `Archetype ${ad.archetypeNo}`) : "Unlabeled",
     hookType: ad.hookType,

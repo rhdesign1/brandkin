@@ -7,7 +7,11 @@ const VIDEO = /\.(mp4|webm|mov)(\?.*)?$/i;
 /** The preview route makes no stills from video, so a video reference shows its first frame from the media route instead. */
 function sourceFor(src: string): { url: string; video: boolean } {
   const path = src.split("#")[0];
-  if (!VIDEO.test(decodeURIComponent(path))) return { url: src, video: false };
+  if (!VIDEO.test(decodeURIComponent(path))) {
+    // The library grid asks for 480 px previews; the same size comes back from cache.
+    const sized = path.includes("/api/media/preview/") && !/[?&]w=/.test(path) ? `${path}${path.includes("?") ? "&" : "?"}w=480` : path;
+    return { url: sized, video: false };
+  }
   return { url: `${path.replace("/api/media/preview/", "/api/media/").replace(/\?.*$/, "")}#t=0.5`, video: true };
 }
 
