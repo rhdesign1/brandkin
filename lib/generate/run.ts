@@ -1,0 +1,359 @@
+import { phaseLabel, type BuildPhase } from "@/lib/generate/build";
+import { visualPrompt } from "@/lib/generate/kit-shape";
+import { composeDeltas, composeText, generateSupportingImage, providerStatus } from "@/lib/generate/providers";
+import { referenceBrief, type ReferenceAd } from "@/lib/generate/references";
+import type { AdStructure } from "@/lib/generate/structure";
+import { palette } from "@/lib/generate/templates";
+import type { AdFormat, BrandKit, GeneratedVariant, HookIdea, VariantReference } from "@/lib/generate/types";
+import { ARCHETYPE_FULL } from "@/lib/taxonomy";
+
+const ARCHETYPES = [1, 4, 3, 10, 7];
+
+function hash(text: string): number {
+  let value = 0;
+  for (let i = 0; i < text.length; i += 1) value = (value * 33 + text.charCodeAt(i)) >>> 0;
+  return value;
+}
+
+export function mockHooks(brief: string, kit: BrandKit | null): HookIdea[] {
+  const name = kit?.name || "your product";
+  const lines = [
+    `Stop doing ${name} the slow way`,
+    `${name}, without the scramble`,
+    `The number ${name} customers repeat`,
+    `What changed after ${name}`,
+    `A quieter way to run ${name}`,
+  ];
+  return lines.slice(0, 4).map((hook, index) => {
+    const archetypeNo = ARCHETYPES[index] ?? 1;
+    return {
+      id: `hook-${index + 1}`,
+      hook: brief.trim() ? `${hook}` : hook,
+      archetypeNo,
+      archetype: ARCHETYPE_FULL[archetypeNo] ?? "Outcome",
+      example: index % 2 === 0 ? { company: "Mews", hook: "The hotel system that stays out of the way." } : { company: "Linear", hook: "Issue tracking for the way you ship." },
+    };
+  });
+}
+
+export async function suggestHooks(brief: string, kit: BrandKit | null): Promise<{ ideas: HookIdea[]; provider: string }> {
+  const fallback = mockHooks(brief, kit);
+  const composed = await composeText(
+    "You write B2B ad hooks. Return JSON only: {\"ideas\":[{\"hook\":\"\",\"archetypeNo\":1}]}. archetypeNo is 1, 3, 4, 7, or 10. No markdown.",
+    `Brand: ${kit?.name ?? "unknown"}. Voice: ${kit?.voice ?? ""}. Brief: ${brief}`,
+    { json: true },
+  ).catch(() => null);
+  const text = composed?.text ?? null;
+  if (!text) return { ideas: fallback, provider: "mock" };
+  try {
+    const parsed = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as { ideas?: { hook: string; archetypeNo: number }[] };
+    const ideas = (parsed.ideas ?? []).slice(0, 5).map((item, index) => ({
+      id: `hook-${index + 1}`,
+      hook: String(item.hook || fallback[index]?.hook || "A clearer offer"),
+      archetypeNo: ARCHETYPES.includes(item.archetypeNo) ? item.archetypeNo : (ARCHETYPES[index] ?? 1),
+      archetype: ARCHETYPE_FULL[item.archetypeNo] ?? ARCHETYPE_FULL[ARCHETYPES[index] ?? 1] ?? "Outcome",
+      example: fallback[index]?.example ?? null,
+    }));
+    return { ideas: ideas.length ? ideas : fallback, provider: composed?.provider ?? "mock" };
+  } catch {
+    return { ideas: fallback, provider: "mock" };
+  }
+}
+
+function mockCopy(hook: string, kit: BrandKit | null, index: number): { headline: string; body: string; cta: string } {
+  const name = kit?.name || "the product";
+  const headlines = [hook, `${name} keeps the work in one place`, `See ${name} on a real account`];
+  return {
+    headline: headlines[index % headlines.length] ?? hook,
+    body: kit?.voice || "Show the outcome in one concrete scene. Leave the decoration out.",
+    cta: index % 2 === 0 ? "See the product" : "Book a walkthrough",
+  };
+}
+
+export async function* eachVariant(input: {
+  brief: string;
+  hook: HookIdea;
+  format: AdFormat;
+  kit: BrandKit | null;
+  count?: number;
+  direction?: string;
+  runId?: string;
+}): AsyncGenerator<GeneratedVariant> {
+  const count = Math.min(8, Math.max(1, input.count ?? 4));
+  const status = providerStatus();
+  const runId = input.runId || Date.now().toString(36);
+  for (let index = 0; index < count; index += 1) {
+    const archetypeNo = input.direction?.includes("stat") ? 3 : (ARCHETYPES[index % ARCHETYPES.length] ?? input.hook.archetypeNo);
+    const copy = mockCopy(input.hook.hook, input.kit, index);
+    if (input.direction === "bolder") {
+      copy.body = "Say the outcome in fewer words, and make the claim harder to ignore.";
+      copy.cta = "Start now";
+    }
+    if (status.copy !== "mock" && index < 3) {
+      const composed = await composeText(
+        "Write one B2B ad. JSON only: {\"headline\":\"\",\"body\":\"\",\"cta\":\"\"}. Headline is the hook. No hashtags.",
+        `Hook: ${input.hook.hook}. Brand: ${input.kit?.name}. Brief: ${input.brief}. Direction: ${input.direction || "none"}. Variation ${index + 1}.`,
+        { json: true },
+      ).catch(() => null);
+      const text = composed?.text ?? null;
+      if (text) {
+        try {
+          const parsed = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as { headline?: string; body?: string; cta?: string };
+          if (parsed.headline) copy.headline = parsed.headline;
+          if (parsed.body) copy.body = parsed.body;
+          if (parsed.cta) copy.cta = parsed.cta;
+        } catch { /* keep mock copy */ }
+      }
+    }
+    const imagePrompt = visualPrompt(input.kit?.visual.kind ?? "mixed", input.kit?.visual.notes ?? "", ARCHETYPE_FULL[archetypeNo] ?? input.hook.archetype);
+    const image = status.image !== "mock" && index === 0 ? await generateSupportingImage(imagePrompt).catch(() => ({ url: null, provider: "mock" as const })) : { url: null, provider: "mock" as const };
+    const score = Math.round((0.92 - (hash(`${copy.headline}${index}`) % 28) / 100) * 100) / 100;
+    yield {
+      id: `gen-${runId}-${index + 1}`,
+      hook: input.hook.hook,
+      archetypeNo,
+      archetype: ARCHETYPE_FULL[archetypeNo] ?? input.hook.archetype,
+      ...copy,
+      score,
+      critique: "Mock critic. Scores are deterministic stand-ins, highest first.",
+      format: input.format,
+      colors: palette(input.kit, index),
+      imagePrompt,
+      imageUrl: image.url,
+      providers: {
+        copy: status.copy,
+        image: image.url ? image.provider : "mock",
+        critic: "mock",
+      },
+    };
+  }
+}
+
+export async function buildVariants(input: {
+  brief: string;
+  hook: HookIdea;
+  format: AdFormat;
+  kit: BrandKit | null;
+  count?: number;
+}): Promise<GeneratedVariant[]> {
+  const variants: GeneratedVariant[] = [];
+  for await (const variant of eachVariant(input)) variants.push(variant);
+  return variants.sort((a, b) => b.score - a.score);
+}
+
+/** Short brand facts for every copy prompt: what the model may claim, and for whom. */
+function brandFacts(kit: BrandKit | null): string {
+  if (!kit) return "Brand: the brand.";
+  const parts = [`Brand: ${kit.name}.`];
+  if (kit.category) parts.push(`Category: ${kit.category}.`);
+  if (kit.audience) parts.push(`Audience: ${kit.audience}.`);
+  if (kit.voice) parts.push(`Voice: ${kit.voice.slice(0, 240)}.`);
+  const facts = [...kit.claims, ...kit.proof].filter(Boolean).slice(0, 6).join("; ");
+  if (facts) parts.push(`Claims and proof the brand makes, the only numbers you may use: ${facts.slice(0, 500)}.`);
+  return parts.join(" ");
+}
+
+export function referenceOf(ad: { id: string; company: string; storageKey: string | null }): VariantReference {
+  return { id: ad.id, company: ad.company, thumb: ad.storageKey ? `/api/media/preview/${encodeURIComponent(ad.storageKey)}?w=480` : "" };
+}
+
+export type BuildEvent = {
+  index: number;
+  phase: BuildPhase;
+  status: string;
+  headline?: string;
+  body?: string;
+  cta?: string;
+  colors?: { bg: string; fg: string; accent: string };
+  logoUrl?: string | null;
+  imageUrl?: string | null;
+  imagePending?: boolean;
+  width?: number;
+  height?: number;
+  variant?: GeneratedVariant;
+};
+
+/** The stream route may run 60 s; images get what is left of 50 s from the start of the run. */
+const IMAGE_BUDGET_MS = 50_000;
+
+function beat(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function* headlineStream(input: {
+  user: string;
+  fallback: string;
+}): AsyncGenerator<string> {
+  let streamed = false;
+  if (providerStatus().copy !== "mock") {
+    for await (const text of composeDeltas(
+      "Write one B2B ad headline. Output only the headline, one line, no quotes. Do not copy another brand's name, wording, or imagery.",
+      input.user,
+    )) {
+      const line = text.split("\n")[0]?.replace(/^["']|["']$/g, "").trim();
+      if (!line) continue;
+      streamed = true;
+      yield line;
+    }
+  }
+  if (streamed) return;
+  const words = input.fallback.split(/\s+/).filter(Boolean);
+  let line = "";
+  for (const word of words) {
+    line = line ? `${line} ${word}` : word;
+    yield line;
+    await beat(42);
+  }
+}
+
+/** Construction steps for the canvas. Each yield is one visible change. */
+export async function* streamBuild(input: {
+  brief: string;
+  hook: HookIdea;
+  format: AdFormat;
+  kit: BrandKit | null;
+  count?: number;
+  direction?: string;
+  runId?: string;
+  structure?: AdStructure | null;
+  /** One library ad per variant. Used when there is no single structure to follow. */
+  references?: ReferenceAd[];
+  /** The library ad behind a structure run, shown on its cards. */
+  basedOn?: VariantReference | null;
+  /** Platforms picked together: variants take them in turn (Meta, LinkedIn, Meta, LinkedIn). */
+  formats?: AdFormat[];
+}): AsyncGenerator<BuildEvent> {
+  const formatAt = (index: number) => (input.formats?.length ? input.formats[index % input.formats.length] : input.format);
+  const count = Math.min(8, Math.max(1, input.count ?? 4));
+  const status = providerStatus();
+  const runId = input.runId || Date.now().toString(36);
+  const started = Date.now();
+  const plans = Array.from({ length: count }, (_, index) => {
+    const reference = input.structure ? null : (input.references?.[index] ?? null);
+    const archetypeNo = input.structure?.archetypeNo
+      ?? reference?.archetypeNo
+      ?? (input.direction?.includes("stat") ? 3 : (ARCHETYPES[index % ARCHETYPES.length] ?? input.hook.archetypeNo));
+    const shape = input.structure ?? reference;
+    const approach = shape
+      ? [shape.layout, shape.visualElements, shape.visualDescription].filter(Boolean).join(". ").slice(0, 400)
+      : "";
+    const imagePrompt = `${visualPrompt(input.kit?.visual.kind ?? "mixed", input.kit?.visual.notes ?? "", ARCHETYPE_FULL[archetypeNo] ?? input.hook.archetype)}${approach ? ` Composition only: ${approach}. Do not reproduce an existing brand, its logo, its text, or its imagery.` : ""}`;
+    return { reference, archetypeNo, imagePrompt };
+  });
+  // Every card gets its own visual. The images are slow, so all of them start now and run while the copy streams;
+  // each card waits for its own only at the visual phase, and never past the function's time budget.
+  const noImage = { url: null, provider: "mock" as const };
+  const images = plans.map((plan) => status.image === "mock"
+    ? Promise.resolve(noImage)
+    : generateSupportingImage(plan.imagePrompt).catch(() => noImage));
+  const imageFor = (index: number) => Promise.race([
+    images[index],
+    beat(Math.max(0, IMAGE_BUDGET_MS - (Date.now() - started))).then(() => noImage),
+  ]);
+  for (let index = 0; index < count; index += 1) {
+    yield { index, phase: "frame", status: phaseLabel("frame"), width: formatAt(index).width, height: formatAt(index).height };
+    await beat(110);
+  }
+  for (let index = 0; index < count; index += 1) {
+    const { reference, archetypeNo, imagePrompt } = plans[index];
+    const seed = input.structure ? (input.kit?.name ? `${input.kit.name} in one line` : "A clearer offer") : input.hook.hook;
+    const copy = mockCopy(seed, input.kit, input.structure ? index + 1 : index);
+    if (input.direction === "bolder") {
+      copy.body = "Say the outcome in fewer words, and make the claim harder to ignore.";
+      copy.cta = "Start now";
+    }
+    const colors = palette(input.kit, index);
+    yield { index, phase: "ground", status: phaseLabel("ground"), colors };
+    await beat(240);
+    yield { index, phase: "blocks", status: phaseLabel("blocks") };
+    await beat(220);
+    let headline = copy.headline;
+    const brand = brandFacts(input.kit);
+    const userPrompt = input.structure
+      ? `${input.brief} Variation ${index + 1} of ${count}. ${brand}`
+      : reference
+        ? `${referenceBrief(reference)} Brief: ${input.brief}. ${brand} Direction: ${input.direction || "none"}.`
+        : `Hook: ${input.hook.hook}. ${brand} Brief: ${input.brief}. Variation ${index + 1}. Direction: ${input.direction || "none"}.`;
+    for await (const line of headlineStream({ user: userPrompt, fallback: copy.headline })) {
+      headline = line;
+      yield { index, phase: "headline", status: phaseLabel("headline"), headline };
+    }
+    if (status.copy !== "mock") {
+      const composed = await composeText(
+        "Write the body and CTA for this B2B ad. JSON only: {\"body\":\"\",\"cta\":\"\"}. No hashtags. Do not copy another brand's name, wording, or imagery.",
+        `Headline: ${headline}. ${userPrompt}`,
+        { json: true },
+      ).catch(() => null);
+      const text = composed?.text ?? null;
+      if (text) {
+        try {
+          const parsed = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as { body?: string; cta?: string };
+          if (parsed.body) copy.body = parsed.body;
+          if (parsed.cta) copy.cta = parsed.cta;
+        } catch { /* keep the template copy */ }
+      }
+    }
+    yield { index, phase: "copy", status: phaseLabel("copy"), body: copy.body, cta: copy.cta };
+    await beat(200);
+    yield { index, phase: "logo", status: phaseLabel("logo"), logoUrl: input.kit?.logo.primary ?? input.kit?.logo.icon ?? null };
+    await beat(180);
+    const imagePending = status.image !== "mock";
+    yield { index, phase: "visual", status: phaseLabel("visual"), imagePending, imageUrl: null };
+    const image = await imageFor(index);
+    if (!imagePending) await beat(280);
+    yield { index, phase: "visual", status: phaseLabel("visual"), imagePending: false, imageUrl: image.url };
+    await beat(160);
+    yield { index, phase: "review", status: phaseLabel("review") };
+    await beat(320);
+    const score = Math.round((0.92 - (hash(`${headline}${index}`) % 28) / 100) * 100) / 100;
+    const variant: GeneratedVariant = {
+      id: `gen-${runId}-${index + 1}`,
+      hook: input.hook.hook,
+      archetypeNo,
+      archetype: ARCHETYPE_FULL[archetypeNo] ?? input.hook.archetype,
+      headline,
+      body: copy.body,
+      cta: copy.cta,
+      score,
+      critique: "Mock critic. Scores are deterministic stand-ins, highest first.",
+      format: formatAt(index),
+      colors,
+      imagePrompt,
+      imageUrl: image.url,
+      providers: { copy: status.copy, image: image.url ? image.provider : "mock", critic: "mock" },
+      basedOn: reference ? referenceOf(reference) : (input.basedOn ?? null),
+    };
+    yield { index, phase: "done", status: phaseLabel("done"), variant };
+  }
+}
+
+/** A second copy pass. Does not call an image model and does not spend a generation run. */
+export async function rewriteCopy(current: { headline: string; body: string; cta: string }, kit: BrandKit | null): Promise<{ headline: string; body: string; cta: string; provider: string }> {
+  const composed = await composeText(
+    "Rewrite this B2B ad. JSON only: {\"headline\":\"\",\"body\":\"\",\"cta\":\"\"}. Keep the same offer. No hashtags.",
+    `Headline: ${current.headline}. Body: ${current.body}. CTA: ${current.cta}. Brand: ${kit?.name ?? ""}`,
+    { json: true },
+  ).catch(() => null);
+  const text = composed?.text ?? null;
+  if (text) {
+    try {
+      const parsed = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as { headline?: string; body?: string; cta?: string };
+      if (parsed.headline && parsed.body && parsed.cta) return { headline: parsed.headline, body: parsed.body, cta: parsed.cta, provider: composed?.provider ?? "mock" };
+    } catch { /* mock below */ }
+  }
+  return {
+    headline: `Now: ${current.headline.replace(/^Now: /, "").replace(/\.$/, "")}`,
+    body: "A second pass on the same visual. The layout stays in the template.",
+    cta: current.cta === "See it live" ? "Book a walkthrough" : "See it live",
+    provider: "mock",
+  };
+}
+
+export async function clarify(brief: string, kit: BrandKit | null): Promise<{ question: string; provider: string }> {
+  const composed = await composeText(
+    "Ask one short clarifying question before writing ads. One sentence. No preamble.",
+    `Brand: ${kit?.name ?? "unknown"}. Brief: ${brief}`,
+  ).catch(() => null);
+  if (composed?.text?.trim()) return { question: composed.text.trim().slice(0, 280), provider: composed.provider };
+  return { question: "Who is this for, and what should they do next?", provider: "mock" };
+}
