@@ -14,7 +14,7 @@ function PlaceholderCard({ className }: { className: string }) {
 /** Three ad cards, fanned, for an empty library or saved view. */
 export function EmptyAds() {
   return (
-    <div className="mb-ws-9 flex items-center justify-center" aria-hidden>
+    <div className="mb-ws-14 flex items-center justify-center" aria-hidden>
       <PlaceholderCard className="-mr-ws-9 translate-y-ws-5 -rotate-12" />
       <PlaceholderCard className="z-10 -translate-y-ws-3" />
       <PlaceholderCard className="-ml-ws-9 translate-y-ws-5 rotate-12" />

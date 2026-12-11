@@ -24,12 +24,6 @@ function DotMatrix() {
   );
 }
 
-const PHASES: BuildPhase[] = ["frame", "ground", "blocks", "headline", "copy", "logo", "visual", "review", "done"];
-
-/** 0 while the frame appears, 1 once the ad is done. */
-function progressOf(phase: BuildPhase): number {
-  return Math.max(0, PHASES.indexOf(phase)) / (PHASES.length - 1);
-}
 
 /** Which of the four cards in a run this is, for a small stagger as they appear. */
 function orderOf(id: string): number {
@@ -57,9 +51,9 @@ export function GeneratedCard({ slot, onOpen }: { slot: CanvasSlot; onOpen?: () 
   const done = slot.state === "ready";
   const show = (target: BuildPhase) => phaseAtLeast(phase, target);
   const fade = reduce ? { duration: 0 } : { duration: 0.45, ease: "easeOut" as const };
-  const progress = done ? 1 : progressOf(phase);
-  const blur = reduce || done ? 0 : Math.round((1 - progress) * 12);
-  const haze = done ? 0 : 1 - progress * 0.55;
+  // Nothing of the ad shows until it is finished: the card stays a moving gradient, then the whole ad comes in at once.
+  const blur = reduce || done ? 0 : 12;
+  const haze = done ? 0 : 1;
   const tint = show("ground") ? colors : null;
 
   return (
@@ -79,12 +73,12 @@ export function GeneratedCard({ slot, onOpen }: { slot: CanvasSlot; onOpen?: () 
       className={`relative w-full overflow-hidden rounded-xl text-left ${done ? "" : "gen-building"}`}
       style={{ aspectRatio: `${slot.width} / ${slot.height}`, color: colors.fg, background: "#f3f2f0" }}
     >
-      <motion.div className="absolute inset-0" initial={false} animate={{ opacity: show("ground") ? 1 : 0 }} transition={fade} style={{ background: colors.bg }} />
+      <motion.div className="absolute inset-0" initial={false} animate={{ opacity: done ? 1 : 0 }} transition={fade} style={{ background: colors.bg }} />
       <motion.div
         className="absolute inset-0"
         initial={false}
-        animate={{ filter: `blur(${blur}px)`, opacity: show("ground") ? 1 : 0.6 }}
-        transition={reduce ? { duration: 0 } : { duration: 0.6, ease: "easeOut" }}
+        animate={{ filter: `blur(${blur}px)`, opacity: done ? 1 : 0 }}
+        transition={reduce ? { duration: 0 } : { duration: done ? 0.8 : 0.3, ease: "easeOut" }}
       >
         {show("blocks") && !show("headline") ? (
           <motion.div className="absolute inset-0 flex flex-col gap-3 p-4 pt-10" initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={fade}>
