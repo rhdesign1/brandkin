@@ -325,7 +325,6 @@ export function OnboardingKit({
                 <SiteBar reading={reading} kit={kit} onDetails={() => setStep("profile")} onChange={changeSite} />
               </div>
             ) : null}
-            <Button type="button" preset="border" variant="secondary" size="sm" onClick={onClose}>Browse the library</Button>
           </header>
           {showSite ? <div className="md:hidden"><div className="flex justify-center px-ws-12"><SiteBar reading={reading} kit={kit} onDetails={() => setStep("profile")} onChange={changeSite} /></div></div> : null}
           <main className={`mx-auto flex w-full ${mainWidth} min-w-0 flex-1 flex-col px-ws-12 pt-ws-14 pb-ws-14 md:pt-[72px]`}>
