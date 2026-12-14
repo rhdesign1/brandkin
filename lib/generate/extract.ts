@@ -24,14 +24,19 @@ type PageFacts = {
   ctas: string[];
   fonts: string[];
   fontLinks: string[];
-  colors: { hex: string; count: number }[];
+  /** Weighted color use: count is painted area and text length, uses is how many elements carry it. */
+  colors: { hex: string; count: number; uses: number }[];
+  /** Custom properties named like brand, accent, primary or link, resolved to hex. */
+  tokens: { name: string; hex: string }[];
   design: {
     surfaces: { bg: string; text: string | null; where: string }[];
-    fills: { fill: string | null; text: string | null; border: string | null; radius: number; padding: string; label: string; treatment: "fill" | "outline" | "ghost"; hasIcon: boolean; casing: "upper" | "lower" | "title" | "as-typed" }[];
+    fills: { fill: string | null; text: string | null; border: string | null; radius: number; padding: string; label: string; treatment: "fill" | "outline" | "ghost"; hasIcon: boolean; casing: "upper" | "lower" | "title" | "as-typed"; top: number; header: boolean; on: string | null }[];
     buttonFills: { fill: string | null; text: string | null; border: string | null; radius: number; padding: string; label: string; treatment: "fill" | "outline" | "ghost"; hasIcon: boolean; casing: "upper" | "lower" | "title" | "as-typed" }[];
     display: { family: string; weight: number; sizePx: number | null; letterSpacing: string | null } | null;
     text: { family: string; weight: number; sizePx: number | null; letterSpacing: string | null } | null;
     link: string | null;
+    /** Text colors of plain (unfilled) links, most used first. */
+    links: { hex: string; count: number }[];
     logoLight: string | null;
     logoDark: string | null;
   };
@@ -111,34 +116,192 @@ async function dismissCookies(page: import("playwright").Page) {
       return;
     }
   }
+  // Banners from site builders and CMPs without ids: match the button by its words.
+  const accept = page.getByRole("button", { name: /^\s*(accept|accept all|accept all cookies|accept cookies|allow all|allow all cookies|i agree|agree|got it|ok|okay)\s*$/i }).first();
+  if (await accept.isVisible().catch(() => false)) {
+    await accept.click({ timeout: 1000 }).catch(() => undefined);
+    await page.waitForTimeout(400);
+  }
+}
+
+/**
+ * Wait until the page is styled before reading colors. At DOMContentLoaded stylesheets, web fonts and client-rendered
+ * navigation may still be missing, and computed styles then fall back to browser defaults (white, link blue, button grey).
+ */
+async function settle(page: import("playwright").Page, budgetMs: number) {
+  const started = Date.now();
+  await page.waitForLoadState("load", { timeout: budgetMs }).catch(() => undefined);
+  const left = Math.max(500, budgetMs - (Date.now() - started));
+  // A string, not a function: the bundler may wrap functions in helpers that do not exist in the page.
+  await page
+    .waitForFunction("Array.from(document.querySelectorAll(\"link[rel~='stylesheet']\")).every((node) => node.sheet || node.disabled || node.media === 'print')", undefined, { timeout: left })
+    .catch(() => undefined);
+  await page.evaluate("Promise.race([document.fonts.ready, new Promise((resolve) => setTimeout(resolve, 2000))])").catch(() => undefined);
+  await page.waitForTimeout(500);
 }
 
 async function readPage(page: import("playwright").Page): Promise<PageFacts> {
   return page.evaluate(new Function(`
-    function hexOf(input) {
-      const match = String(input).match(/rgba?\\(([^)]+)\\)/);
-      if (!match) return null;
-      const parts = match[1].split(",").map((item) => Number.parseFloat(item.trim()));
-      if (parts.length < 3 || parts.some((item) => Number.isNaN(item))) return null;
-      const alpha = parts[3] ?? 1;
-      if (alpha < 0.45) return null;
-      const hex = parts.slice(0, 3).map((item) => Math.max(0, Math.min(255, Math.round(item))).toString(16).padStart(2, "0")).join("");
-      return "#" + hex;
+    // Any CSS color (rgb, color(), oklch, lab...) to {r,g,b,a}. Chrome keeps modern color spaces in computed style, so a 1px canvas converts them.
+    const paint = document.createElement("canvas");
+    paint.width = 1;
+    paint.height = 1;
+    const ink = paint.getContext("2d", { willReadFrequently: true });
+    const parsed = new Map();
+    function parseColor(input) {
+      const key = String(input || "").trim();
+      if (!key || key === "transparent" || key === "none" || key === "currentcolor") return null;
+      if (parsed.has(key)) return parsed.get(key);
+      let out = null;
+      const match = key.match(/^rgba?\\(([^)]+)\\)$/);
+      if (match) {
+        const parts = match[1].split(/[\\s,\\/]+/).filter(Boolean).map((item) => Number.parseFloat(item));
+        if (parts.length >= 3 && parts.every((item) => !Number.isNaN(item))) out = { r: parts[0], g: parts[1], b: parts[2], a: parts.length > 3 ? parts[3] : 1 };
+      } else if (ink) {
+        ink.clearRect(0, 0, 1, 1);
+        ink.fillStyle = "rgba(0, 0, 0, 0)";
+        ink.fillStyle = key;
+        ink.fillRect(0, 0, 1, 1);
+        const data = ink.getImageData(0, 0, 1, 1).data;
+        out = { r: data[0], g: data[1], b: data[2], a: data[3] / 255 };
+      }
+      parsed.set(key, out);
+      return out;
+    }
+    function hexOf(input, minAlpha) {
+      const color = parseColor(input);
+      if (!color || color.a < (minAlpha == null ? 0.45 : minAlpha)) return null;
+      return "#" + [color.r, color.g, color.b].map((item) => Math.max(0, Math.min(255, Math.round(item))).toString(16).padStart(2, "0")).join("");
+    }
+    // What a browser paints when the site styles nothing: link blue, visited purple, active red, native button face.
+    const DEFAULT_TEXT = new Set(["#0000ee", "#551a8b", "#ee0000"]);
+    const BUTTON_FACE = new Set(["#efefef", "#f0f0f0", "#e9e9ed"]);
+    const COLOR_TOKEN = /(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\\([^()]*\\)|#[0-9a-fA-F]{3,8}\\b/g;
+    function gradientStops(image) {
+      if (!image || image === "none" || !/gradient\\(/.test(image)) return [];
+      return (String(image).match(COLOR_TOKEN) || []).map((token) => hexOf(token)).filter(Boolean);
+    }
+    /** The paint of an element's box: a solid background, or the middle stop of a gradient laid over it. */
+    function fillOf(node, style) {
+      const css = style || getComputedStyle(node);
+      const stops = gradientStops(css.backgroundImage);
+      if (stops.length) return { hex: stops[Math.floor(stops.length / 2)], stops };
+      const solid = hexOf(css.backgroundColor);
+      if (!solid) return null;
+      if (BUTTON_FACE.has(solid) && /^(BUTTON|INPUT|SELECT)$/.test(node.tagName) && css.appearance !== "none") return null;
+      return { hex: solid, stops: [] };
+    }
+    /** The color behind a node: its own fill or the nearest ancestor's, so transparent buttons and wrappers fall through to what is painted. */
+    function backdrop(node) {
+      for (let current = node; current && current.nodeType === 1; current = current.parentElement) {
+        const fill = fillOf(current);
+        if (fill) return fill.hex;
+      }
+      return "#ffffff";
+    }
+    const CONSENT = /cookie|consent|gdpr|onetrust|didomi|cookiebot|usercentrics|termly|osano|iubenda|truste|cmp-banner|privacy-banner/i;
+    const consentSeen = new WeakMap();
+    function inConsent(node) {
+      if (!node || node === document.body || node === document.documentElement) return false;
+      if (consentSeen.has(node)) return consentSeen.get(node);
+      const cls = typeof node.className === "string" ? node.className : (node.getAttribute && node.getAttribute("class")) || "";
+      const own = CONSENT.test((node.id || "") + " " + cls + " " + ((node.getAttribute && node.getAttribute("aria-label")) || ""));
+      const result = own || inConsent(node.parentElement);
+      consentSeen.set(node, result);
+      return result;
+    }
+    function shown(node, rect, withOpacity) {
+      const box = rect || node.getBoundingClientRect();
+      if (box.width < 8 || box.height < 8) return false;
+      if (box.right <= 0 || box.left >= window.innerWidth) return false;
+      if (node.checkVisibility && !node.checkVisibility({ opacityProperty: !!withOpacity, visibilityProperty: true })) return false;
+      return true;
+    }
+    /** The color the words are painted in. Site builders put the text in a child, so the anchor itself often keeps the browser's link blue. */
+    function labelColor(node) {
+      const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+      let text = walker.nextNode();
+      while (text) {
+        const owner = text.parentElement;
+        if (text.nodeValue && text.nodeValue.trim() && owner && owner.getBoundingClientRect().width >= 2) {
+          const hex = hexOf(getComputedStyle(owner).color);
+          if (hex && !DEFAULT_TEXT.has(hex)) return hex;
+        }
+        text = walker.nextNode();
+      }
+      const own = hexOf(getComputedStyle(node).color);
+      return own && !DEFAULT_TEXT.has(own) ? own : null;
+    }
+    function ownText(node) {
+      let length = 0;
+      for (const child of Array.from(node.childNodes)) if (child.nodeType === 3 && child.nodeValue) length += child.nodeValue.trim().length;
+      return length;
     }
     function abs(value) {
       if (!value) return null;
       try { return new URL(value, location.href).href; } catch (error) { return null; }
     }
+    // Weighted color use across the rendered page: painted area for fills and gradients, length for text, edge for borders, and SVG paint.
     const colors = new Map();
-    const nodes = document.querySelectorAll("body, header, nav, main, section, a, button, h1, h2, h3, p");
-    const sample = nodes.length > 500 ? Array.from(nodes).slice(0, 500) : Array.from(nodes);
-    for (const node of sample) {
+    const uses = new Map();
+    function weigh(hex, amount) {
+      if (!hex || DEFAULT_TEXT.has(hex) || !(amount > 0)) return;
+      colors.set(hex, (colors.get(hex) || 0) + amount);
+      uses.set(hex, (uses.get(hex) || 0) + 1);
+    }
+    const screenArea = window.innerWidth * window.innerHeight;
+    const everything = document.body ? document.body.getElementsByTagName("*") : [];
+    const scanLimit = Math.min(everything.length, 5000);
+    for (let index = 0; index < scanLimit; index += 1) {
+      const node = everything[index];
+      if (/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|IFRAME|IMG|VIDEO|PICTURE|SOURCE)$/i.test(node.tagName)) continue;
+      const rect = node.getBoundingClientRect();
+      if (rect.width < 2 || rect.height < 2) continue;
+      if (node.checkVisibility && !node.checkVisibility({ visibilityProperty: true })) continue;
+      if (inConsent(node)) continue;
       const style = getComputedStyle(node);
-      for (const prop of [style.backgroundColor, style.color, style.borderTopColor]) {
-        const hex = hexOf(prop);
-        if (!hex) continue;
-        colors.set(hex, (colors.get(hex) || 0) + 1);
+      const area = Math.min(rect.width * rect.height, screenArea);
+      if (node instanceof SVGElement) {
+        if (node.tagName.toLowerCase() === "svg") continue;
+        weigh(hexOf(style.fill), Math.min(area, 40000) / 400);
+        if (style.stroke !== "none") weigh(hexOf(style.stroke), Math.min(rect.width + rect.height, 400) / 40);
+        continue;
       }
+      const fill = fillOf(node, style);
+      if (fill && fill.stops.length) for (const stop of fill.stops) weigh(stop, area / 2000 / fill.stops.length);
+      else if (fill) weigh(fill.hex, area / 2000);
+      const borderWidth = Number.parseFloat(style.borderTopWidth) || 0;
+      if (borderWidth >= 1 && style.borderTopStyle !== "none") weigh(hexOf(style.borderTopColor), Math.min((rect.width + rect.height) * 2 * borderWidth, 4000) / 400);
+      const letters = ownText(node);
+      if (letters) weigh(hexOf(style.color), letters * (Number.parseFloat(style.fontSize) || 16) / 200);
+    }
+    // Design tokens: custom properties named brand, accent, primary, cta or link, resolved on the root.
+    const tokenNames = new Set();
+    let ruleBudget = 20000;
+    function collectTokens(list) {
+      for (const rule of Array.from(list)) {
+        if (ruleBudget-- <= 0) return;
+        if (rule.style) for (const name of Array.from(rule.style)) if (name.startsWith("--") && /brand|accent|primary|cta|link/i.test(name) && !/hover|active|pressed|focus|disabled|tint|subtle|overlay|shadow|visited/i.test(name)) tokenNames.add(name);
+        if (rule.cssRules) collectTokens(rule.cssRules);
+      }
+    }
+    for (const sheet of Array.from(document.styleSheets)) {
+      let rules;
+      try { rules = sheet.cssRules; } catch (error) { continue; }
+      if (rules) collectTokens(rules);
+    }
+    const rootStyle = getComputedStyle(document.documentElement);
+    const bodyStyle = document.body ? getComputedStyle(document.body) : rootStyle;
+    const tokens = [];
+    for (const name of Array.from(tokenNames).slice(0, 400)) {
+      const raw = (rootStyle.getPropertyValue(name) || bodyStyle.getPropertyValue(name)).trim();
+      if (!raw || raw.length > 60) continue;
+      let value = raw;
+      if (/^\\d+(\\.\\d+)?(deg)?\\s+\\d+(\\.\\d+)?%\\s+\\d+(\\.\\d+)?%$/.test(raw)) value = "hsl(" + raw + ")";
+      else if (/^\\d{1,3}[\\s,]+\\d{1,3}[\\s,]+\\d{1,3}$/.test(raw)) value = "rgb(" + raw.split(/[\\s,]+/).join(", ") + ")";
+      else if (!/^(#|rgb|hsl|hwb|lab|lch|oklab|oklch|color\\(|[a-z]+$)/i.test(raw)) continue;
+      const hex = hexOf(value);
+      if (hex) tokens.push({ name, hex });
     }
     function family(node) {
       if (!node) return "";
@@ -170,13 +333,64 @@ async function readPage(page: import("playwright").Page): Promise<PageFacts> {
       || (document.querySelector("meta[property='og:description']") || {}).content
       || "";
     const og = document.querySelector("meta[property='og:image']");
+    /** The text color that sits directly on a surface, so a white page does not inherit the white of a dark banner above it. */
+    function textOn(node, bg) {
+      const candidates = node.querySelectorAll("h1, h2, h3, h4, p, li, span, a");
+      const limit = Math.min(candidates.length, 300);
+      const tally = new Map();
+      for (let index = 0; index < limit; index += 1) {
+        const item = candidates[index];
+        const letters = ownText(item);
+        if (!letters || inConsent(item) || !shown(item)) continue;
+        if (backdrop(item) !== bg) continue;
+        const hex = hexOf(getComputedStyle(item).color);
+        if (hex && !DEFAULT_TEXT.has(hex)) tally.set(hex, (tally.get(hex) || 0) + letters);
+      }
+      let best = null;
+      for (const [hex, count] of tally) if (!best || count > best[1]) best = [hex, count];
+      return best ? best[0] : null;
+    }
     function surface(node, where) {
-      if (!node) return null;
-      const style = getComputedStyle(node);
-      const bg = hexOf(style.backgroundColor);
+      if (!node || inConsent(node)) return null;
+      const fill = fillOf(node);
+      const bg = fill ? fill.hex : where === "body" ? hexOf(getComputedStyle(document.documentElement).backgroundColor) || "#ffffff" : null;
       if (!bg) return null;
-      const inner = node.querySelector("h1, h2, p, span") || node;
-      return { bg, text: hexOf(getComputedStyle(inner).color), where };
+      return { bg, text: textOn(node, bg), where };
+    }
+    // The hero is often a div with its own paint, or a gradient behind the content: look at what is painted a little below the nav.
+    function heroSurfaces() {
+      const out = [];
+      const points = [[0.08, 0.4], [0.5, 0.55], [0.92, 0.4], [0.5, 0.85]];
+      for (const point of points) {
+        const stack = document.elementsFromPoint(window.innerWidth * point[0], window.innerHeight * point[1]);
+        for (const node of stack) {
+          if (inConsent(node)) continue;
+          if (/^(IMG|VIDEO|CANVAS|PICTURE)$/i.test(node.tagName)) break;
+          const fill = fillOf(node);
+          if (!fill) continue;
+          const rect = node.getBoundingClientRect();
+          if (rect.width < window.innerWidth * 0.5 || rect.height < 200) continue;
+          out.push({ bg: fill.hex, text: textOn(node, fill.hex), where: "hero" });
+          break;
+        }
+      }
+      return out;
+    }
+    // Full-width painted blocks further down: site builders use divs, not section tags.
+    function blockSurfaces() {
+      const out = [];
+      const limit = Math.min(everything.length, 5000);
+      for (let index = 0; index < limit && out.length < 8; index += 1) {
+        const node = everything[index];
+        if (node instanceof SVGElement || /^(IMG|VIDEO|CANVAS|PICTURE|BUTTON|A)$/i.test(node.tagName)) continue;
+        const rect = node.getBoundingClientRect();
+        if (rect.width < window.innerWidth * 0.8 || rect.height < 240) continue;
+        if (inConsent(node) || !shown(node, rect)) continue;
+        const fill = fillOf(node);
+        if (!fill || out.some((item) => item.bg === fill.hex)) continue;
+        out.push({ bg: fill.hex, text: textOn(node, fill.hex), where: "section" });
+      }
+      return out;
     }
     function fontOf(node) {
       if (!node) return null;
@@ -185,39 +399,54 @@ async function readPage(page: import("playwright").Page): Promise<PageFacts> {
       if (!family) return null;
       return { family, weight: Number.parseFloat(style.fontWeight) || 400, sizePx: Number.parseFloat(style.fontSize) || null, letterSpacing: style.letterSpacing && style.letterSpacing !== "normal" ? style.letterSpacing : null };
     }
-    const controls = Array.from(document.querySelectorAll("button, a")).map((node) => {
+    const controls = Array.from(document.querySelectorAll("button, a, [role='button'], input[type='submit']")).map((node) => {
+      if (inConsent(node)) return null;
       const style = getComputedStyle(node);
-      const label = textOf(node);
+      const label = node.tagName === "INPUT" ? String(node.value || "").trim() : textOf(node);
       if (label.length < 2 || label.length > 32) return null;
-      const bg = hexOf(style.backgroundColor);
+      const paint = fillOf(node, style);
+      const bg = paint ? paint.hex : null;
       const borderW = Number.parseFloat(style.borderTopWidth) || 0;
-      const border = borderW >= 1 ? hexOf(style.borderTopColor) : null;
+      const border = borderW >= 1 && style.borderTopStyle !== "none" ? hexOf(style.borderTopColor) : null;
       const rect = node.getBoundingClientRect();
-      const hidden = rect.width < 8 || rect.height < 8;
+      const hidden = !shown(node, rect, true);
       const letters = label.replace(/[^A-Za-z]/g, "");
       const casing = letters && letters === letters.toUpperCase() ? "upper" : letters && letters === letters.toLowerCase() ? "lower" : "as-typed";
+      const top = Math.round(rect.top + window.scrollY);
       return {
         fill: bg,
-        text: hexOf(style.color),
-        border,
+        text: labelColor(node),
+        border: border && !DEFAULT_TEXT.has(border) ? border : null,
         radius: Number.parseFloat(style.borderTopLeftRadius) || 0,
         padding: style.padding || "10px 16px",
         label,
         treatment: bg ? "fill" : border ? "outline" : "ghost",
         hasIcon: !!node.querySelector("svg") || /[→›»➔]/.test(label),
         casing,
+        top,
+        on: node.parentElement ? backdrop(node.parentElement) : null,
+        header: !!node.closest("header, nav, [role='banner']") || (top < 140 && rect.top < 140),
         hidden,
       };
-    }).filter(Boolean);
-    const fills = controls.slice(0, 8).map((item) => { const copy = Object.assign({}, item); delete copy.hidden; return copy; });
+    }).filter(Boolean).sort((a, b) => a.top - b.top);
     const buttonSource = controls.filter((item) => !item.hidden && !/^skip to\\b/i.test(item.label));
+    const fills = buttonSource.slice(0, 24).map((item) => { const copy = Object.assign({}, item); delete copy.hidden; return copy; });
     const buttonFills = buttonSource.filter((item) => item.treatment === "fill").slice(0, 6).concat(buttonSource.filter((item) => item.treatment !== "fill").slice(0, 4)).map((item) => { const copy = Object.assign({}, item); delete copy.hidden; return copy; });
+    // Plain text links: inline links in copy count more than nav items.
+    const linkUse = new Map();
+    for (const node of Array.from(document.querySelectorAll("a[href]")).slice(0, 400)) {
+      if (inConsent(node) || fillOf(node) || !shown(node, null, false)) continue;
+      const hex = labelColor(node);
+      if (!hex) continue;
+      const weight = node.closest("p, li") && !node.closest("nav, header, footer") ? 3 : 1;
+      linkUse.set(hex, (linkUse.get(hex) || 0) + weight);
+    }
+    const links = Array.from(linkUse.entries()).map(([hex, count]) => ({ hex, count })).sort((a, b) => b.count - a.count).slice(0, 6);
     const imgs = Array.from(document.querySelectorAll("header img, nav img, [class*='logo' i] img"));
     function named(pattern) {
       const hit = imgs.find((img) => pattern.test(((img.getAttribute("alt") || "") + " " + (img.className || "") + " " + (img.getAttribute("src") || ""))));
       return hit ? abs(hit.currentSrc || hit.getAttribute("src")) : null;
     }
-    const linkNode = document.querySelector("main a, p a");
     return {
       title: document.title || "",
       description: description || "",
@@ -226,14 +455,16 @@ async function readPage(page: import("playwright").Page): Promise<PageFacts> {
       ctas,
       fonts: Array.from(new Set(fonts)).slice(0, 6),
       fontLinks,
-      colors: Array.from(colors.entries()).map(([hex, count]) => ({ hex, count })).sort((a, b) => b.count - a.count).slice(0, 24),
+      colors: Array.from(colors.entries()).map(([hex, count]) => ({ hex, count: Math.round(count * 10) / 10, uses: uses.get(hex) || 0 })).filter((item) => item.count >= 1).sort((a, b) => b.count - a.count).slice(0, 40),
+      tokens: tokens.slice(0, 80),
       design: {
-        surfaces: [surface(document.body, "body"), surface(document.querySelector("header"), "header")].concat(Array.from(document.querySelectorAll("section")).slice(0, 6).map((node) => surface(node, "section"))).filter(Boolean),
+        surfaces: [surface(document.body, "body"), surface(document.querySelector("header") || document.querySelector("nav"), "header")].concat(heroSurfaces(), Array.from(document.querySelectorAll("section")).filter((node) => shown(node)).slice(0, 6).map((node) => surface(node, "section")), blockSurfaces()).filter(Boolean),
         fills,
         buttonFills,
         display: fontOf(document.querySelector("h1")) || fontOf(document.querySelector("h2")),
         text: fontOf(document.querySelector("p")) || fontOf(document.body),
-        link: linkNode ? hexOf(getComputedStyle(linkNode).color) : null,
+        link: links[0] ? links[0].hex : null,
+        links,
         logoLight: named(/light|white/i),
         logoDark: named(/dark/i),
       },
@@ -245,6 +476,10 @@ async function readPage(page: import("playwright").Page): Promise<PageFacts> {
       customerLogos: Array.from(new Set(Array.from(document.querySelectorAll("main img, section img")).filter((img) => !img.closest("header, nav, footer")).map((img) => (img.getAttribute("alt") || "").replace(/\\s*(logo|logotype|icon)\\s*$/i, "").trim()).filter((alt) => alt.length > 1 && alt.length < 40 && !/^(image|photo|picture|screenshot|avatar|hero)/i.test(alt)))).slice(0, 24),
     };
   `) as () => PageFacts);
+}
+
+function colorsOf(facts: PageFacts): KitColor[] {
+  return assignColors({ surfaces: facts.design.surfaces, fills: facts.design.fills, link: facts.design.link, links: facts.design.links, palette: facts.colors, tokens: facts.tokens });
 }
 
 function pickPages(home: string, links: string[]): string[] {
@@ -330,7 +565,7 @@ export async function* extractBrandKit(website: string, figmaUrl: string | null)
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, userAgent: CHROME });
     await page.goto(url.toString(), { waitUntil: "domcontentloaded", timeout: 25000 });
-    await page.waitForTimeout(1200);
+    await settle(page, 9000);
     await dismissCookies(page);
     yield { stage: "Reading color, type, and the logo" };
     const home = await readPage(page);
@@ -345,7 +580,7 @@ export async function* extractBrandKit(website: string, figmaUrl: string | null)
       found: {
         name: earlyName,
         logo: earlyLogo,
-        colors: assignColors({ surfaces: home.design.surfaces, fills: home.design.fills, link: home.design.link }),
+        colors: colorsOf(home),
         fonts: assignFonts(home.design.display, home.design.text, home.fontLinks),
         buttons: assignButtons(home.design.buttonFills),
       },
@@ -377,7 +612,7 @@ export async function* extractBrandKit(website: string, figmaUrl: string | null)
         // A missing pricing page does not drop the homepage kit.
       }
     }
-    const designColors = assignColors({ surfaces: home.design.surfaces, fills: home.design.fills, link: home.design.link });
+    const designColors = colorsOf(home);
     const fallback = classifyPalette(home.colors).map((item) => ({
       hex: item.hex,
       role: item.role === "background" ? "background" as const : item.role === "text" ? "highlight" as const : "accent" as const,
