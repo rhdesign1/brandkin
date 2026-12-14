@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { AppShell, Crumb, type SetupStep } from "@/components/app-shell";
 import type { AccountProfile } from "@/components/account-menu";
 import { AccountPreview } from "@/components/auth-screen";
@@ -11,7 +11,7 @@ import { shapeFromRadius } from "@/lib/generate/kit-shape";
 import { brandSteps, continueAccount, nextBrandStep, previewSteps, previousBrandStep, switchAccount, type BrandStep } from "@/lib/onboarding-path";
 import { AboutStep, AssetsStep, CompetitorsStep, ProfilePanel, ProfileStep, type ReadingState } from "@/components/onboarding-business";
 import { ArrowDown01Icon, Globe02Icon, SparklesIcon } from "@hugeicons/core-free-icons";
-import { Hi } from "@/components/hugeicon";
+import { Hi, hi } from "@/components/hugeicon";
 import { coerceBrandKit, emptyBusiness, emptyLogo, emptyVisual, type BrandKit, type BusinessProfile, type KitButton, type KitColor, type KitFont, type KitLogo, type VisualStyle } from "@/lib/generate/types";
 
 type Step = "signup" | "signin" | "verify" | BrandStep;
@@ -432,17 +432,19 @@ function SourceStep({
       <p className="inline-flex items-center gap-2 text-[13px]"><span className="mark-dot" />Source</p>
       <h1 className="mt-[18px] text-[40px] leading-[44px] font-medium tracking-[-0.025em]">Add your brand</h1>
       <p className="mt-3 max-w-md text-[15px] leading-[23px] text-[#737373]">Paste your website. While Adkin reads what you sell, who buys it and how you look, you answer three quick questions.</p>
-      <div className="mt-8 flex gap-2">
-        <label className="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-xl bg-white px-3.5 shadow-[inset_0_0_0_1px_#0a0a0a,0_0_0_4px_#0a0a0a0f]">
-          <Hi icon={Globe02Icon} size={16} className="size-4 text-[#8a8a8a]" />
-          <input aria-label="Website URL" value={website} onChange={(event) => onWebsite(event.target.value)} placeholder="https://linear.app" className="min-w-0 flex-1 bg-transparent text-[15px] outline-none" />
-        </label>
-        <Button type="submit" disabled={busy || (!website.trim() && !figma.trim())}>Read the site</Button>
+      <div className="mt-8 flex items-center gap-ws-5">
+        <TextInput size="lg" className="min-w-0 flex-1">
+          <TextInput.Prefix inner>
+            <TextInput.Icon icon={hi(Globe02Icon)} />
+          </TextInput.Prefix>
+          <TextInput.Input aria-label="Website URL" value={website} onChange={(event: ChangeEvent<HTMLInputElement>) => onWebsite(event.target.value)} placeholder="https://linear.app" />
+        </TextInput>
+        <Button type="submit" size="lg" disabled={busy || (!website.trim() && !figma.trim())}>Read the site</Button>
       </div>
       {showFigma ? (
-        <input aria-label="Figma link" value={figma} onChange={(event) => onFigma(event.target.value)} placeholder="Figma file link" className="mt-3.5 h-12 w-full rounded-xl bg-white px-3.5 text-sm shadow-[inset_0_0_0_1px_#e0e0e0] outline-none" />
+        <TextInput size="lg" className="mt-ws-7" aria-label="Figma link" value={figma} onChange={(event: ChangeEvent<HTMLInputElement>) => onFigma(event.target.value)} placeholder="Figma file link" />
       ) : (
-        <button type="button" className="mt-3.5 inline-flex h-8 items-center gap-2 rounded-full bg-white px-3 text-[13px] text-[#737373] shadow-[inset_0_0_0_1px_#e5e5e5,0_1px_3px_#0a0a0a0d]" onClick={onToggleFigma}>Use a Figma file instead</button>
+        <Button type="button" size="sm" preset="border" variant="secondary" className="mt-ws-7" onClick={onToggleFigma}>Use a Figma file instead</Button>
       )}
     </form>
   );

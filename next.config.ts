@@ -4,6 +4,10 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   serverExternalPackages: ["playwright", "playwright-core", "@sparticuz/chromium", "sharp"],
+  // The packed Chromium binary is read from disk at runtime, so file tracing misses it.
+  outputFileTracingIncludes: {
+    "/api/generate/kit": ["./node_modules/@sparticuz/chromium/bin/**"],
+  },
   async headers() {
     return [
       {
