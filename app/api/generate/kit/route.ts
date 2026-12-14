@@ -8,7 +8,8 @@ import { loadBrandKit, saveBrandKit } from "@/lib/generate/store";
 import { coerceBusiness, type BrandKit } from "@/lib/generate/types";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+// Reading a site launches a browser, opens a few pages and asks a model; 60s was not enough on Vercel.
+export const maxDuration = 300;
 
 function asKit(value: unknown): BrandKit | null {
   if (!value || typeof value !== "object") return null;

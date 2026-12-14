@@ -429,8 +429,7 @@ function SourceStep({
   return (
     <form onSubmit={(event) => { event.preventDefault(); onSubmit(); }}>
       <div className="flex flex-col items-center text-center">
-        <p className="typography-label-sm inline-flex items-center gap-ws-5 text-ws-static-subtle"><span className="mark-dot" />Source</p>
-        <h1 className="mt-ws-9 text-[40px] leading-[44px] font-medium tracking-[-0.025em]">Add your brand</h1>
+        <h1 className="text-[40px] leading-[44px] font-medium tracking-[-0.025em]">Add your brand</h1>
         <p className="typography-body-md mt-ws-7 max-w-md text-ws-static-subtle">Paste your website. While Adkin reads what you sell, who buys it and how you look, you answer three quick questions.</p>
       </div>
       <div className="mt-ws-14 flex items-center gap-ws-5">
@@ -496,12 +495,11 @@ function ReadingStep({ stage, seen, found, busy, error, onRetry }: { stage: stri
   );
 }
 
-function StepFrame({ eyebrow, title, body, onBack, onNext, nextLabel }: { eyebrow?: string; title: string; body: ReactNode; onBack: () => void; onNext: () => void; nextLabel: string }) {
+function StepFrame({ title, body, onBack, onNext, nextLabel }: { title: string; body: ReactNode; onBack: () => void; onNext: () => void; nextLabel: string }) {
   return (
     <div className="flex flex-col">
       <div className="flex flex-col items-center text-center">
-        {eyebrow ? <p className="typography-label-sm inline-flex items-center gap-ws-5 text-ws-static-subtle"><span className="mark-dot" />{eyebrow}</p> : null}
-        <h1 className={`${eyebrow ? "mt-ws-9" : ""} text-[40px] leading-[44px] font-medium tracking-[-0.025em]`}>{title}</h1>
+        <h1 className="text-[40px] leading-[44px] font-medium tracking-[-0.025em]">{title}</h1>
       </div>
       <div className="mt-ws-14">{body}</div>
       <div className="mt-ws-14 flex items-center justify-between gap-ws-5 border-t border-ws-static-subtle pt-ws-12">
@@ -557,7 +555,7 @@ function ColorsStep({ kit, setKit, onNext, onBack }: { kit: BrandKit; setKit: (k
     });
   }
   return (
-    <StepFrame eyebrow={kit.website ? `Read from ${kit.website.replace(/^https?:\/\//, "").replace(/\/$/, "")}` : "Colors"} title="Colors" nextLabel="Colors look right" onBack={onBack} onNext={onNext} body={
+    <StepFrame title="Colors" nextLabel="Colors look right" onBack={onBack} onNext={onNext} body={
       <div className="w-full space-y-5 text-left">
         <ColorGroup title="Background" colors={backgrounds} all={kit.colors} onChange={paint} onAdd={() => add("background")} empty="No background color was readable. Add the page color." />
         <ColorGroup title="Accent" colors={accents} all={kit.colors} onChange={paint} onAdd={() => add("accent")} empty="No accent color was readable. Add the color used on buttons and links." />

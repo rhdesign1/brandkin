@@ -323,6 +323,9 @@ export async function* extractBrandKit(website: string, figmaUrl: string | null)
     return;
   }
   yield { stage: "Opening the homepage" };
+  // A serverless function has a hard time limit; extra pages are dropped before the summary is at risk.
+  const started = Date.now();
+  const elapsed = () => Date.now() - started;
   const browser = await launchBrowser();
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, userAgent: CHROME });
@@ -348,21 +351,26 @@ export async function* extractBrandKit(website: string, figmaUrl: string | null)
       },
     };
     yield { stage: "Photographing the page" };
-    const heroShot = await page.screenshot({ type: "jpeg", quality: 60 });
-    const fullShot = await page.screenshot({ type: "jpeg", quality: 40, fullPage: true }).catch(() => heroShot);
+    const heroShot = await page.screenshot({ type: "jpeg", quality: 60, timeout: 15000 });
     const scrollHeight = await page.evaluate(() => document.body.scrollHeight);
+    // Only the top 1700px of the long shot is kept, so the browser never paints the whole page.
+    const fullShot = await page
+      .screenshot({ type: "jpeg", quality: 40, fullPage: true, clip: { x: 0, y: 0, width: 1280, height: Math.max(800, Math.min(scrollHeight, 1700)) }, timeout: 15000 })
+      .catch(() => heroShot);
     let productShot: Buffer | null = null;
     if (scrollHeight > 1100) {
       await page.evaluate((y) => window.scrollTo(0, y), Math.min(900, Math.round(scrollHeight * 0.35)));
       await page.waitForTimeout(300);
-      productShot = await page.screenshot({ type: "jpeg", quality: 55 });
+      productShot = await page.screenshot({ type: "jpeg", quality: 55, timeout: 10000 }).catch(() => null);
     }
     const extraPages: { url: string; facts: PageFacts }[] = [];
     const nextUrls = pickPages(page.url(), home.links);
     if (nextUrls.length) yield { stage: "Opening pricing and product pages" };
     for (const next of nextUrls) {
+      const left = 75000 - elapsed();
+      if (left < 8000) break;
       try {
-        await page.goto(next, { waitUntil: "domcontentloaded", timeout: 20000 });
+        await page.goto(next, { waitUntil: "domcontentloaded", timeout: Math.min(20000, left) });
         await page.waitForTimeout(700);
         extraPages.push({ url: page.url(), facts: await readPage(page) });
       } catch {
