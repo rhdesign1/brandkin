@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
-import { AppShell, Crumb, type SetupStep } from "@/components/app-shell";
+import { AppShell, Crumb } from "@/components/app-shell";
 import type { AccountProfile } from "@/components/account-menu";
 import { AccountPreview } from "@/components/auth-screen";
 import { AuthCollage } from "@/components/auth-collage";
 import { ProductMark } from "@/components/product-mark";
-import { Button, TextInput } from "@wideset/react";
+import { Button, InlineAlert, ProgressTracker, StatusBadge, TextInput } from "@wideset/react";
 import { shapeFromRadius } from "@/lib/generate/kit-shape";
 import { brandSteps, continueAccount, nextBrandStep, previewSteps, previousBrandStep, switchAccount, type BrandStep } from "@/lib/onboarding-path";
 import { AboutStep, AssetsStep, CompetitorsStep, ProfilePanel, ProfileStep, type ReadingState } from "@/components/onboarding-business";
@@ -254,45 +254,29 @@ export function OnboardingKit({
   if (!open) return null;
 
   const steps = preview ? previewSteps.map((item) => ({ id: item.id as Step, label: item.label })) : STEPS;
-  const index = steps.findIndex((item) => item.id === step);
-  const setup: SetupStep[] = steps.map((item, itemIndex) => ({
-    label: item.label,
-    state: index < 0 ? "idle" : itemIndex < index ? "done" : itemIndex === index ? "on" : "idle",
-  }));
-  const host = (kit?.website || (step === "reading" || step === "about" ? website : "")).replace(/^https?:\/\//, "").replace(/\/$/, "");
   const reading: ReadingState = { host: hostOf(kit?.website || website), stage, busy, ready: Boolean(kit), error };
   const business = kit ? kit.business : answers;
-  const readName = kit?.name || found.name;
-  const brand = readName
-    ? { name: readName, detail: host || "Saved kit", mark: readName.slice(0, 1).toUpperCase() }
-    : (step === "reading" || step === "about") && host
-      ? { name: host, detail: "Reading" }
-      : { name: "New brand", detail: "No source yet" };
   const account = step === "signup" || step === "signin" || step === "verify";
 
-  const kitBody = (
+  const stepContent = (
     <>
-      <div ref={topRef} />
-      {error && step !== "about" ? <p className="px-8 pt-4 text-sm text-red-700">{error}</p> : null}
-      <div className="grid min-h-[calc(100vh-84px)] gap-10 px-8 pt-8 pb-8 lg:grid-cols-[minmax(0,1fr)_560px] lg:px-16">
-        <div className="max-w-[540px] pt-6">
-          {step === "source" ? <SourceStep website={website} figma={figma} showFigma={showFigma} busy={busy} onWebsite={setWebsite} onFigma={setFigma} onToggleFigma={() => setShowFigma(true)} onSubmit={() => void crawl()} /> : null}
-          {step === "about" ? <AboutStep business={business} reading={reading} onChange={setBusinessAnswers} onBack={goBack} onNext={goNext} /> : null}
-          {step === "reading" ? <ReadingStep stage={stage} seen={seenStages} found={found} busy={busy} onRetry={() => setStep("source")} /> : null}
-          {kit && step === "profile" ? <ProfileStep kit={kit} onChange={setKit} onBack={goBack} onNext={() => setStep("logo")} /> : null}
-          {kit && step === "logo" ? <LogoStep kit={kit} setKit={setKit} onNext={() => setStep("colors")} onBack={goBack} /> : null}
-          {kit && step === "colors" ? <ColorsStep kit={kit} setKit={setKit} onNext={() => setStep("fonts")} onBack={goBack} /> : null}
-          {kit && step === "fonts" ? <FontsStep kit={kit} setKit={setKit} onNext={() => setStep("buttons")} onBack={goBack} /> : null}
-          {kit && step === "buttons" ? <ButtonsStep kit={kit} setKit={setKit} onNext={() => setStep("visual")} onBack={goBack} /> : null}
-          {kit && step === "visual" ? <VisualStep kit={kit} setKit={setKit} onNext={() => setStep("assets")} onBack={goBack} /> : null}
-          {kit && step === "assets" ? <AssetsStep kit={kit} onChange={updateKit} onBack={goBack} onNext={() => setStep("competitors")} /> : null}
-          {kit && step === "competitors" ? <CompetitorsStep kit={kit} onChange={updateKit} onBack={goBack} onNext={() => setStep("done")} /> : null}
-          {kit && step === "done" ? <DoneStep kit={kit} onStart={save} onReread={() => { setRevising(true); setKit(null); setStep("source"); }} onReview={() => setStep("profile")} /> : null}
-        </div>
-        {BUSINESS_STEPS.includes(step) ? <ProfilePanel kit={kit} business={business} reading={reading} /> : <KitPanel step={step} kit={kit} found={found} website={website} />}
-      </div>
+      {step === "source" ? <SourceStep website={website} figma={figma} showFigma={showFigma} busy={busy} onWebsite={setWebsite} onFigma={setFigma} onToggleFigma={() => setShowFigma(true)} onSubmit={() => void crawl()} /> : null}
+      {step === "about" ? <AboutStep business={business} reading={reading} onChange={setBusinessAnswers} onBack={goBack} onNext={goNext} /> : null}
+      {step === "reading" ? <ReadingStep stage={stage} seen={seenStages} found={found} busy={busy} error={error} onRetry={() => setStep("source")} /> : null}
+      {kit && step === "profile" ? <ProfileStep kit={kit} onChange={setKit} onBack={goBack} onNext={() => setStep("logo")} /> : null}
+      {kit && step === "logo" ? <LogoStep kit={kit} setKit={setKit} onNext={() => setStep("colors")} onBack={goBack} /> : null}
+      {kit && step === "colors" ? <ColorsStep kit={kit} setKit={setKit} onNext={() => setStep("fonts")} onBack={goBack} /> : null}
+      {kit && step === "fonts" ? <FontsStep kit={kit} setKit={setKit} onNext={() => setStep("buttons")} onBack={goBack} /> : null}
+      {kit && step === "buttons" ? <ButtonsStep kit={kit} setKit={setKit} onNext={() => setStep("visual")} onBack={goBack} /> : null}
+      {kit && step === "visual" ? <VisualStep kit={kit} setKit={setKit} onNext={() => setStep("assets")} onBack={goBack} /> : null}
+      {kit && step === "assets" ? <AssetsStep kit={kit} onChange={updateKit} onBack={goBack} onNext={() => setStep("competitors")} /> : null}
+      {kit && step === "competitors" ? <CompetitorsStep kit={kit} onChange={updateKit} onBack={goBack} onNext={() => setStep("done")} /> : null}
+      {kit && step === "done" ? <DoneStep kit={kit} onStart={save} onReread={() => { setRevising(true); setKit(null); setStep("source"); }} onReview={() => setStep("profile")} /> : null}
     </>
   );
+  const stepError = error && step !== "about" && step !== "reading" ? <InlineAlert status="error" className="mb-ws-12">{error}</InlineAlert> : null;
+  const flowSteps = steps.filter((item) => item.id !== "signup" && item.id !== "signin" && item.id !== "verify");
+  const flowIndex = flowSteps.findIndex((item) => item.id === step);
 
   if (surface === "account") {
     return (
@@ -303,13 +287,20 @@ export function OnboardingKit({
         admin={admin}
         profile={profile}
       >
-        {kitBody}
+        <div ref={topRef} />
+        <div className="grid min-h-[calc(100vh-84px)] gap-10 px-8 pt-8 pb-8 lg:grid-cols-[minmax(0,1fr)_560px] lg:px-16">
+          <div className="max-w-[540px] pt-6">
+            {stepError}
+            {stepContent}
+          </div>
+          {BUSINESS_STEPS.includes(step) ? <ProfilePanel kit={kit} business={business} reading={reading} /> : <KitPanel step={step} kit={kit} found={found} website={website} />}
+        </div>
       </AppShell>
     );
   }
 
   return (
-    <div className="fixed inset-0 z-50 overflow-auto bg-[#fafafa] text-[#0a0a0a]" role="dialog" aria-label="Brand kit onboarding" data-onboarding-step={step}>
+    <div className="fixed inset-0 z-50 overflow-auto bg-ws-static-background text-ws-static-strong" role="dialog" aria-label="Brand kit onboarding" data-onboarding-step={step}>
       {account ? (
         <div className="grid min-h-full grid-cols-1 md:grid-cols-2 md:p-3 xl:grid-cols-[1fr_820px]">
           <div className="flex flex-col px-7 py-5">
@@ -324,17 +315,25 @@ export function OnboardingKit({
           <div className="min-h-[calc(100vh-24px)] max-md:hidden"><AuthCollage /></div>
         </div>
       ) : (
-        <AppShell
-          brand={brand}
-          setup={setup}
-          crumb={<Crumb items={["Setup", steps[index]?.label || "Source"]} />}
-          actions={<Button type="button" preset="border" variant="secondary" size="sm" onClick={onClose}>Browse the library</Button>}
-          clerk={clerk}
-          admin={admin}
-          profile={profile}
-        >
-          {kitBody}
-        </AppShell>
+        <div className="flex min-h-full flex-col">
+          <header className="sticky top-0 z-10 flex items-center justify-between gap-ws-9 bg-ws-static-background px-ws-12 py-ws-9">
+            <p className="flex items-center gap-2.5 text-[16px] font-medium tracking-[-0.015em]"><ProductMark />Adkin</p>
+            {flowIndex >= 0 ? (
+              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 max-md:hidden">
+                <div className="flex w-[220px] flex-col items-center gap-ws-5">
+                  <p className="typography-label-sm text-ws-static-subtle">Step {flowIndex + 1} of {flowSteps.length} · {flowSteps[flowIndex].label}</p>
+                  <ProgressTracker className="w-full" activeStep={flowIndex} steps={flowSteps.map(() => ({}))} stepAriaLabel={(itemIndex) => flowSteps[itemIndex]?.label ?? `Step ${itemIndex + 1}`} />
+                </div>
+              </div>
+            ) : null}
+            <Button type="button" preset="border" variant="secondary" size="sm" onClick={onClose}>Browse the library</Button>
+          </header>
+          <main className="mx-auto flex w-full max-w-[640px] flex-1 flex-col px-ws-12 pt-ws-14 pb-ws-14 md:pt-[72px]">
+            <div ref={topRef} />
+            {stepError}
+            {stepContent}
+          </main>
+        </div>
       )}
     </div>
   );
@@ -429,10 +428,12 @@ function SourceStep({
 }) {
   return (
     <form onSubmit={(event) => { event.preventDefault(); onSubmit(); }}>
-      <p className="inline-flex items-center gap-2 text-[13px]"><span className="mark-dot" />Source</p>
-      <h1 className="mt-[18px] text-[40px] leading-[44px] font-medium tracking-[-0.025em]">Add your brand</h1>
-      <p className="mt-3 max-w-md text-[15px] leading-[23px] text-[#737373]">Paste your website. While Adkin reads what you sell, who buys it and how you look, you answer three quick questions.</p>
-      <div className="mt-8 flex items-center gap-ws-5">
+      <div className="flex flex-col items-center text-center">
+        <p className="typography-label-sm inline-flex items-center gap-ws-5 text-ws-static-subtle"><span className="mark-dot" />Source</p>
+        <h1 className="mt-ws-9 text-[40px] leading-[44px] font-medium tracking-[-0.025em]">Add your brand</h1>
+        <p className="typography-body-md mt-ws-7 max-w-md text-ws-static-subtle">Paste your website. While Adkin reads what you sell, who buys it and how you look, you answer three quick questions.</p>
+      </div>
+      <div className="mt-ws-14 flex items-center gap-ws-5">
         <TextInput size="lg" className="min-w-0 flex-1">
           <TextInput.Prefix inner>
             <TextInput.Icon icon={hi(Globe02Icon)} />
@@ -450,7 +451,7 @@ function SourceStep({
   );
 }
 
-function ReadingStep({ stage, seen, found, busy, onRetry }: { stage: string; seen: string[]; found: Found; busy: boolean; onRetry: () => void }) {
+function ReadingStep({ stage, seen, found, busy, error, onRetry }: { stage: string; seen: string[]; found: Found; busy: boolean; error: string | null; onRetry: () => void }) {
   const pieces = [
     { label: "Logo", ready: Boolean(found.logo?.primary || found.logo?.icon) },
     { label: "Colors", ready: Boolean(found.colors?.length) },
@@ -458,57 +459,52 @@ function ReadingStep({ stage, seen, found, busy, onRetry }: { stage: string; see
     { label: "Buttons", ready: Boolean(found.buttons?.length) },
     { label: "Visual", ready: Boolean(found.visual?.references?.length) },
   ];
+  const done = seen.filter((item) => item !== stage);
   return (
-    <div className="grid gap-8">
-      <div>
-        <p className="text-xs tracking-[0.16em] text-foreground/50 uppercase">{busy ? "Reading" : "Paused"}</p>
-        <h1 className="mt-2 text-3xl font-medium tracking-tight">{stage}</h1>
-        <ol className="mt-6 space-y-2">
-          {seen.filter((item) => item !== stage).map((item) => (
-            <li key={item} className="flex items-center gap-2 text-sm">
-              <span className="grid size-5 place-items-center rounded-full bg-brand text-[11px] text-brand-foreground">✓</span>
-              {item}
-            </li>
-          ))}
-          <li className="text-sm text-foreground/70">{stage}</li>
-        </ol>
-        {!busy ? <button type="button" className="mt-6 text-sm underline" onClick={onRetry}>Try another site</button> : null}
-      </div>
-      <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-foreground/10">
+    <div className="flex flex-col items-center text-center">
+      <StatusBadge color={error ? "negative" : busy ? "info" : "neutral"}>{error ? "Reading stopped" : busy ? "Reading" : "Paused"}</StatusBadge>
+      <h1 className="mt-ws-9 text-[40px] leading-[44px] font-medium tracking-[-0.025em]">{error ? "We could not read the site" : stage}</h1>
+      <p className="typography-body-md mt-ws-7 max-w-md text-ws-static-subtle">
+        {error ? "Try the address again, or use another page of the site." : "This takes about a minute. What Adkin finds shows up below."}
+      </p>
+      {error ? <InlineAlert status="error" className="mt-ws-12 w-full text-left">{error}</InlineAlert> : null}
+      <div className="mt-ws-14 w-full rounded-ws-container-lg bg-ws-static-container p-ws-9 text-left shadow-ws-controls-control">
         {found.visual?.references[0] ? (
-          <img src={found.visual.references[0]} alt="" className="h-48 w-full rounded-2xl object-cover object-top" />
+          <img src={found.visual.references[0]} alt="" className="h-56 w-full rounded-ws-container-md object-cover object-top" />
         ) : (
-          <div className="grid h-48 place-items-center rounded-2xl bg-muted">
-            <div className="w-2/3 space-y-2">
-              <div className="h-3 w-1/3 rounded-full bg-foreground/10" />
-              <div className="h-8 rounded-xl bg-foreground/10" />
-              <div className="h-3 w-2/3 rounded-full bg-foreground/10" />
+          <div className="grid h-56 place-items-center rounded-ws-container-md bg-ws-static-background">
+            <div className="w-2/3 space-y-ws-5">
+              <div className="h-3 w-1/3 rounded-full bg-ws-static-container" />
+              <div className="h-8 rounded-ws-container-sm bg-ws-static-container" />
+              <div className="h-3 w-2/3 rounded-full bg-ws-static-container" />
             </div>
           </div>
         )}
-        <div className="mt-4 flex flex-wrap gap-2">
+        <div className="mt-ws-9 flex flex-wrap gap-ws-5">
           {pieces.map((piece) => (
-            <span key={piece.label} data-ready={piece.ready} className="rounded-full bg-muted px-2.5 py-1 text-xs data-[ready=true]:bg-brand data-[ready=true]:text-brand-foreground">{piece.label}</span>
+            <StatusBadge key={piece.label} color={piece.ready ? "positive" : "neutral"} emphasis="low">{piece.label}</StatusBadge>
           ))}
         </div>
-        <div className="mt-4 flex items-center gap-3">
-          <div className="shrink-0"><LogoPreview url={found.logo?.primary || found.logo?.icon || null} large={false} /></div>
-          <div className="flex min-w-0 flex-wrap gap-1">
-            {(found.colors ?? []).slice(0, 5).map((color) => <span key={`${color.role}-${color.hex}`} className="size-6 rounded-full ring-1 ring-foreground/10" style={{ background: color.hex }} />)}
-          </div>
-        </div>
+        {done.length ? (
+          <ul className="typography-body-sm mt-ws-9 space-y-ws-3 text-ws-static-subtle">
+            {done.map((item) => <li key={item}>{item}</li>)}
+          </ul>
+        ) : null}
       </div>
+      {!busy ? <Button type="button" preset="border" variant="secondary" className="mt-ws-12" onClick={onRetry}>Try another site</Button> : null}
     </div>
   );
 }
 
 function StepFrame({ eyebrow, title, body, onBack, onNext, nextLabel }: { eyebrow?: string; title: string; body: ReactNode; onBack: () => void; onNext: () => void; nextLabel: string }) {
   return (
-    <div className="flex min-h-[calc(100vh-220px)] flex-col">
-      {eyebrow ? <p className="inline-flex items-center gap-2 text-[13px]"><span className="mark-dot" />{eyebrow}</p> : null}
-      <h1 className={`${eyebrow ? "mt-[18px]" : ""} text-[40px] leading-[44px] font-medium tracking-[-0.025em]`}>{title}</h1>
-      <div className="mt-7">{body}</div>
-      <div className="mt-auto flex justify-end gap-2 pt-6">
+    <div className="flex flex-col">
+      <div className="flex flex-col items-center text-center">
+        {eyebrow ? <p className="typography-label-sm inline-flex items-center gap-ws-5 text-ws-static-subtle"><span className="mark-dot" />{eyebrow}</p> : null}
+        <h1 className={`${eyebrow ? "mt-ws-9" : ""} text-[40px] leading-[44px] font-medium tracking-[-0.025em]`}>{title}</h1>
+      </div>
+      <div className="mt-ws-14">{body}</div>
+      <div className="mt-ws-14 flex items-center justify-between gap-ws-5 border-t border-ws-static-subtle pt-ws-12">
         <Button type="button" preset="border" variant="secondary" onClick={onBack}>Back</Button>
         <Button type="button" onClick={onNext}>{nextLabel}</Button>
       </div>
@@ -703,11 +699,11 @@ function DoneStep({ kit, onStart, onReread, onReview }: { kit: BrandKit; onStart
   const text = fonts.find((font) => font.role === "text");
   const button = buttons[0];
   return (
-    <div className="mx-auto flex min-h-[60vh] max-w-xl flex-col items-center justify-center text-center">
+    <div className="mx-auto flex max-w-xl flex-col items-center text-center">
       <Mark />
-      <h1 className="mt-6 text-3xl font-medium tracking-tight">{kit.name || "Your brand"} is ready</h1>
-      <p className="mt-2 text-sm text-foreground/60">The composer can write in this kit.</p>
-      <dl className="mt-6 w-full space-y-2 text-left text-sm">
+      <h1 className="mt-ws-12 text-[40px] leading-[44px] font-medium tracking-[-0.025em]">{kit.name || "Your brand"} is ready</h1>
+      <p className="typography-body-md mt-ws-7 text-ws-static-subtle">The composer can write in this kit.</p>
+      <dl className="mt-ws-14 w-full space-y-2 text-left text-sm">
         <Summary term="Logo" value={logo.primary || logo.icon ? "Set" : "Missing"} />
         <div className="flex items-baseline justify-between gap-4 rounded-2xl bg-white px-4 py-3 ring-1 ring-foreground/10">
           <dt className="text-foreground/50">Colors</dt>
@@ -729,9 +725,9 @@ function DoneStep({ kit, onStart, onReread, onReview }: { kit: BrandKit; onStart
         <Summary term="Competitors" value={kit.business.competitors.filter((item) => item.state === "confirmed").map((item) => item.name).slice(0, 4).join(", ") || "None confirmed"} />
       </dl>
       <Button type="button" className="mt-ws-12" onClick={onStart}>Start making ads</Button>
-      <div className="mt-3 flex gap-4">
-        <button type="button" className="text-sm underline" onClick={onReview}>Review again</button>
-        <button type="button" className="text-sm underline" onClick={onReread}>Read a different site</button>
+      <div className="mt-ws-7 flex gap-ws-5">
+        <Button type="button" preset="ghost" variant="secondary" size="sm" onClick={onReview}>Review again</Button>
+        <Button type="button" preset="ghost" variant="secondary" size="sm" onClick={onReread}>Read a different site</Button>
       </div>
     </div>
   );

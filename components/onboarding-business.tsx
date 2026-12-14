@@ -65,7 +65,7 @@ export type ReadingState = { host: string; stage: string; busy: boolean; ready: 
 /** The page's heading block. Same scale as the other onboarding steps. */
 function Heading({ eyebrow, title, body }: { eyebrow?: string; title: string; body?: string }) {
   return (
-    <div>
+    <div className="flex flex-col items-center text-center">
       {eyebrow ? <p className="typography-label-sm inline-flex items-center gap-ws-5 text-ws-static-subtle"><span className="mark-dot" />{eyebrow}</p> : null}
       <h1 className="mt-ws-9 text-[40px] leading-[44px] font-medium tracking-[-0.025em]">{title}</h1>
       {body ? <p className="typography-body-md mt-ws-7 max-w-md text-ws-static-subtle">{body}</p> : null}
@@ -75,10 +75,12 @@ function Heading({ eyebrow, title, body }: { eyebrow?: string; title: string; bo
 
 function Footer({ onBack, onNext, nextLabel, nextDisabled, aside }: { onBack?: () => void; onNext: () => void; nextLabel: string; nextDisabled?: boolean; aside?: ReactNode }) {
   return (
-    <div className="mt-auto flex items-center justify-end gap-ws-5 pt-ws-12">
-      {aside ? <div className="mr-auto">{aside}</div> : null}
+    <div className="mt-ws-14 flex items-center gap-ws-5 border-t border-ws-static-subtle pt-ws-12">
       {onBack ? <Button type="button" preset="border" variant="secondary" onClick={onBack}>Back</Button> : null}
-      <Button type="button" onClick={onNext} disabled={nextDisabled}>{nextLabel}</Button>
+      <div className="ml-auto flex items-center gap-ws-7">
+        {aside}
+        <Button type="button" onClick={onNext} disabled={nextDisabled}>{nextLabel}</Button>
+      </div>
     </div>
   );
 }
@@ -89,7 +91,7 @@ export function ReadingLine({ reading }: { reading: ReadingState }) {
   const color = reading.error ? "negative" : reading.ready ? "positive" : "info";
   const label = reading.error ? "Reading stopped" : reading.ready ? "Site read" : "Reading";
   return (
-    <div className="mb-ws-12 flex min-w-0 items-center gap-ws-5" aria-live="polite">
+    <div className="mb-ws-12 flex min-w-0 items-center justify-center gap-ws-5" aria-live="polite">
       <StatusBadge color={color} size="sm">{label}</StatusBadge>
       <span className="typography-body-sm truncate text-ws-static-subtle">{reading.host}{reading.ready || reading.error ? "" : ` · ${reading.stage}`}</span>
     </div>
@@ -114,7 +116,7 @@ export function AboutStep({ business, reading, onChange, onBack, onNext }: {
   }
   const full = business.goals.length >= 3;
   return (
-    <div className="flex min-h-[calc(100vh-220px)] flex-col">
+    <div className="flex flex-col">
       <ReadingLine reading={reading} />
       <Heading eyebrow="About you" title="What should the ads do?" body="Pick up to three. The first one you pick is the main goal, and every ad is written for it." />
       <div className="mt-ws-12 grid gap-ws-5 sm:grid-cols-2" role="group" aria-label="Ad goals">
@@ -202,7 +204,7 @@ export function ProfileStep({ kit, onChange, onBack, onNext }: { kit: BrandKit; 
   const host = kit.website.replace(/^https?:\/\//, "").replace(/\/$/, "");
   const thin = !business.summary && business.products.length === 0;
   return (
-    <div className="flex min-h-[calc(100vh-220px)] flex-col">
+    <div className="flex flex-col">
       <Heading eyebrow={host ? `Read from ${host}` : "Your business"} title={`Here's ${kit.name}, as we read it`} body="Fix anything that is off. Every ad is written from this, so the closer it is, the better they get." />
       {thin ? (
         <InlineAlert className="mt-ws-12" status="warning" persistent title="The site gave us little to go on" message="Fill in what you sell and who buys it. It takes a minute and makes the biggest difference." />
@@ -463,7 +465,7 @@ export function AssetsStep({ kit, onChange, onBack, onNext }: { kit: BrandKit; o
   const busy = uploads.some((item) => item.state === "uploading") || manualState === "reading";
   const count = business.assets.length + business.figmaLinks.length;
   return (
-    <div className="flex min-h-[calc(100vh-220px)] flex-col">
+    <div className="flex flex-col">
       <Heading eyebrow="Files" title="Give us what the site doesn't show" body="All optional, and all of it makes the ads more like yours. You can add more later in the brand kit." />
       {FILE_GROUPS.map((group) => (
         <FileGroup
@@ -603,7 +605,7 @@ export function CompetitorsStep({ kit, onChange, onBack, onNext }: { kit: BrandK
 
   const confirmed = competitors.filter((item) => item.state === "confirmed").length;
   return (
-    <div className="flex min-h-[calc(100vh-220px)] flex-col">
+    <div className="flex flex-col">
       <Heading eyebrow="Competitors" title="Are these your competitors?" body="Untick the ones that aren't. We'll show you their ads and you can make your own version of any of them." />
       {state === "loading" ? (
         <div className="mt-ws-12 grid gap-ws-5 sm:grid-cols-2" aria-busy="true" aria-label="Finding competitors">
