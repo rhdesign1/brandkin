@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { AppShell, Crumb, type SetupStep } from "@/components/app-shell";
 import type { AccountProfile } from "@/components/account-menu";
 import { AccountPreview } from "@/components/auth-screen";
@@ -8,25 +8,35 @@ import { AuthCollage } from "@/components/auth-collage";
 import { ProductMark } from "@/components/product-mark";
 import { Button, TextInput } from "@wideset/react";
 import { shapeFromRadius } from "@/lib/generate/kit-shape";
-import { continueAccount, previewSteps, switchAccount } from "@/lib/onboarding-path";
+import { brandSteps, continueAccount, nextBrandStep, previewSteps, previousBrandStep, switchAccount, type BrandStep } from "@/lib/onboarding-path";
+import { AboutStep, AssetsStep, CompetitorsStep, ProfilePanel, ProfileStep, type ReadingState } from "@/components/onboarding-business";
 import { ArrowDown01Icon, Globe02Icon, SparklesIcon } from "@hugeicons/core-free-icons";
 import { Hi } from "@/components/hugeicon";
-import { coerceBrandKit, emptyLogo, emptyVisual, type BrandKit, type KitButton, type KitColor, type KitFont, type KitLogo, type VisualStyle } from "@/lib/generate/types";
+import { coerceBrandKit, emptyBusiness, emptyLogo, emptyVisual, type BrandKit, type BusinessProfile, type KitButton, type KitColor, type KitFont, type KitLogo, type VisualStyle } from "@/lib/generate/types";
 
-type Step = "signup" | "signin" | "verify" | "source" | "reading" | "logo" | "colors" | "fonts" | "buttons" | "visual" | "done";
+type Step = "signup" | "signin" | "verify" | BrandStep;
 
-const STEPS: { id: Step; label: string }[] = [
-  { id: "source", label: "Source" },
-  { id: "reading", label: "Reading" },
-  { id: "logo", label: "Logo" },
-  { id: "colors", label: "Colors" },
-  { id: "fonts", label: "Fonts" },
-  { id: "buttons", label: "Buttons" },
-  { id: "visual", label: "Visual" },
-  { id: "done", label: "Done" },
-];
+const STEPS: { id: Step; label: string }[] = brandSteps.map((item) => ({ id: item.id, label: item.label }));
 
-const REVIEW: Step[] = ["logo", "colors", "fonts", "buttons", "visual", "done"];
+/** Steps whose right-hand board is the business profile rather than the visual kit. */
+const BUSINESS_STEPS: Step[] = ["about", "profile", "assets", "competitors"];
+
+function hostOf(url: string): string {
+  return url.trim().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "");
+}
+
+/** Keep what the person answered while the site was read; take the rest from the reading. */
+function withAnswers(kit: BrandKit, answers: BusinessProfile): BrandKit {
+  return {
+    ...kit,
+    business: {
+      ...kit.business,
+      goals: answers.goals,
+      platforms: answers.platforms,
+      sellsTo: answers.sellsTo ?? kit.business.sellsTo,
+    },
+  };
+}
 
 type Found = {
   name?: string;
@@ -72,7 +82,11 @@ export function OnboardingKit({
   const [kit, setKit] = useState<BrandKit | null>(null);
   const [found, setFound] = useState<Found>({});
   const [revising, setRevising] = useState(false);
+  const [answers, setAnswers] = useState<BusinessProfile>(emptyBusiness);
+  const answersRef = useRef(answers);
+  answersRef.current = answers;
   const nextRef = useRef<() => void>(() => undefined);
+  const topRef = useRef<HTMLDivElement>(null);
   const pendingSignIn = useRef(false);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -82,6 +96,7 @@ export function OnboardingKit({
     const kit = coerceBrandKit(savedKit);
     if (!kit) return;
     setKit((current) => current ?? kit);
+    setAnswers((current) => (current.goals.length ? current : kit.business));
     setStep((current) => (current === "source" ? "done" : current));
   }, [preview, open, savedKit, revising, busy]);
 
@@ -102,6 +117,16 @@ export function OnboardingKit({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, step]);
 
+  // A new step starts at its heading, not where the last one was scrolled to.
+  useEffect(() => {
+    let node: HTMLElement | null = topRef.current;
+    while (node) {
+      if (node.scrollTop > 0) node.scrollTop = 0;
+      node = node.parentElement;
+    }
+    window.scrollTo(0, 0);
+  }, [step]);
+
   async function crawl() {
     if (!website.trim() && !figma.trim()) return;
     setBusy(true);
@@ -110,7 +135,7 @@ export function OnboardingKit({
     setKit(null);
     setSeenStages([]);
     setStage(website.trim() ? "Opening the homepage" : "Reading Figma styles");
-    setStep("reading");
+    setStep("about");
     try {
       const response = await fetch("/api/generate/kit", {
         method: "POST",
@@ -144,8 +169,9 @@ export function OnboardingKit({
         }
       }
       if (!ready) throw new Error("The site did not return a brand kit.");
-      setKit(ready);
-      setStep("logo");
+      const read = coerceBrandKit(ready) ?? ready;
+      setKit(withAnswers(read, answersRef.current));
+      setStep((current) => (current === "reading" ? "profile" : current));
       setRevising(false);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not read the site.");
@@ -156,7 +182,7 @@ export function OnboardingKit({
 
   function save() {
     if (!kit) return;
-    const next = { ...kit, figmaUrl: figma.trim() || kit.figmaUrl };
+    const next = { ...kit, figmaUrl: figma.trim() || kit.figmaUrl, business: { ...kit.business, confirmedAt: new Date().toISOString() } };
     if (!preview) {
       localStorage.setItem("brandkin.kit", JSON.stringify(next));
       localStorage.setItem("brandkin.onboarding.status", "finished");
@@ -198,22 +224,32 @@ export function OnboardingKit({
       void crawl();
       return;
     }
-    if (step === "reading") return;
-    const index = REVIEW.indexOf(step);
-    const following = REVIEW[index + 1];
+    if (step === "about" && answers.goals.length === 0) return;
+    if (step === "done") {
+      save();
+      return;
+    }
+    if (step !== "about" && step !== "reading" && !kit) return;
+    const following = nextBrandStep(step, Boolean(kit));
     if (following) setStep(following);
-    else if (step === "done") save();
   }
   nextRef.current = goNext;
 
   function goBack() {
-    const order: Step[] = ["source", "reading", "logo", "colors", "fonts", "buttons", "visual", "done"];
-    const index = order.indexOf(step);
-    if (index <= 0) return;
-    const previous = order[index - 1];
-    if (previous === "reading") setStep("source");
-    else setStep(previous);
+    if (step === "signup" || step === "signin" || step === "verify") return;
+    const previous = previousBrandStep(step);
+    if (previous) setStep(previous);
   }
+
+  /** Answers live in their own state until the kit arrives, then in the kit. */
+  function setBusinessAnswers(next: BusinessProfile) {
+    setAnswers(next);
+    setKit((current) => (current ? withAnswers(current, next) : current));
+  }
+
+  const updateKit = useCallback((update: (kit: BrandKit) => BrandKit) => {
+    setKit((current) => (current ? update(current) : current));
+  }, []);
 
   if (!open) return null;
 
@@ -223,30 +259,37 @@ export function OnboardingKit({
     label: item.label,
     state: index < 0 ? "idle" : itemIndex < index ? "done" : itemIndex === index ? "on" : "idle",
   }));
-  const host = (kit?.website || (step === "reading" ? website : "")).replace(/^https?:\/\//, "").replace(/\/$/, "");
+  const host = (kit?.website || (step === "reading" || step === "about" ? website : "")).replace(/^https?:\/\//, "").replace(/\/$/, "");
+  const reading: ReadingState = { host: hostOf(kit?.website || website), stage, busy, ready: Boolean(kit), error };
+  const business = kit ? kit.business : answers;
   const readName = kit?.name || found.name;
   const brand = readName
     ? { name: readName, detail: host || "Saved kit", mark: readName.slice(0, 1).toUpperCase() }
-    : step === "reading" && host
+    : (step === "reading" || step === "about") && host
       ? { name: host, detail: "Reading" }
       : { name: "New brand", detail: "No source yet" };
   const account = step === "signup" || step === "signin" || step === "verify";
 
   const kitBody = (
     <>
-      {error ? <p className="px-8 pt-4 text-sm text-red-700">{error}</p> : null}
+      <div ref={topRef} />
+      {error && step !== "about" ? <p className="px-8 pt-4 text-sm text-red-700">{error}</p> : null}
       <div className="grid min-h-[calc(100vh-84px)] gap-10 px-8 pt-8 pb-8 lg:grid-cols-[minmax(0,1fr)_560px] lg:px-16">
         <div className="max-w-[540px] pt-6">
           {step === "source" ? <SourceStep website={website} figma={figma} showFigma={showFigma} busy={busy} onWebsite={setWebsite} onFigma={setFigma} onToggleFigma={() => setShowFigma(true)} onSubmit={() => void crawl()} /> : null}
+          {step === "about" ? <AboutStep business={business} reading={reading} onChange={setBusinessAnswers} onBack={goBack} onNext={goNext} /> : null}
           {step === "reading" ? <ReadingStep stage={stage} seen={seenStages} found={found} busy={busy} onRetry={() => setStep("source")} /> : null}
+          {kit && step === "profile" ? <ProfileStep kit={kit} onChange={setKit} onBack={goBack} onNext={() => setStep("logo")} /> : null}
           {kit && step === "logo" ? <LogoStep kit={kit} setKit={setKit} onNext={() => setStep("colors")} onBack={goBack} /> : null}
           {kit && step === "colors" ? <ColorsStep kit={kit} setKit={setKit} onNext={() => setStep("fonts")} onBack={goBack} /> : null}
           {kit && step === "fonts" ? <FontsStep kit={kit} setKit={setKit} onNext={() => setStep("buttons")} onBack={goBack} /> : null}
           {kit && step === "buttons" ? <ButtonsStep kit={kit} setKit={setKit} onNext={() => setStep("visual")} onBack={goBack} /> : null}
-          {kit && step === "visual" ? <VisualStep kit={kit} setKit={setKit} onNext={() => setStep("done")} onBack={goBack} /> : null}
-          {kit && step === "done" ? <DoneStep kit={kit} onStart={save} onReread={() => { setRevising(true); setKit(null); setStep("source"); }} onReview={() => setStep("logo")} /> : null}
+          {kit && step === "visual" ? <VisualStep kit={kit} setKit={setKit} onNext={() => setStep("assets")} onBack={goBack} /> : null}
+          {kit && step === "assets" ? <AssetsStep kit={kit} onChange={updateKit} onBack={goBack} onNext={() => setStep("competitors")} /> : null}
+          {kit && step === "competitors" ? <CompetitorsStep kit={kit} onChange={updateKit} onBack={goBack} onNext={() => setStep("done")} /> : null}
+          {kit && step === "done" ? <DoneStep kit={kit} onStart={save} onReread={() => { setRevising(true); setKit(null); setStep("source"); }} onReview={() => setStep("profile")} /> : null}
         </div>
-        <KitPanel step={step} kit={kit} found={found} website={website} />
+        {BUSINESS_STEPS.includes(step) ? <ProfilePanel kit={kit} business={business} reading={reading} /> : <KitPanel step={step} kit={kit} found={found} website={website} />}
       </div>
     </>
   );
@@ -388,7 +431,7 @@ function SourceStep({
     <form onSubmit={(event) => { event.preventDefault(); onSubmit(); }}>
       <p className="inline-flex items-center gap-2 text-[13px]"><span className="mark-dot" />Source</p>
       <h1 className="mt-[18px] text-[40px] leading-[44px] font-medium tracking-[-0.025em]">Add your brand</h1>
-      <p className="mt-3 max-w-md text-[15px] leading-[23px] text-[#737373]">Paste a website. Adkin reads the logo, colors, type, buttons, and the pictures the ads should feel like.</p>
+      <p className="mt-3 max-w-md text-[15px] leading-[23px] text-[#737373]">Paste your website. While Adkin reads what you sell, who buys it and how you look, you answer three quick questions.</p>
       <div className="mt-8 flex gap-2">
         <label className="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-xl bg-white px-3.5 shadow-[inset_0_0_0_1px_#0a0a0a,0_0_0_4px_#0a0a0a0f]">
           <Hi icon={Globe02Icon} size={16} className="size-4 text-[#8a8a8a]" />
@@ -678,6 +721,10 @@ function DoneStep({ kit, onStart, onReread, onReview }: { kit: BrandKit; onStart
         <Summary term="Type" value={[display?.family, text?.family].filter(Boolean).join(" · ") || "Missing"} />
         <Summary term="Button" value={button ? `${button.shape} · ${button.radiusPx}px · ${button.treatment}` : "Missing"} />
         <Summary term="Visual" value={kit.visual?.kind || "Missing"} />
+        <Summary term="Products" value={kit.business.products.length ? kit.business.products.map((item) => item.name).filter(Boolean).slice(0, 3).join(", ") : "Missing"} />
+        <Summary term="Who buys" value={kit.business.buyers.map((item) => item.name).filter(Boolean).slice(0, 2).join("; ") || kit.audience || "Missing"} />
+        <Summary term="Files" value={kit.business.assets.length || kit.business.figmaLinks.length ? `${kit.business.assets.length} ${kit.business.assets.length === 1 ? "file" : "files"}${kit.business.figmaLinks.length ? `, ${kit.business.figmaLinks.length} Figma ${kit.business.figmaLinks.length === 1 ? "link" : "links"}` : ""}${kit.business.manual ? ", manual read" : ""}` : "None"} />
+        <Summary term="Competitors" value={kit.business.competitors.filter((item) => item.state === "confirmed").map((item) => item.name).slice(0, 4).join(", ") || "None confirmed"} />
       </dl>
       <Button type="button" className="mt-ws-12" onClick={onStart}>Start making ads</Button>
       <div className="mt-3 flex gap-4">

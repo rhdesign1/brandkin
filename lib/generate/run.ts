@@ -148,8 +148,20 @@ function brandFacts(kit: BrandKit | null): string {
   if (kit.category) parts.push(`Category: ${kit.category}.`);
   if (kit.audience) parts.push(`Audience: ${kit.audience}.`);
   if (kit.voice) parts.push(`Voice: ${kit.voice.slice(0, 240)}.`);
+  const business = kit.business;
+  if (business?.summary) parts.push(`What it is: ${business.summary.slice(0, 240)}`);
+  if (business?.products.length) parts.push(`Products: ${business.products.slice(0, 5).map((item) => `${item.name}${item.detail ? ` (${item.detail.slice(0, 80)})` : ""}`).join("; ")}.`);
+  if (business?.buyers.length) parts.push(`Buyers: ${business.buyers.slice(0, 3).map((item) => item.name).join("; ")}.`);
+  if (business?.problem) parts.push(`Problem it solves: ${business.problem.slice(0, 200)}`);
+  if (business?.positioning) parts.push(`Positioning: ${business.positioning.slice(0, 200)}`);
+  if (business?.edge) parts.push(`Edge: ${business.edge.slice(0, 200)}`);
+  if (business?.goals.length) parts.push(`The ad should drive: ${business.goals.join(", ")}.`);
+  if (business?.customers.length) parts.push(`Customers the brand names publicly: ${business.customers.slice(0, 8).join(", ")}.`);
   const facts = [...kit.claims, ...kit.proof].filter(Boolean).slice(0, 6).join("; ");
   if (facts) parts.push(`Claims and proof the brand makes, the only numbers you may use: ${facts.slice(0, 500)}.`);
+  const manual = business?.manual;
+  if (manual?.voice) parts.push(`Tone rules from the brand manual: ${manual.voice.slice(0, 240)}`);
+  if (manual?.donts.length) parts.push(`The brand manual forbids: ${manual.donts.slice(0, 5).join("; ").slice(0, 400)}.`);
   return parts.join(" ");
 }
 

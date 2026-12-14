@@ -62,7 +62,7 @@ export default async function middleware(request: NextRequest, event: NextFetchE
   }
   if (
     process.env.NODE_ENV === "development" &&
-    request.nextUrl.pathname.startsWith("/api/generate")
+    (request.nextUrl.pathname.startsWith("/api/generate") || request.nextUrl.pathname.startsWith("/api/brand"))
   ) {
     return NextResponse.next();
   }

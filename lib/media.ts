@@ -41,6 +41,7 @@ export function contentTypeFor(filename: string): string {
   if (ext === "webm") return "video/webm";
   if (ext === "mov") return "video/quicktime";
   if (ext === "pdf") return "application/pdf";
+  if (ext === "svg") return "image/svg+xml";
   return "application/octet-stream";
 }
 
@@ -62,8 +63,9 @@ export async function readLocalMedia(key: string): Promise<Buffer | null> {
 }
 
 export async function saveLocalMedia(key: string, bytes: Buffer): Promise<void> {
-  await mkdir(MEDIA_DIR, { recursive: true });
-  await writeFile(path.join(MEDIA_DIR, safeFilename(key)), bytes);
+  const file = path.join(MEDIA_DIR, safeFilename(key));
+  await mkdir(path.dirname(file), { recursive: true });
+  await writeFile(file, bytes);
 }
 
 export async function saveRemoteMedia(key: string, bytes: Buffer): Promise<void> {
@@ -110,4 +112,25 @@ export async function signedMediaUrl(key: string, expiresIn = 180, width?: numbe
   if (error || !data?.signedUrl) return null;
   signedCache.set(cacheKey, { url: data.signedUrl, exp: Date.now() + expiresIn * 1000 });
   return data.signedUrl;
+}
+
+/** A one-time URL the browser uploads a file to, straight into the private bucket. Keeps large files off the function body limit. */
+export async function signedUploadUrl(key: string): Promise<string | null> {
+  const supabase = serviceClient();
+  if (!supabase) return null;
+  const { data, error } = await supabase.storage.from("ads").createSignedUploadUrl(safeFilename(key), { upsert: true });
+  if (error || !data?.signedUrl) return null;
+  return data.signedUrl;
+}
+
+/** Bytes of a stored object: local media first, then the bucket. */
+export async function readStoredMedia(key: string): Promise<Buffer | null> {
+  const objectKey = safeFilename(key);
+  const local = await readLocalMedia(objectKey);
+  if (local) return local;
+  const supabase = serviceClient();
+  if (!supabase) return null;
+  const { data, error } = await supabase.storage.from("ads").download(objectKey);
+  if (error || !data) return null;
+  return Buffer.from(await data.arrayBuffer());
 }

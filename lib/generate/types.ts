@@ -64,6 +64,76 @@ export type VisualStyle = {
   references: string[];
 };
 
+export type AdGoal = "leads" | "demos" | "signups" | "sales" | "awareness" | "events" | "hiring";
+
+export const AD_GOALS: { id: AdGoal; label: string; detail: string }[] = [
+  { id: "leads", label: "Leads", detail: "Forms, downloads, newsletter" },
+  { id: "demos", label: "Demo calls", detail: "Book a call with sales" },
+  { id: "signups", label: "Sign-ups", detail: "Trials and free accounts" },
+  { id: "sales", label: "Sales", detail: "Paid plans and orders" },
+  { id: "awareness", label: "Awareness", detail: "Get known in the category" },
+  { id: "events", label: "Events", detail: "Webinars, launches, meetups" },
+  { id: "hiring", label: "Hiring", detail: "Employer brand and roles" },
+];
+
+export type SellsTo = "b2b" | "b2c" | "both";
+
+export type BusinessProduct = { name: string; detail: string; price: string };
+
+export type BuyerSegment = { name: string; detail: string; share: number | null };
+
+export type Competitor = {
+  name: string;
+  domain: string;
+  reason: string;
+  /** suggested by the model, added by the person, or a suggestion they turned down */
+  state: "suggested" | "confirmed" | "rejected";
+  origin: "suggested" | "added";
+  /** Ads from this company in the Adkin library, counted when suggested. */
+  libraryAds: number;
+};
+
+export type BrandAssetKind = "manual" | "ad" | "screenshot" | "customer-logo";
+
+export type BrandAsset = {
+  key: string;
+  kind: BrandAssetKind;
+  name: string;
+  mime: string;
+  size: number;
+  addedAt: string;
+};
+
+/** What a brand manual says, read once by the model when the PDF is added. */
+export type ManualReading = {
+  key: string;
+  summary: string;
+  voice: string;
+  dos: string[];
+  donts: string[];
+  colors: string[];
+  fonts: string[];
+};
+
+/** Everything about the company beyond its look: what it sells, to whom, why, against whom, and the files it gave us. */
+export type BusinessProfile = {
+  goals: AdGoal[];
+  platforms: Platform[];
+  sellsTo: SellsTo | null;
+  summary: string;
+  products: BusinessProduct[];
+  buyers: BuyerSegment[];
+  positioning: string;
+  problem: string;
+  edge: string;
+  customers: string[];
+  competitors: Competitor[];
+  assets: BrandAsset[];
+  figmaLinks: string[];
+  manual: ManualReading | null;
+  confirmedAt: string | null;
+};
+
 export type BrandKit = {
   brandId: string;
   name: string;
@@ -86,7 +156,113 @@ export type BrandKit = {
   summaryProvider: "gemini" | "anthropic" | "extracted";
   source: "extracted" | "figma" | "scraped" | "mock";
   notes: string[];
+  business: BusinessProfile;
 };
+
+export function emptyBusiness(): BusinessProfile {
+  return {
+    goals: [],
+    platforms: [],
+    sellsTo: null,
+    summary: "",
+    products: [],
+    buyers: [],
+    positioning: "",
+    problem: "",
+    edge: "",
+    customers: [],
+    competitors: [],
+    assets: [],
+    figmaLinks: [],
+    manual: null,
+    confirmedAt: null,
+  };
+}
+
+function text(value: unknown, limit: number): string {
+  return typeof value === "string" ? value.trim().slice(0, limit) : "";
+}
+
+function records<T>(value: unknown, limit: number, read: (item: Record<string, unknown>) => T | null): T[] {
+  if (!Array.isArray(value)) return [];
+  const out: T[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const parsed = read(item as Record<string, unknown>);
+    if (parsed) out.push(parsed);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+const GOAL_IDS = new Set<string>(AD_GOALS.map((goal) => goal.id));
+const ASSET_KINDS = new Set<string>(["manual", "ad", "screenshot", "customer-logo"]);
+
+/** Bring a stored or posted business profile to the current shape. Unknown keys are dropped. */
+export function coerceBusiness(value: unknown): BusinessProfile {
+  const blank = emptyBusiness();
+  if (!value || typeof value !== "object") return blank;
+  const raw = value as Record<string, unknown>;
+  const manual = raw.manual && typeof raw.manual === "object" ? raw.manual as Record<string, unknown> : null;
+  return {
+    goals: stringList(raw.goals, 7).filter((goal): goal is AdGoal => GOAL_IDS.has(goal)).slice(0, 3),
+    platforms: stringList(raw.platforms, 2).filter((item): item is Platform => item === "Meta" || item === "LinkedIn"),
+    sellsTo: raw.sellsTo === "b2b" || raw.sellsTo === "b2c" || raw.sellsTo === "both" ? raw.sellsTo : null,
+    summary: text(raw.summary, 600),
+    products: records(raw.products, 12, (item) => {
+      const name = text(item.name, 80);
+      return name ? { name, detail: text(item.detail, 240), price: text(item.price, 60) } : null;
+    }),
+    buyers: records(raw.buyers, 6, (item) => {
+      const name = text(item.name, 80);
+      const share = typeof item.share === "number" && Number.isFinite(item.share) ? Math.max(0, Math.min(100, Math.round(item.share))) : null;
+      return name ? { name, detail: text(item.detail, 240), share } : null;
+    }),
+    positioning: text(raw.positioning, 400),
+    problem: text(raw.problem, 400),
+    edge: text(raw.edge, 400),
+    customers: stringList(raw.customers, 16).map((item) => item.trim().slice(0, 60)).filter(Boolean),
+    competitors: records(raw.competitors, 24, (item) => {
+      const name = text(item.name, 80);
+      if (!name) return null;
+      const state = item.state === "confirmed" || item.state === "rejected" ? item.state : "suggested";
+      return {
+        name,
+        domain: text(item.domain, 120).replace(/^https?:\/\//, "").replace(/\/.*$/, "").toLowerCase(),
+        reason: text(item.reason, 240),
+        state,
+        origin: item.origin === "added" ? "added" : "suggested",
+        libraryAds: typeof item.libraryAds === "number" && item.libraryAds > 0 ? Math.round(item.libraryAds) : 0,
+      };
+    }),
+    assets: records(raw.assets, 40, (item) => {
+      const key = text(item.key, 200);
+      const kind = typeof item.kind === "string" && ASSET_KINDS.has(item.kind) ? item.kind as BrandAssetKind : null;
+      if (!key || !kind) return null;
+      return {
+        key,
+        kind,
+        name: text(item.name, 140) || key.split("/").pop() || "File",
+        mime: text(item.mime, 80),
+        size: typeof item.size === "number" && item.size > 0 ? Math.round(item.size) : 0,
+        addedAt: text(item.addedAt, 40),
+      };
+    }),
+    figmaLinks: stringList(raw.figmaLinks, 6).map((item) => item.trim()).filter((item) => /^https:\/\/(www\.)?figma\.com\//.test(item)),
+    manual: manual && typeof manual.key === "string"
+      ? {
+          key: manual.key,
+          summary: text(manual.summary, 800),
+          voice: text(manual.voice, 400),
+          dos: stringList(manual.dos, 8).map((item) => item.slice(0, 200)),
+          donts: stringList(manual.donts, 8).map((item) => item.slice(0, 200)),
+          colors: stringList(manual.colors, 10).map((item) => item.slice(0, 60)),
+          fonts: stringList(manual.fonts, 6).map((item) => item.slice(0, 60)),
+        }
+      : null,
+    confirmedAt: text(raw.confirmedAt, 40) || null,
+  };
+}
 
 export function emptyLogo(): KitLogo {
   return { primary: null, light: null, dark: null, icon: null };
@@ -96,8 +272,9 @@ export function emptyVisual(): VisualStyle {
   return { kind: "product-ui", notes: "", references: [] };
 }
 
-export function blankKitFields(): Pick<BrandKit, "colors" | "fonts" | "buttons" | "logo" | "visual" | "headlines" | "tagline" | "ctas" | "audience" | "category" | "claims" | "proof" | "pages" | "summaryProvider"> {
+export function blankKitFields(): Pick<BrandKit, "colors" | "fonts" | "buttons" | "logo" | "visual" | "headlines" | "tagline" | "ctas" | "audience" | "category" | "claims" | "proof" | "pages" | "summaryProvider" | "business"> {
   return {
+    business: emptyBusiness(),
     colors: [],
     fonts: [],
     buttons: [],
@@ -223,6 +400,7 @@ export function coerceBrandKit(value: unknown): BrandKit | null {
     summaryProvider: raw.summaryProvider === "gemini" || raw.summaryProvider === "anthropic" ? raw.summaryProvider : blank.summaryProvider,
     source,
     notes: stringList(raw.notes, 8),
+    business: coerceBusiness(raw.business),
   };
 }
 

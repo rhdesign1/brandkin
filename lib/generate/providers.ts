@@ -278,3 +278,57 @@ export async function generateSupportingImage(prompt: string): Promise<{ url: st
   if (!inline?.data) return { url: null, provider: "mock" };
   return { url: `data:${inline.mimeType || "image/png"};base64,${inline.data}`, provider: "gemini" };
 }
+
+const INLINE_PDF_LIMIT = 14 * 1024 * 1024;
+
+/** Upload a large file to the Gemini Files API and return its URI. Small files go inline instead. */
+async function geminiFileUri(key: string, bytes: Buffer, mime: string, name: string): Promise<string | null> {
+  const start = await fetch("https://generativelanguage.googleapis.com/upload/v1beta/files", {
+    method: "POST",
+    headers: {
+      "x-goog-api-key": key,
+      "X-Goog-Upload-Protocol": "resumable",
+      "X-Goog-Upload-Command": "start",
+      "X-Goog-Upload-Header-Content-Length": String(bytes.length),
+      "X-Goog-Upload-Header-Content-Type": mime,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ file: { display_name: name.slice(0, 120) } }),
+  });
+  const uploadUrl = start.headers.get("x-goog-upload-url");
+  if (!start.ok || !uploadUrl) return null;
+  const done = await fetch(uploadUrl, {
+    method: "POST",
+    headers: { "X-Goog-Upload-Offset": "0", "X-Goog-Upload-Command": "upload, finalize", "content-length": String(bytes.length) },
+    body: new Uint8Array(bytes),
+  });
+  if (!done.ok) return null;
+  const payload = (await done.json()) as { file?: { uri?: string } };
+  return payload.file?.uri ?? null;
+}
+
+/** Read a document (a brand manual PDF) with Gemini and return its JSON answer. Null when Gemini is not configured or the call fails. */
+export async function readDocumentJson(system: string, user: string, bytes: Buffer, mime: string, name: string): Promise<string | null> {
+  const key = process.env.GEMINI_API_KEY?.trim();
+  if (!key) return null;
+  const model = process.env.GEMINI_MODEL?.trim() || GEMINI_COPY_MODEL;
+  let filePart: Record<string, unknown>;
+  if (bytes.length <= INLINE_PDF_LIMIT) {
+    filePart = { inline_data: { mime_type: mime, data: bytes.toString("base64") } };
+  } else {
+    const uri = await geminiFileUri(key, bytes, mime, name).catch(() => null);
+    if (!uri) return null;
+    filePart = { file_data: { mime_type: mime, file_uri: uri } };
+  }
+  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-goog-api-key": key },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: system }] },
+      contents: [{ role: "user", parts: [filePart, { text: user }] }],
+      generationConfig: { maxOutputTokens: 4096, responseMimeType: "application/json", thinkingConfig: { thinkingLevel: "LOW", includeThoughts: false } },
+    }),
+  });
+  if (!response.ok) return null;
+  return geminiAnswer((await response.json()) as GeminiPayload);
+}

@@ -5,7 +5,7 @@ import { kitFromFigma } from "@/lib/generate/figma";
 import { mockKit } from "@/lib/generate/scrape";
 import { shouldPersistBrandKit } from "@/lib/onboarding-path";
 import { loadBrandKit, saveBrandKit } from "@/lib/generate/store";
-import type { BrandKit } from "@/lib/generate/types";
+import { coerceBusiness, type BrandKit } from "@/lib/generate/types";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -34,6 +34,7 @@ function asKit(value: unknown): BrandKit | null {
     claims: (kit.claims ?? []).map(String).slice(0, 6),
     proof: (kit.proof ?? []).map(String).slice(0, 6),
     pages: (kit.pages ?? []).map(String).slice(0, 4),
+    business: coerceBusiness(kit.business),
   };
 }
 

@@ -3,7 +3,7 @@ import { assignButtons, assignColors, assignFonts, guessVisual } from "@/lib/gen
 import { classifyPalette } from "@/lib/generate/intent";
 import { composeText } from "@/lib/generate/providers";
 import { mockKit, publicSiteUrl } from "@/lib/generate/scrape";
-import { blankKitFields, type BrandKit, type KitButton, type KitColor, type KitFont, type KitLogo, type VisualStyle } from "@/lib/generate/types";
+import { blankKitFields, coerceBusiness, type BrandKit, type KitButton, type KitColor, type KitFont, type KitLogo, type VisualStyle } from "@/lib/generate/types";
 
 export type KitFound = {
   name?: string;
@@ -40,6 +40,8 @@ type PageFacts = {
   icons: string[];
   ogImage: string | null;
   links: string[];
+  /** Alt text of logo images outside the header and footer: usually the "trusted by" strip. */
+  customerLogos: string[];
 };
 
 const CHROME = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
@@ -240,43 +242,76 @@ async function readPage(page: import("playwright").Page): Promise<PageFacts> {
       icons,
       ogImage: abs(og ? og.getAttribute("content") : null),
       links: Array.from(document.querySelectorAll("a[href]")).map((node) => node.href),
+      customerLogos: Array.from(new Set(Array.from(document.querySelectorAll("main img, section img")).filter((img) => !img.closest("header, nav, footer")).map((img) => (img.getAttribute("alt") || "").replace(/\\s*(logo|logotype|icon)\\s*$/i, "").trim()).filter((alt) => alt.length > 1 && alt.length < 40 && !/^(image|photo|picture|screenshot|avatar|hero)/i.test(alt)))).slice(0, 24),
     };
   `) as () => PageFacts);
 }
 
 function pickPages(home: string, links: string[]): string[] {
-  const want = [/pricing/i, /product|features|platform|solutions/i];
+  const want = [/pricing/i, /product|features|platform|solutions/i, /customers|case-stud|stories/i];
   const found: string[] = [];
   for (const pattern of want) {
     const match = links.find((href) => sameSite(home, href) && pattern.test(href) && href !== home && !found.includes(href));
     if (match) found.push(match.split("#")[0]);
   }
-  return found.slice(0, 2);
+  return found.slice(0, 3);
 }
 
-async function summarize(kit: BrandKit, notes: string): Promise<void> {
-  const composed = await composeText(
-    "Summarize a brand from crawled homepage copy. JSON only: {\"voice\":\"\",\"audience\":\"\",\"category\":\"\",\"claims\":[\"\"],\"proof\":[\"\"]}. No markdown.",
-    notes,
-    { json: true },
-  ).catch(() => null);
+const PROFILE_PROMPT = [
+  "You read the crawled pages of one company's website and describe the business for an ad generator.",
+  "Use only what the pages say. Leave a field empty rather than guess. Never invent numbers, prices or customers.",
+  "JSON only, no markdown:",
+  '{"summary":"one sentence: what the company is and does","sellsTo":"b2b|b2c|both","category":"","audience":"","voice":"how they write, in one sentence",',
+  '"products":[{"name":"","detail":"one line","price":"as written on the site, or empty"}],',
+  '"buyers":[{"name":"segment, e.g. Heads of marketing at SaaS scale-ups","detail":"why they buy","share":"rough percent of buyers as a number, or null"}],',
+  '"positioning":"how they place themselves against the alternatives","problem":"the problem they solve","edge":"what they claim only they do",',
+  '"claims":["promises they make"],"proof":["numbers, awards, ratings, named results, exactly as written"],"customers":["customer company names shown on the site"]}',
+  "At most 8 products, 4 buyer segments, 5 claims, 5 proof lines and 12 customers.",
+].join("\n");
+
+type ProfileAnswer = {
+  summary?: string; sellsTo?: string; category?: string; audience?: string; voice?: string;
+  products?: { name?: string; detail?: string; price?: string }[];
+  buyers?: { name?: string; detail?: string; share?: number | string | null }[];
+  positioning?: string; problem?: string; edge?: string;
+  claims?: string[]; proof?: string[]; customers?: string[];
+};
+
+async function summarize(kit: BrandKit, notes: string, logoAlts: string[]): Promise<void> {
+  const composed = await composeText(PROFILE_PROMPT, notes, { json: true, maxOutputTokens: 8192 }).catch(() => null);
   const text = composed?.text ?? null;
-  if (!text || composed?.provider === "mock") return;
+  if (!text || composed?.provider === "mock") {
+    kit.business.customers = logoAlts.slice(0, 12);
+    return;
+  }
   try {
-    const parsed = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as {
-      voice?: string; audience?: string; category?: string; claims?: string[]; proof?: string[];
-    };
+    const parsed = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as ProfileAnswer;
     if (parsed.voice) kit.voice = parsed.voice.slice(0, 320);
     if (parsed.audience) kit.audience = parsed.audience.slice(0, 200);
     if (parsed.category) kit.category = parsed.category.slice(0, 120);
     if (parsed.claims?.length) kit.claims = parsed.claims.map(String).slice(0, 5);
     if (parsed.proof?.length) kit.proof = parsed.proof.map(String).slice(0, 5);
+    const share = (value: unknown) => {
+      const number = typeof value === "number" ? value : Number.parseFloat(String(value ?? ""));
+      return Number.isFinite(number) && number > 0 ? number : null;
+    };
+    kit.business = coerceBusiness({
+      ...kit.business,
+      summary: parsed.summary,
+      sellsTo: parsed.sellsTo,
+      products: parsed.products,
+      buyers: (parsed.buyers ?? []).map((item) => ({ ...item, share: share(item.share) })),
+      positioning: parsed.positioning,
+      problem: parsed.problem,
+      edge: parsed.edge,
+      customers: Array.from(new Set([...(parsed.customers ?? []).map(String), ...logoAlts])).slice(0, 12),
+    });
     kit.summaryProvider = composed?.provider === "anthropic" ? "anthropic" : "gemini";
     kit.notes.push(composed?.provider === "anthropic"
-      ? "Voice, audience, and claims were summarized by Claude from the crawled pages."
-      : "Voice, audience, and claims were summarized by Gemini from the crawled pages.");
+      ? "The business profile was summarized by Claude from the crawled pages."
+      : "The business profile was summarized by Gemini from the crawled pages.");
   } catch {
-    // The extracted lines stay in the kit.
+    kit.business.customers = logoAlts.slice(0, 12);
   }
 }
 
@@ -399,15 +434,19 @@ export async function* extractBrandKit(website: string, figmaUrl: string | null)
         buttons.length ? "Buttons were read from call-to-action elements." : "No button style was readable.",
       ],
     };
-    yield { stage: "Summarizing the brand" };
+    const logoAlts = Array.from(new Set([...home.customerLogos, ...extraPages.flatMap((item) => item.facts.customerLogos)])).filter((alt) => alt.toLowerCase() !== kit.name.toLowerCase()).slice(0, 16);
     const corpus = [
       `Title: ${home.title}`,
       `Description: ${home.description}`,
       `Headlines: ${headings.join(" | ")}`,
       `Paragraphs: ${[...home.paragraphs, ...extraPages.flatMap((item) => item.facts.paragraphs)].slice(0, 8).join(" | ")}`,
       `CTAs: ${ctas.join(" | ")}`,
+      `Prices and plans: ${extraPages.filter((item) => /pricing/i.test(item.url)).flatMap((item) => [...item.facts.headings, ...item.facts.paragraphs]).slice(0, 10).join(" | ")}`,
+      `Customer logos on the page: ${logoAlts.join(", ")}`,
+      `Other pages read: ${extraPages.map((item) => item.url).join(", ")}`,
     ].join("\n");
-    await summarize(kit, corpus);
+    yield { stage: "Working out what you sell and to whom" };
+    await summarize(kit, corpus, logoAlts);
     if (home.headings.length === 0 && home.colors.length < 3) {
       kit.notes.unshift("The site returned almost no page content. It may be parked, blocked, or still loading.");
     }
