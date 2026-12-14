@@ -15,13 +15,8 @@ export function switchAccount(step: AccountStep): "signin" | "signup" {
 /** Brand onboarding after the account. The site is read in the background from "source" on; "profile" fills in when it is done. */
 export const brandSteps = [
   { id: "source", label: "Source" },
-  { id: "about", label: "About you" },
-  { id: "profile", label: "Business" },
-  { id: "logo", label: "Logo" },
-  { id: "colors", label: "Colors" },
-  { id: "fonts", label: "Fonts" },
-  { id: "buttons", label: "Buttons" },
-  { id: "visual", label: "Visual" },
+  { id: "about", label: "Questions" },
+  { id: "profile", label: "Brand" },
   { id: "assets", label: "Files" },
   { id: "competitors", label: "Competitors" },
   { id: "done", label: "Done" },

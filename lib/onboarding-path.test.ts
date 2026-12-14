@@ -18,13 +18,13 @@ assert.equal(shouldPersistBrandKit(true), false);
 
 assert.equal(nextBrandStep("source"), "about");
 assert.equal(nextBrandStep("about"), "profile");
-assert.equal(nextBrandStep("visual"), "assets");
 assert.equal(nextBrandStep("assets"), "competitors");
 assert.equal(nextBrandStep("competitors"), "done");
 assert.equal(nextBrandStep("done"), null);
 assert.equal(previousBrandStep("profile"), "about");
-assert.equal(previousBrandStep("logo"), "profile");
+assert.equal(previousBrandStep("assets"), "profile");
+assert.equal(nextBrandStep("profile"), "assets");
 assert.equal(previousBrandStep("source"), null);
-assert.deepEqual(previewStepLabels.slice(2, 5), ["Source", "About you", "Business"]);
+assert.deepEqual(previewStepLabels.slice(2, 5), ["Source", "Questions", "Brand"]);
 
 console.log("onboarding path ok");

@@ -3,12 +3,14 @@
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import {
   Button,
+  Card,
   Chip,
   FileItem,
   FileUpload,
   FormField,
   IconButton,
   InlineAlert,
+  SegmentedControl,
   StatusBadge,
   TextInput,
   Textarea,
@@ -20,7 +22,11 @@ import {
   Building03Icon,
   Calendar03Icon,
   Cancel01Icon,
+  CheckmarkBadge01Icon,
   Delete02Icon,
+  Image02Icon,
+  JusticeScale01Icon,
+  TaskDone01Icon,
   Facebook02Icon,
   Linkedin01Icon,
   Megaphone01Icon,
@@ -84,65 +90,122 @@ function Footer({ onBack, onNext, nextLabel, nextDisabled, aside }: { onBack?: (
   );
 }
 
-/** Step: questions the site cannot answer, asked while it is read. */
-export function AboutStep({ business, reading, onChange, onBack, onNext }: {
+type Choice = { value: string; title: string; description?: string; icon?: ReturnType<typeof hi> };
+
+const PLATFORM_CHOICES: Choice[] = [
+  { value: "LinkedIn", title: "LinkedIn", description: "Sponsored content", icon: LinkedInIcon },
+  { value: "Meta", title: "Meta", description: "Facebook and Instagram", icon: MetaIcon },
+  { value: "both", title: "Both" },
+];
+
+const SELLS_CHOICES: Choice[] = [
+  { value: "b2b", title: "Companies", description: "B2B", icon: CompanyIcon },
+  { value: "b2c", title: "People", description: "B2C", icon: PeopleIcon },
+  { value: "both", title: "Both", description: "B2B and B2C" },
+];
+
+/** The short questions asked while the site is read. One screen each, one click each. */
+export const QUESTION_COUNT = 3;
+
+function questionOf(index: number, business: BusinessProfile): { title: string; body: string; choices: Choice[]; value: string; pick: (value: string) => BusinessProfile } {
+  if (index === 0) {
+    return {
+      title: "What should the ads do?",
+      body: "Every ad is written for this.",
+      choices: AD_GOALS.map((goal) => ({ value: goal.id, title: goal.label, description: goal.detail, icon: GOAL_ICONS[goal.id] })),
+      value: business.goals[0] ?? "",
+      pick: (value) => ({ ...business, goals: [value as AdGoal] }),
+    };
+  }
+  if (index === 1) {
+    const both = business.platforms.length === 2;
+    return {
+      title: "Where do you run ads?",
+      body: "Sizes and copy length follow from it.",
+      choices: PLATFORM_CHOICES,
+      value: both ? "both" : business.platforms[0] ?? "",
+      pick: (value) => ({ ...business, platforms: value === "both" ? ["LinkedIn", "Meta"] : [value as Platform] }),
+    };
+  }
+  return {
+    title: "Who do you sell to?",
+    body: "Changes how the ads talk.",
+    choices: SELLS_CHOICES,
+    value: business.sellsTo ?? "",
+    pick: (value) => ({ ...business, sellsTo: value as SellsTo }),
+  };
+}
+
+/** Step: one question per screen, asked while the site is read. A click answers and moves on; number keys pick too. */
+export function AboutStep({ business, index, onChange, onIndex, onBack, onDone }: {
   business: BusinessProfile;
-  reading: ReadingState;
+  index: number;
   onChange: (next: BusinessProfile) => void;
+  onIndex: (index: number) => void;
   onBack: () => void;
-  onNext: () => void;
+  onDone: () => void;
 }) {
-  function toggleGoal(goal: AdGoal, on: boolean) {
-    const goals = on ? [...business.goals.filter((item) => item !== goal), goal].slice(0, 3) : business.goals.filter((item) => item !== goal);
-    onChange({ ...business, goals });
-  }
-  function togglePlatform(platform: Platform, on: boolean) {
-    const platforms = on ? Array.from(new Set([...business.platforms, platform])) : business.platforms.filter((item) => item !== platform);
-    onChange({ ...business, platforms });
-  }
-  const full = business.goals.length >= 3;
+  const question = questionOf(index, business);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const answer = useRef<(value: string) => void>(() => undefined);
+
+  answer.current = (value: string) => {
+    onChange(question.pick(value));
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      if (index + 1 < QUESTION_COUNT) onIndex(index + 1);
+      else onDone();
+    }, 260);
+  };
+
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const tag = (event.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      const number = Number.parseInt(event.key, 10);
+      const choice = Number.isFinite(number) ? question.choices[number - 1] : undefined;
+      if (!choice) return;
+      event.preventDefault();
+      answer.current(choice.value);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [question.choices]);
+
+  const many = question.choices.length > 4;
   return (
-    <div className="flex flex-col">
-      <Heading title="What should the ads do?" body="Pick up to three. The first one you pick is the main goal, and every ad is written for it." />
-      <div className="mt-ws-12 grid gap-ws-5 sm:grid-cols-2" role="group" aria-label="Ad goals">
-        {AD_GOALS.map((goal) => {
-          const order = business.goals.indexOf(goal.id);
-          const checked = order >= 0;
-          return (
-            <Tile.Checkbox
-              key={goal.id}
-              icon={GOAL_ICONS[goal.id]}
-              title={order === 0 ? `${goal.label} · main` : goal.label}
-              description={goal.detail}
-              checked={checked}
-              disabled={!checked && full}
-              onCheckedChange={(value) => toggleGoal(goal.id, value === true)}
-            >
-              <Tile.Indicator />
-            </Tile.Checkbox>
-          );
-        })}
-      </div>
-
-      <h2 className="typography-title-sm mt-ws-14" id="platforms-label">Where do you run ads?</h2>
-      <div className="mt-ws-7 grid gap-ws-5 sm:grid-cols-2" role="group" aria-labelledby="platforms-label">
-        <Tile.Checkbox icon={LinkedInIcon} title="LinkedIn" description="Sponsored content" checked={business.platforms.includes("LinkedIn")} onCheckedChange={(value) => togglePlatform("LinkedIn", value === true)}><Tile.Indicator /></Tile.Checkbox>
-        <Tile.Checkbox icon={MetaIcon} title="Meta" description="Facebook and Instagram" checked={business.platforms.includes("Meta")} onCheckedChange={(value) => togglePlatform("Meta", value === true)}><Tile.Indicator /></Tile.Checkbox>
-      </div>
-
-      <h2 className="typography-title-sm mt-ws-14" id="sells-label">Who do you sell to?</h2>
-      <Tile.RadioGroup aria-labelledby="sells-label" className="mt-ws-7 grid gap-ws-5 sm:grid-cols-3" value={business.sellsTo ?? ""} onValueChange={(value) => onChange({ ...business, sellsTo: value as SellsTo })}>
-        <Tile.Radio value="b2b" icon={CompanyIcon} title="Companies" description="B2B" />
-        <Tile.Radio value="b2c" icon={PeopleIcon} title="People" description="B2C" />
-        <Tile.Radio value="both" title="Both" description="B2B and B2C" />
+    <div key={index} className="onboarding-step flex flex-col items-center">
+      <Heading title={question.title} body={question.body} />
+      <p className="typography-label-sm mt-ws-9 text-ws-static-subtle" aria-live="polite">{index + 1} of {QUESTION_COUNT}</p>
+      <Tile.RadioGroup
+        aria-label={question.title}
+        className={`mt-ws-12 grid w-full gap-ws-5 ${many ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}
+        value={question.value}
+        onValueChange={(value) => answer.current(value)}
+      >
+        {question.choices.map((choice, at) => (
+          <Tile.Radio
+            key={choice.value}
+            value={choice.value}
+            icon={choice.icon}
+            title={choice.title}
+            description={choice.description}
+            onClick={() => { if (choice.value === question.value) answer.current(choice.value); }}
+          >
+            <span aria-hidden="true" className="typography-label-sm ml-auto grid size-ws-12 shrink-0 place-items-center self-start rounded-ws-control-sm border border-ws-static-base text-ws-static-subtle">{at + 1}</span>
+          </Tile.Radio>
+        ))}
       </Tile.RadioGroup>
-
-      <Footer onBack={onBack} onNext={onNext} nextLabel={reading.ready ? "Continue" : "Continue while we read"} nextDisabled={business.goals.length === 0} />
+      <p className="typography-body-sm mt-ws-9 text-ws-static-subtle">You can also press a number</p>
+      <Button type="button" preset="ghost" variant="secondary" className="mt-ws-12" onClick={() => (index > 0 ? onIndex(index - 1) : onBack())}>Back</Button>
     </div>
   );
 }
 
-function ListEditor<T>({ label, items, empty, render, onAdd, addLabel, onRemove }: {
+export function ListEditor<T>({ label, items, empty, render, onAdd, addLabel, onRemove }: {
   label: string;
   items: T[];
   empty: string;
@@ -171,7 +234,7 @@ function ListEditor<T>({ label, items, empty, render, onAdd, addLabel, onRemove 
   );
 }
 
-function TextBlock({ id, label, helper, value, onChange, rows = 2 }: { id: string; label: string; helper?: string; value: string; onChange: (value: string) => void; rows?: number }) {
+export function TextBlock({ id, label, helper, value, onChange, rows = 2 }: { id: string; label: string; helper?: string; value: string; onChange: (value: string) => void; rows?: number }) {
   return (
     <FormField label={label} htmlFor={id} helperText={helper} className="mt-ws-12">
       <Textarea id={id} value={value} rows={rows} onChange={(event) => onChange(event.target.value)} />
@@ -179,132 +242,7 @@ function TextBlock({ id, label, helper, value, onChange, rows = 2 }: { id: strin
   );
 }
 
-/** Step: the business as the site was read, every field editable. */
-/** The business step before the site is read: the form's outline, filled in by itself when the reading lands. */
-export function ProfileWaiting({ reading, onBack, onRetry }: { reading: ReadingState; onBack: () => void; onRetry: () => void }) {
-  const failed = Boolean(reading.error) && !reading.busy;
-  return (
-    <div className="flex flex-col">
-      <Heading
-        title={failed ? "We could not read the site" : `Reading ${reading.host || "your site"}`}
-        body={failed ? "Try the address again, or use another page of the site." : "What you sell and who buys it fill in here by themselves. It takes about a minute."}
-      />
-      {failed ? <InlineAlert className="mt-ws-12" status="error" persistent message={reading.error ?? "Could not read the site."} /> : null}
-      <div className="mt-ws-14 space-y-ws-12" aria-busy={!failed}>
-        {["What you do", "What you sell", "Who buys it"].map((label) => (
-          <div key={label}>
-            <p className="typography-label-sm text-ws-static-subtle">{label}</p>
-            <div className={`mt-ws-5 h-14 rounded-ws-container-md bg-ws-static-container ${failed ? "" : "motion-safe:animate-pulse"}`} />
-          </div>
-        ))}
-      </div>
-      <Footer onBack={onBack} onNext={onRetry} nextLabel={failed ? "Try another site" : "Continue"} nextDisabled={!failed} />
-    </div>
-  );
-}
-
-export function ProfileStep({ kit, onChange, onBack, onNext }: { kit: BrandKit; onChange: (kit: BrandKit) => void; onBack: () => void; onNext: () => void }) {
-  const business = kit.business;
-  const [customer, setCustomer] = useState("");
-  function set(patch: Partial<BusinessProfile>) {
-    onChange({ ...kit, business: { ...business, ...patch } });
-  }
-  const thin = !business.summary && business.products.length === 0;
-  return (
-    <div className="flex flex-col">
-      <Heading title={`Here's ${kit.name}, as we read it`} body="Fix anything that is off. Every ad is written from this, so the closer it is, the better they get." />
-      {thin ? (
-        <InlineAlert className="mt-ws-12" status="warning" persistent title="The site gave us little to go on" message="Fill in what you sell and who buys it. It takes a minute and makes the biggest difference." />
-      ) : null}
-
-      <TextBlock id="biz-summary" label="What you do" helper="One or two sentences." value={business.summary} onChange={(summary) => set({ summary })} />
-
-      <ListEditor
-        label="What you sell"
-        items={business.products}
-        empty="No products were found on the site."
-        addLabel="Add a product"
-        onAdd={() => set({ products: [...business.products, { name: "", detail: "", price: "" }] })}
-        onRemove={(index) => set({ products: business.products.filter((_, item) => item !== index) })}
-        render={(product, index) => {
-          const update = (patch: Partial<typeof product>) => set({ products: business.products.map((item, at) => (at === index ? { ...item, ...patch } : item)) });
-          return (
-            <>
-              <div className="grid gap-ws-5 sm:grid-cols-[minmax(0,1fr)_140px]">
-                <TextInput aria-label={`Product ${index + 1} name`} placeholder="Product" value={product.name} onChange={(event) => update({ name: event.target.value })} />
-                <TextInput aria-label={`Product ${index + 1} price`} placeholder="Price" value={product.price} onChange={(event) => update({ price: event.target.value })} />
-              </div>
-              <TextInput aria-label={`Product ${index + 1} description`} placeholder="What it does, in one line" value={product.detail} onChange={(event) => update({ detail: event.target.value })} />
-            </>
-          );
-        }}
-      />
-
-      <ListEditor
-        label="Who buys"
-        items={business.buyers}
-        empty="No buyer segments yet. Add the people who sign off on the purchase."
-        addLabel="Add a buyer segment"
-        onAdd={() => set({ buyers: [...business.buyers, { name: "", detail: "", share: null }] })}
-        onRemove={(index) => set({ buyers: business.buyers.filter((_, item) => item !== index) })}
-        render={(buyer, index) => {
-          const update = (patch: Partial<typeof buyer>) => set({ buyers: business.buyers.map((item, at) => (at === index ? { ...item, ...patch } : item)) });
-          return (
-            <>
-              <div className="grid gap-ws-5 sm:grid-cols-[minmax(0,1fr)_100px]">
-                <TextInput aria-label={`Buyer ${index + 1}`} placeholder="e.g. Heads of marketing at SaaS scale-ups" value={buyer.name} onChange={(event) => update({ name: event.target.value })} />
-                <TextInput aria-label={`Buyer ${index + 1} share in percent`} placeholder="Share %" inputMode="numeric" value={buyer.share ?? ""} onChange={(event) => {
-                  const share = Number.parseInt(event.target.value, 10);
-                  update({ share: Number.isFinite(share) ? Math.max(0, Math.min(100, share)) : null });
-                }} />
-              </div>
-              <TextInput aria-label={`Buyer ${index + 1} reason`} placeholder="Why they buy" value={buyer.detail} onChange={(event) => update({ detail: event.target.value })} />
-            </>
-          );
-        }}
-      />
-
-      <TextBlock id="biz-problem" label="The problem you solve" value={business.problem} onChange={(problem) => set({ problem })} />
-      <TextBlock id="biz-positioning" label="Positioning" helper="How you place yourself against the alternatives." value={business.positioning} onChange={(positioning) => set({ positioning })} />
-      <TextBlock id="biz-edge" label="What only you do" value={business.edge} onChange={(edge) => set({ edge })} />
-      <TextBlock id="biz-proof" label="Proof" helper="Numbers, ratings and results, one per line. Ads only use numbers from here." rows={3} value={kit.proof.join("\n")} onChange={(value) => onChange({ ...kit, proof: value.split("\n").map((line) => line.trimStart()).slice(0, 6) })} />
-      <TextBlock id="biz-voice" label="Voice" helper="How you write." value={kit.voice} onChange={(voice) => onChange({ ...kit, voice })} />
-
-      <section className="mt-ws-14">
-        <h2 className="typography-title-sm" id="customers-label">Customers you can name</h2>
-        <p className="typography-body-sm mt-ws-3 text-ws-static-subtle">Logos and names an ad may show as social proof.</p>
-        <div className="mt-ws-7 flex flex-wrap gap-ws-5" aria-labelledby="customers-label" role="list">
-          {business.customers.map((name) => (
-            <Chip key={name} size="sm" role="listitem">
-              <Chip.Label>{name}</Chip.Label>
-              <Chip.IconButton icon={CloseIcon} aria-label={`Remove ${name}`} onClick={() => set({ customers: business.customers.filter((item) => item !== name) })} />
-            </Chip>
-          ))}
-        </div>
-        <form className="mt-ws-7 flex max-w-sm gap-ws-5" onSubmit={(event) => {
-          event.preventDefault();
-          const name = customer.trim();
-          if (name && !business.customers.includes(name)) set({ customers: [...business.customers, name].slice(0, 16) });
-          setCustomer("");
-        }}>
-          <TextInput aria-label="Customer name" placeholder="Add a customer" value={customer} onChange={(event) => setCustomer(event.target.value)} size="sm" />
-          <Button type="submit" preset="border" variant="secondary" size="sm" disabled={!customer.trim()}>Add</Button>
-        </form>
-      </section>
-
-      <Footer onBack={onBack} onNext={onNext} nextLabel="Looks right" />
-    </div>
-  );
-}
-
 type Upload = { id: string; kind: BrandAssetKind; name: string; mime: string; size: number; state: "uploading" | "error"; error?: string };
-
-const FILE_GROUPS: { kind: BrandAssetKind; title: string; body: string; accept: string; multiple: boolean }[] = [
-  { kind: "manual", title: "Brand manual", body: "A PDF up to 60 MB. We read its rules for tone, colors, type and what never to do.", accept: "application/pdf", multiple: false },
-  { kind: "ad", title: "Ads you ran before", body: "Images or videos. They show the style that already works for you.", accept: "image/png,image/jpeg,image/webp,image/gif,video/mp4,video/quicktime,video/webm", multiple: true },
-  { kind: "screenshot", title: "Product screenshots", body: "The real product. B2B ads lean on it, and an image model can't invent it.", accept: "image/png,image/jpeg,image/webp", multiple: true },
-  { kind: "customer-logo", title: "Customer logos", body: "Logos you're allowed to show as social proof.", accept: "image/png,image/jpeg,image/webp,image/svg+xml", multiple: true },
-];
 
 export function assetUrl(key: string): string {
   return `/api/brand/assets/${key.split("/").map(encodeURIComponent).join("/")}`;
@@ -332,83 +270,37 @@ async function uploadOne(file: File, kind: BrandAssetKind): Promise<BrandAsset> 
   return { key: signed.key, kind, name: file.name.slice(0, 140), mime, size: file.size, addedAt: new Date().toISOString() };
 }
 
-function FileGroup({ group, assets, uploads, onFiles, onRemove, extra }: {
-  group: (typeof FILE_GROUPS)[number];
-  assets: BrandAsset[];
-  uploads: Upload[];
-  onFiles: (files: File[]) => void;
-  onRemove: (key: string) => void;
-  extra?: ReactNode;
-}) {
-  const inputId = `file-input-${group.kind}`;
-  const [dragging, setDragging] = useState(false);
-  const full = !group.multiple && (assets.length > 0 || uploads.some((item) => item.state === "uploading"));
-  function drop(event: DragEvent<HTMLElement>) {
-    event.preventDefault();
-    setDragging(false);
-    const files = Array.from(event.dataTransfer.files);
-    if (files.length) onFiles(group.multiple ? files : files.slice(0, 1));
-  }
-  return (
-    <section className="mt-ws-14">
-      <h2 className="typography-title-sm">{group.title}</h2>
-      <p className="typography-body-sm mt-ws-3 text-ws-static-subtle">{group.body}</p>
-      {full ? null : (
-        <FileUpload
-          className="mt-ws-7"
-          browse
-          onBrowse={() => (document.getElementById(inputId) as HTMLInputElement | null)?.click()}
-          isDragActive={dragging}
-          labels={{ dropzone: group.multiple ? "Drop files here" : "Drop the PDF here" }}
-          zoneProps={{
-            onDragOver: (event) => { event.preventDefault(); setDragging(true); },
-            onDragLeave: () => setDragging(false),
-            onDrop: drop,
-          }}
-          inputProps={{
-            id: inputId,
-            accept: group.accept,
-            multiple: group.multiple,
-            "aria-label": `Add ${group.title.toLowerCase()}`,
-            onChange: (event) => {
-              const files = Array.from(event.target.files ?? []);
-              event.target.value = "";
-              if (files.length) onFiles(files);
-            },
-          }}
-        />
-      )}
-      {assets.length || uploads.length ? (
-        <div className="mt-ws-7 grid gap-ws-5">
-          {assets.map((asset) => (
-            <FileItem key={asset.key} onRemove={() => onRemove(asset.key)}>
-              {asset.mime.startsWith("image/") ? <FileItem.Thumbnail src={assetUrl(asset.key)} alt="" /> : <FileItem.Thumbnail name={asset.name} mimeType={asset.mime} />}
-              <FileItem.Title>{asset.name}</FileItem.Title>
-              <FileItem.Description>{sizeLabel(asset.size)}</FileItem.Description>
-            </FileItem>
-          ))}
-          {uploads.map((upload) => (
-            <FileItem key={upload.id} isLoading={upload.state === "uploading"} error={upload.state === "error" ? upload.error : undefined}>
-              <FileItem.Thumbnail name={upload.name} mimeType={upload.mime} />
-              <FileItem.Title>{upload.name}</FileItem.Title>
-              <FileItem.Description>{sizeLabel(upload.size)}</FileItem.Description>
-            </FileItem>
-          ))}
-        </div>
-      ) : null}
-      {extra}
-    </section>
-  );
+const ACCEPT = "application/pdf,image/png,image/jpeg,image/webp,image/gif,image/svg+xml,video/mp4,video/quicktime,video/webm";
+
+/** One drop for every file: a PDF is the brand manual, a video is an ad, an image starts as an ad and can be retagged. */
+function kindOf(file: File): BrandAssetKind {
+  const mime = file.type || (file.name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "");
+  if (mime === "application/pdf") return "manual";
+  if (mime === "image/svg+xml") return "customer-logo";
+  return "ad";
 }
 
-/** Step: files the site cannot give us. Everything is optional. */
+const IMAGE_KINDS: { value: BrandAssetKind; label: string }[] = [
+  { value: "ad", label: "Ad" },
+  { value: "screenshot", label: "Product" },
+  { value: "customer-logo", label: "Customer logo" },
+];
+
+const WHAT_TO_ADD: { icon: ReturnType<typeof hi>; title: string; body: string }[] = [
+  { icon: hi(Image02Icon), title: "Brand assets", body: "Logos, product shots, ads you ran" },
+  { icon: hi(JusticeScale01Icon), title: "Legal requirements", body: "Disclaimers, required lines" },
+  { icon: hi(CheckmarkBadge01Icon), title: "Product claims", body: "What you can say about the product" },
+  { icon: hi(TaskDone01Icon), title: "Do's and don'ts", body: "Brand guidelines, words to avoid" },
+];
+
+/** Step: files and rules the site cannot give us. All optional. */
 export function AssetsStep({ kit, onChange, onBack, onNext }: { kit: BrandKit; onChange: (update: (kit: BrandKit) => BrandKit) => void; onBack: () => void; onNext: () => void }) {
   const business = kit.business;
+  const [mode, setMode] = useState<"files" | "text">("files");
+  const [dragging, setDragging] = useState(false);
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [manualState, setManualState] = useState<"idle" | "reading" | "error">("idle");
   const [manualError, setManualError] = useState<string | null>(null);
-  const [figma, setFigma] = useState("");
-  const [figmaError, setFigmaError] = useState<string | null>(null);
 
   async function readManual(asset: BrandAsset) {
     setManualState("reading");
@@ -429,8 +321,9 @@ export function AssetsStep({ kit, onChange, onBack, onNext }: { kit: BrandKit; o
     }
   }
 
-  async function addFiles(kind: BrandAssetKind, files: File[]) {
+  async function addFiles(files: File[]) {
     for (const file of files) {
+      const kind = kindOf(file);
       const id = `${kind}-${file.name}-${file.size}-${Math.random().toString(36).slice(2, 7)}`;
       setUploads((current) => [...current, { id, kind, name: file.name, mime: file.type, size: file.size, state: "uploading" }]);
       try {
@@ -455,65 +348,113 @@ export function AssetsStep({ kit, onChange, onBack, onNext }: { kit: BrandKit; o
     }));
   }
 
-  function addFigma() {
-    const link = figma.trim();
-    if (!/^https:\/\/(www\.)?figma\.com\//.test(link)) {
-      setFigmaError("Paste a figma.com link.");
-      return;
-    }
-    setFigmaError(null);
-    setFigma("");
-    onChange((current) => current.business.figmaLinks.includes(link)
-      ? current
-      : { ...current, figmaUrl: current.figmaUrl || link, business: { ...current.business, figmaLinks: [...current.business.figmaLinks, link].slice(0, 6) } });
+  function retag(key: string, kind: BrandAssetKind) {
+    onChange((current) => ({ ...current, business: { ...current.business, assets: current.business.assets.map((item) => (item.key === key ? { ...item, kind } : item)) } }));
+  }
+
+  function drop(event: DragEvent<HTMLElement>) {
+    event.preventDefault();
+    setDragging(false);
+    const files = Array.from(event.dataTransfer.files);
+    if (files.length) void addFiles(files);
   }
 
   const manual = business.manual;
   const busy = uploads.some((item) => item.state === "uploading") || manualState === "reading";
-  const count = business.assets.length + business.figmaLinks.length;
+  const given = business.assets.length > 0 || business.notes.trim().length > 0;
   return (
     <div className="flex flex-col">
-      <Heading title="Give us what the site doesn't show" body="All optional, and all of it makes the ads more like yours. You can add more later in the brand kit." />
-      {FILE_GROUPS.map((group) => (
-        <FileGroup
-          key={group.kind}
-          group={group}
-          assets={business.assets.filter((item) => item.kind === group.kind)}
-          uploads={uploads.filter((item) => item.kind === group.kind)}
-          onFiles={(files) => void addFiles(group.kind, files)}
-          onRemove={remove}
-          extra={group.kind === "manual" ? (
+      <Heading title="Add your brand files" body="Anything the site doesn't show. All optional, and you can add more later." />
+      <div className="mt-ws-14 grid gap-ws-12 md:grid-cols-[minmax(0,1fr)_260px]">
+        <div className="min-w-0">
+          <SegmentedControl aria-label="Add files or paste text" value={mode} onValueChange={(value) => setMode(value === "text" ? "text" : "files")}>
+            <SegmentedControl.Item value="files">Files</SegmentedControl.Item>
+            <SegmentedControl.Item value="text">Paste text</SegmentedControl.Item>
+          </SegmentedControl>
+          {mode === "files" ? (
             <>
-              {manualState === "reading" ? <p className="typography-body-sm mt-ws-7 text-ws-static-subtle" aria-live="polite">Reading the manual. This can take half a minute.</p> : null}
+              <FileUpload
+                className="mt-ws-9"
+                browse
+                onBrowse={() => (document.getElementById("brand-files") as HTMLInputElement | null)?.click()}
+                isDragActive={dragging}
+                labels={{ dropzone: "Drop photos, videos or PDFs here", dropzoneBrowse: "Drop photos, videos or PDFs here, or", browse: "Choose files" }}
+                zoneProps={{
+                  onDragOver: (event) => { event.preventDefault(); setDragging(true); },
+                  onDragLeave: () => setDragging(false),
+                  onDrop: drop,
+                }}
+                inputProps={{
+                  id: "brand-files",
+                  accept: ACCEPT,
+                  multiple: true,
+                  "aria-label": "Add brand files",
+                  onChange: (event) => {
+                    const files = Array.from(event.target.files ?? []);
+                    event.target.value = "";
+                    if (files.length) void addFiles(files);
+                  },
+                }}
+              />
+              {business.assets.length || uploads.length ? (
+                <div className="mt-ws-9 grid gap-ws-7">
+                  {business.assets.map((asset) => (
+                    <div key={asset.key} className="grid gap-ws-5">
+                      <FileItem onRemove={() => remove(asset.key)}>
+                        {asset.mime.startsWith("image/") ? <FileItem.Thumbnail src={assetUrl(asset.key)} alt="" /> : <FileItem.Thumbnail name={asset.name} mimeType={asset.mime} />}
+                        <FileItem.Title>{asset.name}</FileItem.Title>
+                        <FileItem.Description>{asset.kind === "manual" ? `Brand manual · ${sizeLabel(asset.size)}` : sizeLabel(asset.size)}</FileItem.Description>
+                      </FileItem>
+                      {asset.mime.startsWith("image/") && asset.mime !== "image/svg+xml" ? (
+                        <SegmentedControl size="sm" aria-label={`What ${asset.name} is`} value={asset.kind} onValueChange={(value) => retag(asset.key, value as BrandAssetKind)}>
+                          {IMAGE_KINDS.map((item) => <SegmentedControl.Item key={item.value} value={item.value}>{item.label}</SegmentedControl.Item>)}
+                        </SegmentedControl>
+                      ) : null}
+                    </div>
+                  ))}
+                  {uploads.map((upload) => (
+                    <FileItem key={upload.id} isLoading={upload.state === "uploading"} error={upload.state === "error" ? upload.error : undefined}>
+                      <FileItem.Thumbnail name={upload.name} mimeType={upload.mime} />
+                      <FileItem.Title>{upload.name}</FileItem.Title>
+                      <FileItem.Description>{sizeLabel(upload.size)}</FileItem.Description>
+                    </FileItem>
+                  ))}
+                </div>
+              ) : null}
+              {manualState === "reading" ? <p className="typography-body-sm mt-ws-7 text-ws-static-subtle" aria-live="polite">Reading the brand manual. This can take half a minute.</p> : null}
               {manualState === "error" && manualError ? <InlineAlert className="mt-ws-7" status="info" persistent message={`${manualError} The file is kept.`} /> : null}
               {manual && business.assets.some((item) => item.key === manual.key) ? <ManualSummary manual={manual} /> : null}
             </>
-          ) : null}
-        />
-      ))}
-
-      <section className="mt-ws-14">
-        <h2 className="typography-title-sm">Figma</h2>
-        <p className="typography-body-sm mt-ws-3 text-ws-static-subtle">A link to your brand file, a design system or ads you made in Figma.</p>
-        <form className="mt-ws-7 flex gap-ws-5" onSubmit={(event) => { event.preventDefault(); addFigma(); }}>
-          <FormField label="Figma link" htmlFor="figma-link" errorText={figmaError ?? undefined} className="min-w-0 flex-1">
-            <TextInput id="figma-link" variant={figmaError ? "danger" : "primary"} placeholder="https://www.figma.com/design/…" value={figma} onChange={(event) => setFigma(event.target.value)} />
-          </FormField>
-          <Button type="submit" preset="border" variant="secondary" className="self-end" disabled={!figma.trim()}>Add</Button>
-        </form>
-        {business.figmaLinks.length ? (
-          <div className="mt-ws-7 flex flex-wrap gap-ws-5" role="list" aria-label="Figma links">
-            {business.figmaLinks.map((link) => (
-              <Chip key={link} size="sm" role="listitem">
-                <Chip.Label className="max-w-[320px] truncate">{link.replace(/^https:\/\/(www\.)?figma\.com\//, "figma.com/")}</Chip.Label>
-                <Chip.IconButton icon={CloseIcon} aria-label="Remove this Figma link" onClick={() => onChange((current) => ({ ...current, business: { ...current.business, figmaLinks: current.business.figmaLinks.filter((item) => item !== link) } }))} />
-              </Chip>
+          ) : (
+            <FormField label="Rules and facts" htmlFor="brand-notes" helperText="Legal lines are used word for word. Everything else guides the copy." className="mt-ws-9">
+              <Textarea id="brand-notes" rows={8} placeholder={"Required: \"Terms apply.\"\nWe can say: cuts reporting time in half.\nNever say: cheap, AI-powered."} value={business.notes} onChange={(event) => onChange((current) => ({ ...current, business: { ...current.business, notes: event.target.value.slice(0, 4000) } }))} />
+            </FormField>
+          )}
+        </div>
+        <Card variant="bordered" className="self-start">
+          <Card.Header>
+            <Card.Title asChild><h2>What to add</h2></Card.Title>
+          </Card.Header>
+          <Card.Content contentClassName="grid gap-ws-9">
+            {WHAT_TO_ADD.map((item) => (
+              <div key={item.title} className="flex gap-ws-7">
+                <item.icon className="mt-[2px] size-5 shrink-0 text-ws-static-subtle" />
+                <div>
+                  <p className="typography-label-md">{item.title}</p>
+                  <p className="typography-body-sm text-ws-static-subtle">{item.body}</p>
+                </div>
+              </div>
             ))}
-          </div>
-        ) : null}
-      </section>
-
-      <Footer onBack={onBack} onNext={onNext} nextLabel={count ? "Continue" : "Skip for now"} nextDisabled={busy} aside={busy ? <span className="typography-body-sm text-ws-static-subtle">Wait for the uploads to finish</span> : null} />
+          </Card.Content>
+        </Card>
+      </div>
+      <div className="mt-ws-14 flex items-center gap-ws-5 border-t border-ws-static-subtle pt-ws-12">
+        <Button type="button" preset="ghost" variant="secondary" onClick={onBack}>Back</Button>
+        <div className="ml-auto flex items-center gap-ws-7">
+          {busy ? <span className="typography-body-sm text-ws-static-subtle">Wait for the uploads to finish</span> : null}
+          {given ? <Button type="button" onClick={onNext} disabled={busy}>Continue</Button> : <Button type="button" preset="border" variant="secondary" onClick={onNext} disabled={busy}>Skip for now</Button>}
+        </div>
+      </div>
     </div>
   );
 }

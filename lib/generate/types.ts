@@ -131,6 +131,8 @@ export type BusinessProfile = {
   assets: BrandAsset[];
   figmaLinks: string[];
   manual: ManualReading | null;
+  /** Pasted text the site doesn't show: legal lines, product claims, do's and don'ts. */
+  notes: string;
   confirmedAt: string | null;
 };
 
@@ -175,6 +177,7 @@ export function emptyBusiness(): BusinessProfile {
     assets: [],
     figmaLinks: [],
     manual: null,
+    notes: "",
     confirmedAt: null,
   };
 }
@@ -260,6 +263,7 @@ export function coerceBusiness(value: unknown): BusinessProfile {
           fonts: stringList(manual.fonts, 6).map((item) => item.slice(0, 60)),
         }
       : null,
+    notes: text(raw.notes, 4000),
     confirmedAt: text(raw.confirmedAt, 40) || null,
   };
 }

@@ -6,17 +6,15 @@ import type { AccountProfile } from "@/components/account-menu";
 import { AccountPreview, AuthFooter } from "@/components/auth-screen";
 import { AuthCollage } from "@/components/auth-collage";
 import { ProductMark } from "@/components/product-mark";
-import { Button, InlineAlert, ProgressStepper, ProgressTracker, StatusBadge, TextInput } from "@wideset/react";
-import { shapeFromRadius } from "@/lib/generate/kit-shape";
+import { Button, InlineAlert, StatusBadge, TextInput } from "@wideset/react";
 import { brandSteps, continueAccount, nextBrandStep, previewSteps, previousBrandStep, switchAccount, type BrandStep } from "@/lib/onboarding-path";
-import { AboutStep, AssetsStep, CompetitorsStep, ProfilePanel, ProfileStep, ProfileWaiting, type ReadingState } from "@/components/onboarding-business";
-import { ArrowDown01Icon, Globe02Icon, SparklesIcon } from "@hugeicons/core-free-icons";
+import { AboutStep, AssetsStep, CompetitorsStep, ProfilePanel, type ReadingState } from "@/components/onboarding-business";
+import { BrandBento, type Found } from "@/components/onboarding-bento";
+import { Alert02Icon, Globe02Icon, Loading03Icon, PencilEdit02Icon, SparklesIcon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { Hi, hi } from "@/components/hugeicon";
-import { coerceBrandKit, emptyBusiness, emptyLogo, emptyVisual, type BrandKit, type BusinessProfile, type KitButton, type KitColor, type KitFont, type KitLogo, type VisualStyle } from "@/lib/generate/types";
+import { coerceBrandKit, emptyBusiness, emptyLogo, type BrandKit, type BusinessProfile } from "@/lib/generate/types";
 
 type Step = "signup" | "signin" | "verify" | BrandStep;
-
-const STEPS: { id: Step; label: string }[] = brandSteps.map((item) => ({ id: item.id, label: item.label }));
 
 /** Steps whose right-hand board is the business profile rather than the visual kit. */
 const BUSINESS_STEPS: Step[] = ["about", "profile", "assets", "competitors"];
@@ -37,15 +35,6 @@ function withAnswers(kit: BrandKit, answers: BusinessProfile): BrandKit {
     },
   };
 }
-
-type Found = {
-  name?: string;
-  logo?: KitLogo;
-  colors?: KitColor[];
-  fonts?: KitFont[];
-  buttons?: KitButton[];
-  visual?: VisualStyle;
-};
 
 export function OnboardingKit({
   open,
@@ -80,6 +69,7 @@ export function OnboardingKit({
   const [error, setError] = useState<string | null>(null);
   const [kit, setKit] = useState<BrandKit | null>(null);
   const [found, setFound] = useState<Found>({});
+  const [question, setQuestion] = useState(0);
   const [revising, setRevising] = useState(false);
   const [answers, setAnswers] = useState<BusinessProfile>(emptyBusiness);
   const answersRef = useRef(answers);
@@ -139,6 +129,7 @@ export function OnboardingKit({
     setFound({});
     setKit(null);
     setStage(website.trim() ? "Opening the homepage" : "Reading Figma styles");
+    setQuestion(0);
     setStep("about");
     try {
       const response = await fetch("/api/generate/kit", {
@@ -226,12 +217,12 @@ export function OnboardingKit({
       void crawl();
       return;
     }
-    if (step === "about" && answers.goals.length === 0) return;
+    if (step === "about") return;
     if (step === "done") {
       save();
       return;
     }
-    if (step !== "about" && !kit) return;
+    if (!kit) return;
     const following = nextBrandStep(step);
     if (following) setStep(following);
   }
@@ -241,6 +232,15 @@ export function OnboardingKit({
     if (step === "signup" || step === "signin" || step === "verify") return;
     const previous = previousBrandStep(step);
     if (previous) setStep(previous);
+  }
+
+  /** Back to the address field to read another site. Answers to the questions are kept. */
+  function changeSite() {
+    setRevising(true);
+    setKit(null);
+    setFound({});
+    setError(null);
+    setStep("source");
   }
 
   /** Answers live in their own state until the kit arrives, then in the kit. */
@@ -255,7 +255,6 @@ export function OnboardingKit({
 
   if (!open) return null;
 
-  const steps = preview ? previewSteps.map((item) => ({ id: item.id as Step, label: item.label })) : STEPS;
   const reading: ReadingState = { host: hostOf(kit?.website || website), stage, busy, ready: Boolean(kit), error };
   const business = kit ? kit.business : answers;
   const account = step === "signup" || step === "signin" || step === "verify";
@@ -263,31 +262,16 @@ export function OnboardingKit({
   const stepContent = (
     <>
       {step === "source" ? <SourceStep website={website} figma={figma} showFigma={showFigma} busy={busy} onWebsite={setWebsite} onFigma={setFigma} onToggleFigma={() => setShowFigma(true)} onSubmit={() => void crawl()} /> : null}
-      {step === "about" ? <AboutStep business={business} reading={reading} onChange={setBusinessAnswers} onBack={goBack} onNext={goNext} /> : null}
-      {step === "profile" ? (kit ? <ProfileStep kit={kit} onChange={setKit} onBack={goBack} onNext={() => setStep("logo")} /> : <ProfileWaiting reading={reading} onBack={goBack} onRetry={() => setStep("source")} />) : null}
-      {kit && step === "logo" ? <LogoStep kit={kit} setKit={setKit} onNext={() => setStep("colors")} onBack={goBack} /> : null}
-      {kit && step === "colors" ? <ColorsStep kit={kit} setKit={setKit} onNext={() => setStep("fonts")} onBack={goBack} /> : null}
-      {kit && step === "fonts" ? <FontsStep kit={kit} setKit={setKit} onNext={() => setStep("buttons")} onBack={goBack} /> : null}
-      {kit && step === "buttons" ? <ButtonsStep kit={kit} setKit={setKit} onNext={() => setStep("visual")} onBack={goBack} /> : null}
-      {kit && step === "visual" ? <VisualStep kit={kit} setKit={setKit} onNext={() => setStep("assets")} onBack={goBack} /> : null}
+      {step === "about" ? <AboutStep business={business} index={question} onChange={setBusinessAnswers} onIndex={setQuestion} onBack={goBack} onDone={() => setStep("profile")} /> : null}
+      {step === "profile" ? <BrandBento kit={kit} found={found} reading={reading} website={website} onChange={setKit} onBack={() => { setQuestion(2); setStep("about"); }} onNext={() => setStep("assets")} onRetry={changeSite} /> : null}
       {kit && step === "assets" ? <AssetsStep kit={kit} onChange={updateKit} onBack={goBack} onNext={() => setStep("competitors")} /> : null}
       {kit && step === "competitors" ? <CompetitorsStep kit={kit} onChange={updateKit} onBack={goBack} onNext={() => setStep("done")} /> : null}
-      {kit && step === "done" ? <DoneStep kit={kit} onStart={save} onReread={() => { setRevising(true); setKit(null); setStep("source"); }} onReview={() => setStep("profile")} /> : null}
+      {kit && step === "done" ? <DoneStep kit={kit} onStart={save} onReread={changeSite} onReview={() => setStep("profile")} /> : null}
     </>
   );
-  const stepError = error && step !== "about" && !(step === "profile" && !kit) ? <InlineAlert status="error" className="mb-ws-12">{error}</InlineAlert> : null;
-  const flowSteps = steps.filter((item) => item.id !== "signup" && item.id !== "signin" && item.id !== "verify");
-  const flowIndex = flowSteps.findIndex((item) => item.id === step);
-  const sideSteps = flowSteps;
-  const sideIndex = sideSteps.findIndex((item) => item.id === step);
-  const goToStep = (index: number) => {
-    const target = sideSteps[index];
-    if (!target || index >= sideIndex) return;
-    const needsKit = target.id !== "source" && target.id !== "about";
-    if (needsKit && !kit) return;
-    setStep(target.id);
-  };
-
+  const stepError = error && step !== "about" && step !== "profile" ? <InlineAlert status="error" className="mb-ws-12">{error}</InlineAlert> : null;
+  const mainWidth = step === "profile" ? "max-w-[1080px]" : step === "assets" ? "max-w-[880px]" : step === "about" ? "max-w-[720px]" : "max-w-[640px]";
+  const showSite = step !== "source" && Boolean(website.trim() || kit);
   if (surface === "account") {
     return (
       <AppShell
@@ -298,13 +282,20 @@ export function OnboardingKit({
         profile={profile}
       >
         <div ref={topRef} />
-        <div className="grid min-h-[calc(100vh-84px)] gap-10 px-8 pt-8 pb-8 lg:grid-cols-[minmax(0,1fr)_560px] lg:px-16">
-          <div className="max-w-[540px] pt-6">
+        {step === "profile" || step === "assets" ? (
+          <div className={`mx-auto w-full ${mainWidth} px-ws-12 pt-ws-14 pb-ws-14`}>
             {stepError}
             {stepContent}
           </div>
-          {BUSINESS_STEPS.includes(step) ? <ProfilePanel kit={kit} business={business} reading={reading} /> : <KitPanel step={step} kit={kit} found={found} website={website} />}
-        </div>
+        ) : (
+          <div className="grid min-h-[calc(100vh-84px)] gap-10 px-8 pt-8 pb-8 lg:grid-cols-[minmax(0,1fr)_560px] lg:px-16">
+            <div className="max-w-[540px] pt-6">
+              {stepError}
+              {stepContent}
+            </div>
+            {BUSINESS_STEPS.includes(step) ? <ProfilePanel kit={kit} business={business} reading={reading} /> : <KitPanel kit={kit} found={found} website={website} />}
+          </div>
+        )}
       </AppShell>
     );
   }
@@ -329,33 +320,21 @@ export function OnboardingKit({
         <div className="flex min-h-full flex-col">
           <header className="sticky top-0 z-10 flex items-center justify-between gap-ws-9 bg-ws-static-background px-ws-12 py-ws-9">
             <p className="flex items-center gap-2.5 text-[16px] font-medium tracking-[-0.015em]"><ProductMark />Adkin</p>
-            {flowIndex >= 0 ? (
-              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 max-md:hidden lg:hidden">
-                <div className="flex w-[220px] flex-col items-center gap-ws-5">
-                  <p className="typography-label-sm text-ws-static-subtle">Step {flowIndex + 1} of {flowSteps.length} · {flowSteps[flowIndex].label}</p>
-                  <ProgressTracker className="w-full" activeStep={flowIndex} steps={flowSteps.map(() => ({}))} stepAriaLabel={(itemIndex) => flowSteps[itemIndex]?.label ?? `Step ${itemIndex + 1}`} />
-                </div>
+            {showSite ? (
+              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 max-md:hidden">
+                <SiteBar reading={reading} kit={kit} onDetails={() => setStep("profile")} onChange={changeSite} />
               </div>
             ) : null}
             <Button type="button" preset="border" variant="secondary" size="sm" onClick={onClose}>Browse the library</Button>
           </header>
-          <div className="mx-auto flex w-full max-w-[1160px] flex-1 gap-ws-14 px-ws-12">
-            {sideIndex >= 0 ? (
-              <aside className="w-[200px] shrink-0 pt-[32px] max-lg:hidden" aria-label="Onboarding steps">
-                <div className="sticky top-[88px]">
-                  <ProgressStepper className="[&_button]:w-full" orientation="vertical" activeStep={sideIndex} steps={sideSteps.map((item) => ({ title: item.label }))} onStepChange={goToStep} />
-                </div>
-              </aside>
-            ) : null}
-            <main className="mx-auto flex w-full max-w-[640px] min-w-0 flex-1 flex-col pt-ws-14 pb-ws-14 md:pt-[72px]">
-              <div ref={topRef} />
-              <div key={step} className="onboarding-step" data-direction={direction}>
-                {stepError}
-                {stepContent}
-              </div>
-            </main>
-            {sideIndex >= 0 ? <div className="w-[200px] shrink-0 max-lg:hidden" aria-hidden="true" /> : null}
-          </div>
+          {showSite ? <div className="md:hidden"><div className="flex justify-center px-ws-12"><SiteBar reading={reading} kit={kit} onDetails={() => setStep("profile")} onChange={changeSite} /></div></div> : null}
+          <main className={`mx-auto flex w-full ${mainWidth} min-w-0 flex-1 flex-col px-ws-12 pt-ws-14 pb-ws-14 md:pt-[72px]`}>
+            <div ref={topRef} />
+            <div key={step} className="onboarding-step" data-direction={direction}>
+              {stepError}
+              {stepContent}
+            </div>
+          </main>
         </div>
       )}
     </div>
@@ -367,17 +346,7 @@ function stepOrder(step: Step): number {
   return previewSteps.findIndex((item) => item.id === step);
 }
 
-function panelState(step: Step, id: Step): string {
-  const order: Step[] = ["logo", "colors", "fonts", "buttons", "visual", "done"];
-  const current = order.indexOf(step);
-  const mine = order.indexOf(id);
-  if (mine === current) return "Reviewing";
-  if (mine >= 0 && current > mine) return "Set";
-  if (mine === current + 1) return "Next";
-  return "Waiting";
-}
-
-function KitPanel({ step, kit, found, website }: { step: Step; kit: BrandKit | null; found: Found; website: string }) {
+function KitPanel({ kit, found, website }: { kit: BrandKit | null; found: Found; website: string }) {
   const host = (kit?.website || website).replace(/^https?:\/\//, "").replace(/\/$/, "");
   const waiting = !kit;
   const colors = kit?.colors ?? found.colors ?? [];
@@ -411,8 +380,8 @@ function KitPanel({ step, kit, found, website }: { step: Step; kit: BrandKit | n
             <div className="mb-3 flex justify-between text-[13.5px] font-medium"><span>Logo</span><span className="text-xs font-normal text-[#a3a3a3]">{kit.logo?.primary || kit.logo?.icon ? "Confirmed" : "Waiting"}</span></div>
             <div className="grid h-[84px] place-items-center rounded-[10px] text-2xl font-semibold tracking-[-0.03em]" style={{ background: page, color: text }}>{kit.name || "Logo"}</div>
           </div>
-          <div className={`col-span-3 rounded-xl bg-white p-3.5 ${step === "colors" ? "shadow-[0_0_0_1.5px_#0a0a0a,0_4px_14px_#0a0a0a10]" : "shadow-[0_0_0_1px_#ececec]"}`}>
-            <div className="mb-3 flex justify-between text-[13.5px] font-medium"><span>Colors</span><span className="text-xs font-normal text-[#a3a3a3]">{step === "colors" ? "Reviewing" : "Set"}</span></div>
+          <div className={`col-span-3 rounded-xl bg-white p-3.5 shadow-[0_0_0_1px_#ececec]`}>
+            <div className="mb-3 flex justify-between text-[13.5px] font-medium"><span>Colors</span><span className="text-xs font-normal text-[#a3a3a3]">Set</span></div>
             <div className="flex min-h-[220px] flex-col justify-between rounded-[10px] p-7" style={{ background: page, color: text }}>
               <div className="flex gap-1.5">{[page, cta, secondary, link].map((hex) => <i key={hex} className="size-[22px] rounded-md" style={{ background: hex, boxShadow: "inset 0 0 0 1px #ffffff26" }} />)}</div>
               <div>
@@ -425,11 +394,40 @@ function KitPanel({ step, kit, found, website }: { step: Step; kit: BrandKit | n
               </div>
             </div>
           </div>
-          <div className="flex h-12 items-center justify-between rounded-xl bg-white px-3.5 text-[13.5px] font-medium shadow-[0_0_0_1px_#ececec]">Fonts<span className="text-xs font-normal text-[#a3a3a3]">{panelState(step, "fonts")}</span></div>
-          <div className="flex h-12 items-center justify-between rounded-xl bg-white px-3.5 text-[13.5px] font-medium shadow-[0_0_0_1px_#ececec]">Buttons<span className="text-xs font-normal text-[#a3a3a3]">{panelState(step, "buttons")}</span></div>
-          <div className="flex h-12 items-center justify-between rounded-xl bg-white px-3.5 text-[13.5px] font-medium shadow-[0_0_0_1px_#ececec]">Visual<span className="text-xs font-normal text-[#a3a3a3]">{panelState(step, "visual")}</span></div>
+          <div className="flex h-12 items-center justify-between rounded-xl bg-white px-3.5 text-[13.5px] font-medium shadow-[0_0_0_1px_#ececec]">Fonts<span className="text-xs font-normal text-[#a3a3a3]">Set</span></div>
+          <div className="flex h-12 items-center justify-between rounded-xl bg-white px-3.5 text-[13.5px] font-medium shadow-[0_0_0_1px_#ececec]">Buttons<span className="text-xs font-normal text-[#a3a3a3]">Set</span></div>
+          <div className="flex h-12 items-center justify-between rounded-xl bg-white px-3.5 text-[13.5px] font-medium shadow-[0_0_0_1px_#ececec]">Visual<span className="text-xs font-normal text-[#a3a3a3]">Set</span></div>
         </div>
       )}
+    </div>
+  );
+}
+
+const DoneIcon = hi(Tick02Icon);
+const BusyIcon = hi(Loading03Icon);
+const FailIcon = hi(Alert02Icon);
+const ChangeIcon = hi(PencilEdit02Icon);
+
+/** The site being read, always in view: what was found so far, the full read-out, and a way to switch sites. */
+function SiteBar({ reading, kit, onDetails, onChange }: { reading: ReadingState; kit: BrandKit | null; onDetails: () => void; onChange: () => void }) {
+  const failed = Boolean(reading.error) && !reading.busy && !kit;
+  const Icon = kit ? DoneIcon : failed ? FailIcon : BusyIcon;
+  const products = kit?.business.products.length ?? 0;
+  const detail = kit
+    ? [kit.pages.length ? `${kit.pages.length} ${kit.pages.length === 1 ? "page" : "pages"}` : null, products ? `${products} ${products === 1 ? "product" : "products"}` : null].filter(Boolean).join(" · ") || "Read"
+    : failed ? "Could not read it" : reading.stage;
+  return (
+    <div className="flex items-center gap-ws-5 rounded-full border border-ws-static-subtle bg-ws-static-container py-ws-3 pr-ws-3 pl-ws-9">
+      <Icon className={`size-4 shrink-0 ${kit ? "" : failed ? "text-ws-static-subtle" : "motion-safe:animate-spin text-ws-static-subtle"}`} />
+      <div className="min-w-0 max-w-[220px] leading-tight">
+        <p className="typography-label-sm truncate">{reading.host || kit?.name}</p>
+        <p className="typography-body-sm truncate text-ws-static-subtle" aria-live="polite">{detail}</p>
+      </div>
+      <Button type="button" preset="ghost" variant="secondary" size="sm" disabled={!kit} onClick={onDetails}>Details</Button>
+      <Button type="button" preset="ghost" variant="secondary" size="sm" onClick={onChange}>
+        <Button.Icon icon={ChangeIcon} />
+        Change
+      </Button>
     </div>
   );
 }
@@ -475,199 +473,6 @@ function SourceStep({
         <Button type="button" size="sm" preset="border" variant="secondary" className="mt-ws-7" onClick={onToggleFigma}>Use a Figma file instead</Button>
       )}
     </form>
-  );
-}
-
-function StepFrame({ title, body, onBack, onNext, nextLabel }: { title: string; body: ReactNode; onBack: () => void; onNext: () => void; nextLabel: string }) {
-  return (
-    <div className="flex flex-col">
-      <div className="flex flex-col items-center text-center">
-        <h1 className="text-[40px] leading-[44px] font-medium tracking-[-0.025em]">{title}</h1>
-      </div>
-      <div className="mt-ws-14">{body}</div>
-      <div className="mt-ws-14 flex items-center justify-between gap-ws-5 border-t border-ws-static-subtle pt-ws-12">
-        <Button type="button" preset="border" variant="secondary" onClick={onBack}>Back</Button>
-        <Button type="button" onClick={onNext}>{nextLabel}</Button>
-      </div>
-    </div>
-  );
-}
-
-function LogoPreview({ url, large }: { url: string | null; large: boolean }) {
-  const svg = url?.startsWith("data:image/svg+xml") ? decodeURIComponent(url.split(",").slice(1).join(",")) : "";
-  const safe = svg.trim().startsWith("<svg") && !/<script/i.test(svg) ? svg : "";
-  return (
-    <div className={`flex items-center justify-center overflow-hidden rounded-2xl bg-neutral-200 text-neutral-950 ring-1 ring-foreground/10 ${large ? "h-44 w-full max-w-md [&_svg]:max-h-16" : "size-14 [&_svg]:max-h-8"} [&_svg]:w-auto`}>
-      {safe ? <span dangerouslySetInnerHTML={{ __html: safe }} /> : url ? <img src={url} alt="" className={large ? "max-h-24 w-auto max-w-[240px] object-contain" : "size-8 object-contain"} /> : <span className="text-xs text-foreground/50">No logo</span>}
-    </div>
-  );
-}
-
-function LogoStep({ kit, setKit, onNext, onBack }: { kit: BrandKit; setKit: (kit: BrandKit) => void; onNext: () => void; onBack: () => void }) {
-  const url = kit.logo.primary || kit.logo.icon;
-  return (
-    <StepFrame title="Does the logo look right?" nextLabel="Looks good" onBack={onBack} onNext={onNext} body={
-      <div className="w-full">
-        <LogoPreview url={url} large />
-        {!url ? <p className="mt-3 text-sm text-foreground/60">No logo was found in the header. Upload one.</p> : null}
-        <label className="mt-4 inline-flex h-10 cursor-pointer items-center rounded-full bg-white px-4 text-sm ring-1 ring-foreground/15">
-          Upload another
-          <input aria-label="Upload a logo" type="file" accept="image/*,.svg" className="sr-only" onChange={(event) => {
-            const file = event.target.files?.[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = () => { if (typeof reader.result === "string") setKit({ ...kit, logo: { ...(kit.logo || emptyLogo()), primary: reader.result } }); };
-            reader.readAsDataURL(file);
-          }} />
-        </label>
-      </div>
-    } />
-  );
-}
-
-function ColorsStep({ kit, setKit, onNext, onBack }: { kit: BrandKit; setKit: (kit: BrandKit) => void; onNext: () => void; onBack: () => void }) {
-  const backgrounds = kit.colors.filter((color) => color.role === "background");
-  const accents = kit.colors.filter((color) => color.role !== "background");
-  function paint(index: number, hex: string) {
-    setKit({ ...kit, colors: kit.colors.map((color, colorIndex) => colorIndex === index ? { ...color, hex } : color) });
-  }
-  function add(role: KitColor["role"]) {
-    setKit({
-      ...kit,
-      colors: [...kit.colors, { hex: role === "background" ? "#f4f1ea" : "#111111", role, surface: role === "background" ? "light" : null, textOn: role === "background" ? "#1c1915" : null, usage: role === "background" ? "page" : "cta" }],
-    });
-  }
-  return (
-    <StepFrame title="Colors" nextLabel="Colors look right" onBack={onBack} onNext={onNext} body={
-      <div className="w-full space-y-5 text-left">
-        <ColorGroup title="Background" colors={backgrounds} all={kit.colors} onChange={paint} onAdd={() => add("background")} empty="No background color was readable. Add the page color." />
-        <ColorGroup title="Accent" colors={accents} all={kit.colors} onChange={paint} onAdd={() => add("accent")} empty="No accent color was readable. Add the color used on buttons and links." />
-      </div>
-    } />
-  );
-}
-
-function ColorGroup({ title, colors, all, onChange, onAdd, empty }: { title: string; colors: KitColor[]; all: KitColor[]; onChange: (index: number, hex: string) => void; onAdd: () => void; empty: string }) {
-  return (
-    <section className="mt-7">
-      <h2 className="mb-2.5 text-sm font-medium">{title}</h2>
-      {colors.length === 0 ? <p className="text-sm text-[#737373]">{empty}</p> : (
-        <div className="overflow-hidden rounded-xl bg-white shadow-[0_0_0_1px_#ebebeb,0_1px_2px_#0a0a0a08]">
-          {colors.map((color) => {
-            const index = all.indexOf(color);
-            return (
-              <label key={`${color.role}-${color.usage}-${index}`} className="flex h-14 items-center gap-3 border-t border-[#f2f2f2] px-2.5 first:border-t-0">
-                <span className="size-[34px] shrink-0 rounded-[9px] shadow-[inset_0_0_0_1px_#00000014]" style={{ background: color.hex }} />
-                <input aria-label={`${title} ${color.usage}`} value={color.hex} onChange={(event) => onChange(index, event.target.value)} className="h-[30px] w-[84px] rounded-[7px] bg-white px-2 font-mono text-[13px] shadow-[inset_0_0_0_1px_#e5e5e5] outline-none" />
-                <span className="w-[84px] text-[13px] font-medium">{color.usage}</span>
-                <span className="flex-1 text-[13px] text-[#8a8a8a]">{color.textOn ? `text ${color.textOn}` : ""}</span>
-                <Hi icon={ArrowDown01Icon} size={16} className="size-4 text-[#b5b5b5]" />
-              </label>
-            );
-          })}
-        </div>
-      )}
-      <button type="button" className="mt-2.5 inline-flex items-center gap-1.5 text-[13px] font-medium text-[#525252]" onClick={onAdd}>+ Add a {title.toLowerCase()} color</button>
-    </section>
-  );
-}
-
-function FontsStep({ kit, setKit, onNext, onBack }: { kit: BrandKit; setKit: (kit: BrandKit) => void; onNext: () => void; onBack: () => void }) {
-  function ensure(role: KitFont["role"]): KitFont {
-    return kit.fonts.find((font) => font.role === role) ?? { role, family: "", weight: role === "display" ? 560 : 400, sizePx: null, letterSpacing: null, source: "system", cssUrl: null };
-  }
-  function update(role: KitFont["role"], family: string) {
-    const existing = kit.fonts.some((font) => font.role === role);
-    const next = existing
-      ? kit.fonts.map((font) => font.role === role ? { ...font, family } : font)
-      : [...kit.fonts, { ...ensure(role), family }];
-    setKit({ ...kit, fonts: next });
-  }
-  const display = ensure("display");
-  const text = ensure("text");
-  return (
-    <StepFrame title="Type" nextLabel="Type looks right" onBack={onBack} onNext={onNext} body={
-      <div className="w-full space-y-4 text-left">
-        <FontField label="Display, for headlines" font={display} missing={!kit.fonts.some((font) => font.role === "display" && font.family)} onChange={(family) => update("display", family)} />
-        <FontField label="Text, for everything under the headline" font={text} missing={!kit.fonts.some((font) => font.role === "text" && font.family)} onChange={(family) => update("text", family)} />
-      </div>
-    } />
-  );
-}
-
-function FontField({ label, font, missing, onChange }: { label: string; font: KitFont; missing: boolean; onChange: (family: string) => void }) {
-  return (
-    <label className="block">
-      <span className="text-sm font-medium">{label}</span>
-      {missing ? <span className="mt-1 block text-sm text-foreground/60">No {font.role} font was readable. Type the family name.</span> : null}
-      <input aria-label={label} value={font.family} onChange={(event) => onChange(event.target.value)} placeholder={font.role === "display" ? "Display family" : "Text family"} className="mt-2 h-12 w-full rounded-2xl border border-foreground/15 bg-white px-4 text-lg outline-none" style={{ fontFamily: font.family || "inherit" }} />
-      <span className="mt-1 block text-xs text-foreground/50">{font.weight}{font.sizePx ? ` · ${Math.round(font.sizePx)}px` : ""} · {font.source}</span>
-    </label>
-  );
-}
-
-function ButtonsStep({ kit, setKit, onNext, onBack }: { kit: BrandKit; setKit: (kit: BrandKit) => void; onNext: () => void; onBack: () => void }) {
-  function ensure(): KitButton[] {
-    if (kit.buttons.length) return kit.buttons;
-    return [{ role: "primary", shape: "rounded", radiusPx: 12, treatment: "fill", fill: "#111111", text: "#ffffff", border: null, padding: "10px 18px", casing: "title", hasIcon: false }];
-  }
-  function update(index: number, patch: Partial<KitButton>) {
-    const buttons = ensure();
-    setKit({ ...kit, buttons: buttons.map((button, buttonIndex) => buttonIndex === index ? { ...button, ...patch } : button) });
-  }
-  const buttons = kit.buttons.length ? kit.buttons : [];
-  return (
-    <StepFrame title="Buttons" nextLabel="Buttons look right" onBack={onBack} onNext={onNext} body={
-      <div className="w-full space-y-5 text-left">
-        {buttons.length === 0 ? <p className="text-sm text-foreground/60">No button style was readable. Set the primary button.</p> : null}
-        {(buttons.length ? buttons : ensure()).map((button, index) => (
-          <section key={`${button.role}-${index}`}>
-            <p className="text-sm font-medium capitalize">{button.role}</p>
-            <p className="text-xs text-foreground/50">{button.treatment}{button.casing ? ` · ${button.casing}` : ""}{button.hasIcon ? " · icon" : ""}</p>
-            <span className="mt-3 inline-flex px-4 py-2 text-sm" style={{ borderRadius: button.shape === "pill" ? 999 : button.radiusPx, background: button.treatment === "fill" ? (button.fill || "#111") : "transparent", color: button.text, border: button.treatment === "outline" ? `1px solid ${button.border || button.text}` : undefined }}>{button.role === "primary" ? "Get started" : "Learn more"}</span>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {([
-                ["Round", { shape: "pill" as const, radiusPx: 999 }],
-                ["Square", { shape: "square" as const, radiusPx: 0 }],
-              ] as const).map(([label, patch]) => (
-                <button key={label} type="button" data-on={button.shape === patch.shape} className="h-9 rounded-full bg-white px-3 text-sm ring-1 ring-foreground/15 data-[on=true]:bg-foreground data-[on=true]:text-background" onClick={() => update(index, patch)}>{label}</button>
-              ))}
-              <label className="flex items-center gap-2 text-sm">
-                Radius
-                <input aria-label={`${button.role} radius`} type="number" value={button.radiusPx} onChange={(event) => {
-                  const radiusPx = Number(event.target.value);
-                  update(index, { radiusPx, shape: shapeFromRadius(radiusPx) });
-                }} className="h-9 w-20 rounded-full border border-foreground/15 bg-white px-3" />
-              </label>
-            </div>
-          </section>
-        ))}
-      </div>
-    } />
-  );
-}
-
-function VisualStep({ kit, setKit, onNext, onBack }: { kit: BrandKit; setKit: (kit: BrandKit) => void; onNext: () => void; onBack: () => void }) {
-  const visual = kit.visual || emptyVisual();
-  return (
-    <StepFrame title="Supporting visual" nextLabel="Visual looks right" onBack={onBack} onNext={onNext} body={
-      <div className="w-full text-left">
-        <p className="text-sm text-foreground/60">This is the style of the generated image. It is not placed in the ad as a file.</p>
-        <select aria-label="Visual style" value={visual.kind} onChange={(event) => setKit({ ...kit, visual: { ...visual, kind: event.target.value as VisualStyle["kind"] } })} className="mt-3 h-11 w-full rounded-2xl border border-foreground/15 bg-white px-3">
-          <option value="product-ui">Product UI</option>
-          <option value="photography">Photography</option>
-          <option value="illustration">Illustration</option>
-          <option value="3d">3D</option>
-          <option value="mixed">Mixed</option>
-        </select>
-        <textarea aria-label="Visual notes" value={visual.notes} onChange={(event) => setKit({ ...kit, visual: { ...visual, notes: event.target.value } })} className="mt-3 h-20 w-full rounded-2xl border border-foreground/15 bg-white px-3 py-2 text-sm" />
-        {visual.references.length === 0 ? <p className="mt-3 text-sm text-foreground/60">No page image was captured. The style note above is what the image model will use.</p> : (
-          <div className="mt-3 grid gap-2 sm:grid-cols-3">
-            {visual.references.map((src, index) => <img key={index} src={src} alt="" className="h-28 w-full rounded-xl object-cover object-top ring-1 ring-foreground/10" />)}
-          </div>
-        )}
-      </div>
-    } />
   );
 }
 

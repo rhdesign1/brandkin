@@ -162,6 +162,7 @@ function brandFacts(kit: BrandKit | null): string {
   const manual = business?.manual;
   if (manual?.voice) parts.push(`Tone rules from the brand manual: ${manual.voice.slice(0, 240)}`);
   if (manual?.donts.length) parts.push(`The brand manual forbids: ${manual.donts.slice(0, 5).join("; ").slice(0, 400)}.`);
+  if (business?.notes) parts.push(`Rules and facts the brand gave in its own words (follow them; legal lines are verbatim): ${business.notes.slice(0, 1200)}`);
   return parts.join(" ");
 }
 
