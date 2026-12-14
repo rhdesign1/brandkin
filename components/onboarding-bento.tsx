@@ -232,7 +232,7 @@ export function BrandBento({ kit, found, reading, website, onChange, onBack, onN
           {looked ? (
             <div className="flex min-h-[148px] flex-wrap items-center justify-center gap-ws-7 rounded-ws-container-sm p-ws-9" style={{ background: page }}>
               <BrandButton button={pairs[0]} label={kit?.ctas[0] || "Get started"} font={text?.family || ""} />
-              <BrandButton button={pairs[1]} label={kit?.ctas[1] || "Learn more"} font={text?.family || ""} />
+              <BrandButton button={pairs[1]} label="Learn more" font={text?.family || ""} />
             </div>
           ) : <Waiting label="Next: your buttons" />}
         </Cell>
@@ -500,7 +500,7 @@ function ButtonsEditor({ kit, onChange }: EditorProps) {
   return (
     <div className="grid gap-ws-14">
       {pairs.map((button) => {
-        const label = button.role === "primary" ? kit.ctas[0] || "Get started" : kit.ctas[1] || "Learn more";
+        const label = button.role === "primary" ? kit.ctas[0] || "Get started" : "Learn more";
         const color = button.treatment === "fill" ? button.fill : button.border || button.text;
         return (
           <section key={button.role}>

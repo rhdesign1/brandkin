@@ -26,6 +26,8 @@ type Token = { name: string; hex: string };
 const HEX6 = /^#[0-9a-fA-F]{6}$/;
 /** Colors a browser paints when the site sets none: unvisited, visited and active links, and native button faces. */
 const BROWSER_DEFAULTS = new Set(["#0000ee", "#551a8b", "#ee0000", "#efefef", "#f0f0f0", "#e9e9ed"]);
+/** Controls that are site chrome, not the brand's buttons: consent banners, menus, language pickers. */
+export const NOT_A_BUTTON = /^(cookies?|cookie settings|accept( all)?( cookies)?|allow( all)?( cookies)?|decline|reject( all)?|deny|preferences|manage( preferences| cookies)?|settings|close|menu|open menu|toggle menu|english|en|search)$/i;
 const CALL_TO_ACTION = /get started|sign up|start free|book a|try |contact|request|join|demo|open app/i;
 
 function rgb(hex: string): [number, number, number] | null {
@@ -215,7 +217,7 @@ export function assignFonts(display: Omit<KitFont, "role" | "source" | "cssUrl">
 
 export function assignButtons(raw: Array<{ fill: string | null; text: string | null; border: string | null; radius: number; padding: string; label: string; treatment: KitButton["treatment"]; hasIcon: boolean; casing: KitButton["casing"]; on?: string | null }>): KitButton[] {
   const buttons: KitButton[] = [];
-  const usable = raw.filter((item) => !/^skip to\b/i.test(item.label) && !isBrowserDefault(item.fill));
+  const usable = raw.filter((item) => !/^skip to\b/i.test(item.label) && !NOT_A_BUTTON.test(item.label.trim()) && !isBrowserDefault(item.fill));
   const fills = usable.filter((item) => item.treatment === "fill");
   const branded = fills.filter((item) => isChromatic(item.fill));
   const primary = branded.find((item) => CALL_TO_ACTION.test(item.label) && item.radius > 2)

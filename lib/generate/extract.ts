@@ -1,5 +1,5 @@
 import sharp from "sharp";
-import { assignButtons, assignColors, assignFonts, guessVisual } from "@/lib/generate/kit-shape";
+import { NOT_A_BUTTON, assignButtons, assignColors, assignFonts, guessVisual } from "@/lib/generate/kit-shape";
 import { classifyPalette } from "@/lib/generate/intent";
 import { composeText } from "@/lib/generate/providers";
 import { mockKit, publicSiteUrl } from "@/lib/generate/scrape";
@@ -321,8 +321,32 @@ async function readPage(page: import("playwright").Page): Promise<PageFacts> {
     const headings = Array.from(document.querySelectorAll("h1, h2, p, div")).map((node) => ({ text: textOf(node), size: Number.parseFloat(getComputedStyle(node).fontSize) || 0, kids: node.querySelectorAll("h1, h2, p").length })).filter((item) => item.kids === 0 && item.size >= 32 && item.text.length > 12 && item.text.length < 140).sort((a, b) => b.size - a.size).slice(0, 4).map((item) => item.text).concat(Array.from(document.querySelectorAll("h1, h2")).map(textOf).filter((item) => item.length > 8 && item.length < 160)).slice(0, 8);
     const paragraphs = Array.from(document.querySelectorAll("main p, header p, section p, p")).map(textOf).filter((item) => item.length > 40 && item.length < 280).slice(0, 6);
     const ctas = Array.from(new Set(Array.from(document.querySelectorAll("button, a")).filter((node) => { const text = textOf(node); const weight = Number.parseFloat(getComputedStyle(node).fontWeight) || 400; return text.length > 2 && text.length < 36 && (node.tagName === "BUTTON" || weight >= 600 || /button|btn|cta/i.test(String(node.className))); }).map(textOf))).slice(0, 8);
-    const logoImg = document.querySelector("header img, nav img, a[href='/'] img, [class*='logo' i] img");
-    const logoSvg = document.querySelector("header svg, nav svg, a[href='/'] svg, [class*='logo' i] svg");
+    // The brand's own mark: the image in the link home at the top left wins over customer logos in a nav or menu.
+    function isHome(link) {
+      if (!link) return false;
+      const raw = (link.getAttribute("href") || "").trim();
+      if (raw === "/" || raw === "./" || raw === ".") return true;
+      if (!raw || raw.startsWith("#")) return false;
+      try { const url = new URL(raw, location.href); return url.origin === location.origin && (url.pathname === "/" || url.pathname === "") ; } catch (error) { return false; }
+    }
+    const logoCandidates = Array.from(document.querySelectorAll("img, svg")).filter((node) => !(node.parentElement && node.parentElement.closest("svg"))).map((node) => {
+      const box = node.getBoundingClientRect();
+      const style = getComputedStyle(node);
+      if (box.width < 16 || box.height < 8 || box.top + window.scrollY > 200 || style.visibility === "hidden" || style.opacity === "0") return null;
+      const named = (value) => String(value || "").toLowerCase().includes("logo");
+      const label = (node.getAttribute("alt") || node.getAttribute("aria-label") || "") + " " + (node.closest("a") ? node.closest("a").getAttribute("aria-label") || "" : "");
+      let score = 0;
+      if (isHome(node.closest("a"))) score += 6;
+      if (node.closest("[class*='logo' i], [id*='logo' i]") || named(label) || named(node.getAttribute("class"))) score += 3;
+      if (node.closest("header, nav, [role='banner']")) score += 1;
+      if (node.closest("[class*='marquee' i], [class*='ticker' i], [class*='clients' i], [class*='customers' i], [class*='trusted' i]")) score -= 8;
+      if (node.tagName.toLowerCase() === "svg" && box.width < 40 && score < 6) return null;
+      score -= box.left / 400;
+      return { node, score };
+    }).filter(Boolean).sort((a, b) => b.score - a.score);
+    const logoPick = logoCandidates.length && logoCandidates[0].score > 0 ? logoCandidates[0].node : null;
+    const logoImg = logoPick && logoPick.tagName.toLowerCase() === "img" ? logoPick : null;
+    const logoSvg = logoPick && logoPick.tagName.toLowerCase() === "svg" ? logoPick : null;
     const icons = Array.from(document.querySelectorAll("link[rel]")).flatMap((node) => {
       const href = abs(node.getAttribute("href"));
       if (!href) return [];
@@ -622,9 +646,10 @@ export async function* extractBrandKit(website: string, figmaUrl: string | null)
     }));
     const colors = designColors.length ? designColors : fallback;
     const headings = uniqueTexts([...home.headings, ...extraPages.flatMap((item) => item.facts.headings)]).slice(0, 8);
-    const rawCtas = [...home.ctas, ...extraPages.flatMap((item) => item.facts.ctas)];
+    const rawCtas = [...home.ctas, ...extraPages.flatMap((item) => item.facts.ctas)].filter((item) => !NOT_A_BUTTON.test(item.trim()));
     const preferred = rawCtas.filter((item) => /get started|start |sign up|book|try |contact|request|join|open |demo/i.test(item));
-    const ctas = uniqueTexts(preferred.length ? preferred : rawCtas.filter((item) => !/^(product|resources|customers|pricing|now|changelog|skip to content|login|log in)$/i.test(item))).slice(0, 6);
+    const rest = rawCtas.filter((item) => !preferred.includes(item) && !/^(product|resources|customers|pricing|now|changelog|skip to content|login|log in|sign in|blog|about|company|careers)$/i.test(item.trim()));
+    const ctas = uniqueTexts([...preferred, ...rest]).slice(0, 6);
     const primaryLogo = home.logoSvg
       ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(home.logoSvg)}`
       : home.logoUrl;
