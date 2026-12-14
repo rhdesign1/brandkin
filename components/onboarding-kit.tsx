@@ -3,13 +3,13 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { AppShell, Crumb } from "@/components/app-shell";
 import type { AccountProfile } from "@/components/account-menu";
-import { AccountPreview } from "@/components/auth-screen";
+import { AccountPreview, AuthFooter } from "@/components/auth-screen";
 import { AuthCollage } from "@/components/auth-collage";
 import { ProductMark } from "@/components/product-mark";
 import { Button, InlineAlert, ProgressStepper, ProgressTracker, StatusBadge, TextInput } from "@wideset/react";
 import { shapeFromRadius } from "@/lib/generate/kit-shape";
 import { brandSteps, continueAccount, nextBrandStep, previewSteps, previousBrandStep, switchAccount, type BrandStep } from "@/lib/onboarding-path";
-import { AboutStep, AssetsStep, CompetitorsStep, ProfilePanel, ProfileStep, type ReadingState } from "@/components/onboarding-business";
+import { AboutStep, AssetsStep, CompetitorsStep, ProfilePanel, ProfileStep, ProfileWaiting, type ReadingState } from "@/components/onboarding-business";
 import { ArrowDown01Icon, Globe02Icon, SparklesIcon } from "@hugeicons/core-free-icons";
 import { Hi, hi } from "@/components/hugeicon";
 import { coerceBrandKit, emptyBusiness, emptyLogo, emptyVisual, type BrandKit, type BusinessProfile, type KitButton, type KitColor, type KitFont, type KitLogo, type VisualStyle } from "@/lib/generate/types";
@@ -76,7 +76,6 @@ export function OnboardingKit({
   const [figma, setFigma] = useState("");
   const [showFigma, setShowFigma] = useState(false);
   const [stage, setStage] = useState("Opening the homepage");
-  const [seenStages, setSeenStages] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [kit, setKit] = useState<BrandKit | null>(null);
@@ -139,7 +138,6 @@ export function OnboardingKit({
     setError(null);
     setFound({});
     setKit(null);
-    setSeenStages([]);
     setStage(website.trim() ? "Opening the homepage" : "Reading Figma styles");
     setStep("about");
     try {
@@ -167,7 +165,6 @@ export function OnboardingKit({
           const event = JSON.parse(line) as { stage?: string; error?: string; kit?: BrandKit; found?: Found };
           if (event.stage) {
             setStage(event.stage);
-            setSeenStages((current) => current.includes(event.stage!) ? current : [...current, event.stage!]);
           }
           if (event.found) setFound((current) => ({ ...current, ...event.found }));
           if (event.error) throw new Error(event.error);
@@ -177,7 +174,6 @@ export function OnboardingKit({
       if (!ready) throw new Error("The site did not return a brand kit.");
       const read = coerceBrandKit(ready) ?? ready;
       setKit(withAnswers(read, answersRef.current));
-      setStep((current) => (current === "reading" ? "profile" : current));
       setRevising(false);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not read the site.");
@@ -235,8 +231,8 @@ export function OnboardingKit({
       save();
       return;
     }
-    if (step !== "about" && step !== "reading" && !kit) return;
-    const following = nextBrandStep(step, Boolean(kit));
+    if (step !== "about" && !kit) return;
+    const following = nextBrandStep(step);
     if (following) setStep(following);
   }
   nextRef.current = goNext;
@@ -268,8 +264,7 @@ export function OnboardingKit({
     <>
       {step === "source" ? <SourceStep website={website} figma={figma} showFigma={showFigma} busy={busy} onWebsite={setWebsite} onFigma={setFigma} onToggleFigma={() => setShowFigma(true)} onSubmit={() => void crawl()} /> : null}
       {step === "about" ? <AboutStep business={business} reading={reading} onChange={setBusinessAnswers} onBack={goBack} onNext={goNext} /> : null}
-      {step === "reading" ? <ReadingStep stage={stage} seen={seenStages} found={found} busy={busy} error={error} onRetry={() => setStep("source")} /> : null}
-      {kit && step === "profile" ? <ProfileStep kit={kit} onChange={setKit} onBack={goBack} onNext={() => setStep("logo")} /> : null}
+      {step === "profile" ? (kit ? <ProfileStep kit={kit} onChange={setKit} onBack={goBack} onNext={() => setStep("logo")} /> : <ProfileWaiting reading={reading} onBack={goBack} onRetry={() => setStep("source")} />) : null}
       {kit && step === "logo" ? <LogoStep kit={kit} setKit={setKit} onNext={() => setStep("colors")} onBack={goBack} /> : null}
       {kit && step === "colors" ? <ColorsStep kit={kit} setKit={setKit} onNext={() => setStep("fonts")} onBack={goBack} /> : null}
       {kit && step === "fonts" ? <FontsStep kit={kit} setKit={setKit} onNext={() => setStep("buttons")} onBack={goBack} /> : null}
@@ -280,12 +275,11 @@ export function OnboardingKit({
       {kit && step === "done" ? <DoneStep kit={kit} onStart={save} onReread={() => { setRevising(true); setKit(null); setStep("source"); }} onReview={() => setStep("profile")} /> : null}
     </>
   );
-  const stepError = error && step !== "about" && step !== "reading" ? <InlineAlert status="error" className="mb-ws-12">{error}</InlineAlert> : null;
+  const stepError = error && step !== "about" && !(step === "profile" && !kit) ? <InlineAlert status="error" className="mb-ws-12">{error}</InlineAlert> : null;
   const flowSteps = steps.filter((item) => item.id !== "signup" && item.id !== "signin" && item.id !== "verify");
   const flowIndex = flowSteps.findIndex((item) => item.id === step);
-  // "Reading" is a waiting room, not a step of its own: the side list shows the business step it fills.
-  const sideSteps = flowSteps.filter((item) => item.id !== "reading");
-  const sideIndex = sideSteps.findIndex((item) => item.id === (step === "reading" ? "profile" : step));
+  const sideSteps = flowSteps;
+  const sideIndex = sideSteps.findIndex((item) => item.id === step);
   const goToStep = (index: number) => {
     const target = sideSteps[index];
     if (!target || index >= sideIndex) return;
@@ -319,14 +313,15 @@ export function OnboardingKit({
     <div className="fixed inset-0 z-50 overflow-auto bg-ws-static-background text-ws-static-strong" role="dialog" aria-label="Brand kit onboarding" data-onboarding-step={step}>
       {account ? (
         <div className="grid min-h-full grid-cols-1 md:grid-cols-2 md:p-3 xl:grid-cols-[1fr_820px]">
-          <div className="flex flex-col px-7 py-5">
+          <div className="flex min-h-screen flex-col px-7 py-5 md:min-h-[calc(100vh-24px)]">
             <p className="flex items-center gap-2.5 text-[16px] font-medium tracking-[-0.015em]"><ProductMark />Adkin</p>
-            <div className="mx-auto w-full max-w-[380px] pt-16">
+            <div className="mx-auto my-auto w-full max-w-[380px] py-16">
               {error ? <p className="mb-4 text-sm text-red-700">{error}</p> : null}
               {step === "signup" ? <AccountPreview kind="signup" onContinue={() => leaveAccount("signup")} onAlternate={() => setStep(switchAccount("signup"))} /> : null}
               {step === "signin" ? <AccountPreview kind="signin" onContinue={() => leaveAccount("signin")} onAlternate={() => setStep(switchAccount("signin"))} /> : null}
               {step === "verify" ? <AccountPreview kind="verify" onContinue={() => leaveAccount("verify")} onAlternate={() => setStep(switchAccount("verify"))} /> : null}
             </div>
+            <AuthFooter newTab />
           </div>
           <div className="min-h-[calc(100vh-24px)] max-md:hidden"><AuthCollage /></div>
         </div>
@@ -348,7 +343,7 @@ export function OnboardingKit({
             {sideIndex >= 0 ? (
               <aside className="w-[200px] shrink-0 pt-[32px] max-lg:hidden" aria-label="Onboarding steps">
                 <div className="sticky top-[88px]">
-                  <ProgressStepper orientation="vertical" activeStep={sideIndex} steps={sideSteps.map((item) => ({ title: item.label }))} onStepChange={goToStep} />
+                  <ProgressStepper className="[&_button]:w-full" orientation="vertical" activeStep={sideIndex} steps={sideSteps.map((item) => ({ title: item.label }))} onStepChange={goToStep} />
                 </div>
               </aside>
             ) : null}
@@ -480,51 +475,6 @@ function SourceStep({
         <Button type="button" size="sm" preset="border" variant="secondary" className="mt-ws-7" onClick={onToggleFigma}>Use a Figma file instead</Button>
       )}
     </form>
-  );
-}
-
-function ReadingStep({ stage, seen, found, busy, error, onRetry }: { stage: string; seen: string[]; found: Found; busy: boolean; error: string | null; onRetry: () => void }) {
-  const pieces = [
-    { label: "Logo", ready: Boolean(found.logo?.primary || found.logo?.icon) },
-    { label: "Colors", ready: Boolean(found.colors?.length) },
-    { label: "Fonts", ready: Boolean(found.fonts?.length) },
-    { label: "Buttons", ready: Boolean(found.buttons?.length) },
-    { label: "Visual", ready: Boolean(found.visual?.references?.length) },
-  ];
-  const done = seen.filter((item) => item !== stage);
-  return (
-    <div className="flex flex-col items-center text-center">
-      <StatusBadge color={error ? "negative" : busy ? "info" : "neutral"}>{error ? "Reading stopped" : busy ? "Reading" : "Paused"}</StatusBadge>
-      <h1 className="mt-ws-9 text-[40px] leading-[44px] font-medium tracking-[-0.025em]">{error ? "We could not read the site" : stage}</h1>
-      <p className="typography-body-md mt-ws-7 max-w-md text-ws-static-subtle">
-        {error ? "Try the address again, or use another page of the site." : "This takes about a minute. What Adkin finds shows up below."}
-      </p>
-      {error ? <InlineAlert status="error" className="mt-ws-12 w-full text-left">{error}</InlineAlert> : null}
-      <div className="mt-ws-14 w-full rounded-ws-container-lg bg-ws-static-container p-ws-9 text-left shadow-ws-controls-control">
-        {found.visual?.references[0] ? (
-          <img src={found.visual.references[0]} alt="" className="h-56 w-full rounded-ws-container-md object-cover object-top" />
-        ) : (
-          <div className="grid h-56 place-items-center rounded-ws-container-md bg-ws-static-background">
-            <div className="w-2/3 space-y-ws-5">
-              <div className="h-3 w-1/3 rounded-full bg-ws-static-container" />
-              <div className="h-8 rounded-ws-container-sm bg-ws-static-container" />
-              <div className="h-3 w-2/3 rounded-full bg-ws-static-container" />
-            </div>
-          </div>
-        )}
-        <div className="mt-ws-9 flex flex-wrap gap-ws-5">
-          {pieces.map((piece) => (
-            <StatusBadge key={piece.label} color={piece.ready ? "positive" : "neutral"} emphasis="low">{piece.label}</StatusBadge>
-          ))}
-        </div>
-        {done.length ? (
-          <ul className="typography-body-sm mt-ws-9 space-y-ws-3 text-ws-static-subtle">
-            {done.map((item) => <li key={item}>{item}</li>)}
-          </ul>
-        ) : null}
-      </div>
-      {!busy ? <Button type="button" preset="border" variant="secondary" className="mt-ws-12" onClick={onRetry}>Try another site</Button> : null}
-    </div>
   );
 }
 

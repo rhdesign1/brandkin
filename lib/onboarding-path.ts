@@ -12,11 +12,10 @@ export function switchAccount(step: AccountStep): "signin" | "signup" {
   return step === "signup" ? "signin" : "signup";
 }
 
-/** Brand onboarding after the account: the site is read in the background while the person answers "about". */
+/** Brand onboarding after the account. The site is read in the background from "source" on; "profile" fills in when it is done. */
 export const brandSteps = [
   { id: "source", label: "Source" },
   { id: "about", label: "About you" },
-  { id: "reading", label: "Reading" },
   { id: "profile", label: "Business" },
   { id: "logo", label: "Logo" },
   { id: "colors", label: "Colors" },
@@ -32,20 +31,14 @@ export type BrandStep = (typeof brandSteps)[number]["id"];
 
 const brandOrder: BrandStep[] = brandSteps.map((step) => step.id);
 
-/** The step after this one. "reading" is only a waiting room: it is skipped once the site is read. */
-export function nextBrandStep(step: BrandStep, siteRead: boolean): BrandStep | null {
-  if (step === "reading") return siteRead ? "profile" : null;
-  const next = brandOrder[brandOrder.indexOf(step) + 1] ?? null;
-  if (next === "reading" && siteRead) return "profile";
-  return next;
+/** The step after this one. */
+export function nextBrandStep(step: BrandStep): BrandStep | null {
+  return brandOrder[brandOrder.indexOf(step) + 1] ?? null;
 }
 
-/** The step before this one. Back never lands on "reading". */
+/** The step before this one. */
 export function previousBrandStep(step: BrandStep): BrandStep | null {
-  const index = brandOrder.indexOf(step);
-  if (index <= 0) return null;
-  const previous = brandOrder[index - 1];
-  return previous === "reading" ? "about" : previous;
+  return brandOrder[brandOrder.indexOf(step) - 1] ?? null;
 }
 
 export const previewSteps = [

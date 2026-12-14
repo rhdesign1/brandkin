@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AuthCollage } from "@/components/auth-collage";
 import { ProductMark } from "@/components/product-mark";
 import { Button, Divider, FormField, TextInput } from "@/components/ws";
+import { LinkButton } from "@wideset/react";
 
 function Lockup() {
   return (
@@ -12,6 +13,18 @@ function Lockup() {
       <ProductMark />
       <span className="text-[16px] font-medium tracking-[-0.015em]">Adkin</span>
     </Link>
+  );
+}
+
+/** Copyright and terms, pinned to the bottom of the sign-in and sign-up column. */
+export function AuthFooter({ newTab = false }: { newTab?: boolean }) {
+  return (
+    <footer className="flex items-center justify-between gap-ws-9 text-ws-static-subtle">
+      <p className="typography-body-sm">© {new Date().getFullYear()} Adkin</p>
+      <LinkButton href="/terms" variant="secondary" size="sm" {...(newTab ? { target: "_blank", rel: "noreferrer" } : {})}>
+        Terms of use
+      </LinkButton>
+    </footer>
   );
 }
 
@@ -23,8 +36,8 @@ export function AuthFrame({ aside, footer, children }: { aside?: ReactNode; foot
           <Lockup />
           {aside}
         </div>
-        <div className="auth-clerk mx-auto w-full max-w-[380px] pt-16 md:pt-[110px]">{children}</div>
-        {footer ? <div className="mt-auto pt-16">{footer}</div> : null}
+        <div className="auth-clerk mx-auto my-auto w-full max-w-[380px] py-16">{children}</div>
+        {footer ?? <AuthFooter />}
       </div>
       <div className="min-h-[calc(100vh-24px)] max-md:hidden">
         <AuthCollage />

@@ -16,18 +16,15 @@ assert.equal(shouldPersistBrandKit(undefined), true);
 assert.equal(shouldPersistBrandKit(false), true);
 assert.equal(shouldPersistBrandKit(true), false);
 
-assert.equal(nextBrandStep("source", false), "about");
-assert.equal(nextBrandStep("about", false), "reading");
-assert.equal(nextBrandStep("about", true), "profile");
-assert.equal(nextBrandStep("reading", false), null);
-assert.equal(nextBrandStep("reading", true), "profile");
-assert.equal(nextBrandStep("visual", true), "assets");
-assert.equal(nextBrandStep("assets", true), "competitors");
-assert.equal(nextBrandStep("competitors", true), "done");
-assert.equal(nextBrandStep("done", true), null);
+assert.equal(nextBrandStep("source"), "about");
+assert.equal(nextBrandStep("about"), "profile");
+assert.equal(nextBrandStep("visual"), "assets");
+assert.equal(nextBrandStep("assets"), "competitors");
+assert.equal(nextBrandStep("competitors"), "done");
+assert.equal(nextBrandStep("done"), null);
 assert.equal(previousBrandStep("profile"), "about");
 assert.equal(previousBrandStep("logo"), "profile");
 assert.equal(previousBrandStep("source"), null);
-assert.deepEqual(previewStepLabels.slice(2, 5), ["Source", "About you", "Reading"]);
+assert.deepEqual(previewStepLabels.slice(2, 5), ["Source", "About you", "Business"]);
 
 console.log("onboarding path ok");

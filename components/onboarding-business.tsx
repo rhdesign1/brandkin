@@ -180,6 +180,29 @@ function TextBlock({ id, label, helper, value, onChange, rows = 2 }: { id: strin
 }
 
 /** Step: the business as the site was read, every field editable. */
+/** The business step before the site is read: the form's outline, filled in by itself when the reading lands. */
+export function ProfileWaiting({ reading, onBack, onRetry }: { reading: ReadingState; onBack: () => void; onRetry: () => void }) {
+  const failed = Boolean(reading.error) && !reading.busy;
+  return (
+    <div className="flex flex-col">
+      <Heading
+        title={failed ? "We could not read the site" : `Reading ${reading.host || "your site"}`}
+        body={failed ? "Try the address again, or use another page of the site." : "What you sell and who buys it fill in here by themselves. It takes about a minute."}
+      />
+      {failed ? <InlineAlert className="mt-ws-12" status="error" persistent message={reading.error ?? "Could not read the site."} /> : null}
+      <div className="mt-ws-14 space-y-ws-12" aria-busy={!failed}>
+        {["What you do", "What you sell", "Who buys it"].map((label) => (
+          <div key={label}>
+            <p className="typography-label-sm text-ws-static-subtle">{label}</p>
+            <div className={`mt-ws-5 h-14 rounded-ws-container-md bg-ws-static-container ${failed ? "" : "motion-safe:animate-pulse"}`} />
+          </div>
+        ))}
+      </div>
+      <Footer onBack={onBack} onNext={onRetry} nextLabel={failed ? "Try another site" : "Continue"} nextDisabled={!failed} />
+    </div>
+  );
+}
+
 export function ProfileStep({ kit, onChange, onBack, onNext }: { kit: BrandKit; onChange: (kit: BrandKit) => void; onBack: () => void; onNext: () => void }) {
   const business = kit.business;
   const [customer, setCustomer] = useState("");
