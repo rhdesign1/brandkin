@@ -17,16 +17,16 @@ function Lockup() {
 
 export function AuthFrame({ aside, footer, children }: { aside?: ReactNode; footer?: ReactNode; children: ReactNode }) {
   return (
-    <div className="grid min-h-screen grid-cols-1 bg-[#fafafa] text-[#0a0a0a] lg:grid-cols-[1fr_820px] lg:p-3">
-      <div className="flex min-h-screen flex-col px-7 py-5 lg:min-h-[calc(100vh-24px)]">
+    <div className="grid min-h-screen grid-cols-1 bg-[#fafafa] text-[#0a0a0a] md:grid-cols-2 md:p-3 xl:grid-cols-[1fr_820px]">
+      <div className="flex min-h-screen flex-col px-7 py-5 md:min-h-[calc(100vh-24px)]">
         <div className="flex items-center justify-between">
           <Lockup />
           {aside}
         </div>
-        <div className="auth-clerk mx-auto w-full max-w-[380px] pt-16 lg:pt-[110px]">{children}</div>
+        <div className="auth-clerk mx-auto w-full max-w-[380px] pt-16 md:pt-[110px]">{children}</div>
         {footer ? <div className="mt-auto pt-16">{footer}</div> : null}
       </div>
-      <div className="hidden min-h-[calc(100vh-24px)] lg:block">
+      <div className="min-h-[calc(100vh-24px)] max-md:hidden">
         <AuthCollage />
       </div>
     </div>

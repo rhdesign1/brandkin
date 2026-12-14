@@ -311,7 +311,7 @@ export function OnboardingKit({
   return (
     <div className="fixed inset-0 z-50 overflow-auto bg-[#fafafa] text-[#0a0a0a]" role="dialog" aria-label="Brand kit onboarding" data-onboarding-step={step}>
       {account ? (
-        <div className="grid min-h-full grid-cols-1 lg:grid-cols-[1fr_820px] lg:p-3">
+        <div className="grid min-h-full grid-cols-1 md:grid-cols-2 md:p-3 xl:grid-cols-[1fr_820px]">
           <div className="flex flex-col px-7 py-5">
             <p className="flex items-center gap-2.5 text-[16px] font-medium tracking-[-0.015em]"><ProductMark />Adkin</p>
             <div className="mx-auto w-full max-w-[380px] pt-16">
@@ -321,7 +321,7 @@ export function OnboardingKit({
               {step === "verify" ? <AccountPreview kind="verify" onContinue={() => leaveAccount("verify")} onAlternate={() => setStep(switchAccount("verify"))} /> : null}
             </div>
           </div>
-          <div className="hidden min-h-[calc(100vh-24px)] lg:block"><AuthCollage /></div>
+          <div className="min-h-[calc(100vh-24px)] max-md:hidden"><AuthCollage /></div>
         </div>
       ) : (
         <AppShell
