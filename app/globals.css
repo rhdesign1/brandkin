@@ -555,3 +555,24 @@
 @media (prefers-reduced-motion: reduce) {
   .status-shimmer { animation: none; color: #fff; }
 }
+
+/* Onboarding: each step lands with a small overshoot, from below going forward and from above going back. */
+.onboarding-step {
+  animation: onboarding-step-in 520ms cubic-bezier(0.34, 1.4, 0.64, 1) both;
+}
+.onboarding-step[data-direction="back"] {
+  animation-name: onboarding-step-back;
+}
+@keyframes onboarding-step-in {
+  from { opacity: 0; transform: translate3d(0, 28px, 0); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes onboarding-step-back {
+  from { opacity: 0; transform: translate3d(0, -28px, 0); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .onboarding-step {
+    animation: none;
+  }
+}

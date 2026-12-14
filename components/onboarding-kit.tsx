@@ -6,7 +6,7 @@ import type { AccountProfile } from "@/components/account-menu";
 import { AccountPreview } from "@/components/auth-screen";
 import { AuthCollage } from "@/components/auth-collage";
 import { ProductMark } from "@/components/product-mark";
-import { Button, InlineAlert, ProgressTracker, StatusBadge, TextInput } from "@wideset/react";
+import { Button, InlineAlert, ProgressStepper, ProgressTracker, StatusBadge, TextInput } from "@wideset/react";
 import { shapeFromRadius } from "@/lib/generate/kit-shape";
 import { brandSteps, continueAccount, nextBrandStep, previewSteps, previousBrandStep, switchAccount, type BrandStep } from "@/lib/onboarding-path";
 import { AboutStep, AssetsStep, CompetitorsStep, ProfilePanel, ProfileStep, type ReadingState } from "@/components/onboarding-business";
@@ -87,6 +87,12 @@ export function OnboardingKit({
   answersRef.current = answers;
   const nextRef = useRef<() => void>(() => undefined);
   const topRef = useRef<HTMLDivElement>(null);
+  /** Where the previous step sat in the flow, so the next one slides in from the right side. */
+  const shownIndex = useRef(stepOrder(step));
+  const direction = stepOrder(step) >= shownIndex.current ? "forward" : "back";
+  useEffect(() => {
+    shownIndex.current = stepOrder(step);
+  }, [step]);
   const pendingSignIn = useRef(false);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -277,6 +283,16 @@ export function OnboardingKit({
   const stepError = error && step !== "about" && step !== "reading" ? <InlineAlert status="error" className="mb-ws-12">{error}</InlineAlert> : null;
   const flowSteps = steps.filter((item) => item.id !== "signup" && item.id !== "signin" && item.id !== "verify");
   const flowIndex = flowSteps.findIndex((item) => item.id === step);
+  // "Reading" is a waiting room, not a step of its own: the side list shows the business step it fills.
+  const sideSteps = flowSteps.filter((item) => item.id !== "reading");
+  const sideIndex = sideSteps.findIndex((item) => item.id === (step === "reading" ? "profile" : step));
+  const goToStep = (index: number) => {
+    const target = sideSteps[index];
+    if (!target || index >= sideIndex) return;
+    const needsKit = target.id !== "source" && target.id !== "about";
+    if (needsKit && !kit) return;
+    setStep(target.id);
+  };
 
   if (surface === "account") {
     return (
@@ -319,7 +335,7 @@ export function OnboardingKit({
           <header className="sticky top-0 z-10 flex items-center justify-between gap-ws-9 bg-ws-static-background px-ws-12 py-ws-9">
             <p className="flex items-center gap-2.5 text-[16px] font-medium tracking-[-0.015em]"><ProductMark />Adkin</p>
             {flowIndex >= 0 ? (
-              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 max-md:hidden">
+              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 max-md:hidden lg:hidden">
                 <div className="flex w-[220px] flex-col items-center gap-ws-5">
                   <p className="typography-label-sm text-ws-static-subtle">Step {flowIndex + 1} of {flowSteps.length} · {flowSteps[flowIndex].label}</p>
                   <ProgressTracker className="w-full" activeStep={flowIndex} steps={flowSteps.map(() => ({}))} stepAriaLabel={(itemIndex) => flowSteps[itemIndex]?.label ?? `Step ${itemIndex + 1}`} />
@@ -328,15 +344,32 @@ export function OnboardingKit({
             ) : null}
             <Button type="button" preset="border" variant="secondary" size="sm" onClick={onClose}>Browse the library</Button>
           </header>
-          <main className="mx-auto flex w-full max-w-[640px] flex-1 flex-col px-ws-12 pt-ws-14 pb-ws-14 md:pt-[72px]">
-            <div ref={topRef} />
-            {stepError}
-            {stepContent}
-          </main>
+          <div className="mx-auto flex w-full max-w-[1160px] flex-1 gap-ws-14 px-ws-12">
+            {sideIndex >= 0 ? (
+              <aside className="w-[200px] shrink-0 pt-[32px] max-lg:hidden" aria-label="Onboarding steps">
+                <div className="sticky top-[88px]">
+                  <ProgressStepper orientation="vertical" activeStep={sideIndex} steps={sideSteps.map((item) => ({ title: item.label }))} onStepChange={goToStep} />
+                </div>
+              </aside>
+            ) : null}
+            <main className="mx-auto flex w-full max-w-[640px] min-w-0 flex-1 flex-col pt-ws-14 pb-ws-14 md:pt-[72px]">
+              <div ref={topRef} />
+              <div key={step} className="onboarding-step" data-direction={direction}>
+                {stepError}
+                {stepContent}
+              </div>
+            </main>
+            {sideIndex >= 0 ? <div className="w-[200px] shrink-0 max-lg:hidden" aria-hidden="true" /> : null}
+          </div>
         </div>
       )}
     </div>
   );
+}
+
+/** Position in the whole flow, account screens first. */
+function stepOrder(step: Step): number {
+  return previewSteps.findIndex((item) => item.id === step);
 }
 
 function panelState(step: Step, id: Step): string {
