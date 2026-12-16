@@ -382,13 +382,8 @@
   transform: rotate(45deg);
 }
 .auth-tile-mark {
-  width: 52px;
+  width: 30px;
   height: auto;
-}
-.auth-tile-name {
-  font-size: 17px;
-  font-weight: 500;
-  letter-spacing: -0.015em;
 }
 @keyframes auth-wall-drift {
   from { transform: rotate(-45deg) translate3d(0, 0, 0); }

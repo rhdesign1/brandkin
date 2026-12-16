@@ -55,7 +55,6 @@ function Back() {
           <path d={MARK_PATH} />
         </g>
       </svg>
-      <span className="auth-tile-name">Adkin</span>
       </span>
     </span>
   );
