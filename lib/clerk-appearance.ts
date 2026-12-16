@@ -153,7 +153,9 @@ export const brandkinClerkAppearance = {
       fontWeight: 500,
       color: "#0f0f0f",
     },
-    formFieldRow: { marginBottom: "16px" },
+    /* Clerk spaces the form rows with a large gap; keep the fields close and the button a step below. */
+    form: { gap: "14px" },
+    formFieldRow: { marginBottom: 0 },
     formFieldInput: field,
     formFieldInput__emailAddress: { ...adorned, backgroundImage: mailIcon },
     formFieldInput__identifier: { ...adorned, backgroundImage: mailIcon },
