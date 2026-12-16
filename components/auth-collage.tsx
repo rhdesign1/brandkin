@@ -123,7 +123,9 @@ export function AuthCollage() {
             {rowAds(row).map((file, index) => (
               <span key={`${row}-${index}`} className="auth-tile">
                 <span className="auth-tile-inner">
-                  <img src={`/auth-collage/${file}`} alt="" />
+                  <span className="auth-tile-front">
+                    <img src={`/auth-collage/${file}`} alt="" />
+                  </span>
                   <Back />
                 </span>
               </span>
