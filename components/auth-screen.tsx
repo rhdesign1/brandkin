@@ -6,6 +6,8 @@ import { AuthCollage } from "@/components/auth-collage";
 import { ProductMark } from "@/components/product-mark";
 import { Button, Divider, FormField, TextInput } from "@/components/ws";
 import { LinkButton } from "@wideset/react";
+import { Mail01Icon, SquareLock01Icon } from "@hugeicons/core-free-icons";
+import { hi } from "@/components/hugeicon";
 
 function Lockup() {
   return (
@@ -68,36 +70,48 @@ export function AccountPreview({
 }) {
   const signup = kind === "signup";
   const verify = kind === "verify";
+  const alternate = signup ? ["Already have an account?", "Sign in"] : verify ? ["Wrong address?", "Use a different email"] : ["Don't have an account?", "Sign up"];
   return (
     <form className="w-full" onSubmit={(event) => { event.preventDefault(); onContinue?.(); }}>
-      <h1 className="typography-title-md">
+      <h1 className="text-[32px] leading-[38px] font-medium tracking-[-0.02em]">
         {verify ? "Check your email" : signup ? "Create your account" : "Sign in to Adkin"}
       </h1>
       {verify ? <p className="typography-body-sm text-ws-static-subtle mt-ws-4">We sent a code to your email.</p> : null}
       {verify ? (
-        <div className="mt-ws-12"><TextInput aria-label="Email verification code" placeholder="Email code" /></div>
+        <div className="mt-ws-14"><TextInput size="lg" aria-label="Email verification code" placeholder="Email code" /></div>
       ) : (
         <>
-          <Button type="button" preset="border" variant="secondary" className="mt-ws-12 w-full" onClick={() => onContinue?.()}>
+          <Button type="button" size="lg" preset="border" variant="secondary" className="mt-ws-14 w-full rounded-ws-control-full" onClick={() => onContinue?.()}>
             <GoogleMark /> Continue with Google
           </Button>
-          <div className="my-ws-8"><Divider text="or" /></div>
+          <div className="my-ws-12"><Divider text="or" /></div>
           <FormField label="Email">
-            <TextInput aria-label="Email address" type="email" placeholder="you@company.com" />
+            <TextInput size="lg">
+              <TextInput.Prefix inner>
+                <TextInput.Icon icon={hi(Mail01Icon)} />
+              </TextInput.Prefix>
+              <TextInput.Input aria-label="Email address" type="email" placeholder="you@company.com" />
+            </TextInput>
           </FormField>
           {signup ? (
-            <div className="mt-ws-6">
+            <div className="mt-ws-9">
               <FormField label="Password">
-                <TextInput aria-label="Password" type="password" placeholder="Password" />
+                <TextInput size="lg">
+                  <TextInput.Prefix inner>
+                    <TextInput.Icon icon={hi(SquareLock01Icon)} />
+                  </TextInput.Prefix>
+                  <TextInput.Input aria-label="Password" type="password" placeholder="Password" />
+                </TextInput>
               </FormField>
             </div>
           ) : null}
         </>
       )}
-      <Button type="submit" className="mt-ws-6 w-full">{verify ? "Verify and continue" : "Continue"}</Button>
-      <Button type="button" preset="ghost" variant="secondary" className="mt-ws-8 w-full" onClick={() => onAlternate?.()}>
-        {signup ? "Already have an account? Sign in" : verify ? "Use a different email" : "Don't have an account? Sign up"}
-      </Button>
+      <Button type="submit" size="lg" className="mt-ws-12 w-full rounded-ws-control-full">{verify ? "Verify and continue" : "Continue"}</Button>
+      <p className="typography-body-md text-ws-static-subtle mt-ws-9 flex items-center justify-center gap-ws-3">
+        {alternate[0]}
+        <LinkButton asChild><button type="button" onClick={() => onAlternate?.()}>{alternate[1]}</button></LinkButton>
+      </p>
     </form>
   );
 }
