@@ -747,3 +747,8 @@
 html:root {
   --font-ws-sans: "Adkin Saans", var(--font-inter), Inter, ui-sans-serif, system-ui, sans-serif;
 }
+
+/* Segmented controls: only the selected item is strong; the rest read as regular labels. */
+[data-slot="segmented-control-item"][data-state="unchecked"] {
+  font-weight: var(--font-weight-ws-normal);
+}
