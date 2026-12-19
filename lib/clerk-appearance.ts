@@ -107,7 +107,7 @@ export const brandkinClerkAppearance = {
     socialButtonsBlockButton: {
       position: "relative" as const,
       height: "46px",
-      borderRadius: "9999px",
+      borderRadius: "10px",
       backgroundColor: "#ffffff",
       boxShadow: "inset 0 0 0 1px #ededed, 0 1px 3px rgba(15, 15, 15, 0.05)",
       color: "#0f0f0f",
@@ -162,7 +162,7 @@ export const brandkinClerkAppearance = {
     formFieldInput__password: { ...adorned, backgroundImage: lockIcon },
     formButtonPrimary: {
       height: "46px",
-      borderRadius: "9999px",
+      borderRadius: "10px",
       backgroundColor: "#4e3ee0",
       background: "#4e3ee0",
       color: "#ffffff",
