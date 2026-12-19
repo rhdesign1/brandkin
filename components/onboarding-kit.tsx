@@ -6,11 +6,12 @@ import type { AccountProfile } from "@/components/account-menu";
 import { AccountPreview, AuthFooter } from "@/components/auth-screen";
 import { AuthCollage } from "@/components/auth-collage";
 import { ProductMark } from "@/components/product-mark";
-import { Button, InlineAlert, StatusBadge, TextInput } from "@wideset/react";
+import { Button, DropdownMenu, IconButton, InlineAlert, LinkButton, StatusBadge, TextInput } from "@wideset/react";
 import { brandSteps, continueAccount, nextBrandStep, previewSteps, previousBrandStep, switchAccount, type BrandStep } from "@/lib/onboarding-path";
-import { AboutStep, AssetsStep, CompetitorsStep, ProfilePanel, type ReadingState } from "@/components/onboarding-business";
-import { BrandBento, type Found } from "@/components/onboarding-bento";
-import { Alert02Icon, Globe02Icon, Loading03Icon, PencilEdit02Icon, SparklesIcon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { AboutStep, AssetsStep, CompetitorsStep, Heading, ProfilePanel, assetUrl, type ReadingState } from "@/components/onboarding-business";
+import { Confetti, FlowDots, FoldersDrawing, GoalsDrawing, KitSkeleton, OnboardingSplit, OrbitDrawing, PlatformsDrawing, SellsToDrawing } from "@/components/onboarding-stage";
+import { AnswerRows, BrandBento, answerRows, type Found } from "@/components/onboarding-bento";
+import { Alert02Icon, FigmaIcon, Globe02Icon, Loading03Icon, MoreHorizontalIcon, PencilEdit02Icon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { Hi, hi } from "@/components/hugeicon";
 import { coerceBrandKit, emptyBusiness, emptyLogo, type BrandKit, type BusinessProfile } from "@/lib/generate/types";
 
@@ -259,14 +260,22 @@ export function OnboardingKit({
   const business = kit ? kit.business : answers;
   const account = step === "signup" || step === "signin" || step === "verify";
 
+  const flowAt = step === "source" ? 0 : step === "about" ? 1 + question : step === "profile" ? 4 : step === "assets" ? 5 : step === "competitors" ? 6 : -1;
+  const dots = flowAt >= 0 ? <FlowDots count={7} at={flowAt} /> : null;
+  const panel = step === "source" ? <KitSkeleton />
+    : step === "about" ? (question === 0 ? <GoalsDrawing goals={business.goals} /> : question === 1 ? <PlatformsDrawing platforms={business.platforms} /> : <SellsToDrawing sellsTo={business.sellsTo} />)
+    : step === "assets" ? <FoldersDrawing assets={kit?.business.assets ?? []} src={(asset) => assetUrl(asset.key)} />
+    : step === "competitors" ? <OrbitDrawing competitors={kit?.business.competitors ?? []} />
+    : null;
+
   const stepContent = (
     <>
       {step === "source" ? <SourceStep website={website} figma={figma} showFigma={showFigma} busy={busy} onWebsite={setWebsite} onFigma={setFigma} onToggleFigma={() => setShowFigma(true)} onSubmit={() => void crawl()} /> : null}
       {step === "about" ? <AboutStep business={business} index={question} onChange={setBusinessAnswers} onIndex={setQuestion} onBack={goBack} onDone={() => setStep("profile")} /> : null}
-      {step === "profile" ? <BrandBento kit={kit} found={found} reading={reading} website={website} onChange={setKit} onBack={() => { setQuestion(2); setStep("about"); }} onNext={() => setStep("assets")} onRetry={changeSite} /> : null}
+      {step === "profile" ? <BrandBento kit={kit} found={found} reading={reading} website={website} business={business} progress={surface === "flow" ? dots : undefined} onChange={setKit} onBack={() => { setQuestion(2); setStep("about"); }} onNext={() => setStep("assets")} onRetry={changeSite} /> : null}
       {kit && step === "assets" ? <AssetsStep kit={kit} onChange={updateKit} onBack={goBack} onNext={() => setStep("competitors")} /> : null}
       {kit && step === "competitors" ? <CompetitorsStep kit={kit} onChange={updateKit} onBack={goBack} onNext={() => setStep("done")} /> : null}
-      {kit && step === "done" ? <DoneStep kit={kit} onStart={save} onReread={changeSite} onReview={() => setStep("profile")} /> : null}
+      {kit && step === "done" ? <DoneStep kit={kit} onStart={save} onReview={() => setStep("profile")} /> : null}
     </>
   );
   const stepError = error && step !== "about" && step !== "profile" ? <InlineAlert status="error" className="mb-ws-12">{error}</InlineAlert> : null;
@@ -301,7 +310,7 @@ export function OnboardingKit({
   }
 
   return (
-    <div className="fixed inset-0 z-50 overflow-auto bg-ws-static-background text-ws-static-strong" role="dialog" aria-label="Brand kit onboarding" data-onboarding-step={step}>
+    <div className={`fixed inset-0 z-50 overflow-auto ${account ? "bg-ws-static-background" : "bg-ws-static-container"} text-ws-static-strong`} role="dialog" aria-label="Brand kit onboarding" data-onboarding-step={step}>
       {account ? (
         <div className="grid min-h-full grid-cols-1 md:grid-cols-2 md:p-3 xl:grid-cols-[1fr_820px]">
           <div className="flex min-h-screen flex-col px-7 py-5 md:min-h-[calc(100vh-24px)]">
@@ -318,22 +327,31 @@ export function OnboardingKit({
         </div>
       ) : (
         <div className="flex min-h-full flex-col">
-          <header className="sticky top-0 z-10 flex items-center justify-between gap-ws-9 bg-ws-static-background px-ws-12 py-ws-9">
+          <header className="flex h-[56px] shrink-0 items-center justify-between gap-ws-9 border-b border-ws-static-subtle px-ws-12">
             <p className="flex items-center gap-2.5 text-[16px] font-medium tracking-[-0.015em]"><ProductMark />Adkin</p>
-            {showSite ? (
-              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 max-md:hidden">
-                <SiteBar reading={reading} kit={kit} onDetails={() => setStep("profile")} onChange={changeSite} />
-              </div>
-            ) : null}
+            <DropdownMenu>
+              <DropdownMenu.Trigger asChild>
+                <IconButton type="button" icon={MoreIcon} aria-label="Setup options" size="sm" preset="border" variant="secondary" />
+              </DropdownMenu.Trigger>
+              <DropdownMenu.Content align="end">
+                {showSite ? <DropdownMenu.Item onSelect={changeSite}>Read a different site</DropdownMenu.Item> : null}
+                <DropdownMenu.Item onSelect={onClose}>Leave setup</DropdownMenu.Item>
+              </DropdownMenu.Content>
+            </DropdownMenu>
           </header>
-          {showSite ? <div className="md:hidden"><div className="flex justify-center px-ws-12"><SiteBar reading={reading} kit={kit} onDetails={() => setStep("profile")} onChange={changeSite} /></div></div> : null}
-          <main className={`mx-auto flex w-full ${mainWidth} min-w-0 flex-1 flex-col px-ws-12 pt-ws-14 pb-ws-14 md:pt-[72px]`}>
-            <div ref={topRef} />
-            <div key={step} className="onboarding-step" data-direction={direction}>
-              {stepError}
-              {stepContent}
-            </div>
-          </main>
+          <div ref={topRef} />
+          {step === "profile" ? (
+            <div key={step} className="onboarding-step flex flex-1 flex-col" data-direction={direction}>{stepContent}</div>
+          ) : (
+            <OnboardingSplit panel={panel}>
+              <div key={step} className="onboarding-step" data-direction={direction}>
+                {dots}
+                {stepError}
+                {stepContent}
+              </div>
+            </OnboardingSplit>
+          )}
+          {step === "done" ? <Confetti /> : null}
         </div>
       )}
     </div>
@@ -406,6 +424,7 @@ const DoneIcon = hi(Tick02Icon);
 const BusyIcon = hi(Loading03Icon);
 const FailIcon = hi(Alert02Icon);
 const ChangeIcon = hi(PencilEdit02Icon);
+const MoreIcon = hi(MoreHorizontalIcon);
 
 /** The site being read, always in view: what was found so far, the full read-out, and a way to switch sites. */
 function SiteBar({ reading, kit, onDetails, onChange }: { reading: ReadingState; kit: BrandKit | null; onDetails: () => void; onChange: () => void }) {
@@ -431,14 +450,6 @@ function SiteBar({ reading, kit, onDetails, onChange }: { reading: ReadingState;
   );
 }
 
-function Mark() {
-  return (
-    <span className="grid size-12 place-items-center rounded-2xl bg-brand text-brand-foreground">
-      <Hi icon={SparklesIcon} size={24} className="size-6" />
-    </span>
-  );
-}
-
 function SourceStep({
   website, figma, showFigma, busy, onWebsite, onFigma, onToggleFigma, onSubmit,
 }: {
@@ -453,76 +464,52 @@ function SourceStep({
 }) {
   return (
     <form onSubmit={(event) => { event.preventDefault(); onSubmit(); }}>
-      <div className="flex flex-col items-center text-center">
-        <h1 className="text-[40px] leading-[44px] font-medium tracking-[-0.025em]">Add your brand</h1>
-        <p className="typography-body-md mt-ws-7 max-w-md text-ws-static-subtle">Paste your website. While Adkin reads what you sell, who buys it and how you look, you answer three quick questions.</p>
-      </div>
-      <div className="mt-ws-14 flex items-center gap-ws-5">
-        <TextInput size="lg" className="min-w-0 flex-1">
-          <TextInput.Prefix inner>
-            <TextInput.Icon icon={hi(Globe02Icon)} />
-          </TextInput.Prefix>
-          <TextInput.Input aria-label="Website URL" value={website} onChange={(event: ChangeEvent<HTMLInputElement>) => onWebsite(event.target.value)} placeholder="https://linear.app" />
-        </TextInput>
-        <Button type="submit" size="lg" disabled={busy || (!website.trim() && !figma.trim())}>Read the site</Button>
-      </div>
+      <Heading title="Add your brand" body="Paste your website. Adkin reads what you sell, who buys it and how you look. Then three quick questions." />
+      <label htmlFor="brand-website" className="typography-label-sm mt-ws-12 block">Website</label>
+      <TextInput size="lg" className="mt-ws-5">
+        <TextInput.Prefix inner>
+          <TextInput.Icon icon={hi(Globe02Icon)} />
+        </TextInput.Prefix>
+        <TextInput.Input id="brand-website" value={website} onChange={(event: ChangeEvent<HTMLInputElement>) => onWebsite(event.target.value)} placeholder="https://linear.app" />
+      </TextInput>
       {showFigma ? (
-        <TextInput size="lg" className="mt-ws-7" aria-label="Figma link" value={figma} onChange={(event: ChangeEvent<HTMLInputElement>) => onFigma(event.target.value)} placeholder="Figma file link" />
-      ) : (
-        <Button type="button" size="sm" preset="border" variant="secondary" className="mt-ws-7" onClick={onToggleFigma}>Use a Figma file instead</Button>
+        <>
+          <label htmlFor="brand-figma" className="typography-label-sm mt-ws-9 block">Figma file</label>
+          <TextInput id="brand-figma" size="lg" className="mt-ws-5" value={figma} onChange={(event: ChangeEvent<HTMLInputElement>) => onFigma(event.target.value)} placeholder="https://figma.com/design/…" />
+        </>
+      ) : null}
+      <Button type="submit" size="lg" className="mt-ws-9 w-full" disabled={busy || (!website.trim() && !figma.trim())}>Read the site</Button>
+      {showFigma ? null : (
+        <div className="mt-ws-7 flex justify-center">
+          <LinkButton asChild underlined>
+            <button type="button" onClick={onToggleFigma} className="inline-flex items-center gap-ws-3">
+              <Hi icon={FigmaIcon} size={14} />
+              Use a Figma file instead
+            </button>
+          </LinkButton>
+        </div>
       )}
     </form>
   );
 }
 
-function DoneStep({ kit, onStart, onReread, onReview }: { kit: BrandKit; onStart: () => void; onReread: () => void; onReview: () => void }) {
-  const fonts = Array.isArray(kit.fonts) ? kit.fonts : [];
-  const buttons = Array.isArray(kit.buttons) ? kit.buttons : [];
-  const colors = Array.isArray(kit.colors) ? kit.colors : [];
-  const logo = kit.logo ?? emptyLogo();
-  const display = fonts.find((font) => font.role === "display");
-  const text = fonts.find((font) => font.role === "text");
-  const button = buttons[0];
+function DoneStep({ kit, onStart, onReview }: { kit: BrandKit; onStart: () => void; onReview: () => void }) {
+  const files = kit.business.assets.length;
+  const rules = kit.business.notes.split("\n").filter((line) => line.trim()).length;
+  const confirmed = kit.business.competitors.filter((item) => item.state === "confirmed").length;
   return (
-    <div className="mx-auto flex max-w-xl flex-col items-center text-center">
-      <Mark />
-      <h1 className="mt-ws-12 text-[40px] leading-[44px] font-medium tracking-[-0.025em]">{kit.name || "Your brand"} is ready</h1>
-      <p className="typography-body-md mt-ws-7 text-ws-static-subtle">The composer can write in this kit.</p>
-      <dl className="mt-ws-14 w-full space-y-2 text-left text-sm">
-        <Summary term="Logo" value={logo.primary || logo.icon ? "Set" : "Missing"} />
-        <div className="flex items-baseline justify-between gap-4 rounded-2xl bg-white px-4 py-3 ring-1 ring-foreground/10">
-          <dt className="text-foreground/50">Colors</dt>
-          <dd className="flex flex-wrap justify-end gap-x-3 gap-y-1 font-medium">
-            {colors.length ? colors.map((color) => (
-              <span key={`${color.role}-${color.usage}-${color.hex}`} className="inline-flex items-center gap-1">
-                <span className="size-3 rounded-full ring-1 ring-foreground/15" style={{ background: color.hex }} />
-                {color.hex}
-              </span>
-            )) : "Missing"}
-          </dd>
-        </div>
-        <Summary term="Type" value={[display?.family, text?.family].filter(Boolean).join(" · ") || "Missing"} />
-        <Summary term="Button" value={button ? `${button.shape} · ${button.radiusPx}px · ${button.treatment}` : "Missing"} />
-        <Summary term="Visual" value={kit.visual?.kind || "Missing"} />
-        <Summary term="Products" value={kit.business.products.length ? kit.business.products.map((item) => item.name).filter(Boolean).slice(0, 3).join(", ") : "Missing"} />
-        <Summary term="Who buys" value={kit.business.buyers.map((item) => item.name).filter(Boolean).slice(0, 2).join("; ") || kit.audience || "Missing"} />
-        <Summary term="Files" value={kit.business.assets.length || kit.business.figmaLinks.length ? `${kit.business.assets.length} ${kit.business.assets.length === 1 ? "file" : "files"}${kit.business.figmaLinks.length ? `, ${kit.business.figmaLinks.length} Figma ${kit.business.figmaLinks.length === 1 ? "link" : "links"}` : ""}${kit.business.manual ? ", manual read" : ""}` : "None"} />
-        <Summary term="Competitors" value={kit.business.competitors.filter((item) => item.state === "confirmed").map((item) => item.name).slice(0, 4).join(", ") || "None confirmed"} />
-      </dl>
-      <Button type="button" className="mt-ws-12" onClick={onStart}>Start making ads</Button>
-      <div className="mt-ws-7 flex gap-ws-5">
-        <Button type="button" preset="ghost" variant="secondary" size="sm" onClick={onReview}>Review again</Button>
-        <Button type="button" preset="ghost" variant="secondary" size="sm" onClick={onReread}>Read a different site</Button>
+    <div className="flex flex-col">
+      <span className="mb-ws-9 grid size-ws-14 place-items-center rounded-full bg-ws-dynamic-primary-default text-ws-dynamic-on-primary-default"><Hi icon={Tick02Icon} size={16} /></span>
+      <Heading title={`${kit.name || "Your brand"} is ready`} body="Your brand, goal and rules are set. Every ad starts from here." />
+      <div className="mt-ws-12">
+        <AnswerRows rows={[
+          ...answerRows(kit.business),
+          ["Brand files", [files ? `${files} ${files === 1 ? "file" : "files"}` : "", rules ? `${rules} ${rules === 1 ? "rule" : "rules"}` : ""].filter(Boolean).join(", ") || "None"],
+          ["Competitors", confirmed ? String(confirmed) : "None"],
+        ]} />
       </div>
-    </div>
-  );
-}
-
-function Summary({ term, value }: { term: string; value: string }) {
-  return (
-    <div className="flex items-baseline justify-between gap-4 rounded-2xl bg-white px-4 py-3 ring-1 ring-foreground/10">
-      <dt className="text-foreground/50">{term}</dt>
-      <dd className="truncate font-medium">{value}</dd>
+      <Button type="button" size="lg" className="mt-ws-12 w-full" onClick={onStart}>Start making ads</Button>
+      <Button type="button" size="lg" preset="border" variant="secondary" className="mt-ws-5 w-full" onClick={onReview}>Review again</Button>
     </div>
   );
 }

@@ -2,10 +2,11 @@
 
 import { useState, type ReactNode } from "react";
 import { Button, Card, Chip, FormField, IconButton, InlineAlert, Sidepanel, TextInput, Textarea, Tile } from "@wideset/react";
-import { Add01Icon, Cancel01Icon, Delete02Icon, PencilEdit02Icon, Upload04Icon } from "@hugeicons/core-free-icons";
-import { hi } from "@/components/hugeicon";
-import { ListEditor, TextBlock, type ReadingState } from "@/components/onboarding-business";
-import { emptyLogo, emptyVisual, type BrandKit, type BusinessProfile, type KitButton, type KitColor, type KitFont, type KitLogo, type VisualStyle } from "@/lib/generate/types";
+import { Add01Icon, Cancel01Icon, Delete02Icon, PencilEdit02Icon, Tick02Icon, Upload04Icon, UserIcon } from "@hugeicons/core-free-icons";
+import { Hi, hi } from "@/components/hugeicon";
+import { Footer, Heading, ListEditor, TextBlock, type ReadingState } from "@/components/onboarding-business";
+import { OnboardingSplit } from "@/components/onboarding-stage";
+import { AD_GOALS, emptyLogo, emptyVisual, type BrandKit, type BusinessProfile, type KitButton, type KitColor, type KitFont, type KitLogo, type VisualStyle } from "@/lib/generate/types";
 
 /** What the crawl streams before the whole kit is ready: the look arrives first. */
 export type Found = {
@@ -149,12 +150,42 @@ function Donut({ shares, colors }: { shares: number[]; colors: string[] }) {
   );
 }
 
-/** Step: the whole brand on one screen. Look at it, fix what is off with Edit, continue. */
-export function BrandBento({ kit, found, reading, website, onChange, onBack, onNext, onRetry }: {
+const WEIGHT_NAME: Record<number, string> = { 100: "Thin", 200: "Extra Light", 300: "Light", 400: "Regular", 500: "Medium", 600: "Semibold", 700: "Bold", 800: "Extra Bold", 900: "Black" };
+const GOAL_LABEL = Object.fromEntries(AD_GOALS.map((goal) => [goal.id, goal.label])) as Record<string, string>;
+const SELLS_SHORT: Record<string, string> = { b2b: "Companies", b2c: "People", both: "Companies and people" };
+
+/** What the person told us, as quiet rows. Shared by the brand step and the last screen. */
+export function AnswerRows({ rows }: { rows: [string, string][] }) {
+  return (
+    <dl className="rounded-ws-container-md border border-ws-static-subtle px-ws-9">
+      {rows.map(([term, value]) => (
+        <div key={term} className="typography-body-sm flex items-baseline justify-between gap-ws-9 border-b border-ws-static-subtle py-ws-7 last:border-b-0">
+          <dt className="text-ws-static-subtle">{term}</dt>
+          <dd className="truncate text-right">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export function answerRows(business: BusinessProfile): [string, string][] {
+  return [
+    ["Goal", business.goals.map((goal) => GOAL_LABEL[goal] ?? goal).join(", ") || "Not set"],
+    ["Platforms", business.platforms.join(" and ") || "Not set"],
+    ["Sells to", business.sellsTo ? SELLS_SHORT[business.sellsTo] : "Not set"],
+  ];
+}
+
+const READ_STEPS = ["Logo and colors", "Fonts and buttons", "What you sell", "Who buys it", "Positioning"] as const;
+
+/** Step: the brand as read. Left says where the reading is, or what you told us; right is the kit card, editable in place. */
+export function BrandBento({ kit, found, reading, website, business, progress, onChange, onBack, onNext, onRetry }: {
   kit: BrandKit | null;
   found: Found;
   reading: ReadingState;
   website: string;
+  business: BusinessProfile;
+  progress?: ReactNode;
   onChange: (kit: BrandKit) => void;
   onBack: () => void;
   onNext: () => void;
@@ -163,160 +194,170 @@ export function BrandBento({ kit, found, reading, website, onChange, onBack, onN
   const [panel, setPanel] = useState<Panel | null>(null);
   const failed = !kit && Boolean(reading.error) && !reading.busy;
   const name = kit?.name || found.name || reading.host || "your brand";
+  const done = [Boolean(found.colors || found.logo || kit), Boolean(found.fonts || kit), Boolean(kit), Boolean(kit), Boolean(kit)];
+  const current = done.findIndex((item) => !item);
+  const card = <BrandCard kit={kit} found={found} website={website} onEdit={kit ? setPanel : undefined} />;
+
+  return (
+    <OnboardingSplit panel={card} interactive={Boolean(kit)}>
+      {progress}
+      <Heading
+        title={failed ? "We could not read the site" : kit ? `Here's ${name}, as we read it` : `Reading ${reading.host || "your site"}`}
+        body={failed ? "Try the address again, or another page of the site." : kit ? "Check the brand on the right. Fix anything that's off, every ad uses it." : "About a minute. You can watch your brand fill in."}
+      />
+      {failed ? <InlineAlert className="mt-ws-12" status="error" persistent message={reading.error ?? "Could not read the site."} /> : null}
+      {!kit && !failed ? (
+        <ol className="mt-ws-12 grid gap-ws-3" aria-live="polite">
+          {READ_STEPS.map((label, index) => {
+            const state = done[index] ? "done" : index === current ? "now" : "later";
+            return (
+              <li key={label} className={`typography-body-sm flex h-ws-14 items-center gap-ws-7 rounded-ws-control-md px-ws-5 ${state === "now" ? "bg-ws-static-background" : ""} ${state === "later" ? "text-ws-static-subtle" : ""}`}>
+                <span aria-hidden="true" className={`grid size-[18px] shrink-0 place-items-center rounded-full ${state === "done" ? "bg-ws-dynamic-primary-default text-ws-dynamic-on-primary-default" : "border border-ws-static-subtle"}`}>
+                  {state === "done" ? <Hi icon={Tick02Icon} size={11} /> : state === "now" ? <span className="size-[6px] rounded-full bg-ws-dynamic-primary-default motion-safe:animate-pulse" /> : null}
+                </span>
+                <span className="flex-1">{label}<span className="sr-only">{state === "done" ? ", done" : state === "now" ? ", reading" : ""}</span></span>
+                {state === "now" ? <span className="text-ws-static-subtle">{reading.stage || "Reading"}</span> : null}
+              </li>
+            );
+          })}
+        </ol>
+      ) : null}
+      {kit ? <div className="mt-ws-12"><AnswerRows rows={answerRows(business)} /></div> : null}
+      {kit ? <div className="mt-ws-12 lg:hidden">{card}</div> : null}
+      <Footer
+        onBack={onBack}
+        onNext={failed ? onRetry : onNext}
+        nextLabel={failed ? "Try another site" : kit ? "Looks right" : "Continue"}
+        nextDisabled={!kit && !failed}
+      />
+      {kit ? <EditPanel panel={panel} kit={kit} onChange={onChange} onClose={() => setPanel(null)} /> : null}
+    </OnboardingSplit>
+  );
+}
+
+/** One cell of the brand card: a small label, its content, and Edit that shows on hover or focus. */
+function KitCell({ label, onEdit, className = "", children }: { label: string; onEdit?: () => void; className?: string; children: ReactNode }) {
+  return (
+    <div className={`group/cell relative min-w-0 p-ws-9 ${className}`}>
+      <div className="flex h-ws-9 items-center justify-between gap-ws-5">
+        <p className="onboarding-ink-muted text-[12px] leading-[16px]">{label}</p>
+        {onEdit ? (
+          <Button type="button" size="xs" preset="ghost" variant="secondary" className="opacity-0 transition-opacity group-hover/cell:opacity-100 focus-visible:opacity-100" onClick={onEdit} aria-label={`Edit ${label.toLowerCase()}`}>
+            <Button.Icon icon={EditIcon} />
+            Edit
+          </Button>
+        ) : null}
+      </div>
+      <div className="mt-ws-5">{children}</div>
+    </div>
+  );
+}
+
+function Line({ width }: { width: string }) {
+  return <span className="onboarding-shimmer block h-2 rounded-full" style={{ width }} />;
+}
+
+/** The brand kit as one card. Fills in as the reading streams, shimmer where nothing is known yet. */
+export function BrandCard({ kit, found, website, onEdit }: { kit: BrandKit | null; found: Found; website: string; onEdit?: (panel: Panel) => void }) {
   const colors = kit?.colors ?? found.colors ?? [];
   const fonts = kit?.fonts ?? found.fonts ?? [];
   const logo = kit?.logo ?? found.logo ?? null;
-  const visual = kit?.visual ?? found.visual ?? null;
-  const looked = Boolean(kit || found.colors);
-  const page = colors.find((color) => color.role === "background")?.hex || "#ffffff";
-  const accents = colors.filter((color) => color.role !== "background").map((color) => color.hex);
-  const chart = [...accents, "#6b7280", "#9ca3af", "#d1d5db"];
-  const display = fonts.find((font) => font.role === "display");
-  const text = fonts.find((font) => font.role === "text");
-  const business: BusinessProfile | null = kit?.business ?? null;
-  const edit = kit ? (id: Panel) => () => setPanel(id) : undefined;
+  const name = kit?.name || found.name || "";
+  const display = fonts.find((font) => font.role === "display") ?? fonts[0];
+  const text = fonts.find((font) => font.role === "text") ?? display;
+  const looked = Boolean(kit || found.colors || found.fonts);
   const pairs = buttonsOf({ buttons: kit?.buttons ?? found.buttons ?? [], colors });
-  const buyers = business?.buyers ?? [];
-  const shares = buyers.map((buyer) => buyer.share ?? 0);
-  const hasShares = shares.some((share) => share > 0);
-  const top = hasShares ? Math.max(...shares) : null;
-
+  const business = kit?.business ?? null;
+  const edit = (id: Panel) => (onEdit ? () => onEdit(id) : undefined);
+  const logoUrl = logo?.icon || logo?.primary || null;
+  const host = hostOf(kit?.website || website);
   return (
-    <div className="flex flex-col">
+    <div className="onboarding-card w-full max-w-[560px] overflow-hidden rounded-[16px] text-left text-ws-static-strong">
       {fontLinks(fonts)}
-      <div className="flex flex-col items-center text-center">
-        <h1 className="text-[40px] leading-[44px] font-medium tracking-[-0.025em]">{failed ? "We could not read the site" : kit ? `Here's ${name}, as we read it` : `Reading ${reading.host || "your site"}`}</h1>
-        <p className="typography-body-md mt-ws-7 max-w-md text-ws-static-subtle">{failed ? "Try the address again, or another page of the site." : kit ? "Change anything with Edit. It saves in place." : "It fills in by itself. About a minute."}</p>
-      </div>
-      {failed ? <InlineAlert className="mx-auto mt-ws-12 w-full max-w-xl" status="error" persistent message={reading.error ?? "Could not read the site."} /> : null}
-
-      <div className="mt-ws-14 grid gap-ws-7 lg:grid-cols-3" aria-busy={!kit && !failed}>
-        <Cell title="Brand" meta={hostOf(kit?.website || website) || undefined} onEdit={edit?.("brand")}>
-          {looked || logo ? <Logo url={logo?.primary || logo?.icon || null} name={name} background={page} /> : <Skeleton className="h-[88px]" />}
-          {business ? (
-            <div className="mt-ws-9 grid gap-ws-7">
-              {business.summary ? <p className="typography-body-sm line-clamp-3">{business.summary}</p> : null}
-              <dl className="typography-body-sm grid grid-cols-[auto_minmax(0,1fr)] gap-x-ws-9 gap-y-ws-3">
-                {business.sellsTo ? <><dt className="text-ws-static-subtle">Sells to</dt><dd className="text-right">{SELLS_LABEL[business.sellsTo]}</dd></> : null}
-                {business.products[0]?.price ? <><dt className="text-ws-static-subtle">Price</dt><dd className="truncate text-right">{business.products[0].price}</dd></> : null}
-                {business.customers.length ? <><dt className="text-ws-static-subtle">Customers</dt><dd className="truncate text-right">{business.customers.slice(0, 3).join(", ")}</dd></> : null}
-              </dl>
+      <div className="grid grid-cols-2 [&>*]:border-[#eef1f6] [&>*:nth-child(odd)]:border-r [&>*]:border-b">
+        <KitCell label="Logo" onEdit={edit("brand")}>
+          {name || logoUrl ? (
+            <div className="flex h-ws-14 items-center gap-ws-5">
+              {logoUrl ? <img src={logoUrl} alt="" className="max-h-7 w-auto max-w-[44px] object-contain" /> : null}
+              <span className="truncate text-[18px] leading-[24px] font-medium tracking-[-0.02em]">{name}</span>
             </div>
-          ) : <div className="mt-ws-9"><Waiting label="Next: what you do" /></div>}
-        </Cell>
-
-        <Cell title="Colors" meta={colors.length ? `${colors.length} from the site` : undefined} onEdit={edit?.("colors")} className="lg:col-span-2">
-          {colors.length ? (
-            <div className="flex h-[176px] gap-ws-5">
-              {colors.slice(0, 6).map((color, index) => (
-                <div key={`${color.hex}-${index}`} className="flex min-w-0 flex-1 flex-col justify-end rounded-ws-container-sm p-ws-7 shadow-[inset_0_0_0_1px_rgba(0,0,0,0.08)]" style={{ background: color.hex, color: inkOn(color.hex) }}>
-                  <span className="typography-label-sm">{USAGE_LABEL[color.usage]}</span>
-                  <span className="truncate font-mono text-[12px] opacity-80">{color.hex.toUpperCase()}</span>
+          ) : <div className="flex h-ws-14 items-center"><span className="onboarding-shimmer block h-5 w-[120px] rounded-full" /></div>}
+          <p className="onboarding-ink-muted mt-ws-3 truncate text-[11px] leading-[14px]">{host ? `From ${host}` : <Line width="80px" />}</p>
+        </KitCell>
+        <KitCell label="Colors" onEdit={edit("colors")}>
+          <div className="flex gap-ws-5">
+            {(colors.length ? colors.slice(0, 4) : [null, null, null, null]).map((color, index) => (
+              <div key={index} className="grid min-w-0 justify-items-center gap-ws-3">
+                {color ? <span className="onboarding-swatch block size-10 rounded-full" style={{ background: color.hex }} /> : <span className="onboarding-shimmer block size-10 rounded-full" />}
+                <span className="onboarding-ink-muted font-mono text-[9px] leading-[12px]">{color ? color.hex.toUpperCase() : "\u00a0"}</span>
+              </div>
+            ))}
+          </div>
+        </KitCell>
+        <KitCell label="Type" onEdit={edit("type")}>
+          <div className="grid grid-cols-2 gap-ws-7">
+            {[["Headline", display], ["Body", text]].map(([role, font]) => {
+              const value = font as KitFont | undefined;
+              return (
+                <div key={role as string} className="min-w-0">
+                  <p className={`text-[28px] leading-[32px] tracking-[-0.02em] ${value ? "" : "onboarding-shimmer-text"}`} style={{ fontFamily: value?.family || undefined, fontWeight: value?.weight || 500 }}>Aa</p>
+                  <p className="mt-ws-3 text-[11px] leading-[14px] font-medium">{role as string}</p>
+                  <p className="onboarding-ink-muted truncate text-[11px] leading-[14px]">{value ? `${value.family} · ${WEIGHT_NAME[Math.round((value.weight || 400) / 100) * 100] ?? value.weight}` : "\u00a0"}</p>
                 </div>
-              ))}
-            </div>
-          ) : looked ? <p className="typography-body-sm text-ws-static-subtle">No colors were readable. Add them with Edit.</p> : <div className="flex h-[176px] gap-ws-5">{[0, 1, 2, 3].map((index) => <Skeleton key={index} className="flex-1" />)}</div>}
-        </Cell>
-
-        <Cell title="Type" meta={display || text ? [display?.family, text?.family].filter((family, index, all) => family && all.indexOf(family) === index).join(" · ") : undefined} onEdit={edit?.("type")}>
-          {display || text ? (
-            <div>
-              <p className="truncate text-[56px] leading-none tracking-[-0.03em]" style={{ fontFamily: display?.family || undefined, fontWeight: display?.weight || 500 }}>Aa</p>
-              <p className="mt-ws-7 line-clamp-2 text-[20px] leading-[24px] tracking-[-0.015em]" style={{ fontFamily: display?.family || undefined, fontWeight: display?.weight || 500 }}>{kit?.tagline || kit?.headlines[0] || "Your headline in this font"}</p>
-              <p className="mt-ws-5 line-clamp-2 text-[14px] leading-[20px] text-ws-static-subtle" style={{ fontFamily: text?.family || undefined }}>Body text sits under the headline in {text?.family || "the text font"}.</p>
-            </div>
-          ) : looked ? <p className="typography-body-sm text-ws-static-subtle">No fonts were readable. Add them with Edit.</p> : <Waiting label="Next: your fonts" />}
-        </Cell>
-
-        <Cell title="Buttons" meta={looked ? "Primary and secondary" : undefined} onEdit={edit?.("buttons")}>
+              );
+            })}
+          </div>
+        </KitCell>
+        <KitCell label="Buttons" onEdit={edit("buttons")}>
           {looked ? (
-            <div className="flex min-h-[148px] flex-wrap items-center justify-center gap-ws-7 rounded-ws-container-sm p-ws-9" style={{ background: page }}>
+            <div className="flex flex-wrap items-center gap-ws-5 [&>span]:h-8 [&>span]:px-ws-7 [&>span]:text-[12px]">
               <BrandButton button={pairs[0]} label={kit?.ctas[0] || "Get started"} font={text?.family || ""} />
               <BrandButton button={pairs[1]} label="Learn more" font={text?.family || ""} />
             </div>
-          ) : <Waiting label="Next: your buttons" />}
-        </Cell>
-
-        <Cell title="Who buys" meta={top !== null ? `${top}% top group` : undefined} onEdit={edit?.("buyers")}>
+          ) : <div className="flex gap-ws-5"><span className="onboarding-shimmer block h-8 w-[88px] rounded-full" /><span className="onboarding-shimmer block h-8 w-[88px] rounded-full" /></div>}
+        </KitCell>
+        <KitCell label="Who buys" onEdit={edit("buyers")}>
           {business ? (
-            buyers.length ? (
-              <div className="flex flex-col gap-ws-9">
-                {hasShares ? <Donut shares={shares} colors={chart} /> : null}
-                <ul className="grid gap-ws-5">
-                  {buyers.slice(0, 5).map((buyer, index) => (
-                    <li key={`${buyer.name}-${index}`} className="typography-body-sm flex items-center gap-ws-5">
-                      <span className="size-ws-7 shrink-0 rounded-full" style={{ background: chart[index % chart.length] }} />
-                      <span className="min-w-0 flex-1 truncate">{buyer.name}</span>
-                      {buyer.share ? <span className="typography-number-sm text-ws-static-subtle">{buyer.share}%</span> : null}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : <p className="typography-body-sm text-ws-static-subtle">No buyer groups yet. Add the people who sign off on the purchase.</p>
-          ) : <Waiting label="Next: your buyer groups" />}
-        </Cell>
-
-        <Cell title="What you sell" meta={business ? `${business.products.length} ${business.products.length === 1 ? "product" : "products"}` : undefined} onEdit={edit?.("products")} className="lg:col-span-2">
+            business.buyers.length ? (
+              <ul className="grid gap-ws-3">
+                {business.buyers.slice(0, 3).map((buyer, index) => (
+                  <li key={`${buyer.name}-${index}`} className="flex items-center gap-ws-5 text-[12px] leading-[16px]">
+                    <Hi icon={UserIcon} size={12} className="onboarding-ink-muted shrink-0" />
+                    <span className="truncate">{buyer.name}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="onboarding-ink-muted text-[12px] leading-[16px]">Nothing found. Add them with Edit.</p>
+          ) : <div className="grid gap-ws-5"><Line width="90%" /><Line width="70%" /><Line width="80%" /></div>}
+        </KitCell>
+        <KitCell label="What you sell" onEdit={edit("products")}>
           {business ? (
             business.products.length ? (
-              <div className="grid gap-ws-5 sm:grid-cols-2">
-                {business.products.slice(0, 6).map((product, index) => (
-                  <div key={`${product.name}-${index}`} className="flex items-start gap-ws-7 rounded-ws-container-sm bg-ws-static-background p-ws-7">
-                    <span className="grid size-10 shrink-0 place-items-center rounded-ws-container-sm text-[16px] font-semibold" style={{ background: accents[0] || "#111111", color: inkOn(accents[0] || "#111111") }}>{product.name.slice(0, 1).toUpperCase()}</span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-baseline gap-ws-5">
-                        <p className="typography-label-md min-w-0 flex-1 truncate">{product.name}</p>
-                        {product.price ? <p className="typography-body-sm shrink-0 text-ws-static-subtle">{product.price}</p> : null}
-                      </div>
-                      {product.detail ? <p className="typography-body-sm line-clamp-2 text-ws-static-subtle">{product.detail}</p> : null}
-                    </div>
-                  </div>
+              <ul className="grid gap-ws-5">
+                {business.products.slice(0, 2).map((product, index) => (
+                  <li key={`${product.name}-${index}`} className="min-w-0">
+                    <p className="truncate text-[12px] leading-[16px] font-medium">{product.name}</p>
+                    {product.detail ? <p className="onboarding-ink-muted truncate text-[11px] leading-[14px]">{product.detail}</p> : null}
+                  </li>
                 ))}
-              </div>
-            ) : <p className="typography-body-sm text-ws-static-subtle">No products were found on the site. Add what you sell.</p>
-          ) : <Waiting label="Next: what you sell" />}
-        </Cell>
-
-        <Cell title="Positioning" onEdit={edit?.("positioning")} className="lg:row-span-2">
-          {business && kit ? (
-            <div className="grid gap-ws-9">
-              {business.positioning ? <p className="typography-body-md rounded-ws-container-sm bg-ws-static-background p-ws-9">{business.positioning}</p> : null}
-              {[["Edge", business.edge], ["Problem", business.problem], ["Voice", kit.voice]].filter(([, value]) => value).map(([label, value]) => (
-                <div key={label}>
-                  <p className="typography-label-sm text-ws-static-subtle">{label}</p>
-                  <p className="typography-body-sm mt-ws-3 line-clamp-4">{value}</p>
-                </div>
-              ))}
-              {kit.proof.length ? (
-                <div>
-                  <p className="typography-label-sm text-ws-static-subtle">Proof</p>
-                  <ul className="typography-body-sm mt-ws-3 grid list-disc gap-ws-3 pl-ws-9">{kit.proof.slice(0, 4).map((line) => <li key={line}>{line}</li>)}</ul>
-                </div>
-              ) : null}
-              {!business.positioning && !business.edge && !business.problem ? <p className="typography-body-sm text-ws-static-subtle">Nothing readable yet. Say how you differ with Edit.</p> : null}
-            </div>
-          ) : <Waiting label="Next: how you stand out" />}
-        </Cell>
-
-        <Cell title="Look of the images" meta={visual ? VISUAL_KINDS.find((item) => item.value === visual.kind)?.title : undefined} onEdit={edit?.("visual")} className="lg:col-span-2">
-          {visual ? (
-            visual.references.length ? (
-              <div className="grid grid-cols-3 gap-ws-5">
-                {visual.references.slice(0, 3).map((src, index) => <img key={index} src={src} alt="" className="h-[128px] w-full rounded-ws-container-sm object-cover object-top" />)}
-              </div>
-            ) : <p className="typography-body-sm text-ws-static-subtle">{visual.notes || "No page image was captured. Pick a style with Edit."}</p>
-          ) : <Waiting label="Next: the look of your images" />}
-        </Cell>
+              </ul>
+            ) : <p className="onboarding-ink-muted text-[12px] leading-[16px]">Nothing found. Add it with Edit.</p>
+          ) : <div className="grid gap-ws-5"><Line width="90%" /><Line width="70%" /><Line width="80%" /></div>}
+        </KitCell>
+        <KitCell label="Positioning" onEdit={edit("positioning")} className="col-span-2 !border-r-0">
+          {business ? (
+            <p className="line-clamp-2 text-[14px] leading-[20px] font-medium tracking-[-0.01em]">{business.positioning || kit?.tagline || "Say how you differ with Edit."}</p>
+          ) : <div className="grid gap-ws-5"><Line width="85%" /><Line width="55%" /></div>}
+        </KitCell>
+        <KitCell label="Voice" onEdit={edit("positioning")} className="!border-b-0">
+          {kit ? <p className="line-clamp-3 text-[12px] leading-[16px]">{kit.voice || "Not set"}</p> : <div className="grid gap-ws-5"><Line width="90%" /><Line width="65%" /></div>}
+        </KitCell>
+        <KitCell label="Proof" onEdit={edit("positioning")} className="!border-b-0">
+          {kit ? (
+            kit.proof.length ? <ul className="grid gap-[2px] text-[12px] leading-[16px]">{kit.proof.slice(0, 3).map((line) => <li key={line} className="truncate">{line}</li>)}</ul> : <p className="onboarding-ink-muted text-[12px] leading-[16px]">Not set</p>
+          ) : <div className="grid gap-ws-5"><Line width="80%" /><Line width="60%" /><Line width="70%" /></div>}
+        </KitCell>
       </div>
-
-      <div className="mt-ws-14 flex items-center gap-ws-5 border-t border-ws-static-subtle pt-ws-12">
-        <Button type="button" preset="ghost" variant="secondary" onClick={onBack}>Back</Button>
-        <div className="ml-auto">
-          {failed ? <Button type="button" onClick={onRetry}>Try another site</Button> : <Button type="button" onClick={onNext} disabled={!kit}>Looks right</Button>}
-        </div>
-      </div>
-
-      {kit ? <EditPanel panel={panel} kit={kit} onChange={onChange} onClose={() => setPanel(null)} /> : null}
     </div>
   );
 }
