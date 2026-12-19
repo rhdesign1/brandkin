@@ -62,7 +62,7 @@ function Row({ facet, row }: { facet: string; row: FacetRow }) {
         </Checkbox.Label>
       </Checkbox>
       <ListItem.Suffix className="ml-auto">
-        <span className="typography-number-sm text-ws-static-subtle tabular-nums">{numberFormat.format(count)}</span>
+        <span className="typography-number-xs text-ws-static-subtle tabular-nums">{numberFormat.format(count)}</span>
       </ListItem.Suffix>
     </ListItem>
   );
@@ -129,7 +129,7 @@ export function FacetAccordion({ groups }: { groups: FacetGroup[] }) {
             <Accordion.Trigger className={FILTER_TRIGGER}>
               {Icon ? <Accordion.Icon icon={Icon} /> : null}
               <Accordion.Title>{group.label}</Accordion.Title>
-              {selectedCount ? <span className="typography-number-sm text-ws-static-subtle">{selectedCount}</span> : null}
+              {selectedCount ? <span className="typography-number-xs text-ws-static-subtle">{selectedCount}</span> : null}
               <FilterChevron />
             </Accordion.Trigger>
             <Accordion.Content>
