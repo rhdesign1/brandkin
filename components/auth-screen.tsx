@@ -81,7 +81,7 @@ export function AccountPreview({
         <div className="mt-ws-14"><TextInput size="lg" aria-label="Email verification code" placeholder="Email code" /></div>
       ) : (
         <>
-          <Button type="button" size="lg" preset="border" variant="secondary" className="mt-ws-14 w-full" onClick={() => onContinue?.()}>
+          <Button type="button" size="lg" preset="border" variant="secondary" className="mt-ws-14 w-full rounded-ws-control-full" onClick={() => onContinue?.()}>
             <GoogleMark /> Continue with Google
           </Button>
           <div className="my-ws-12"><Divider text="or" /></div>
@@ -107,7 +107,7 @@ export function AccountPreview({
           ) : null}
         </>
       )}
-      <Button type="submit" size="lg" className="mt-ws-12 w-full">{verify ? "Verify and continue" : "Continue"}</Button>
+      <Button type="submit" size="lg" className="mt-ws-12 w-full rounded-ws-control-full">{verify ? "Verify and continue" : "Continue"}</Button>
       <p className="typography-body-md text-ws-static-subtle mt-ws-9 flex items-center justify-center gap-ws-3">
         {alternate[0]}
         <LinkButton asChild><button type="button" onClick={() => onAlternate?.()}>{alternate[1]}</button></LinkButton>
