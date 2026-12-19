@@ -134,7 +134,7 @@ export function AccountPreview({
             </div>
           ) : null}
           {signup ? (
-            <p className="typography-body-sm mt-ws-9 text-ws-static-subtle">
+            <p className="mt-ws-12 text-[13px] leading-[18px] text-ws-static-subtle">
               By creating an account, you accept our <Link href="/terms" target="_blank" className="text-ws-static-strong underline underline-offset-[3px]">Terms</Link> and <Link href="/terms" target="_blank" className="text-ws-static-strong underline underline-offset-[3px]">Privacy Policy</Link>.
             </p>
           ) : null}
@@ -146,7 +146,7 @@ export function AccountPreview({
           Wrong address?
           <LinkButton asChild underlined className="text-ws-static-strong"><button type="button" onClick={() => onAlternate?.()}>Use a different email</button></LinkButton>
         </p>
-      ) : signup ? null : <p className="typography-body-sm mt-ws-9 text-ws-static-subtle">We&apos;ll send you a sign-in code.</p>}
+      ) : signup ? null : <p className="mt-[20px] text-[13px] leading-[18px] text-ws-static-subtle">We&apos;ll send you a sign-in code.</p>}
     </form>
   );
 }
