@@ -28,7 +28,7 @@ const lockIcon = icon(SquareLock01Icon);
 const field = {
   height: "44px !important",
   minHeight: "44px !important",
-  borderRadius: "10px",
+  borderRadius: "8px",
   backgroundColor: "#ffffff",
   boxShadow: "inset 0 0 0 1px #ededed, 0 1px 2px rgba(15, 15, 15, 0.04)",
   fontSize: "14px",
@@ -107,7 +107,7 @@ export const brandkinClerkAppearance = {
     socialButtonsBlockButton: {
       position: "relative" as const,
       height: "46px",
-      borderRadius: "10px",
+      borderRadius: "8px",
       backgroundColor: "#ffffff",
       boxShadow: "inset 0 0 0 1px #ededed, 0 1px 3px rgba(15, 15, 15, 0.05)",
       color: "#0f0f0f",
@@ -162,7 +162,7 @@ export const brandkinClerkAppearance = {
     formFieldInput__password: { ...adorned, backgroundImage: lockIcon },
     formButtonPrimary: {
       height: "46px",
-      borderRadius: "10px",
+      borderRadius: "8px",
       backgroundColor: "#4e3ee0",
       background: "#4e3ee0",
       color: "#ffffff",
@@ -209,21 +209,21 @@ export const brandkinClerkAppearance = {
     otpCodeFieldInput: {
       height: "44px !important",
       minHeight: "44px !important",
-      borderRadius: "10px",
+      borderRadius: "8px",
       backgroundColor: "#ffffff",
       boxShadow: "inset 0 0 0 1px #ededed, 0 1px 2px rgba(15, 15, 15, 0.04)",
       fontSize: "16px",
       color: "#0f0f0f",
     },
     identityPreview: {
-      borderRadius: "10px",
+      borderRadius: "8px",
       border: "1px solid #ededed",
       backgroundColor: "#ffffff",
       boxShadow: "none",
     },
     identityPreviewText: { color: "#0f0f0f", fontSize: "14px" },
     formResendCodeLink: { color: "#4e3ee0", fontWeight: 500 },
-    alert: { borderRadius: "10px", textAlign: "left" as const },
+    alert: { borderRadius: "8px", textAlign: "left" as const },
   },
 };
 

@@ -171,7 +171,7 @@ export function AdModal({
                 aria-modal="true"
                 aria-labelledby="ad-modal-title"
                 className="relative overflow-hidden bg-card text-card-foreground shadow-xl"
-                style={{ borderRadius: 20, width: `calc(${mediaWidth} + 24px)` }}
+                style={{ borderRadius: 24, width: `calc(${mediaWidth} + 24px)` }}
               >
                 <button
                   type="button"

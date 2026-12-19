@@ -5,6 +5,14 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Wideset radii on the 8px grid: 6 and 10 become 8, 12 becomes 16, 20 becomes 24. */
+:root:root {
+    --ws-radius-150: 0.5rem;
+    --ws-radius-250: 0.5rem;
+    --ws-radius-300: 1rem;
+    --ws-radius-500: 1.5rem;
+}
+
 @theme inline {
     --font-heading: var(--font-ws-sans), Inter, ui-sans-serif, system-ui, sans-serif;
     --font-sans: var(--font-ws-sans), Inter, ui-sans-serif, system-ui, sans-serif;
@@ -43,13 +51,14 @@
     --color-card: var(--card);
     --color-foreground: var(--foreground);
     --color-background: var(--background);
-    --radius-sm: calc(var(--radius) * 0.6);
-    --radius-md: calc(var(--radius) * 0.8);
-    --radius-lg: var(--radius);
-    --radius-xl: calc(var(--radius) * 1.4);
-    --radius-2xl: calc(var(--radius) * 1.8);
-    --radius-3xl: calc(var(--radius) * 2.2);
-    --radius-4xl: calc(var(--radius) * 2.6);
+    /* Radii sit on the 8px grid (4 is the half step). */
+    --radius-sm: 4px;
+    --radius-md: 8px;
+    --radius-lg: 8px;
+    --radius-xl: 16px;
+    --radius-2xl: 16px;
+    --radius-3xl: 24px;
+    --radius-4xl: 32px;
 }
 
 :root {
@@ -80,7 +89,7 @@
     --chart-3: #a3a3a3;
     --chart-4: #e5e5e5;
     --chart-5: #f5f5f5;
-    --radius: 0.75rem;
+    --radius: 0.5rem;
     --sidebar: transparent;
     --sidebar-foreground: #0a0a0a;
     --sidebar-primary: #0a0a0a;
@@ -275,7 +284,7 @@
 .auth-clerk .cl-otpCodeFieldInput {
   height: 44px !important;
   min-height: 44px !important;
-  border-radius: 10px !important;
+  border-radius: 8px !important;
   background-color: #fff !important;
   border: none !important;
   box-shadow: inset 0 0 0 1px #e0e0e0, 0 1px 2px rgba(10, 10, 10, 0.04) !important;
@@ -311,7 +320,7 @@
   height: 100%;
   min-height: calc(100vh - 24px);
   overflow: hidden;
-  border-radius: 20px;
+  border-radius: 24px;
   background: #f2f2f2;
 }
 .auth-wall-rows {
@@ -354,7 +363,7 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
-  border-radius: 12px;
+  border-radius: 16px;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   box-shadow: 0 0 0 1px #0000000d, 0 8px 20px #0a0a0a14;
