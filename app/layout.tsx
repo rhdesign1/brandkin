@@ -9,7 +9,7 @@ import { clerkConfigured } from "@/lib/auth";
 import { brandkinClerkLocalization } from "@/lib/clerk-appearance";
 import "./globals.css";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-ws-sans" });
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
 export const metadata: Metadata = {
   title: "Adkin",

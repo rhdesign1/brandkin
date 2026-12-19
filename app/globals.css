@@ -276,7 +276,15 @@
   transition: background-color 160ms ease !important;
 }
 .auth-clerk .cl-formButtonPrimary:hover {
-  background: #1f1f1f !important;
+  background: #404040 !important;
+}
+.auth-clerk .cl-formButtonPrimary:active {
+  background: #262626 !important;
+}
+/* Clerk lays a light gradient over the primary button; the design is flat black. */
+.auth-clerk .cl-formButtonPrimary::after,
+.auth-clerk .cl-formButtonPrimary::before {
+  display: none !important;
 }
 .auth-clerk .cl-socialButtonsBlockButtonText {
   font-size: 15px !important;
@@ -659,4 +667,11 @@
   .onboarding-step {
     animation: none;
   }
+}
+
+/* Page font. Saans is named but never served: the trial licence covers one
+   computer and no distribution, so it renders only where it is installed
+   locally. Everyone else gets Inter. Ship Saans files only with a web licence. */
+html:root {
+  --font-ws-sans: "Saans", "Saans-TRIAL", var(--font-inter), Inter, ui-sans-serif, system-ui, sans-serif;
 }

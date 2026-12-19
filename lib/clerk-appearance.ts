@@ -173,8 +173,8 @@ export const brandkinClerkAppearance = {
       marginTop: "8px",
       transition: "background-color 160ms ease",
       "&:hover": {
-        backgroundColor: "#1f1f1f",
-        background: "#1f1f1f",
+        backgroundColor: "#404040",
+        background: "#404040",
       },
     },
     buttonArrowIcon: { display: "none !important" },
