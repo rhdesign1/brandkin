@@ -672,6 +672,78 @@
 /* Page font. Saans is named but never served: the trial licence covers one
    computer and no distribution, so it renders only where it is installed
    locally. Everyone else gets Inter. Ship Saans files only with a web licence. */
+@font-face {
+  font-family: "Adkin Saans";
+  font-style: normal;
+  font-weight: 300;
+  src: local("Saans-TRIAL-Light"), local("Saans-TRIAL Light"), local("Saans-Light"), local("Saans Light");
+}
+@font-face {
+  font-family: "Adkin Saans";
+  font-style: italic;
+  font-weight: 300;
+  src: local("Saans-TRIAL-LightItalic"), local("Saans-TRIAL Light Italic"), local("Saans-LightItalic"), local("Saans Light Italic");
+}
+@font-face {
+  font-family: "Adkin Saans";
+  font-style: normal;
+  font-weight: 400;
+  src: local("Saans-TRIAL-Regular"), local("Saans-TRIAL Regular"), local("Saans-Regular"), local("Saans Regular");
+}
+@font-face {
+  font-family: "Adkin Saans";
+  font-style: italic;
+  font-weight: 400;
+  src: local("Saans-TRIAL-RegularItalic"), local("Saans-TRIAL Regular Italic"), local("Saans-RegularItalic"), local("Saans Regular Italic");
+}
+@font-face {
+  font-family: "Adkin Saans";
+  font-style: normal;
+  font-weight: 500;
+  src: local("Saans-TRIAL-Medium"), local("Saans-TRIAL Medium"), local("Saans-Medium"), local("Saans Medium");
+}
+@font-face {
+  font-family: "Adkin Saans";
+  font-style: italic;
+  font-weight: 500;
+  src: local("Saans-TRIAL-MediumItalic"), local("Saans-TRIAL Medium Italic"), local("Saans-MediumItalic"), local("Saans Medium Italic");
+}
+@font-face {
+  font-family: "Adkin Saans";
+  font-style: normal;
+  font-weight: 600;
+  src: local("Saans-TRIAL-SemiBold"), local("Saans-TRIAL SemiBold"), local("Saans-SemiBold"), local("Saans SemiBold");
+}
+@font-face {
+  font-family: "Adkin Saans";
+  font-style: italic;
+  font-weight: 600;
+  src: local("Saans-TRIAL-SemiBoldItalic"), local("Saans-TRIAL SemiBold Italic"), local("Saans-SemiBoldItalic"), local("Saans SemiBold Italic");
+}
+@font-face {
+  font-family: "Adkin Saans";
+  font-style: normal;
+  font-weight: 700;
+  src: local("Saans-TRIAL-Bold"), local("Saans-TRIAL Bold"), local("Saans-Bold"), local("Saans Bold");
+}
+@font-face {
+  font-family: "Adkin Saans";
+  font-style: italic;
+  font-weight: 700;
+  src: local("Saans-TRIAL-BoldItalic"), local("Saans-TRIAL Bold Italic"), local("Saans-BoldItalic"), local("Saans Bold Italic");
+}
+@font-face {
+  font-family: "Adkin Saans";
+  font-style: normal;
+  font-weight: 900;
+  src: local("Saans-TRIAL-Heavy"), local("Saans-TRIAL Heavy"), local("Saans-Heavy"), local("Saans Heavy");
+}
+@font-face {
+  font-family: "Adkin Saans";
+  font-style: italic;
+  font-weight: 900;
+  src: local("Saans-TRIAL-HeavyItalic"), local("Saans-TRIAL Heavy Italic"), local("Saans-HeavyItalic"), local("Saans Heavy Italic");
+}
 html:root {
-  --font-ws-sans: "Saans", "Saans-TRIAL", var(--font-inter), Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-ws-sans: "Adkin Saans", var(--font-inter), Inter, ui-sans-serif, system-ui, sans-serif;
 }
