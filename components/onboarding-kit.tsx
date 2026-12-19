@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import { useUser } from "@clerk/nextjs";
 import { AppShell, Crumb } from "@/components/app-shell";
 import type { AccountProfile } from "@/components/account-menu";
-import { AccountPreview, AuthFooter } from "@/components/auth-screen";
-import { AuthCollage } from "@/components/auth-collage";
+import { AccountPreview, AuthFrame, AuthSwitch } from "@/components/auth-screen";
 import { ProductMark } from "@/components/product-mark";
 import { Button, DropdownMenu, IconButton, InlineAlert, LinkButton, StatusBadge, TextInput } from "@wideset/react";
 import { brandSteps, continueAccount, nextBrandStep, previewSteps, previousBrandStep, switchAccount, type BrandStep } from "@/lib/onboarding-path";
@@ -312,23 +312,22 @@ export function OnboardingKit({
   return (
     <div className={`fixed inset-0 z-50 overflow-auto ${account ? "bg-ws-static-background" : "bg-ws-static-container"} text-ws-static-strong`} role="dialog" aria-label="Brand kit onboarding" data-onboarding-step={step}>
       {account ? (
-        <div className="grid min-h-full grid-cols-1 md:grid-cols-2 md:p-3 xl:grid-cols-[1fr_820px]">
-          <div className="flex min-h-screen flex-col px-7 py-5 md:min-h-[calc(100vh-24px)]">
-            <p className="flex items-center gap-2.5 text-[16px] font-medium tracking-[-0.015em]"><ProductMark />Adkin</p>
-            <div className="mx-auto my-auto w-full max-w-[380px] py-16">
-              {error ? <p className="mb-4 text-sm text-red-700">{error}</p> : null}
-              {step === "signup" ? <AccountPreview kind="signup" onContinue={() => leaveAccount("signup")} onAlternate={() => setStep(switchAccount("signup"))} /> : null}
-              {step === "signin" ? <AccountPreview kind="signin" onContinue={() => leaveAccount("signin")} onAlternate={() => setStep(switchAccount("signin"))} /> : null}
-              {step === "verify" ? <AccountPreview kind="verify" onContinue={() => leaveAccount("verify")} onAlternate={() => setStep(switchAccount("verify"))} /> : null}
-            </div>
-            <AuthFooter newTab />
-          </div>
-          <div className="min-h-[calc(100vh-24px)] max-md:hidden"><AuthCollage /></div>
-        </div>
+        <AuthFrame
+          aside={step === "signup" ? <AuthSwitch prompt="Already have an account?" label="Sign in" onClick={() => setStep("signin")} />
+            : step === "signin" ? <AuthSwitch prompt="New to Adkin?" label="Create an account" onClick={() => setStep("signup")} />
+            : null}
+        >
+          {error ? <InlineAlert status="error" className="mb-ws-9">{error}</InlineAlert> : null}
+          {step === "signup" ? <AccountPreview kind="signup" onContinue={() => leaveAccount("signup")} onAlternate={() => setStep(switchAccount("signup"))} /> : null}
+          {step === "signin" ? <AccountPreview kind="signin" onContinue={() => leaveAccount("signin")} onAlternate={() => setStep(switchAccount("signin"))} /> : null}
+          {step === "verify" ? <AccountPreview kind="verify" onContinue={() => leaveAccount("verify")} onAlternate={() => setStep(switchAccount("verify"))} /> : null}
+        </AuthFrame>
       ) : (
         <div className="flex min-h-full flex-col">
-          <header className="flex h-[56px] shrink-0 items-center justify-between gap-ws-9 border-b border-ws-static-subtle px-ws-12">
+          <header className="flex h-[64px] shrink-0 items-center justify-between gap-ws-9 border-b border-ws-static-subtle px-ws-14">
             <p className="flex items-center gap-2.5 text-[16px] font-medium tracking-[-0.015em]"><ProductMark />Adkin</p>
+            <div className="flex items-center gap-ws-7">
+            {clerk ? <SignedInEmail /> : null}
             <DropdownMenu>
               <DropdownMenu.Trigger asChild>
                 <IconButton type="button" icon={MoreIcon} aria-label="Setup options" size="sm" preset="border" variant="secondary" />
@@ -338,6 +337,7 @@ export function OnboardingKit({
                 <DropdownMenu.Item onSelect={onClose}>Leave setup</DropdownMenu.Item>
               </DropdownMenu.Content>
             </DropdownMenu>
+            </div>
           </header>
           <div ref={topRef} />
           {step === "profile" ? (
@@ -356,6 +356,13 @@ export function OnboardingKit({
       )}
     </div>
   );
+}
+
+/** The signed-in address, quiet, next to the setup menu. Only rendered under Clerk's provider. */
+function SignedInEmail() {
+  const { user } = useUser();
+  const email = user?.primaryEmailAddress?.emailAddress;
+  return email ? <span className="typography-body-sm truncate text-ws-static-subtle max-sm:hidden">{email}</span> : null;
 }
 
 /** Position in the whole flow, account screens first. */
@@ -494,7 +501,7 @@ function SourceStep({
 }
 
 function DoneStep({ kit, onStart, onReview }: { kit: BrandKit; onStart: () => void; onReview: () => void }) {
-  const files = kit.business.assets.length;
+  const files = kit.business.assets.length + kit.business.adLinks.length;
   const rules = kit.business.notes.split("\n").filter((line) => line.trim()).length;
   const confirmed = kit.business.competitors.filter((item) => item.state === "confirmed").length;
   return (

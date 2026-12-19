@@ -6,8 +6,6 @@ import { AuthCollage } from "@/components/auth-collage";
 import { ProductMark } from "@/components/product-mark";
 import { Button, Divider, FormField, TextInput } from "@/components/ws";
 import { LinkButton } from "@wideset/react";
-import { Mail01Icon, SquareLock01Icon } from "@hugeicons/core-free-icons";
-import { hi } from "@/components/hugeicon";
 
 function Lockup() {
   return (
@@ -18,7 +16,7 @@ function Lockup() {
   );
 }
 
-/** Copyright and terms, pinned to the bottom of the sign-in and sign-up column. */
+/** Copyright and terms. Kept for pages that still want it; the auth screens carry terms in their own copy. */
 export function AuthFooter({ newTab = false }: { newTab?: boolean }) {
   return (
     <footer className="flex items-center justify-between gap-ws-9 text-ws-static-subtle">
@@ -30,19 +28,35 @@ export function AuthFooter({ newTab = false }: { newTab?: boolean }) {
   );
 }
 
-export function AuthFrame({ aside, footer, children }: { aside?: ReactNode; footer?: ReactNode; children: ReactNode }) {
+/** "New to Adkin? Create an account" and its mirror, at the right end of the top bar. */
+export function AuthSwitch({ prompt, label, href, onClick }: { prompt: string; label: string; href?: string; onClick?: () => void }) {
   return (
-    <div className="grid min-h-screen grid-cols-1 bg-[#fafafa] text-[#0a0a0a] md:grid-cols-2 md:p-3 xl:grid-cols-[1fr_820px]">
-      <div className="flex min-h-screen flex-col px-7 py-5 md:min-h-[calc(100vh-24px)]">
-        <div className="flex items-center justify-between">
-          <Lockup />
-          {aside}
+    <p className="typography-body-md flex items-center gap-ws-5 text-ws-static-subtle">
+      <span className="max-sm:hidden">{prompt}</span>
+      {href ? (
+        <LinkButton href={href} underlined className="text-ws-static-strong">{label}</LinkButton>
+      ) : (
+        <LinkButton asChild underlined className="text-ws-static-strong"><button type="button" onClick={onClick}>{label}</button></LinkButton>
+      )}
+    </p>
+  );
+}
+
+/** Sign in, sign up and verify: a top bar, the form centred in the left half, the wall of ads filling the right half. */
+export function AuthFrame({ aside, children }: { aside?: ReactNode; footer?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="flex min-h-screen flex-col bg-ws-static-container text-ws-static-strong">
+      <header className="flex h-[64px] shrink-0 items-center justify-between gap-ws-9 border-b border-ws-static-subtle px-ws-14">
+        <Lockup />
+        {aside}
+      </header>
+      <div className="grid min-h-0 flex-1 md:grid-cols-2">
+        <main className="flex min-w-0 items-center justify-center px-ws-12 py-ws-14">
+          <div className="auth-clerk w-full max-w-[400px]">{children}</div>
+        </main>
+        <div className="relative overflow-hidden max-md:hidden">
+          <div className="absolute inset-0"><AuthCollage /></div>
         </div>
-        <div className="auth-clerk mx-auto my-auto w-full max-w-[380px] py-16">{children}</div>
-        {footer ?? <AuthFooter />}
-      </div>
-      <div className="min-h-[calc(100vh-24px)] max-md:hidden">
-        <AuthCollage />
       </div>
     </div>
   );
@@ -70,48 +84,46 @@ export function AccountPreview({
 }) {
   const signup = kind === "signup";
   const verify = kind === "verify";
-  const alternate = signup ? ["Already have an account?", "Sign in"] : verify ? ["Wrong address?", "Use a different email"] : ["Don't have an account?", "Sign up"];
   return (
     <form className="w-full" onSubmit={(event) => { event.preventDefault(); onContinue?.(); }}>
-      <h1 className="text-[32px] leading-[38px] font-medium tracking-[-0.02em]">
+      <h1 className="text-[28px] leading-[34px] font-medium tracking-[-0.02em]">
         {verify ? "Check your email" : signup ? "Create your account" : "Sign in to Adkin"}
       </h1>
-      {verify ? <p className="typography-body-sm text-ws-static-subtle mt-ws-4">We sent a code to your email.</p> : null}
+      {verify ? <p className="typography-body-sm mt-ws-5 text-ws-static-subtle">We sent a 6-digit code to your email.</p> : null}
       {verify ? (
-        <div className="mt-ws-14"><TextInput size="lg" aria-label="Email verification code" placeholder="Email code" /></div>
+        <div className="mt-ws-12">
+          <FormField label="Verification code"><TextInput size="lg" inputMode="numeric" autoComplete="one-time-code" placeholder="6-digit code" /></FormField>
+        </div>
       ) : (
         <>
           <Button type="button" size="lg" preset="border" variant="secondary" className="mt-ws-14 w-full rounded-ws-control-full" onClick={() => onContinue?.()}>
-            <GoogleMark /> Continue with Google
+            <GoogleMark /> {signup ? "Sign up with Google" : "Continue with Google"}
           </Button>
-          <div className="my-ws-12"><Divider text="or" /></div>
-          <FormField label="Email">
-            <TextInput size="lg">
-              <TextInput.Prefix inner>
-                <TextInput.Icon icon={hi(Mail01Icon)} />
-              </TextInput.Prefix>
-              <TextInput.Input aria-label="Email address" type="email" placeholder="you@company.com" />
-            </TextInput>
+          <div className="my-ws-12"><Divider text="OR" /></div>
+          <FormField label="Work email">
+            <TextInput size="lg" aria-label="Work email" type="email" placeholder="you@company.com" />
           </FormField>
           {signup ? (
             <div className="mt-ws-9">
               <FormField label="Password">
-                <TextInput size="lg">
-                  <TextInput.Prefix inner>
-                    <TextInput.Icon icon={hi(SquareLock01Icon)} />
-                  </TextInput.Prefix>
-                  <TextInput.Input aria-label="Password" type="password" placeholder="Password" />
-                </TextInput>
+                <TextInput size="lg" aria-label="Password" type="password" placeholder="At least 8 characters" />
               </FormField>
             </div>
           ) : null}
+          {signup ? (
+            <p className="typography-body-sm mt-ws-9 text-ws-static-subtle">
+              By creating an account, you accept our <Link href="/terms" target="_blank" className="text-ws-static-strong underline underline-offset-[3px]">Terms</Link>.
+            </p>
+          ) : null}
         </>
       )}
-      <Button type="submit" size="lg" className="mt-ws-12 w-full rounded-ws-control-full">{verify ? "Verify and continue" : "Continue"}</Button>
-      <p className="typography-body-md text-ws-static-subtle mt-ws-9 flex items-center justify-center gap-ws-3">
-        {alternate[0]}
-        <LinkButton asChild><button type="button" onClick={() => onAlternate?.()}>{alternate[1]}</button></LinkButton>
-      </p>
+      <Button type="submit" size="lg" className="mt-ws-12 w-full rounded-ws-control-full">{verify ? "Verify and continue" : signup ? "Create account" : "Continue"}</Button>
+      {verify ? (
+        <p className="typography-body-sm mt-ws-9 flex items-center justify-center gap-ws-3 text-ws-static-subtle">
+          Wrong address?
+          <LinkButton asChild underlined className="text-ws-static-strong"><button type="button" onClick={() => onAlternate?.()}>Use a different email</button></LinkButton>
+        </p>
+      ) : signup ? null : <p className="typography-body-sm mt-ws-9 text-ws-static-subtle">We&apos;ll send you a sign-in code.</p>}
     </form>
   );
 }

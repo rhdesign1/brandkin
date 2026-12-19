@@ -130,6 +130,8 @@ export type BusinessProfile = {
   competitors: Competitor[];
   assets: BrandAsset[];
   figmaLinks: string[];
+  /** Links to ads the person runs now: an ad library page, a drive folder, a board. */
+  adLinks: string[];
   manual: ManualReading | null;
   /** Pasted text the site doesn't show: legal lines, product claims, do's and don'ts. */
   notes: string;
@@ -176,6 +178,7 @@ export function emptyBusiness(): BusinessProfile {
     competitors: [],
     assets: [],
     figmaLinks: [],
+    adLinks: [],
     manual: null,
     notes: "",
     confirmedAt: null,
@@ -252,6 +255,7 @@ export function coerceBusiness(value: unknown): BusinessProfile {
       };
     }),
     figmaLinks: stringList(raw.figmaLinks, 6).map((item) => item.trim()).filter((item) => /^https:\/\/(www\.)?figma\.com\//.test(item)),
+    adLinks: stringList(raw.adLinks, 12).map((item) => item.trim()).filter((item) => /^https:\/\/[^\s]+$/.test(item)).map((item) => item.slice(0, 500)),
     manual: manual && typeof manual.key === "string"
       ? {
           key: manual.key,

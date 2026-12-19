@@ -308,7 +308,10 @@ function kindOf(file: File): BrandAssetKind {
 /** Step: files and rules the site cannot give us. All optional. */
 export function AssetsStep({ kit, onChange, onBack, onNext }: { kit: BrandKit; onChange: (update: (kit: BrandKit) => BrandKit) => void; onBack: () => void; onNext: () => void }) {
   const business = kit.business;
-  const [mode, setMode] = useState<"files" | "text">("files");
+  const [mode, setMode] = useState<"files" | "link">("files");
+  const [link, setLink] = useState("");
+  const [linkError, setLinkError] = useState<string | null>(null);
+  const [rulesOpen, setRulesOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [manualState, setManualState] = useState<"idle" | "reading" | "error">("idle");
@@ -360,6 +363,24 @@ export function AssetsStep({ kit, onChange, onBack, onNext }: { kit: BrandKit; o
     }));
   }
 
+  function setLinks(adLinks: string[]) {
+    onChange((current) => ({ ...current, business: { ...current.business, adLinks } }));
+  }
+
+  function addLink() {
+    const raw = link.trim();
+    const value = /^https?:\/\//i.test(raw) ? raw.replace(/^http:/i, "https:") : `https://${raw}`;
+    try {
+      const url = new URL(value);
+      if (!url.hostname.includes(".")) throw new Error("no host");
+    } catch {
+      setLinkError("That doesn't look like a link.");
+      return;
+    }
+    if (!business.adLinks.includes(value)) setLinks([...business.adLinks, value].slice(0, 12));
+    setLink("");
+  }
+
   function drop(event: DragEvent<HTMLElement>) {
     event.preventDefault();
     setDragging(false);
@@ -370,7 +391,7 @@ export function AssetsStep({ kit, onChange, onBack, onNext }: { kit: BrandKit; o
   const manual = business.manual;
   const busy = uploads.some((item) => item.state === "uploading") || manualState === "reading";
   const [managing, setManaging] = useState(false);
-  const given = business.assets.length > 0 || business.notes.trim().length > 0;
+  const given = business.assets.length > 0 || business.adLinks.length > 0 || business.notes.trim().length > 0;
   const media = business.assets.filter((asset) => asset.mime.startsWith("image/") || asset.mime.startsWith("video/"));
   const videos = media.filter((asset) => asset.mime.startsWith("video/")).length;
   const pdfs = business.assets.filter((asset) => asset.mime === "application/pdf").length;
@@ -397,9 +418,9 @@ export function AssetsStep({ kit, onChange, onBack, onNext }: { kit: BrandKit; o
   return (
     <div className="flex flex-col">
       <Heading title="Add the ads you run now" body="Optional. Adkin learns what already works for you, and new ads stay consistent with it." />
-      <SegmentedControl className="mt-ws-12 self-start" size="sm" aria-label="Upload files or paste text" value={mode} onValueChange={(value) => setMode(value === "text" ? "text" : "files")}>
+      <SegmentedControl className="mt-ws-12 self-start" size="sm" aria-label="Upload files or paste a link" value={mode} onValueChange={(value) => setMode(value === "link" ? "link" : "files")}>
         <SegmentedControl.Item value="files">Upload</SegmentedControl.Item>
-        <SegmentedControl.Item value="text">Paste text</SegmentedControl.Item>
+        <SegmentedControl.Item value="link">Paste a link</SegmentedControl.Item>
       </SegmentedControl>
       {mode === "files" ? (
         <>
@@ -466,9 +487,30 @@ export function AssetsStep({ kit, onChange, onBack, onNext }: { kit: BrandKit; o
           {manual && business.assets.some((item) => item.key === manual.key) ? <ManualSummary manual={manual} /> : null}
         </>
       ) : (
+        <>
+          <form className="mt-ws-9 flex gap-ws-5" onSubmit={(event) => { event.preventDefault(); addLink(); }}>
+            <TextInput size="lg" className="min-w-0 flex-1" aria-label="Link to your ads" placeholder="https://" value={link} variant={linkError ? "danger" : "primary"} onChange={(event) => { setLink(event.target.value); setLinkError(null); }} />
+            <Button type="submit" size="lg" preset="border" variant="secondary" disabled={!link.trim()}>Add</Button>
+          </form>
+          <p className={`typography-body-sm mt-ws-5 ${linkError ? "text-ws-semantic-negative" : "text-ws-static-subtle"}`} role={linkError ? "alert" : undefined}>{linkError ?? "Meta Ad Library, a LinkedIn page, a Drive folder or a Figma board."}</p>
+          {business.adLinks.length ? (
+            <ul className="mt-ws-7 grid gap-ws-3">
+              {business.adLinks.map((item) => (
+                <li key={item} className="typography-body-sm flex h-ws-14 items-center gap-ws-5 rounded-ws-control-md border border-ws-static-subtle pr-ws-3 pl-ws-7">
+                  <span className="min-w-0 flex-1 truncate">{item.replace(/^https:\/\//, "")}</span>
+                  <IconButton type="button" icon={CloseIcon} aria-label={`Remove ${item}`} size="xs" preset="ghost" variant="secondary" onClick={() => setLinks(business.adLinks.filter((value) => value !== item))} />
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </>
+      )}
+      {rulesOpen || business.notes ? (
         <FormField label="Rules and facts" htmlFor="brand-notes" helperText="Legal lines are used word for word. Everything else guides the copy." className="mt-ws-9">
-          <Textarea id="brand-notes" rows={7} placeholder={"Required: \"Terms apply.\"\nWe can say: cuts reporting time in half.\nNever say: cheap, AI-powered."} value={business.notes} onChange={(event) => onChange((current) => ({ ...current, business: { ...current.business, notes: event.target.value.slice(0, 4000) } }))} />
+          <Textarea id="brand-notes" rows={5} placeholder={"Required: \"Terms apply.\"\nWe can say: cuts reporting time in half.\nNever say: cheap, AI-powered."} value={business.notes} onChange={(event) => onChange((current) => ({ ...current, business: { ...current.business, notes: event.target.value.slice(0, 4000) } }))} />
         </FormField>
+      ) : (
+        <LinkButton asChild underlined className="mt-ws-5 self-start"><button type="button" onClick={() => setRulesOpen(true)}>Or type the rules</button></LinkButton>
       )}
       <Footer
         onBack={onBack}

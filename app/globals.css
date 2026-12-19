@@ -246,8 +246,8 @@
   text-align: left !important;
 }
 .auth-clerk .cl-headerTitle {
-  font-size: 32px !important;
-  line-height: 38px !important;
+  font-size: 28px !important;
+  line-height: 34px !important;
   font-weight: 500 !important;
   letter-spacing: -0.02em !important;
   color: #0a0a0a !important;
@@ -306,6 +306,13 @@
   font-size: 14px !important;
   font-weight: 500 !important;
   color: #0a0a0a !important;
+}
+.auth-clerk .cl-footerAction__signIn,
+.auth-clerk .cl-footerAction__signUp {
+  display: none !important;
+}
+.auth-clerk .cl-dividerText {
+  text-transform: uppercase !important;
 }
 .auth-clerk .cl-footerAction {
   background: transparent !important;

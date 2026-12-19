@@ -1,10 +1,9 @@
 import { clerkConfigured } from "@/lib/auth";
-import { AccountPreview, AuthFrame } from "@/components/auth-screen";
+import { AccountPreview, AuthFrame, AuthSwitch } from "@/components/auth-screen";
 import { brandkinClerkAppearance } from "@/lib/clerk-appearance";
-import Link from "next/link";
 
 export default async function SignUpPage() {
-  const aside = <Link href="/sign-in" className="text-sm text-[#737373] underline underline-offset-[3px] transition-colors hover:text-[#0a0a0a]">Sign in</Link>;
+  const aside = <AuthSwitch prompt="Already have an account?" label="Sign in" href="/sign-in" />;
   if (!clerkConfigured()) {
     return (
       <AuthFrame aside={aside}>

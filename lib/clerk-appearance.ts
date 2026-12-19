@@ -1,30 +1,9 @@
-import { Mail01Icon, SquareLock01Icon } from "@hugeicons/core-free-icons";
-import type { IconSvgElement } from "@hugeicons/react";
 
 /**
  * Clerk paints with its own stylesheet after Tailwind, so utility class names
  * on `elements` never win. These are style objects Clerk merges into that
  * stylesheet, plus `options.elevation: "flush"` which removes the card chrome.
  */
-function icon(glyph: IconSvgElement) {
-  const body = glyph.map(([tag, attrs]) => {
-    const pairs = Object.entries(attrs)
-      .filter(([key]) => key !== "key")
-      .map(([key, value]) => {
-        const name = key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
-        const painted = value === "currentColor" ? "#8a8a8a" : value;
-        return `${name}="${painted}"`;
-      })
-      .join(" ");
-    return `<${tag} ${pairs}/>`;
-  }).join("");
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none">${body}</svg>`;
-  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
-}
-
-const mailIcon = icon(Mail01Icon);
-const lockIcon = icon(SquareLock01Icon);
-
 const field = {
   height: "48px !important",
   minHeight: "48px !important",
@@ -34,14 +13,6 @@ const field = {
   fontSize: "15px",
   color: "#0f0f0f",
   "::placeholder": { color: "#999999" },
-};
-
-const adorned = {
-  ...field,
-  paddingLeft: "40px",
-  backgroundRepeat: "no-repeat",
-  backgroundPosition: "14px center",
-  backgroundSize: "16px 16px",
 };
 
 export const brandkinClerkAppearance = {
@@ -94,8 +65,8 @@ export const brandkinClerkAppearance = {
       gap: "0px",
     },
     headerTitle: {
-      fontSize: "32px",
-      lineHeight: "38px",
+      fontSize: "28px",
+      lineHeight: "34px",
       fontWeight: 500,
       letterSpacing: "-0.02em",
       textAlign: "left" as const,
@@ -147,7 +118,7 @@ export const brandkinClerkAppearance = {
     },
     dividerRow: { marginTop: "24px", marginBottom: "24px" },
     dividerLine: { background: "#ebebeb", height: "1px" },
-    dividerText: { fontSize: "12px", color: "#999999", fontWeight: 400 },
+    dividerText: { fontSize: "12px", color: "#999999", fontWeight: 400, textTransform: "uppercase" as const },
     formFieldLabel: {
       fontSize: "14px",
       fontWeight: 500,
@@ -157,9 +128,9 @@ export const brandkinClerkAppearance = {
     form: { gap: "16px" },
     formFieldRow: { marginBottom: 0 },
     formFieldInput: field,
-    formFieldInput__emailAddress: { ...adorned, backgroundImage: mailIcon },
-    formFieldInput__identifier: { ...adorned, backgroundImage: mailIcon },
-    formFieldInput__password: { ...adorned, backgroundImage: lockIcon },
+    formFieldInput__emailAddress: field,
+    formFieldInput__identifier: field,
+    formFieldInput__password: field,
     formButtonPrimary: {
       height: "48px",
       borderRadius: "9999px",
@@ -187,6 +158,9 @@ export const brandkinClerkAppearance = {
       marginTop: "16px",
     },
     footerAction: { margin: "0 auto", justifyContent: "center" },
+    /* The top bar already links sign in and sign up, so the card's own switch line goes. */
+    footerAction__signIn: { display: "none !important" },
+    footerAction__signUp: { display: "none !important" },
     footerActionText: { color: "#6e6e6e", fontSize: "14px", fontWeight: 400 },
     footerActionLink: {
       color: "#0f0f0f",
@@ -234,7 +208,8 @@ export const brandkinClerkLocalization = {
       title: "Sign in to Adkin",
     },
   },
-  formFieldLabel__emailAddress: "Email",
+  formFieldLabel__emailAddress: "Work email",
+  formFieldLabel__emailAddress_username: "Work email",
   formFieldLabel__password: "Password",
   formFieldInputPlaceholder__emailAddress: "you@company.com",
   formFieldInputPlaceholder__password: "Password",
