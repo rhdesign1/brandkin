@@ -575,6 +575,23 @@ async function summarize(kit: BrandKit, notes: string, logoAlts: string[]): Prom
 }
 
 /** Crawl a public site in a headless browser and return a reviewable brand kit. */
+/**
+ * A page that is not the company's own: a bot check (Cloudflare and the like) or a domain parked for sale.
+ * We report it and stop. We never try to get past a bot check.
+ */
+export function blockedPage(title: string, text: string, finalUrl: string, askedHost = ""): "challenge" | "parked" | null {
+  const head = `${title}\n${text}`.slice(0, 4000);
+  if (/^(just a moment|attention required|access denied|checking your browser|please wait)/i.test(title.trim())
+    || /verify(ing)? you are (a )?human|checking (if the site connection is secure|your browser)|security service to protect (itself|against) (from )?(online attacks|malicious bots)|enable javascript and cookies to continue|cf-chl|challenges\.cloudflare\.com|ddos protection by/i.test(head)) return "challenge";
+  let host = "";
+  try { host = new URL(finalUrl).hostname; } catch { /* keep empty */ }
+  // Landing on a domain marketplace counts only when the site sent us there.
+  const sentAway = Boolean(askedHost) && host.replace(/^www\./, "") !== askedHost.replace(/^www\./, "");
+  if ((sentAway && /(^|\.)(hugedomains|sedo|dan|afternic|godaddy|bodis|parkingcrew|above)\.com$/i.test(host))
+    || /this domain (name )?(is|may be) for sale|buy this domain|domain is parked|hugedomains\.com/i.test(head)) return "parked";
+  return null;
+}
+
 export async function* extractBrandKit(website: string, figmaUrl: string | null): AsyncGenerator<ExtractEvent> {
   const url = publicSiteUrl(website);
   if (!url) {
@@ -591,6 +608,18 @@ export async function* extractBrandKit(website: string, figmaUrl: string | null)
     await page.goto(url.toString(), { waitUntil: "domcontentloaded", timeout: 25000 });
     await settle(page, 9000);
     await dismissCookies(page);
+    const blocked = blockedPage(
+      await page.title().catch(() => ""),
+      await page.evaluate(() => document.body?.innerText.slice(0, 4000) ?? "").catch(() => ""),
+      page.url(),
+      url.hostname,
+    );
+    if (blocked) {
+      yield { error: blocked === "challenge"
+        ? `${url.hostname} shows a bot check instead of its homepage, so we can't read it. Try another address for the same site, or fill in your brand by hand.`
+        : `${url.hostname} looks like a parked domain, not a company site. Check the address.` };
+      return;
+    }
     yield { stage: "Reading color, type, and the logo" };
     const home = await readPage(page);
     const earlyName = (home.title || url.hostname).replace(/\s+[|–—-].*$/, "").trim().slice(0, 80) || url.hostname;

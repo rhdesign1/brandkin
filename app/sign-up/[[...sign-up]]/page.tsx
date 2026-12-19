@@ -1,6 +1,7 @@
 import { clerkConfigured } from "@/lib/auth";
 import { AccountPreview, AuthFrame, AuthSwitch } from "@/components/auth-screen";
 import { brandkinClerkAppearance } from "@/lib/clerk-appearance";
+import { AuthClerkExtras } from "@/components/auth-clerk-extras";
 
 export default async function SignUpPage() {
   const aside = <AuthSwitch prompt="Already have an account?" label="Sign in" href="/sign-in" />;
@@ -21,6 +22,7 @@ export default async function SignUpPage() {
         signInUrl="/sign-in"
         fallbackRedirectUrl="/onboarding"
       />
+      <AuthClerkExtras />
     </AuthFrame>
   );
 }

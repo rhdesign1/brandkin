@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
-import { useUser } from "@clerk/nextjs";
+import { useClerk, useUser } from "@clerk/nextjs";
 import { AppShell, Crumb } from "@/components/app-shell";
 import type { AccountProfile } from "@/components/account-menu";
 import { AccountPreview, AuthFrame, AuthSwitch } from "@/components/auth-screen";
@@ -335,6 +335,7 @@ export function OnboardingKit({
               <DropdownMenu.Content align="end">
                 {showSite ? <DropdownMenu.Item onSelect={changeSite}>Read a different site</DropdownMenu.Item> : null}
                 <DropdownMenu.Item onSelect={onClose}>Leave setup</DropdownMenu.Item>
+                {clerk ? <SignOutItem /> : null}
               </DropdownMenu.Content>
             </DropdownMenu>
             </div>
@@ -363,6 +364,17 @@ function SignedInEmail() {
   const { user } = useUser();
   const email = user?.primaryEmailAddress?.emailAddress;
   return email ? <span className="typography-body-sm truncate text-ws-static-subtle max-sm:hidden">{email}</span> : null;
+}
+
+/** Sign out from inside setup. Only rendered under Clerk's provider. */
+function SignOutItem() {
+  const { signOut } = useClerk();
+  return (
+    <>
+      <DropdownMenu.Separator />
+      <DropdownMenu.Item onSelect={() => void signOut({ redirectUrl: "/sign-in" })}>Sign out</DropdownMenu.Item>
+    </>
+  );
 }
 
 /** Position in the whole flow, account screens first. */
@@ -477,7 +489,7 @@ function SourceStep({
         <TextInput.Prefix inner>
           <TextInput.Icon icon={hi(Globe02Icon)} />
         </TextInput.Prefix>
-        <TextInput.Input id="brand-website" value={website} onChange={(event: ChangeEvent<HTMLInputElement>) => onWebsite(event.target.value)} placeholder="https://linear.app" />
+        <TextInput.Input id="brand-website" value={website} onChange={(event: ChangeEvent<HTMLInputElement>) => onWebsite(event.target.value)} placeholder="https://www.linear.app" />
       </TextInput>
       {showFigma ? (
         <>

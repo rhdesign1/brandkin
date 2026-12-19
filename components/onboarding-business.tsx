@@ -29,7 +29,7 @@ import {
   Image02Icon,
   JusticeScale01Icon,
   TaskDone01Icon,
-  Facebook02Icon,
+  MetaIcon as MetaLogoIcon,
   Linkedin01Icon,
   Megaphone01Icon,
   Money03Icon,
@@ -64,7 +64,7 @@ const GOAL_ICONS: Record<AdGoal, ReturnType<typeof hi>> = {
   hiring: hi(Briefcase01Icon),
 };
 const LinkedInIcon = hi(Linkedin01Icon);
-const MetaIcon = hi(Facebook02Icon);
+const MetaIcon = hi(MetaLogoIcon);
 const CompanyIcon = hi(Building03Icon);
 const PeopleIcon = hi(UserGroupIcon);
 const BothIcon = hi(Layers01Icon);
@@ -80,7 +80,14 @@ const COMPETITOR_TILE = [
   "[&_[data-slot=tile-title]]:text-[14px] [&_[data-slot=tile-title]]:leading-[20px] [&_[data-slot=tile-title]]:font-medium",
   "[&_[data-slot=tile-description]]:text-[12px] [&_[data-slot=tile-description]]:leading-[16px]",
 ].join(" ");
-const ROW_TILE = `${TILE} py-[12px] gap-[12px] [&_[data-slot=tile-body]]:items-center`;
+/** Figma 06/07: 16px icon, 12px to the text, title 14/20 medium over a 13/18 line, 2px apart. */
+const ROW_TILE = [
+  TILE,
+  "py-[13px] pl-[15px] gap-[12px] [&_[data-slot=tile-body]]:items-center [&_[data-slot=tile-body]]:gap-[12px] [&_[data-slot=tile-body]>div]:gap-[2px]",
+  "[&_[data-slot=tile-icon]]:size-[16px]",
+  "[&_[data-slot=tile-title]]:text-[14px] [&_[data-slot=tile-title]]:leading-[20px] [&_[data-slot=tile-title]]:font-medium",
+  "[&_[data-slot=tile-description]]:text-[13px] [&_[data-slot=tile-description]]:leading-[18px]",
+].join(" ");
 const AddIcon = hi(Add01Icon);
 const RemoveIcon = hi(Delete02Icon);
 const CloseIcon = hi(Cancel01Icon);
@@ -605,7 +612,7 @@ export function CompetitorsStep({ kit, onChange, onBack, onNext }: { kit: BrandK
         if (!response.ok) throw new Error(payload.error || "Suggestions did not load.");
         const suggested = (payload.competitors ?? []).map((item) => ({ ...item, state: "confirmed" as const }));
         onChange((current) => ({ ...current, business: { ...current.business, competitors: [...suggested, ...current.business.competitors.filter((item) => item.origin === "added")] } }));
-        if (!suggested.length) setMessage(payload.provider === "mock" ? "Suggestions need a model key on the server. Add your competitors below." : "We couldn't name competitors from the site. Add them below.");
+        if (!suggested.length) setMessage(payload.provider === "mock" ? "Suggestions need a model key on the server. Add your competitors below." : payload.provider === "error" ? "Suggestions didn't come through this time. Add your competitors below." : "We couldn't name competitors from the site. Add them below.");
         setState("done");
       } catch (caught) {
         setMessage(caught instanceof Error ? caught.message : "Suggestions did not load.");

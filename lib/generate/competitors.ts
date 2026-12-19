@@ -1,4 +1,4 @@
-import { composeText } from "@/lib/generate/providers";
+import { composeText, copyBackend } from "@/lib/generate/providers";
 import type { BrandKit, Competitor } from "@/lib/generate/types";
 import type { Ad } from "@/lib/types";
 
@@ -56,8 +56,10 @@ export function domainName(domain: string): string {
 
 /** Ask the copy model for competitors. Returns an empty list when no model is configured, never invented placeholders. */
 export async function suggestCompetitors(kit: BrandKit): Promise<{ competitors: Omit<Competitor, "libraryAds">[]; provider: string }> {
-  const composed = await composeText(SUGGEST_PROMPT, profileBrief(kit), { json: true, maxOutputTokens: 4096 }).catch(() => null);
-  if (!composed?.text || composed.provider === "mock") return { competitors: [], provider: "mock" };
+  // Thinking tokens count against the output budget, so leave room for them and the list.
+  const composed = await composeText(SUGGEST_PROMPT, profileBrief(kit), { json: true, maxOutputTokens: 16384 }).catch(() => null);
+  // "mock" only when no model is configured; a configured model that failed is "error".
+  if (!composed?.text || composed.provider === "mock") return { competitors: [], provider: copyBackend() === "mock" ? "mock" : "error" };
   try {
     const text = composed.text;
     const parsed = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as { competitors?: { name?: string; domain?: string; reason?: string }[] };

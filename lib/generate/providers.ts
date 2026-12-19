@@ -53,7 +53,7 @@ export function providerStatus(env: NodeJS.ProcessEnv = process.env): ProviderSt
 }
 
 type GeminiPart = { text?: string; thought?: boolean };
-type GeminiPayload = { candidates?: { content?: { parts?: GeminiPart[] } }[] };
+type GeminiPayload = { candidates?: { content?: { parts?: GeminiPart[] }; finishReason?: string }[] };
 
 function geminiAnswer(payload: GeminiPayload): string | null {
   const parts = payload.candidates?.[0]?.content?.parts ?? [];
@@ -84,8 +84,14 @@ async function geminiText(system: string, user: string, options: { json: boolean
     headers: { "content-type": "application/json", "x-goog-api-key": key },
     body: geminiBody(system, user, options, process.env),
   });
-  if (!response.ok) return null;
-  return geminiAnswer((await response.json()) as GeminiPayload);
+  if (!response.ok) {
+    console.error(`[gemini] ${model} answered ${response.status}: ${(await response.text().catch(() => "")).slice(0, 400)}`);
+    return null;
+  }
+  const payload = (await response.json()) as GeminiPayload;
+  const answer = geminiAnswer(payload);
+  if (!answer) console.error(`[gemini] ${model} returned no text (finish: ${payload.candidates?.[0]?.finishReason ?? "none"})`);
+  return answer;
 }
 
 async function* geminiDeltas(system: string, user: string): AsyncGenerator<string> {
@@ -130,11 +136,11 @@ export async function composeText(system: string, user: string, options: { json?
   const json = options.json === true;
   const maxOutputTokens = options.maxOutputTokens ?? (json ? 8192 : 2048);
   if (process.env.GEMINI_API_KEY?.trim()) {
-    const text = await geminiText(system, user, { json, maxOutputTokens }).catch(() => null);
+    const text = await geminiText(system, user, { json, maxOutputTokens }).catch((error) => { console.error("[gemini] call failed:", error); return null; });
     if (text) return { text, provider: "gemini" };
   }
   if (process.env.ANTHROPIC_API_KEY?.trim()) {
-    const text = await anthropicText(system, user, maxOutputTokens).catch(() => null);
+    const text = await anthropicText(system, user, maxOutputTokens).catch((error) => { console.error("[anthropic] call failed:", error); return null; });
     if (text) return { text, provider: "anthropic" };
   }
   return { text: null, provider: "mock" };
@@ -173,7 +179,10 @@ async function anthropicText(system: string, user: string, maxTokens = 1200): Pr
       messages: [{ role: "user", content: user }],
     }),
   });
-  if (!response.ok) return null;
+  if (!response.ok) {
+    console.error(`[anthropic] ${model} answered ${response.status}: ${(await response.text().catch(() => "")).slice(0, 400)}`);
+    return null;
+  }
   const payload = (await response.json()) as { content?: { type: string; text?: string }[] };
   return payload.content?.find((block) => block.type === "text")?.text ?? null;
 }

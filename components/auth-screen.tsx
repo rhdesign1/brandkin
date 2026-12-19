@@ -1,6 +1,8 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { ViewIcon, ViewOffSlashIcon } from "@hugeicons/core-free-icons";
+import { hi } from "@/components/hugeicon";
 import Link from "next/link";
 import { AuthCollage } from "@/components/auth-collage";
 import { ProductMark } from "@/components/product-mark";
@@ -52,7 +54,7 @@ export function AuthFrame({ aside, children }: { aside?: ReactNode; footer?: Rea
       </header>
       <div className="grid min-h-0 flex-1 md:grid-cols-2">
         <main className="flex min-w-0 items-center justify-center px-ws-12 py-ws-14">
-          <div className="auth-clerk w-full max-w-[400px]">{children}</div>
+          <div className="auth-clerk relative w-full max-w-[400px]">{children}</div>
         </main>
         <div className="relative overflow-hidden max-md:hidden">
           <div className="absolute inset-0"><AuthCollage /></div>
@@ -61,6 +63,9 @@ export function AuthFrame({ aside, children }: { aside?: ReactNode; footer?: Rea
     </div>
   );
 }
+
+const ShowIcon = hi(ViewIcon);
+const HideIcon = hi(ViewOffSlashIcon);
 
 function GoogleMark() {
   return (
@@ -84,9 +89,10 @@ export function AccountPreview({
 }) {
   const signup = kind === "signup";
   const verify = kind === "verify";
+  const [shown, setShown] = useState(false);
   return (
     <form className="w-full" onSubmit={(event) => { event.preventDefault(); onContinue?.(); }}>
-      <h1 className="text-[28px] leading-[34px] font-medium tracking-[-0.02em]">
+      <h1 className="text-[28px] leading-[34px] font-medium">
         {verify ? "Check your email" : signup ? "Create your account" : "Sign in to Adkin"}
       </h1>
       {verify ? <p className="typography-body-sm mt-ws-5 text-ws-static-subtle">We sent a 6-digit code to <span className="font-medium text-ws-static-strong">you@company.com</span>.</p> : null}
@@ -111,20 +117,25 @@ export function AccountPreview({
           <Button type="button" size="lg" preset="border" variant="secondary" className="mt-ws-14 w-full rounded-ws-control-full" onClick={() => onContinue?.()}>
             <GoogleMark /> {signup ? "Sign up with Google" : "Continue with Google"}
           </Button>
-          <div className="my-ws-12"><Divider text="OR" /></div>
+          <div className="auth-divider my-ws-12"><Divider text="OR" /></div>
           <FormField label="Work email">
             <TextInput size="lg" aria-label="Work email" type="email" placeholder="you@company.com" />
           </FormField>
           {signup ? (
             <div className="mt-ws-9">
               <FormField label="Password">
-                <TextInput size="lg" aria-label="Password" type="password" placeholder="At least 8 characters" />
+                <TextInput size="lg">
+                  <TextInput.Input aria-label="Password" type={shown ? "text" : "password"} placeholder="At least 8 characters" />
+                  <TextInput.Suffix inner>
+                    <TextInput.IconButton type="button" icon={shown ? HideIcon : ShowIcon} aria-label={shown ? "Hide password" : "Show password"} onClick={() => setShown(!shown)} />
+                  </TextInput.Suffix>
+                </TextInput>
               </FormField>
             </div>
           ) : null}
           {signup ? (
             <p className="typography-body-sm mt-ws-9 text-ws-static-subtle">
-              By creating an account, you accept our <Link href="/terms" target="_blank" className="text-ws-static-strong underline underline-offset-[3px]">Terms</Link>.
+              By creating an account, you accept our <Link href="/terms" target="_blank" className="text-ws-static-strong underline underline-offset-[3px]">Terms</Link> and <Link href="/terms" target="_blank" className="text-ws-static-strong underline underline-offset-[3px]">Privacy Policy</Link>.
             </p>
           ) : null}
         </>

@@ -33,10 +33,11 @@ const ADS = [
   "946_beehiiv.jpg",
 ];
 
-const ROWS = 16;
+/** Figma 32:2: 200px columns, 20px apart, the first one half off the left edge, each starting at its own height. */
+const COLUMN_STARTS = [-60, -140, -20, -100, -60];
 
-function rowAds(row: number): string[] {
-  const start = (row * 4) % ADS.length;
+function columnAds(column: number): string[] {
+  const start = (column * 5) % ADS.length;
   const sequence = [...ADS.slice(start), ...ADS.slice(0, start)];
   return [...sequence, ...sequence];
 }
@@ -60,7 +61,7 @@ function Back() {
   );
 }
 
-/** Diagonal moving wall for the auth screens. The files are static, not library media. Passing over a tile turns it to the Adkin side. */
+/** Vertical moving columns of ads for the auth screens (Figma 32:2). The files are static, not library media. Passing over a tile turns it to the Adkin side. */
 export function AuthCollage() {
   const wall = useRef<HTMLDivElement>(null);
 
@@ -117,19 +118,21 @@ export function AuthCollage() {
 
   return (
     <div ref={wall} className="auth-wall" aria-hidden="true">
-      <div className="auth-wall-rows">
-        {Array.from({ length: ROWS }, (_, row) => (
-          <div key={row} className={row % 2 === 0 ? "auth-wall-row" : "auth-wall-row reverse"}>
-            {rowAds(row).map((file, index) => (
-              <span key={`${row}-${index}`} className="auth-tile">
-                <span className="auth-tile-inner">
-                  <span className="auth-tile-front">
-                    <img src={`/auth-collage/${file}`} alt="" />
+      <div className="auth-wall-cols">
+        {COLUMN_STARTS.map((top, column) => (
+          <div key={column} className="auth-wall-col" style={{ marginTop: top }}>
+            <div className={column % 2 === 0 ? "auth-wall-track" : "auth-wall-track reverse"}>
+              {columnAds(column).map((file, index) => (
+                <span key={`${column}-${index}`} className="auth-tile">
+                  <span className="auth-tile-inner">
+                    <span className="auth-tile-front">
+                      <img src={`/auth-collage/${file}`} alt="" />
+                    </span>
+                    <Back />
                   </span>
-                  <Back />
                 </span>
-              </span>
-            ))}
+              ))}
+            </div>
           </div>
         ))}
       </div>

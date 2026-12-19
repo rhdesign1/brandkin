@@ -5,7 +5,7 @@ import {
   Briefcase01Icon,
   Building03Icon,
   Calendar03Icon,
-  Facebook02Icon,
+  MetaIcon,
   File02Icon,
   Image02Icon,
   Linkedin01Icon,
@@ -162,7 +162,7 @@ export function GoalsDrawing({ goals }: { goals: AdGoal[] }) {
 type Format = { label: string; x: number; y: number; w: number; h: number };
 const PLATFORM_ROWS: { id: "LinkedIn" | "Meta"; icon: IconSvgElement; y: number; end: number; formats: Format[] }[] = [
   { id: "LinkedIn", icon: Linkedin01Icon, y: 348, end: 380, formats: [{ label: "1:1", x: 436, y: 320, w: 56, h: 56 }, { label: "1.91:1", x: 506, y: 323, w: 96, h: 50 }] },
-  { id: "Meta", icon: Facebook02Icon, y: 548, end: 360, formats: [{ label: "1:1", x: 416, y: 520, w: 56, h: 56 }, { label: "4:5", x: 486, y: 516, w: 52, h: 65 }, { label: "9:16", x: 552, y: 511, w: 42, h: 75 }] },
+  { id: "Meta", icon: MetaIcon, y: 548, end: 360, formats: [{ label: "1:1", x: 416, y: 520, w: 56, h: 56 }, { label: "4:5", x: 486, y: 516, w: 52, h: 65 }, { label: "9:16", x: 552, y: 511, w: 42, h: 75 }] },
 ];
 
 /** One ad size: a frame with an image block and a caption line, its ratio under it. */
@@ -401,11 +401,12 @@ export function OrbitDrawing({ competitors }: { competitors: Competitor[] }) {
 
 /* ---------- 6. source ---------- */
 
-/** Before anything is read (Figma 31:45): the kit as grey slots, labelled with what will fill them. It runs off the panel's right edge. */
+/** Before anything is read (Figma 31:45): the kit as grey slots, labelled with what will fill them, centred in the panel. */
 export function KitSkeleton({ host }: { host?: string }) {
   return (
     <Stage>
-      <div className="onboarding-kit-card absolute top-[152px] left-[96px] flex w-[720px] flex-col gap-[20px] rounded-[16px] p-ws-12">
+      <div className="absolute inset-0 grid place-items-center">
+      <div className="onboarding-kit-card flex w-[528px] flex-col gap-[20px] rounded-[16px] p-ws-12">
         <div className="flex items-center gap-ws-7">
           <span className="grid size-10 place-items-center rounded-[8px] bg-ws-dynamic-primary-default text-[16px] leading-[20px] font-medium text-ws-dynamic-on-primary-default">{(host || "A").slice(0, 1).toUpperCase()}</span>
           <div>
@@ -421,6 +422,7 @@ export function KitSkeleton({ host }: { host?: string }) {
           <p className="text-[12px] leading-[16px] font-medium text-ws-static-subtle">Who buys</p>
           {[280, 200, 240].map((width) => <span key={width} className="block h-2 rounded-[4px] bg-[#ececec]" style={{ width }} />)}
         </div>
+      </div>
       </div>
     </Stage>
   );
