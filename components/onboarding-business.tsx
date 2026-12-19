@@ -407,7 +407,7 @@ export function AssetsStep({ kit, onChange, onBack, onNext }: { kit: BrandKit; o
             <div className="mt-ws-9 rounded-ws-container-md border border-ws-static-subtle p-ws-9" {...zone}>
               <div className="flex items-start gap-ws-7">
                 <div className="min-w-0 flex-1">
-                  <p className="typography-label-md">{count ? (count === 1 ? "1 file added" : `${count} files added`) : `Uploading ${pending === 1 ? "1 file" : `${pending} files`}`}</p>
+                  <p className="typography-label-md">{count ? (count === 1 ? "1 ad added" : `${count} ads added`) : `Uploading ${pending === 1 ? "1 file" : `${pending} files`}`}</p>
                   <p className="typography-body-sm text-ws-static-subtle">{[`${media.length - videos} ${media.length - videos === 1 ? "image" : "images"}`, `${videos} ${videos === 1 ? "video" : "videos"}`, `${pdfs} ${pdfs === 1 ? "PDF" : "PDFs"}`].join(" · ")}</p>
                 </div>
                 {count ? <Button type="button" size="sm" preset="ghost" variant="secondary" onClick={() => setManaging((value) => !value)}>{managing ? "Done" : "Manage"}</Button> : null}
@@ -444,7 +444,7 @@ export function AssetsStep({ kit, onChange, onBack, onNext }: { kit: BrandKit; o
               ) : null}
               <button type="button" onClick={browse} className={`typography-label-sm mt-ws-7 flex h-ws-14 w-full items-center justify-center gap-ws-5 rounded-ws-control-md border border-dashed ${dragging ? "border-ws-static-strong" : "border-ws-static-subtle"} text-ws-static-base`}>
                 <Hi icon={Upload04Icon} size={14} />
-                Drop more files
+                Drop more ads
               </button>
               <input type="file" className="sr-only" {...fileInput} />
             </div>
@@ -511,6 +511,22 @@ function RuleList({ title, items }: { title: string; items: string[] }) {
   );
 }
 
+/** A competitor's initial, drawn as the tile's leading icon. One component per letter, made once. */
+const INITIALS = new Map<string, ReturnType<typeof hi>>();
+function initialIcon(name: string): ReturnType<typeof hi> {
+  const letter = (name.trim()[0] || "?").toUpperCase();
+  let icon = INITIALS.get(letter);
+  if (!icon) {
+    const Initial = () => (
+      <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-[6px] bg-ws-static-background text-[11px] leading-none font-medium">{letter}</span>
+    );
+    Initial.displayName = `Initial${letter}`;
+    icon = Initial as unknown as ReturnType<typeof hi>;
+    INITIALS.set(letter, icon);
+  }
+  return icon;
+}
+
 /** Step: competitors the model suggests, confirmed or turned down, plus the ones the person adds. */
 export function CompetitorsStep({ kit, onChange, onBack, onNext }: { kit: BrandKit; onChange: (update: (kit: BrandKit) => BrandKit) => void; onBack: () => void; onNext: () => void }) {
   const competitors = kit.business.competitors;
@@ -518,6 +534,7 @@ export function CompetitorsStep({ kit, onChange, onBack, onNext }: { kit: BrandK
   const [message, setMessage] = useState<string | null>(null);
   const [typed, setTyped] = useState("");
   const [adding, setAdding] = useState(false);
+  const [open, setOpen] = useState(false);
   const asked = useRef(false);
 
   useEffect(() => {
@@ -575,7 +592,7 @@ export function CompetitorsStep({ kit, onChange, onBack, onNext }: { kit: BrandK
   const confirmed = competitors.filter((item) => item.state === "confirmed").length;
   return (
     <div className="flex flex-col">
-      <Heading title="Are these your competitors?" body="Untick the ones that aren't. We'll show you their ads and you can make your own version of any of them." />
+      <Heading title="Are these your competitors?" body="We'll study their ads so yours stand apart." />
       {state === "loading" ? (
         <div className="mt-ws-12 grid gap-ws-5" aria-busy="true" aria-label="Finding competitors">
           {Array.from({ length: 5 }, (_, index) => <div key={index} className="onboarding-shimmer h-[64px] rounded-ws-container-md" />)}
@@ -583,13 +600,14 @@ export function CompetitorsStep({ kit, onChange, onBack, onNext }: { kit: BrandK
       ) : null}
       {message ? <InlineAlert className="mt-ws-12" status="info" persistent message={message} /> : null}
       {competitors.length ? (
-        <div className="mt-ws-12 grid max-h-[360px] gap-ws-5 overflow-y-auto p-[2px]" role="group" aria-label="Competitors">
+        <div className="mt-ws-12 grid max-h-[340px] gap-ws-5 overflow-y-auto p-[2px]" role="group" aria-label="Competitors">
           {competitors.map((item) => (
             <Tile.Checkbox
               key={item.name}
+              icon={initialIcon(item.name)}
               title={item.name}
-              description={[item.domain, item.libraryAds ? `${item.libraryAds} ads in the library` : ""].filter(Boolean).join(" · ")}
-              className="radix-state-checked:outline-0"
+              description={item.domain || (item.libraryAds ? `${item.libraryAds} ads in the library` : undefined)}
+              className="min-h-0 py-ws-5 radix-state-checked:outline-0"
               checked={item.state === "confirmed"}
               onCheckedChange={(value) => setOne(item.name, value === true ? "confirmed" : "rejected")}
             >
@@ -598,10 +616,17 @@ export function CompetitorsStep({ kit, onChange, onBack, onNext }: { kit: BrandK
           ))}
         </div>
       ) : null}
-      <form className="mt-ws-9 flex gap-ws-5" onSubmit={(event) => { event.preventDefault(); void add(); }}>
-        <TextInput aria-label="Competitor name or website" placeholder="Add a competitor: name or website" value={typed} onChange={(event) => setTyped(event.target.value)} />
-        <Button type="submit" preset="border" variant="secondary" disabled={!typed.trim() || adding}>{adding ? "Adding" : "Add"}</Button>
-      </form>
+      {open ? (
+        <form className="mt-ws-5 flex gap-ws-5" onSubmit={(event) => { event.preventDefault(); void add(); }}>
+          <TextInput autoFocus aria-label="Competitor name or website" placeholder="Name or website" value={typed} onChange={(event) => setTyped(event.target.value)} />
+          <Button type="submit" preset="border" variant="secondary" disabled={!typed.trim() || adding}>{adding ? "Adding" : "Add"}</Button>
+        </form>
+      ) : (
+        <button type="button" onClick={() => setOpen(true)} className="typography-body-sm mt-ws-5 flex h-ws-14 w-full items-center gap-ws-5 rounded-ws-container-md border border-dashed border-ws-static-subtle px-ws-9 text-ws-static-subtle hover:text-ws-static-strong">
+          <Hi icon={Add01Icon} size={14} />
+          Add a competitor
+        </button>
+      )}
       <Footer onBack={onBack} onNext={onNext} nextLabel={confirmed ? `Confirm ${confirmed}` : "Skip for now"} nextDisabled={state === "loading"} />
     </div>
   );
