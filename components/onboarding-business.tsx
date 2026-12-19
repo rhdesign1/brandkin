@@ -6,12 +6,10 @@ import {
   Card,
   Chip,
   FileItem,
-  FileUpload,
   FormField,
   IconButton,
   InlineAlert,
   LinkButton,
-  ProgressBar,
   SegmentedControl,
   StatusBadge,
   TextInput,
@@ -20,7 +18,8 @@ import {
 } from "@wideset/react";
 import {
   Add01Icon,
-  ArrowLeft01Icon,
+  ArrowLeft02Icon,
+  Layers01Icon,
   Briefcase01Icon,
   Building03Icon,
   Calendar03Icon,
@@ -68,6 +67,20 @@ const LinkedInIcon = hi(Linkedin01Icon);
 const MetaIcon = hi(Facebook02Icon);
 const CompanyIcon = hi(Building03Icon);
 const PeopleIcon = hi(UserGroupIcon);
+const BothIcon = hi(Layers01Icon);
+
+/* Tiles as Figma 31:78 and 31:197 draw them: white, 10px corners, 14px sides, a black 1px edge when picked. */
+const TILE = "min-h-0 rounded-[10px] px-[14px] radix-state-checked:bg-ws-static-container radix-state-checked:outline-0";
+const GRID_TILE = `${TILE} h-[48px] py-0 gap-[10px]`;
+/** Figma 13: a 56px competitor row on the subtle stroke whether it is ticked or not; the tick says it. */
+const COMPETITOR_TILE = [
+  TILE,
+  "h-[56px] py-0 gap-[12px] [&_[data-slot=tile-body]]:items-center [&_[data-slot=tile-body]]:gap-[12px]",
+  "onboarding-competitor",
+  "[&_[data-slot=tile-title]]:text-[14px] [&_[data-slot=tile-title]]:leading-[20px] [&_[data-slot=tile-title]]:font-medium",
+  "[&_[data-slot=tile-description]]:text-[12px] [&_[data-slot=tile-description]]:leading-[16px]",
+].join(" ");
+const ROW_TILE = `${TILE} py-[12px] gap-[12px] [&_[data-slot=tile-body]]:items-center`;
 const AddIcon = hi(Add01Icon);
 const RemoveIcon = hi(Delete02Icon);
 const CloseIcon = hi(Cancel01Icon);
@@ -84,15 +97,15 @@ export function Heading({ title, body }: { title: string; body?: string }) {
   );
 }
 
-const BackIcon = hi(ArrowLeft01Icon);
+const BackIcon = hi(ArrowLeft02Icon);
 
 /** Back as a round icon, the step's one action filling the rest of the row. */
-export function Footer({ onBack, onNext, nextLabel, nextDisabled, aside }: { onBack?: () => void; onNext: () => void; nextLabel: string; nextDisabled?: boolean; aside?: ReactNode }) {
+export function Footer({ onBack, onNext, nextLabel, nextDisabled, aside, roomy = false }: { onBack?: () => void; onNext: () => void; nextLabel: string; nextDisabled?: boolean; aside?: ReactNode; roomy?: boolean }) {
   return (
-    <div className="mt-ws-12">
-      <div className="flex items-center gap-ws-5">
-        {onBack ? <IconButton type="button" icon={BackIcon} aria-label="Back" preset="filled" variant="secondary" size="lg" className="rounded-full" onClick={onBack} /> : null}
-        <Button type="button" size="lg" className="flex-1" onClick={onNext} disabled={nextDisabled}>{nextLabel}</Button>
+    <div className={roomy ? "mt-ws-14" : "mt-[28px]"}>
+      <div className="flex items-center gap-ws-7">
+        {onBack ? <IconButton type="button" icon={BackIcon} aria-label="Back" preset="filled" variant="secondary" size="lg" className="rounded-ws-control-full" onClick={onBack} /> : null}
+        <Button type="button" size="lg" className="flex-1 rounded-ws-control-full" onClick={onNext} disabled={nextDisabled}>{nextLabel}</Button>
       </div>
       {aside ? <div className="mt-ws-7 text-center">{aside}</div> : null}
     </div>
@@ -114,13 +127,13 @@ type Choice = { value: string; title: string; description?: string; icon?: Retur
 const PLATFORM_CHOICES: Choice[] = [
   { value: "LinkedIn", title: "LinkedIn", description: "Sponsored content", icon: LinkedInIcon },
   { value: "Meta", title: "Meta", description: "Facebook and Instagram", icon: MetaIcon },
-  { value: "both", title: "Both" },
+  { value: "both", title: "Both", description: "LinkedIn and Meta", icon: BothIcon },
 ];
 
 const SELLS_CHOICES: Choice[] = [
   { value: "b2b", title: "Companies", description: "B2B", icon: CompanyIcon },
   { value: "b2c", title: "People", description: "B2C", icon: PeopleIcon },
-  { value: "both", title: "Both", description: "B2B and B2C" },
+  { value: "both", title: "Both", description: "B2B and B2C", icon: BothIcon },
 ];
 
 /** The short questions asked while the site is read. One screen each. */
@@ -200,15 +213,15 @@ export function AboutStep({ business, index, onChange, onIndex, onBack, onDone }
   return (
     <div key={index} className="onboarding-step flex flex-col">
       <Heading title={question.title} body={question.body} />
-      <p className="typography-label-sm mt-ws-12">{multi ? "Select all that apply" : "Select one"}</p>
+      <p className="mt-[28px] text-[13px] leading-[18px] font-medium">{multi ? "Select all that apply" : "Select one"}</p>
       {multi ? (
-        <div role="group" aria-label={question.title} className="mt-ws-5 grid grid-cols-2 gap-ws-5">
+        <div role="group" aria-label={question.title} className="mt-[10px] grid grid-cols-2 gap-ws-5">
           {question.choices.map((choice) => (
             <Tile.Checkbox
               key={choice.value}
               icon={choice.icon}
               title={choice.title}
-              className="min-h-0 py-ws-5 radix-state-checked:outline-0"
+              className={GRID_TILE}
               checked={business.goals.includes(choice.value as AdGoal)}
               onCheckedChange={() => toggleGoal(choice.value as AdGoal)}
             >
@@ -217,15 +230,15 @@ export function AboutStep({ business, index, onChange, onIndex, onBack, onDone }
           ))}
         </div>
       ) : (
-        <Tile.RadioGroup aria-label={question.title} className="mt-ws-5 grid gap-ws-5" value={question.value} onValueChange={(value) => pick.current(value)}>
+        <Tile.RadioGroup aria-label={question.title} className="mt-[10px] grid gap-ws-5" value={question.value} onValueChange={(value) => pick.current(value)}>
           {question.choices.map((choice) => (
-            <Tile.Radio key={choice.value} value={choice.value} icon={choice.icon} title={choice.title} description={choice.description} className="radix-state-checked:outline-0">
+            <Tile.Radio key={choice.value} value={choice.value} icon={choice.icon} title={choice.title} description={choice.description} className={ROW_TILE}>
               <Check radio />
             </Tile.Radio>
           ))}
         </Tile.RadioGroup>
       )}
-      <Footer onBack={() => (index > 0 ? onIndex(index - 1) : onBack())} onNext={() => advance.current()} nextLabel="Continue" nextDisabled={!answered} />
+      <Footer onBack={() => (index > 0 ? onIndex(index - 1) : onBack())} onNext={() => advance.current()} nextLabel="Continue" nextDisabled={!answered} roomy={!multi} />
     </div>
   );
 }
@@ -311,7 +324,6 @@ export function AssetsStep({ kit, onChange, onBack, onNext }: { kit: BrandKit; o
   const [mode, setMode] = useState<"files" | "link">("files");
   const [link, setLink] = useState("");
   const [linkError, setLinkError] = useState<string | null>(null);
-  const [rulesOpen, setRulesOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [manualState, setManualState] = useState<"idle" | "reading" | "error">("idle");
@@ -424,17 +436,18 @@ export function AssetsStep({ kit, onChange, onBack, onNext }: { kit: BrandKit; o
       </SegmentedControl>
       {mode === "files" ? (
         <>
+          <input type="file" className="sr-only" {...fileInput} />
           {count || pending ? (
-            <div className="mt-ws-9 rounded-ws-container-md border border-ws-static-subtle p-ws-9" {...zone}>
-              <div className="flex items-start gap-ws-7">
+            <div className="mt-ws-9 rounded-[12px] border border-ws-static-subtle p-ws-9" {...zone}>
+              <div className="flex items-center gap-ws-7">
                 <div className="min-w-0 flex-1">
-                  <p className="typography-label-md">{count ? (count === 1 ? "1 ad added" : `${count} ads added`) : `Uploading ${pending === 1 ? "1 file" : `${pending} files`}`}</p>
-                  <p className="typography-body-sm text-ws-static-subtle">{[`${media.length - videos} ${media.length - videos === 1 ? "image" : "images"}`, `${videos} ${videos === 1 ? "video" : "videos"}`, `${pdfs} ${pdfs === 1 ? "PDF" : "PDFs"}`].join(" · ")}</p>
+                  <p className="text-[15px] leading-[20px] font-medium">{count ? (count === 1 ? "1 ad added" : `${count} ads added`) : `Uploading ${pending === 1 ? "1 file" : `${pending} files`}`}</p>
+                  <p className="text-[13px] leading-[18px] text-ws-static-subtle">{[`${media.length - videos} ${media.length - videos === 1 ? "image" : "images"}`, `${videos} ${videos === 1 ? "video" : "videos"}`, `${pdfs} ${pdfs === 1 ? "PDF" : "PDFs"}`].join(" · ")}</p>
                 </div>
-                {count ? <Button type="button" size="sm" preset="ghost" variant="secondary" onClick={() => setManaging((value) => !value)}>{managing ? "Done" : "Manage"}</Button> : null}
+                {count ? <LinkButton asChild underlined className="text-[14px] leading-[20px] font-medium"><button type="button" onClick={() => setManaging((value) => !value)}>{managing ? "Done" : "Manage"}</button></LinkButton> : null}
               </div>
               {managing ? (
-                <ul className="mt-ws-7 grid max-h-[248px] gap-ws-5 overflow-y-auto">
+                <ul className="mt-[14px] grid max-h-[248px] gap-ws-5 overflow-y-auto">
                   {business.assets.map((asset) => (
                     <li key={asset.key}>
                       <FileItem onRemove={() => remove(asset.key)}>
@@ -446,42 +459,42 @@ export function AssetsStep({ kit, onChange, onBack, onNext }: { kit: BrandKit; o
                   ))}
                 </ul>
               ) : media.length ? (
-                <ul className="mt-ws-7 grid grid-cols-6 gap-ws-5">
+                <ul className="mt-[14px] grid grid-cols-6 gap-[6px]">
                   {media.slice(0, media.length > 6 ? 5 : 6).map((asset) => (
-                    <li key={asset.key} className="aspect-square overflow-hidden rounded-ws-control-md bg-ws-static-background">
+                    <li key={asset.key} className="aspect-square overflow-hidden rounded-[6px] bg-ws-static-background">
                       {asset.mime.startsWith("image/")
                         ? <img src={assetUrl(asset.key)} alt={asset.name} className="size-full object-cover" />
                         : <span className="grid size-full place-items-center bg-ws-dynamic-primary-default text-ws-dynamic-on-primary-default"><Hi icon={PlayIcon} size={14} /></span>}
                     </li>
                   ))}
-                  {media.length > 6 ? <li className="typography-label-sm grid aspect-square place-items-center rounded-ws-control-md bg-ws-static-background text-ws-static-subtle">+{media.length - 5}</li> : null}
+                  {media.length > 6 ? <li className="grid aspect-square place-items-center rounded-[6px] bg-ws-static-background text-[13px] leading-[18px] font-medium text-ws-static-subtle">+{media.length - 5}</li> : null}
                 </ul>
               ) : null}
               {pending ? (
-                <div className="mt-ws-7" aria-live="polite">
-                  <ProgressBar value={Math.round((count / (count + pending)) * 100)} aria-label="Uploading" />
-                  <p className="typography-body-sm mt-ws-3 text-ws-static-subtle">{count ? `Uploading ${pending} more.` : "Uploading."} You can continue.</p>
+                <div className="mt-[14px]" aria-live="polite">
+                  <div role="progressbar" aria-label="Uploading" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((count / (count + pending)) * 100)} className="h-[4px] overflow-hidden rounded-[2px] bg-ws-static-alpha-base">
+                    <div className="h-full bg-ws-dynamic-primary-default transition-[width] duration-300" style={{ width: `${Math.max(4, Math.round((count / (count + pending)) * 100))}%` }} />
+                  </div>
+                  <div className="mt-[6px] flex justify-between text-[12px] leading-[16px] text-ws-static-subtle">
+                    <span>{`Uploading ${count + 1} of ${count + pending}\u2026`}</span>
+                    <span className="onboarding-ink-faint">You can continue</span>
+                  </div>
                 </div>
               ) : null}
-              <button type="button" onClick={browse} className={`typography-label-sm mt-ws-7 flex h-ws-14 w-full items-center justify-center gap-ws-5 rounded-ws-control-md border border-dashed ${dragging ? "border-ws-static-strong" : "border-ws-static-subtle"} text-ws-static-base`}>
+              <button type="button" onClick={browse} data-dragging={dragging} className="onboarding-drop mt-[14px] flex h-[44px] w-full items-center justify-center gap-ws-5 rounded-[8px] text-[13px] leading-[18px] font-medium text-ws-static-base">
                 <Hi icon={Upload04Icon} size={14} />
                 Drop more ads
               </button>
-              <input type="file" className="sr-only" {...fileInput} />
             </div>
           ) : (
-            <FileUpload
-              className="mt-ws-9"
-              browse
-              onBrowse={browse}
-              isDragActive={dragging}
-              labels={{ dropzone: "Drop your current ads", dropzoneBrowse: "Drop your current ads: PNG, JPG, MP4 or PDF", browse: "Choose files" }}
-              zoneProps={zone}
-              inputProps={fileInput}
-            />
+            <button type="button" onClick={browse} data-dragging={dragging} {...zone} className="onboarding-drop mt-ws-9 flex h-[200px] w-full flex-col items-center justify-center rounded-[12px] px-ws-12 text-center">
+              <Hi icon={Upload04Icon} size={24} />
+              <span className="mt-[12px] text-[14px] leading-[20px] font-medium text-ws-static-strong">Drop your current ads</span>
+              <span className="mt-[4px] text-[13px] leading-[18px] text-ws-static-subtle">PNG, JPG, MP4 or PDF. As many as you have.</span>
+            </button>
           )}
           {failedUploads.map((upload) => <InlineAlert key={upload.id} className="mt-ws-5" status="error" persistent message={`${upload.name}: ${upload.error}`} />)}
-          <p className="typography-body-sm mt-ws-7 text-ws-static-subtle">{count || pending ? "Adkin reads them while you finish. No need to wait." : "Got brand guidelines or legal lines? Drop them here too."}</p>
+          <p className="mt-ws-5 text-[13px] leading-[18px] text-ws-static-subtle">{count || pending ? "Adkin reads them while you finish. No need to wait." : "Got brand guidelines or legal lines? Drop them here too."}</p>
           {manualState === "reading" ? <p className="typography-body-sm mt-ws-5 text-ws-static-subtle" aria-live="polite">Reading the brand manual. This can take half a minute.</p> : null}
           {manualState === "error" && manualError ? <InlineAlert className="mt-ws-7" status="info" persistent message={`${manualError} The file is kept.`} /> : null}
           {manual && business.assets.some((item) => item.key === manual.key) ? <ManualSummary manual={manual} /> : null}
@@ -490,7 +503,7 @@ export function AssetsStep({ kit, onChange, onBack, onNext }: { kit: BrandKit; o
         <>
           <form className="mt-ws-9 flex gap-ws-5" onSubmit={(event) => { event.preventDefault(); addLink(); }}>
             <TextInput size="lg" className="min-w-0 flex-1" aria-label="Link to your ads" placeholder="https://" value={link} variant={linkError ? "danger" : "primary"} onChange={(event) => { setLink(event.target.value); setLinkError(null); }} />
-            <Button type="submit" size="lg" preset="border" variant="secondary" disabled={!link.trim()}>Add</Button>
+            <Button type="submit" size="lg" preset="border" variant="secondary" className="rounded-ws-control-full" disabled={!link.trim()}>Add</Button>
           </form>
           <p className={`typography-body-sm mt-ws-5 ${linkError ? "text-ws-semantic-negative" : "text-ws-static-subtle"}`} role={linkError ? "alert" : undefined}>{linkError ?? "Meta Ad Library, a LinkedIn page, a Drive folder or a Figma board."}</p>
           {business.adLinks.length ? (
@@ -505,18 +518,16 @@ export function AssetsStep({ kit, onChange, onBack, onNext }: { kit: BrandKit; o
           ) : null}
         </>
       )}
-      {rulesOpen || business.notes ? (
+      {business.notes ? (
         <FormField label="Rules and facts" htmlFor="brand-notes" helperText="Legal lines are used word for word. Everything else guides the copy." className="mt-ws-9">
           <Textarea id="brand-notes" rows={5} placeholder={"Required: \"Terms apply.\"\nWe can say: cuts reporting time in half.\nNever say: cheap, AI-powered."} value={business.notes} onChange={(event) => onChange((current) => ({ ...current, business: { ...current.business, notes: event.target.value.slice(0, 4000) } }))} />
         </FormField>
-      ) : (
-        <LinkButton asChild underlined className="mt-ws-5 self-start"><button type="button" onClick={() => setRulesOpen(true)}>Or type the rules</button></LinkButton>
-      )}
+      ) : null}
       <Footer
         onBack={onBack}
         onNext={onNext}
         nextLabel="Continue"
-        aside={given || busy ? null : <LinkButton asChild underlined><button type="button" onClick={onNext}>I don&apos;t run ads yet</button></LinkButton>}
+        aside={given || busy ? null : <LinkButton asChild underlined variant="secondary" className="text-[14px] leading-[20px] font-medium text-ws-static-subtle"><button type="button" onClick={onNext}>I don&apos;t run ads yet</button></LinkButton>}
       />
     </div>
   );
@@ -560,7 +571,7 @@ function initialIcon(name: string): ReturnType<typeof hi> {
   let icon = INITIALS.get(letter);
   if (!icon) {
     const Initial = () => (
-      <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-[6px] bg-ws-static-background text-[11px] leading-none font-medium">{letter}</span>
+      <span aria-hidden="true" className="grid size-[28px] shrink-0 place-items-center rounded-[6px] bg-ws-static-alpha-base text-[12px] leading-[16px] font-medium">{letter}</span>
     );
     Initial.displayName = `Initial${letter}`;
     icon = Initial as unknown as ReturnType<typeof hi>;
@@ -636,20 +647,20 @@ export function CompetitorsStep({ kit, onChange, onBack, onNext }: { kit: BrandK
     <div className="flex flex-col">
       <Heading title="Are these your competitors?" body="We'll study their ads so yours stand apart." />
       {state === "loading" ? (
-        <div className="mt-ws-12 grid gap-ws-5" aria-busy="true" aria-label="Finding competitors">
-          {Array.from({ length: 5 }, (_, index) => <div key={index} className="onboarding-shimmer h-[64px] rounded-ws-container-md" />)}
+        <div className="mt-[28px] grid gap-ws-5" aria-busy="true" aria-label="Finding competitors">
+          {Array.from({ length: 4 }, (_, index) => <div key={index} className="onboarding-shimmer h-[56px] rounded-[10px]" />)}
         </div>
       ) : null}
       {message ? <InlineAlert className="mt-ws-12" status="info" persistent message={message} /> : null}
       {competitors.length ? (
-        <div className="mt-ws-12 grid max-h-[340px] gap-ws-5 overflow-y-auto p-[2px]" role="group" aria-label="Competitors">
+        <div className="mt-[28px] grid max-h-[376px] gap-ws-5 overflow-y-auto" role="group" aria-label="Competitors">
           {competitors.map((item) => (
             <Tile.Checkbox
               key={item.name}
               icon={initialIcon(item.name)}
               title={item.name}
               description={item.domain || (item.libraryAds ? `${item.libraryAds} ads in the library` : undefined)}
-              className="min-h-0 py-ws-5 radix-state-checked:outline-0"
+              className={COMPETITOR_TILE}
               checked={item.state === "confirmed"}
               onCheckedChange={(value) => setOne(item.name, value === true ? "confirmed" : "rejected")}
             >
@@ -661,11 +672,11 @@ export function CompetitorsStep({ kit, onChange, onBack, onNext }: { kit: BrandK
       {open ? (
         <form className="mt-ws-5 flex gap-ws-5" onSubmit={(event) => { event.preventDefault(); void add(); }}>
           <TextInput autoFocus aria-label="Competitor name or website" placeholder="Name or website" value={typed} onChange={(event) => setTyped(event.target.value)} />
-          <Button type="submit" preset="border" variant="secondary" disabled={!typed.trim() || adding}>{adding ? "Adding" : "Add"}</Button>
+          <Button type="submit" preset="border" variant="secondary" className="rounded-ws-control-full" disabled={!typed.trim() || adding}>{adding ? "Adding" : "Add"}</Button>
         </form>
       ) : (
-        <button type="button" onClick={() => setOpen(true)} className="typography-body-sm mt-ws-5 flex h-ws-14 w-full items-center gap-ws-5 rounded-ws-container-md border border-dashed border-ws-static-subtle px-ws-9 text-ws-static-subtle hover:text-ws-static-strong">
-          <Hi icon={Add01Icon} size={14} />
+        <button type="button" onClick={() => setOpen(true)} className="mt-ws-5 flex h-[48px] w-full items-center gap-[10px] rounded-[10px] border border-dashed border-ws-static-base px-[14px] text-[14px] leading-[20px] text-[#a3a3a3] hover:text-ws-static-strong">
+          <Hi icon={Add01Icon} size={16} />
           Add a competitor
         </button>
       )}

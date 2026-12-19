@@ -313,6 +313,12 @@
 }
 .auth-clerk .cl-dividerText {
   text-transform: uppercase !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  color: #a3a3a3 !important;
+}
+.auth-clerk .cl-formFieldInput::placeholder {
+  color: #a3a3a3 !important;
 }
 .auth-clerk .cl-footerAction {
   background: transparent !important;
@@ -338,9 +344,8 @@
   --gap: 12px;
   position: relative;
   height: 100%;
-  min-height: calc(100vh - 24px);
+  min-height: 100%;
   overflow: hidden;
-  border-radius: 24px;
   background: #f2f2f2;
 }
 .auth-wall-rows {
@@ -683,32 +688,48 @@
   color: #0f0f0f;
 }
 .onboarding-ink-muted { color: #666a74; }
+.onboarding-ink-faint { color: #989ca9; }
 .onboarding-wire {
-  stroke: #d5dcec;
+  stroke: #d6ddec;
   stroke-dasharray: 3 3;
   transition: stroke 240ms ease;
 }
-.onboarding-wire.is-on { stroke: #c3cbdc; stroke-dasharray: none; }
+.onboarding-wire.is-on { stroke: #cad0df; stroke-dasharray: none; }
 .onboarding-pill {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 14px;
+  padding: 10px 16px 10px 14px;
   border-radius: 12px;
   background: #fff;
   font-size: 14px;
   line-height: 20px;
   font-weight: 500;
   white-space: nowrap;
-  box-shadow: 0 0 0 1px #dfe4ef, 0 1px 1px rgba(20, 21, 26, 0.03);
+  box-shadow: inset 0 0 0 1px #d5dceb, 0 1px 1px rgba(20, 21, 26, 0.03);
   opacity: 0.45;
   transition: opacity 240ms ease, transform 240ms cubic-bezier(0.34, 1.4, 0.64, 1);
 }
 .onboarding-pill.is-on { opacity: 1; }
 .onboarding-pill:not(.is-on) { transform: scale(0.98); }
-.onboarding-orbit-pill:not(.is-on) { transform: translate(-50%, -50%) scale(0.96); }
-.onboarding-orbit-pill.is-on { transform: translate(-50%, -50%); }
-.onboarding-orbit-pill { animation: onboarding-pop 420ms cubic-bezier(0.34, 1.4, 0.64, 1) both; }
+/* Figma 13: a competitor on the orbit is a full pill with a 28px avatar; one you untick fades to 45%. */
+.onboarding-orbit-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px 6px 6px;
+  border-radius: 9999px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px #dbe2f1, 0 1px 1px rgba(20, 21, 26, 0.03);
+  transition: opacity 200ms ease;
+  animation: onboarding-pop 420ms cubic-bezier(0.34, 1.4, 0.64, 1) both;
+}
+.onboarding-orbit-pill:not(.is-on) { opacity: 0.45; }
+/* Figma 13: competitor rows keep the subtle stroke ticked or not; the tick carries the state. */
+.onboarding-competitor[data-state] { --tw-inset-ring-color: var(--ws-static-stroke-subtle); }
+.onboarding-competitor[data-state]:hover { --tw-inset-ring-color: var(--ws-static-stroke-base); }
+.onboarding-competitor [data-slot="tile-icon"] { width: 28px; height: 28px; }
+.onboarding-orbit-bubble { background: #fff; box-shadow: inset 0 0 0 1px #dbe2f1; }
 .onboarding-brand-tile {
   background: #fff;
   border: 1.25px dashed #c5ccda;
@@ -718,11 +739,18 @@
 .onboarding-card {
   background: #fff;
   border-radius: 12px;
-  box-shadow: 0 0 0 1px #e1e6f0, 0 1px 1px rgba(20, 21, 26, 0.03);
+  box-shadow: inset 0 0 0 1px #d5dceb, 0 1px 1px rgba(20, 21, 26, 0.03);
 }
-.onboarding-skel { background: #e9edf5; }
+.onboarding-kit-card {
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--ws-static-stroke-subtle), 0 1px 0.5px rgba(20, 21, 26, 0.03);
+}
+.onboarding-skel { background: #dee5f5; }
+.onboarding-skel-strong { background: #d6ddec; }
 .onboarding-avatar { background: #dfe5f0; box-shadow: 0 0 0 2px #fff; }
-.onboarding-format { background: #fff; box-shadow: 0 0 0 1px #dfe4ef; }
+.onboarding-format { background: #fff; box-shadow: inset 0 0 0 1px #d5dceb, 0 1px 1px rgba(20, 21, 26, 0.03); }
+.onboarding-format-image { background: #dfe6f6; }
+.onboarding-format-line { background: #d8dfee; }
 .onboarding-fade { opacity: 0.3; transition: opacity 280ms ease; }
 .onboarding-fade.is-on { opacity: 1; }
 .onboarding-folder-back,
@@ -738,11 +766,11 @@
   to { scale: 1; }
 }
 .onboarding-shimmer {
-  background: linear-gradient(100deg, #eceff4 40%, #f8f9fc 50%, #eceff4 60%) 0 0 / 300% 100%;
+  background: linear-gradient(109deg, #ececec 40%, #f9f9f9 50%, #ececec 60%) 0 0 / 300% 100%;
   animation: onboarding-shimmer 1.6s linear infinite;
 }
 .onboarding-shimmer-text {
-  background: linear-gradient(100deg, #dfe3ea 40%, #f3f5f9 50%, #dfe3ea 60%) 0 0 / 300% 100%;
+  background: linear-gradient(109deg, #d9d9d9 40%, #ededed 50%, #d9d9d9 60%) 0 0 / 300% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -758,6 +786,46 @@
   from { opacity: 0; translate: 0 -120px; }
   to { opacity: 1; translate: 0 0; }
 }
+/* Auth and onboarding controls as Figma 30:2 draws them: large controls read at 15px,
+   inputs sit on the base stroke with 14px sides, placeholders in neutral-400. */
+.adkin-flow [data-slot="button"].h-ws-forms-lg,
+.adkin-flow [data-slot="text-input"].h-ws-forms-lg,
+.adkin-flow [data-slot="text-input-input"] {
+  font-size: 15px;
+}
+.adkin-flow [data-slot="text-input"].h-ws-forms-lg {
+  padding-inline: 14px;
+  gap: 10px;
+}
+.adkin-flow [data-slot="text-input"]:not([data-danger="true"]):not(:focus-within):not(:hover) {
+  border-color: var(--ws-static-stroke-base);
+}
+.adkin-flow input::placeholder,
+.adkin-flow textarea::placeholder {
+  color: #a3a3a3;
+}
+/* Figma 11: the Upload / Paste a link switch is a 36px pill with 4px inset and 13px labels. */
+.adkin-flow [data-slot="segmented-control"] {
+  height: 36px;
+  padding: 4px;
+  gap: 0;
+  border-radius: 9999px;
+}
+.adkin-flow [data-slot="segmented-control"] > button {
+  min-width: 0;
+  padding: 0 16px;
+  border-radius: 9999px;
+  font-size: 13px;
+  line-height: 18px;
+}
+/* Figma 11/12: the drop area is a soft #fafafa field on a dashed base stroke. */
+.onboarding-drop {
+  background: #fafafa;
+  border: 1px dashed var(--ws-static-stroke-base);
+}
+.onboarding-drop[data-dragging="true"] {
+  border-color: var(--ws-static-stroke-strong);
+}
 /* A tile's own tick or dot, drawn from the tile's checked state. */
 .onboarding-check {
   display: grid;
@@ -767,7 +835,7 @@
   border-radius: 5px;
   margin-left: auto;
   flex-shrink: 0;
-  box-shadow: inset 0 0 0 1px var(--color-ws-static-stroke-base, #d4d4d4);
+  box-shadow: inset 0 0 0 1.5px var(--ws-static-stroke-base, #0000001f);
   color: transparent;
   transition: background 160ms ease, color 160ms ease;
 }

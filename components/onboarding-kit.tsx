@@ -310,7 +310,7 @@ export function OnboardingKit({
   }
 
   return (
-    <div className={`fixed inset-0 z-50 overflow-auto ${account ? "bg-ws-static-background" : "bg-ws-static-container"} text-ws-static-strong`} role="dialog" aria-label="Brand kit onboarding" data-onboarding-step={step}>
+    <div className={`adkin-flow fixed inset-0 z-50 overflow-auto ${account ? "bg-ws-static-background" : "bg-ws-static-container"} text-ws-static-strong`} role="dialog" aria-label="Brand kit onboarding" data-onboarding-step={step}>
       {account ? (
         <AuthFrame
           aside={step === "signup" ? <AuthSwitch prompt="Already have an account?" label="Sign in" onClick={() => setStep("signin")} />
@@ -325,12 +325,12 @@ export function OnboardingKit({
       ) : (
         <div className="flex min-h-full flex-col">
           <header className="flex h-[64px] shrink-0 items-center justify-between gap-ws-9 border-b border-ws-static-subtle px-ws-14">
-            <p className="flex items-center gap-2.5 text-[16px] font-medium tracking-[-0.015em]"><ProductMark />Adkin</p>
+            <p className="flex items-center gap-[10px] text-[16px] leading-[24px] font-semibold tracking-[-0.24px]"><ProductMark />Adkin</p>
             <div className="flex items-center gap-ws-7">
             {clerk ? <SignedInEmail /> : null}
             <DropdownMenu>
               <DropdownMenu.Trigger asChild>
-                <IconButton type="button" icon={MoreIcon} aria-label="Setup options" size="sm" preset="border" variant="secondary" />
+                <IconButton type="button" icon={MoreIcon} aria-label="Setup options" size="sm" preset="border" variant="secondary" className="rounded-ws-control-md" />
               </DropdownMenu.Trigger>
               <DropdownMenu.Content align="end">
                 {showSite ? <DropdownMenu.Item onSelect={changeSite}>Read a different site</DropdownMenu.Item> : null}
@@ -485,7 +485,7 @@ function SourceStep({
           <TextInput id="brand-figma" size="lg" className="mt-ws-5" value={figma} onChange={(event: ChangeEvent<HTMLInputElement>) => onFigma(event.target.value)} placeholder="https://figma.com/design/…" />
         </>
       ) : null}
-      <Button type="submit" size="lg" className="mt-ws-9 w-full" disabled={busy || (!website.trim() && !figma.trim())}>Read the site</Button>
+      <Button type="submit" size="lg" className="mt-ws-9 w-full rounded-ws-control-full" disabled={busy || (!website.trim() && !figma.trim())}>Read the site</Button>
       {showFigma ? null : (
         <div className="mt-ws-7 flex justify-center">
           <LinkButton asChild underlined>
@@ -506,17 +506,17 @@ function DoneStep({ kit, onStart, onReview }: { kit: BrandKit; onStart: () => vo
   const confirmed = kit.business.competitors.filter((item) => item.state === "confirmed").length;
   return (
     <div className="flex flex-col">
-      <span className="mb-ws-9 grid size-ws-14 place-items-center rounded-full bg-ws-dynamic-primary-default text-ws-dynamic-on-primary-default"><Hi icon={Tick02Icon} size={16} /></span>
+      <span className="mb-[20px] grid size-[40px] place-items-center rounded-full bg-ws-dynamic-primary-default text-ws-dynamic-on-primary-default"><Hi icon={Tick02Icon} size={18} /></span>
       <Heading title={`${kit.name || "Your brand"} is ready`} body="Your brand, goal and rules are set. Every ad starts from here." />
-      <div className="mt-ws-12">
+      <div className="mt-[28px]">
         <AnswerRows rows={[
           ...answerRows(kit.business),
           ["Brand files", [files ? `${files} ${files === 1 ? "file" : "files"}` : "", rules ? `${rules} ${rules === 1 ? "rule" : "rules"}` : ""].filter(Boolean).join(", ") || "None"],
           ["Competitors", confirmed ? String(confirmed) : "None"],
         ]} />
       </div>
-      <Button type="button" size="lg" className="mt-ws-12 w-full" onClick={onStart}>Start making ads</Button>
-      <Button type="button" size="lg" preset="border" variant="secondary" className="mt-ws-5 w-full" onClick={onReview}>Review again</Button>
+      <Button type="button" size="lg" className="mt-[28px] w-full rounded-ws-control-full" onClick={onStart}>Start making ads</Button>
+      <Button type="button" size="lg" preset="border" variant="secondary" className="mt-[12px] w-full rounded-ws-control-full" onClick={onReview}>Review again</Button>
     </div>
   );
 }

@@ -9,9 +9,9 @@ import { LinkButton } from "@wideset/react";
 
 function Lockup() {
   return (
-    <Link href="/" className="flex items-center gap-2.5">
+    <Link href="/" className="flex items-center gap-[10px]">
       <ProductMark />
-      <span className="text-[16px] font-medium tracking-[-0.015em]">Adkin</span>
+      <span className="text-[16px] leading-[24px] font-semibold tracking-[-0.24px]">Adkin</span>
     </Link>
   );
 }
@@ -45,7 +45,7 @@ export function AuthSwitch({ prompt, label, href, onClick }: { prompt: string; l
 /** Sign in, sign up and verify: a top bar, the form centred in the left half, the wall of ads filling the right half. */
 export function AuthFrame({ aside, children }: { aside?: ReactNode; footer?: ReactNode; children: ReactNode }) {
   return (
-    <div className="flex min-h-screen flex-col bg-ws-static-container text-ws-static-strong">
+    <div className="adkin-flow flex min-h-screen flex-col bg-ws-static-container text-ws-static-strong">
       <header className="flex h-[64px] shrink-0 items-center justify-between gap-ws-9 border-b border-ws-static-subtle px-ws-14">
         <Lockup />
         {aside}
@@ -89,11 +89,23 @@ export function AccountPreview({
       <h1 className="text-[28px] leading-[34px] font-medium tracking-[-0.02em]">
         {verify ? "Check your email" : signup ? "Create your account" : "Sign in to Adkin"}
       </h1>
-      {verify ? <p className="typography-body-sm mt-ws-5 text-ws-static-subtle">We sent a 6-digit code to your email.</p> : null}
+      {verify ? <p className="typography-body-sm mt-ws-5 text-ws-static-subtle">We sent a 6-digit code to <span className="font-medium text-ws-static-strong">you@company.com</span>.</p> : null}
       {verify ? (
-        <div className="mt-ws-12">
-          <FormField label="Verification code"><TextInput size="lg" inputMode="numeric" autoComplete="one-time-code" placeholder="6-digit code" /></FormField>
-        </div>
+        <fieldset className="mt-ws-14">
+          <legend className="typography-label-sm mb-ws-5">Verification code</legend>
+          <div className="grid grid-cols-6 gap-ws-5">
+            {Array.from({ length: 6 }, (_, index) => (
+              <input
+                key={index}
+                aria-label={`Digit ${index + 1}`}
+                inputMode="numeric"
+                maxLength={1}
+                autoComplete={index === 0 ? "one-time-code" : "off"}
+                className="h-[56px] min-w-0 rounded-[8px] bg-ws-static-container text-center text-[22px] leading-[28px] shadow-[inset_0_0_0_1px_var(--ws-static-stroke-base)] outline-none focus:shadow-[inset_0_0_0_1.5px_var(--ws-static-stroke-strong)]"
+              />
+            ))}
+          </div>
+        </fieldset>
       ) : (
         <>
           <Button type="button" size="lg" preset="border" variant="secondary" className="mt-ws-14 w-full rounded-ws-control-full" onClick={() => onContinue?.()}>
@@ -119,7 +131,7 @@ export function AccountPreview({
       )}
       <Button type="submit" size="lg" className="mt-ws-12 w-full rounded-ws-control-full">{verify ? "Verify and continue" : signup ? "Create account" : "Continue"}</Button>
       {verify ? (
-        <p className="typography-body-sm mt-ws-9 flex items-center justify-center gap-ws-3 text-ws-static-subtle">
+        <p className="typography-body-sm mt-[20px] flex items-center justify-center gap-ws-3 text-ws-static-subtle">
           Wrong address?
           <LinkButton asChild underlined className="text-ws-static-strong"><button type="button" onClick={() => onAlternate?.()}>Use a different email</button></LinkButton>
         </p>

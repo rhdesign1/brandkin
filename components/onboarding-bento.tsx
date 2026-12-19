@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Button, Card, Chip, FormField, IconButton, InlineAlert, Sidepanel, TextInput, Textarea, Tile } from "@wideset/react";
+import { Button, Card, Chip, FormField, IconButton, InlineAlert, LinkButton, Sidepanel, TextInput, Textarea, Tile } from "@wideset/react";
 import { Add01Icon, Cancel01Icon, Delete02Icon, PencilEdit02Icon, Tick02Icon, Upload04Icon, UserIcon } from "@hugeicons/core-free-icons";
 import { Hi, hi } from "@/components/hugeicon";
 import { Footer, Heading, ListEditor, TextBlock, type ReadingState } from "@/components/onboarding-business";
@@ -154,14 +154,14 @@ const WEIGHT_NAME: Record<number, string> = { 100: "Thin", 200: "Extra Light", 3
 const GOAL_LABEL = Object.fromEntries(AD_GOALS.map((goal) => [goal.id, goal.label])) as Record<string, string>;
 const SELLS_SHORT: Record<string, string> = { b2b: "Companies", b2c: "People", both: "Companies and people" };
 
-/** What the person told us, as quiet rows. Shared by the brand step and the last screen. */
+/** What the person told us, as quiet rows (Figma 33:120): one bordered box, 44px rows, no dividers. Shared by the brand step and the last screen. */
 export function AnswerRows({ rows }: { rows: [string, string][] }) {
   return (
-    <dl className="rounded-ws-container-md border border-ws-static-subtle px-ws-9">
+    <dl className="rounded-[12px] border border-ws-static-subtle">
       {rows.map(([term, value]) => (
-        <div key={term} className="typography-body-sm flex items-baseline justify-between gap-ws-9 border-b border-ws-static-subtle py-ws-7 last:border-b-0">
+        <div key={term} className="flex h-[44px] items-center justify-between gap-ws-9 px-ws-9 text-[14px] leading-[20px]">
           <dt className="text-ws-static-subtle">{term}</dt>
-          <dd className="truncate text-right">{value}</dd>
+          <dd className="truncate text-right font-medium">{value}</dd>
         </div>
       ))}
     </dl>
@@ -203,61 +203,69 @@ export function BrandBento({ kit, found, reading, website, business, progress, o
       {progress}
       <Heading
         title={failed ? "We could not read the site" : kit ? `Here's ${name}, as we read it` : `Reading ${reading.host || "your site"}`}
-        body={failed ? "Try the address again, or another page of the site." : kit ? "Check the brand on the right. Fix anything that's off, every ad uses it." : "About a minute. You can watch your brand fill in."}
+        body={failed ? "Try the address again, or another page of the site." : kit ? "Check the brand on the right. Fix anything that's off, every ad uses it." : "About 30 seconds. You can watch your brand fill in."}
       />
       {failed ? <InlineAlert className="mt-ws-12" status="error" persistent message={reading.error ?? "Could not read the site."} /> : null}
       {!kit && !failed ? (
-        <ol className="mt-ws-12 grid gap-ws-3" aria-live="polite">
+        <ol className="mt-[28px] flex flex-col gap-ws-3" aria-live="polite">
           {READ_STEPS.map((label, index) => {
             const state = done[index] ? "done" : index === current ? "now" : "later";
             return (
-              <li key={label} className={`typography-body-sm flex h-ws-14 items-center gap-ws-7 rounded-ws-control-md px-ws-5 ${state === "now" ? "bg-ws-static-background" : ""} ${state === "later" ? "text-ws-static-subtle" : ""}`}>
-                <span aria-hidden="true" className={`grid size-[18px] shrink-0 place-items-center rounded-full ${state === "done" ? "bg-ws-dynamic-primary-default text-ws-dynamic-on-primary-default" : "border border-ws-static-subtle"}`}>
-                  {state === "done" ? <Hi icon={Tick02Icon} size={11} /> : state === "now" ? <span className="size-[6px] rounded-full bg-ws-dynamic-primary-default motion-safe:animate-pulse" /> : null}
+              <li key={label} className={`flex h-[44px] items-center gap-ws-7 rounded-[10px] px-[14px] text-[14px] leading-[20px] ${state === "now" ? "bg-ws-static-background" : ""} ${state === "later" ? "text-[#a3a3a3]" : "font-medium"}`}>
+                <span aria-hidden="true" className={`grid size-5 shrink-0 place-items-center rounded-full ${state === "done" ? "bg-ws-dynamic-primary-default text-ws-dynamic-on-primary-default" : state === "now" ? "border border-ws-static-strong" : "border border-ws-static-base"}`}>
+                  {state === "done" ? <Hi icon={Tick02Icon} size={12} /> : state === "now" ? <span className="size-[3px] rounded-full bg-ws-dynamic-primary-default motion-safe:animate-pulse" /> : null}
                 </span>
                 <span className="flex-1">{label}<span className="sr-only">{state === "done" ? ", done" : state === "now" ? ", reading" : ""}</span></span>
-                {state === "now" ? <span className="text-ws-static-subtle">{reading.stage || "Reading"}</span> : null}
+                {state === "now" ? <span className="text-[13px] leading-[18px] font-normal text-ws-static-subtle">{reading.stage || "Reading…"}</span> : null}
               </li>
             );
           })}
         </ol>
       ) : null}
-      {kit ? <div className="mt-ws-12"><AnswerRows rows={answerRows(business)} /></div> : null}
+      {kit ? <div className="mt-[28px]"><AnswerRows rows={answerRows(business)} /></div> : null}
       {kit ? <div className="mt-ws-12 lg:hidden">{card}</div> : null}
       <Footer
         onBack={onBack}
         onNext={failed ? onRetry : onNext}
         nextLabel={failed ? "Try another site" : kit ? "Looks right" : "Continue"}
         nextDisabled={!kit && !failed}
+        roomy
       />
       {kit ? <EditPanel panel={panel} kit={kit} onChange={onChange} onClose={() => setPanel(null)} /> : null}
     </OnboardingSplit>
   );
 }
 
-/** One cell of the brand card: a small label, its content, and Edit that shows on hover or focus. */
+/** One cell of the brand card (Figma 41:2): 20px padding, a 12px label, and Edit at the top right that shows on hover or focus. */
 function KitCell({ label, onEdit, className = "", children }: { label: string; onEdit?: () => void; className?: string; children: ReactNode }) {
   return (
-    <div className={`group/cell relative min-w-0 p-ws-9 ${className}`}>
-      <div className="flex h-ws-9 items-center justify-between gap-ws-5">
-        <p className="onboarding-ink-muted text-[12px] leading-[16px]">{label}</p>
+    <div className={`group/cell relative flex min-w-0 flex-col gap-ws-7 p-[20px] ${className}`}>
+      <div className="flex h-[18px] items-center justify-between gap-ws-5">
+        <p className="text-[12px] leading-[16px] font-medium text-ws-static-subtle">{label}</p>
         {onEdit ? (
-          <Button type="button" size="xs" preset="ghost" variant="secondary" className="opacity-0 transition-opacity group-hover/cell:opacity-100 focus-visible:opacity-100" onClick={onEdit} aria-label={`Edit ${label.toLowerCase()}`}>
-            <Button.Icon icon={EditIcon} />
-            Edit
-          </Button>
+          <LinkButton asChild variant="secondary" size="sm" className="gap-[6px] text-[13px] leading-[18px] opacity-0 transition-opacity group-hover/cell:opacity-100 focus-visible:opacity-100">
+            <button type="button" onClick={onEdit} aria-label={`Edit ${label.toLowerCase()}`}>
+              <Hi icon={PencilEdit02Icon} size={14} />
+              Edit
+            </button>
+          </LinkButton>
         ) : null}
       </div>
-      <div className="mt-ws-5">{children}</div>
+      {children}
     </div>
   );
 }
 
-function Line({ width }: { width: string }) {
-  return <span className="onboarding-shimmer block h-2 rounded-full" style={{ width }} />;
+/** A grey bar that shimmers while its value is read (Figma 43:22). */
+function Line({ width, height = 8 }: { width: number | string; height?: number }) {
+  return <span className="onboarding-shimmer block rounded-full" style={{ width, height }} />;
 }
 
-/** The brand kit as one card. Fills in as the reading streams, shimmer where nothing is known yet. */
+function Lines({ widths }: { widths: number[] }) {
+  return <div className="flex flex-col gap-ws-7">{widths.map((width, index) => <Line key={index} width={width} />)}</div>;
+}
+
+/** The brand kit as one card, two cells a row. Fills in as the reading streams, shimmer where nothing is known yet. */
 export function BrandCard({ kit, found, website, onEdit }: { kit: BrandKit | null; found: Found; website: string; onEdit?: (panel: Panel) => void }) {
   const colors = kit?.colors ?? found.colors ?? [];
   const fonts = kit?.fonts ?? found.fonts ?? [];
@@ -271,92 +279,105 @@ export function BrandCard({ kit, found, website, onEdit }: { kit: BrandKit | nul
   const edit = (id: Panel) => (onEdit ? () => onEdit(id) : undefined);
   const logoUrl = logo?.icon || logo?.primary || null;
   const host = hostOf(kit?.website || website);
+  const row = "flex border-t border-ws-static-subtle first:border-t-0 [&>*]:flex-1 [&>*+*]:border-l [&>*+*]:border-ws-static-subtle";
   return (
-    <div className="onboarding-card w-full max-w-[560px] overflow-hidden rounded-[16px] text-left text-ws-static-strong">
+    <div className="onboarding-kit-card w-full max-w-[592px] overflow-hidden rounded-[16px] text-left text-ws-static-strong">
       {fontLinks(fonts)}
-      <div className="grid grid-cols-2 [&>*]:border-[#eef1f6] [&>*:nth-child(odd)]:border-r [&>*]:border-b">
-        <KitCell label="Logo" onEdit={edit("brand")}>
-          {name || logoUrl ? (
-            <div className="flex h-ws-14 items-center gap-ws-5">
-              {logoUrl ? <img src={logoUrl} alt="" className="max-h-7 w-auto max-w-[44px] object-contain" /> : null}
-              <span className="truncate text-[18px] leading-[24px] font-medium tracking-[-0.02em]">{name}</span>
-            </div>
-          ) : <div className="flex h-ws-14 items-center"><span className="onboarding-shimmer block h-5 w-[120px] rounded-full" /></div>}
-          <p className="onboarding-ink-muted mt-ws-3 truncate text-[11px] leading-[14px]">{host ? `From ${host}` : <Line width="80px" />}</p>
-        </KitCell>
-        <KitCell label="Colors" onEdit={edit("colors")}>
-          <div className="flex gap-ws-5">
-            {(colors.length ? colors.slice(0, 4) : [null, null, null, null]).map((color, index) => (
-              <div key={index} className="grid min-w-0 justify-items-center gap-ws-3">
-                {color ? <span className="onboarding-swatch block size-10 rounded-full" style={{ background: color.hex }} /> : <span className="onboarding-shimmer block size-10 rounded-full" />}
-                <span className="onboarding-ink-muted font-mono text-[9px] leading-[12px]">{color ? color.hex.toUpperCase() : "\u00a0"}</span>
+      <div className="flex flex-col">
+        <div className={row}>
+          <KitCell label="Logo" onEdit={edit("brand")} className="min-h-[144px]">
+            <div className="flex-1" />
+            {name || logoUrl ? (
+              <div className="flex items-center gap-[10px]">
+                {logoUrl ? <img src={logoUrl} alt="" className="max-h-9 w-auto max-w-[56px] object-contain" /> : null}
+                <span className="truncate text-[22px] leading-[28px] font-medium">{name}</span>
               </div>
-            ))}
-          </div>
-        </KitCell>
-        <KitCell label="Type" onEdit={edit("type")}>
-          <div className="grid grid-cols-2 gap-ws-7">
-            {[["Headline", display], ["Body", text]].map(([role, font]) => {
-              const value = font as KitFont | undefined;
-              return (
-                <div key={role as string} className="min-w-0">
-                  <p className={`text-[28px] leading-[32px] tracking-[-0.02em] ${value ? "" : "onboarding-shimmer-text"}`} style={{ fontFamily: value?.family || undefined, fontWeight: value?.weight || 500 }}>Aa</p>
-                  <p className="mt-ws-3 text-[11px] leading-[14px] font-medium">{role as string}</p>
-                  <p className="onboarding-ink-muted truncate text-[11px] leading-[14px]">{value ? `${value.family} · ${WEIGHT_NAME[Math.round((value.weight || 400) / 100) * 100] ?? value.weight}` : "\u00a0"}</p>
+            ) : <Line width={160} height={20} />}
+            {host ? <p className="-mt-ws-3 truncate text-[13px] leading-[18px] text-ws-static-subtle">From {host}</p> : <Line width={100} />}
+          </KitCell>
+          <KitCell label="Colors" onEdit={edit("colors")}>
+            <div className="flex gap-ws-5">
+              {(colors.length ? colors.slice(0, 4) : [null, null, null, null]).map((color, index) => (
+                <div key={index} className="flex min-w-0 flex-col items-center gap-[6px]">
+                  {color ? <span className="block size-14 rounded-full" style={{ background: color.hex }} /> : <span className="onboarding-shimmer block size-14 rounded-full" />}
+                  {color ? <span className="text-[11px] leading-[14px] text-ws-static-subtle uppercase">{color.hex}</span> : null}
                 </div>
-              );
-            })}
-          </div>
-        </KitCell>
-        <KitCell label="Buttons" onEdit={edit("buttons")}>
-          {looked ? (
-            <div className="flex flex-wrap items-center gap-ws-5 [&>span]:h-8 [&>span]:px-ws-7 [&>span]:text-[12px]">
-              <BrandButton button={pairs[0]} label={kit?.ctas[0] || "Get started"} font={text?.family || ""} />
-              <BrandButton button={pairs[1]} label="Learn more" font={text?.family || ""} />
+              ))}
             </div>
-          ) : <div className="flex gap-ws-5"><span className="onboarding-shimmer block h-8 w-[88px] rounded-full" /><span className="onboarding-shimmer block h-8 w-[88px] rounded-full" /></div>}
-        </KitCell>
-        <KitCell label="Who buys" onEdit={edit("buyers")}>
-          {business ? (
-            business.buyers.length ? (
-              <ul className="grid gap-ws-3">
-                {business.buyers.slice(0, 3).map((buyer, index) => (
-                  <li key={`${buyer.name}-${index}`} className="flex items-center gap-ws-5 text-[12px] leading-[16px]">
-                    <Hi icon={UserIcon} size={12} className="onboarding-ink-muted shrink-0" />
-                    <span className="truncate">{buyer.name}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : <p className="onboarding-ink-muted text-[12px] leading-[16px]">Nothing found. Add them with Edit.</p>
-          ) : <div className="grid gap-ws-5"><Line width="90%" /><Line width="70%" /><Line width="80%" /></div>}
-        </KitCell>
-        <KitCell label="What you sell" onEdit={edit("products")}>
-          {business ? (
-            business.products.length ? (
-              <ul className="grid gap-ws-5">
-                {business.products.slice(0, 2).map((product, index) => (
-                  <li key={`${product.name}-${index}`} className="min-w-0">
-                    <p className="truncate text-[12px] leading-[16px] font-medium">{product.name}</p>
-                    {product.detail ? <p className="onboarding-ink-muted truncate text-[11px] leading-[14px]">{product.detail}</p> : null}
-                  </li>
-                ))}
-              </ul>
-            ) : <p className="onboarding-ink-muted text-[12px] leading-[16px]">Nothing found. Add it with Edit.</p>
-          ) : <div className="grid gap-ws-5"><Line width="90%" /><Line width="70%" /><Line width="80%" /></div>}
-        </KitCell>
-        <KitCell label="Positioning" onEdit={edit("positioning")} className="col-span-2 !border-r-0">
-          {business ? (
-            <p className="line-clamp-2 text-[14px] leading-[20px] font-medium tracking-[-0.01em]">{business.positioning || kit?.tagline || "Say how you differ with Edit."}</p>
-          ) : <div className="grid gap-ws-5"><Line width="85%" /><Line width="55%" /></div>}
-        </KitCell>
-        <KitCell label="Voice" onEdit={edit("positioning")} className="!border-b-0">
-          {kit ? <p className="line-clamp-3 text-[12px] leading-[16px]">{kit.voice || "Not set"}</p> : <div className="grid gap-ws-5"><Line width="90%" /><Line width="65%" /></div>}
-        </KitCell>
-        <KitCell label="Proof" onEdit={edit("positioning")} className="!border-b-0">
-          {kit ? (
-            kit.proof.length ? <ul className="grid gap-[2px] text-[12px] leading-[16px]">{kit.proof.slice(0, 3).map((line) => <li key={line} className="truncate">{line}</li>)}</ul> : <p className="onboarding-ink-muted text-[12px] leading-[16px]">Not set</p>
-          ) : <div className="grid gap-ws-5"><Line width="80%" /><Line width="60%" /><Line width="70%" /></div>}
-        </KitCell>
+          </KitCell>
+        </div>
+        <div className={row}>
+          <KitCell label="Type" onEdit={edit("type")}>
+            <div className="grid grid-cols-2 gap-ws-12">
+              {([["Headline", display, 500], ["Body", text, 400]] as const).map(([role, font, fallback]) => (
+                <div key={role} className="flex min-w-0 flex-col gap-ws-5">
+                  <p className={`text-[40px] leading-[44px] ${font ? "" : "onboarding-shimmer-text"}`} style={{ fontFamily: font?.family || undefined, fontWeight: font?.weight || fallback }}>Aa</p>
+                  {font ? (
+                    <div className="flex min-w-0 flex-col gap-[2px] text-[13px] leading-[18px]">
+                      <p className="font-medium">{role}</p>
+                      <p className="truncate text-ws-static-subtle">{`${font.family} · ${WEIGHT_NAME[Math.round((font.weight || 400) / 100) * 100] ?? font.weight}`}</p>
+                    </div>
+                  ) : <Line width={role === "Headline" ? 96 : 72} />}
+                </div>
+              ))}
+            </div>
+          </KitCell>
+          <KitCell label="Buttons" onEdit={edit("buttons")}>
+            {looked ? (
+              <div className="flex flex-wrap items-center gap-ws-5 [&>span]:h-[38px] [&>span]:px-ws-9 [&>span]:text-[13px] [&>span]:leading-[18px]">
+                <BrandButton button={pairs[0]} label={kit?.ctas[0] || "Get started"} font={text?.family || ""} />
+                <BrandButton button={pairs[1]} label="Learn more" font={text?.family || ""} />
+              </div>
+            ) : <div className="flex gap-ws-5"><Line width={110} height={38} /><Line width={110} height={38} /></div>}
+          </KitCell>
+        </div>
+        <div className={row}>
+          <KitCell label="Who buys" onEdit={edit("buyers")}>
+            {business ? (
+              business.buyers.length ? (
+                <ul className="flex flex-col gap-ws-7">
+                  {business.buyers.slice(0, 3).map((buyer, index) => (
+                    <li key={`${buyer.name}-${index}`} className="flex items-center gap-ws-5 text-[14px] leading-[20px]">
+                      <Hi icon={UserIcon} size={16} className="shrink-0 text-ws-static-subtle" />
+                      <span className="truncate">{buyer.name}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="text-[13px] leading-[18px] text-ws-static-subtle">Nothing found. Add them with Edit.</p>
+            ) : <Lines widths={[220, 180, 200]} />}
+          </KitCell>
+          <KitCell label="What you sell" onEdit={edit("products")}>
+            {business ? (
+              business.products.length ? (
+                <ul className="flex flex-col gap-ws-7">
+                  {business.products.slice(0, 2).map((product, index) => (
+                    <li key={`${product.name}-${index}`} className="flex min-w-0 flex-col gap-[2px]">
+                      <p className="truncate text-[14px] leading-[20px] font-medium">{product.name}</p>
+                      {product.detail ? <p className="truncate text-[13px] leading-[18px] text-ws-static-subtle">{product.detail}</p> : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="text-[13px] leading-[18px] text-ws-static-subtle">Nothing found. Add it with Edit.</p>
+            ) : <Lines widths={[200, 150, 180]} />}
+          </KitCell>
+        </div>
+        <div className={row}>
+          <KitCell label="Positioning" onEdit={edit("positioning")}>
+            {business ? (
+              <p className="line-clamp-2 text-[18px] leading-[24px] font-medium">{business.positioning || kit?.tagline || "Say how you differ with Edit."}</p>
+            ) : <Lines widths={[420, 300]} />}
+          </KitCell>
+        </div>
+        <div className={row}>
+          <KitCell label="Voice" onEdit={edit("positioning")}>
+            {kit ? <p className="line-clamp-3 text-[14px] leading-[20px]">{kit.voice || "Not set"}</p> : <Lines widths={[220, 170]} />}
+          </KitCell>
+          <KitCell label="Proof" onEdit={edit("positioning")}>
+            {kit ? (
+              kit.proof.length ? <ul className="flex flex-col text-[14px] leading-[20px]">{kit.proof.slice(0, 3).map((line) => <li key={line} className="truncate">{line}</li>)}</ul> : <p className="text-[13px] leading-[18px] text-ws-static-subtle">Not set</p>
+            ) : <Lines widths={[200, 150, 120]} />}
+          </KitCell>
+        </div>
       </div>
     </div>
   );
@@ -376,10 +397,13 @@ const PANEL_TITLE: Record<Panel, string> = {
 function EditPanel({ panel, kit, onChange, onClose }: { panel: Panel | null; kit: BrandKit; onChange: (kit: BrandKit) => void; onClose: () => void }) {
   return (
     <Sidepanel open={panel !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
-      <Sidepanel.Panel side="right" size="md">
-        <Sidepanel.Header divider>
-          <Sidepanel.Title>{panel ? PANEL_TITLE[panel] : ""}</Sidepanel.Title>
-          <Sidepanel.Description>Changes save as you type.</Sidepanel.Description>
+      <Sidepanel.Panel side="right" size="sm" className="inset-y-0 right-0 max-h-none max-w-[440px] rounded-none">
+        <Sidepanel.Header divider={false} className="flex-row items-center justify-between pt-[28px] pb-ws-9">
+          <Sidepanel.Title className="text-[20px] leading-[28px] font-medium">{panel ? PANEL_TITLE[panel] : ""}</Sidepanel.Title>
+          <Sidepanel.Description className="sr-only">Changes save as you type.</Sidepanel.Description>
+          <Sidepanel.Close asChild>
+            <IconButton type="button" icon={CloseIcon} aria-label="Close" size="sm" variant="secondary" className="rounded-ws-control-full" />
+          </Sidepanel.Close>
         </Sidepanel.Header>
         <Sidepanel.Content className="[&>section:first-child]:mt-0 [&>div:first-child]:mt-0">
           {panel === "brand" ? <BrandEditor kit={kit} onChange={onChange} /> : null}
@@ -391,8 +415,8 @@ function EditPanel({ panel, kit, onChange, onClose }: { panel: Panel | null; kit
           {panel === "positioning" ? <PositioningEditor kit={kit} onChange={onChange} /> : null}
           {panel === "visual" ? <VisualEditor kit={kit} onChange={onChange} /> : null}
         </Sidepanel.Content>
-        <Sidepanel.Footer divider>
-          <Button type="button" className="ml-auto" onClick={onClose}>Done</Button>
+        <Sidepanel.Footer>
+          <Button type="button" size="lg" className="w-full rounded-ws-control-full text-[15px]" onClick={onClose}>Done</Button>
         </Sidepanel.Footer>
       </Sidepanel.Panel>
     </Sidepanel>
@@ -528,59 +552,48 @@ const SHAPES: { value: KitButton["shape"]; title: string; radius: number }[] = [
   { value: "square", title: "Sharp", radius: 0 },
 ];
 
-/** Buttons are picked by eye: a shape and a color from the palette. No numbers to type. */
+/** Buttons are picked by eye (Figma 33:300): a shape for each button, then one color from the palette. No numbers to type. */
 function ButtonsEditor({ kit, onChange }: EditorProps) {
   const pairs = buttonsOf(kit);
-  const page = kit.colors.find((color) => color.role === "background")?.hex || "#ffffff";
   const font = kit.fonts.find((item) => item.role === "text")?.family || "";
   const palette = Array.from(new Set(kit.colors.map((color) => color.hex.toLowerCase()).filter(isHex)));
+  const primary = pairs[0];
+  const color = (primary.fill || "").toLowerCase();
   function update(role: KitButton["role"], patch: Partial<KitButton>) {
     const next = pairs.map((button) => (button.role === role ? { ...button, ...patch } : button));
     onChange({ ...kit, buttons: next });
   }
   return (
-    <div className="grid gap-ws-14">
-      {pairs.map((button) => {
-        const label = button.role === "primary" ? kit.ctas[0] || "Get started" : "Learn more";
-        const color = button.treatment === "fill" ? button.fill : button.border || button.text;
-        return (
-          <section key={button.role}>
-            <h3 className="typography-label-md">{button.role === "primary" ? "Primary button" : "Secondary button"}</h3>
-            <Tile.RadioGroup aria-label={`${button.role} button shape`} className="mt-ws-7 grid grid-cols-3 gap-ws-5" value={button.shape} onValueChange={(value) => {
-              const shape = SHAPES.find((item) => item.value === value) ?? SHAPES[1];
-              update(button.role, { shape: shape.value, radiusPx: shape.radius });
-            }}>
-              {SHAPES.map((shape) => (
-                <Tile.Radio key={shape.value} value={shape.value} title={shape.title} className="flex-col items-stretch">
-                  <span className="flex w-full justify-center rounded-ws-container-sm px-ws-5 py-ws-9" style={{ background: page }}><BrandButton button={{ ...button, shape: shape.value, radiusPx: shape.radius }} label={label} font={font} /></span>
-                </Tile.Radio>
-              ))}
-            </Tile.RadioGroup>
-            {palette.length ? (
-              <>
-                <p className="typography-label-sm mt-ws-9 text-ws-static-subtle" id={`${button.role}-color`}>Color</p>
-                <div className="mt-ws-5 flex flex-wrap gap-ws-5" role="radiogroup" aria-labelledby={`${button.role}-color`}>
-                  {palette.map((hex) => {
-                    const on = (color || "").toLowerCase() === hex;
-                    return (
-                      <button
-                        key={hex}
-                        type="button"
-                        role="radio"
-                        aria-checked={on}
-                        aria-label={hex}
-                        className="size-9 rounded-full text-ws-static-strong"
-                        style={{ background: hex, boxShadow: on ? "inset 0 0 0 1px rgba(0,0,0,0.12), 0 0 0 2px var(--color-ws-static-background, transparent), 0 0 0 4px currentColor" : "inset 0 0 0 1px rgba(0,0,0,0.12)" }}
-                        onClick={() => update(button.role, button.treatment === "fill" ? { fill: hex, text: inkOn(hex) } : { border: hex, text: hex })}
-                      />
-                    );
-                  })}
-                </div>
-              </>
-            ) : null}
-          </section>
-        );
-      })}
+    <div className="flex flex-col gap-ws-12">
+      {pairs.map((button) => (
+        <section key={button.role} className="flex flex-col gap-[10px]">
+          <h3 className="text-[13px] leading-[18px] font-medium">{button.role === "primary" ? "Primary button" : "Secondary button"}</h3>
+          <Tile.RadioGroup aria-label={`${button.role} button shape`} className="grid grid-cols-3 gap-ws-5" value={button.shape} onValueChange={(value) => {
+            const shape = SHAPES.find((item) => item.value === value) ?? SHAPES[1];
+            update(button.role, { shape: shape.value, radiusPx: shape.radius });
+          }}>
+            {SHAPES.map((shape) => (
+              <Tile.Radio key={shape.value} value={shape.value} aria-label={shape.title} className="min-h-0 flex-col justify-center gap-[10px] rounded-[10px] px-ws-7 py-[14px] radix-state-checked:bg-ws-static-container radix-state-checked:outline-0">
+                <span className="flex [&>span]:h-8 [&>span]:px-[14px] [&>span]:text-[12px] [&>span]:leading-[16px]"><BrandButton button={{ ...button, shape: shape.value, radiusPx: shape.radius }} label="Button" font={font} /></span>
+                <span className="text-[12px] leading-[16px] text-ws-static-subtle">{shape.title}</span>
+              </Tile.Radio>
+            ))}
+          </Tile.RadioGroup>
+        </section>
+      ))}
+      {palette.length ? (
+        <section className="flex flex-col gap-[10px]">
+          <h3 className="text-[13px] leading-[18px] font-medium" id="button-color">Color</h3>
+          <Tile.RadioGroup aria-labelledby="button-color" orientation="horizontal" className="flex-wrap gap-ws-5" value={color} onValueChange={(hex) => update("primary", { fill: hex, text: inkOn(hex) })}>
+            {palette.map((hex) => (
+              <Tile.Radio key={hex} value={hex} aria-label={hex} className="min-h-0 w-auto flex-none gap-ws-5 rounded-[10px] px-[10px] py-ws-5 radix-state-checked:bg-ws-static-container radix-state-checked:outline-0">
+                <span className="onboarding-swatch block size-5 rounded-[6px]" style={{ background: hex }} />
+                <span className="text-[12px] leading-[16px] uppercase">{hex}</span>
+              </Tile.Radio>
+            ))}
+          </Tile.RadioGroup>
+        </section>
+      ) : null}
     </div>
   );
 }

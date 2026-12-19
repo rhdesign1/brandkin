@@ -31,7 +31,7 @@ function Logo({ wide }: { wide: boolean }) {
   return (
     <Link href="/" className={wide ? "flex h-10 items-center gap-2.5 px-1" : "grid size-10 place-items-center"} aria-label="Adkin">
       <ProductMark />
-      {wide ? <span className="text-[16px] font-medium tracking-[-0.015em]">Adkin</span> : null}
+      {wide ? <span className="text-[16px] leading-[24px] font-semibold tracking-[-0.24px]">Adkin</span> : null}
     </Link>
   );
 }

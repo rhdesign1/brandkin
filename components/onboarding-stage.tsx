@@ -36,13 +36,21 @@ export function OnboardingSplit({ panel, interactive = false, children }: { pane
         <div className="w-full max-w-[400px]">{children}</div>
       </main>
       <aside aria-hidden={interactive ? undefined : true} aria-label={interactive ? "Your brand kit" : undefined} className="onboarding-panel relative overflow-hidden max-lg:hidden">
-        <div className="absolute inset-0 grid place-items-center overflow-y-auto p-ws-14">{panel}</div>
+        <div className={`absolute inset-0 grid place-items-center ${interactive ? "overflow-y-auto p-ws-14" : "overflow-hidden"}`}>{panel}</div>
       </aside>
     </div>
   );
 }
 
 /* ---------- shared pieces ---------- */
+
+/**
+ * Figma's preview side is a 720×896 frame. Every drawing is placed on a canvas of that size with
+ * the Figma coordinates, then centred in whatever room the panel has (at 1440×960 it fills it exactly).
+ */
+export function Stage({ children }: { children: ReactNode }) {
+  return <div className="relative h-[896px] w-[720px] shrink-0">{children}</div>;
+}
 
 const R = 10;
 
@@ -61,7 +69,7 @@ function elbow(x1: number, y1: number, x: number, x2: number, y2: number): strin
 }
 
 /** A vertical drop from (x1, y1) to a bus at busY, across, and down into (x2, y2). */
-function drop(x1: number, y1: number, busY: number, x2: number, y2: number): string {
+export function drop(x1: number, y1: number, busY: number, x2: number, y2: number): string {
   if (Math.abs(x2 - x1) < 1) return `M ${x1} ${y1} L ${x2} ${y2}`;
   const side = x2 > x1 ? 1 : -1;
   return [
@@ -74,33 +82,40 @@ function drop(x1: number, y1: number, busY: number, x2: number, y2: number): str
   ].join(" ");
 }
 
-function Wire({ d, on }: { d: string; on: boolean }) {
+/** A connector: solid once its end is picked, dashed while it waits. */
+export function Wire({ d, on }: { d: string; on: boolean }) {
   return <path d={d} fill="none" strokeWidth={1} strokeLinecap="round" strokeLinejoin="round" className={`onboarding-wire ${on ? "is-on" : ""}`} />;
 }
 
-/** The person's brand before we know what it looks like: a dashed tile, so a wide logo never has to fit a circle. */
-/** Where the person is in the whole setup: a short bar for this step, dots for the rest. */
+/** The wires of a drawing, on the stage's own coordinates. */
+function Wires({ children }: { children: ReactNode }) {
+  return <svg className="absolute inset-0" width={720} height={896} viewBox="0 0 720 896" fill="none">{children}</svg>;
+}
+
+/** Where the person is in the whole setup (Figma 31:95): a 16px bar for this step, 4px squares for the rest. */
 export function FlowDots({ count, at }: { count: number; at: number }) {
   return (
-    <div aria-hidden="true" className="mb-ws-9 flex items-center gap-[4px]">
+    <div aria-hidden="true" className="mb-[28px] flex items-center gap-[4px]">
       {Array.from({ length: count }, (_, index) => (
-        <span key={index} className={`h-[3px] rounded-full transition-all duration-300 ${index === at ? "w-ws-9 bg-ws-dynamic-primary-default" : index < at ? "w-[3px] bg-ws-dynamic-primary-default" : "w-[3px] bg-ws-dynamic-primary-default opacity-20"}`} />
+        <span key={index} className={`h-[4px] rounded-[2px] bg-ws-dynamic-primary-default transition-all duration-300 ${index === at ? "w-ws-9" : index < at ? "w-[4px]" : "w-[4px] opacity-[0.17]"}`} />
       ))}
     </div>
   );
 }
 
-export function BrandPlaceholder({ className = "" }: { className?: string }) {
+/** The person's brand before we know what it looks like: a dashed tile, so a wide logo never has to fit a circle. */
+export function BrandPlaceholder({ className = "", style }: { className?: string; style?: React.CSSProperties }) {
   return (
-    <div className={`flex w-20 flex-col items-center gap-ws-7 ${className}`}>
+    <div className={`flex w-20 flex-col items-center gap-ws-7 ${className}`} style={style}>
       <span className="onboarding-brand-tile grid size-20 place-items-center rounded-[20px]">
-        <Hi icon={Building03Icon} size={22} className="onboarding-ink-muted" />
+        <Hi icon={Building03Icon} size={28} className="onboarding-ink-faint" />
       </span>
       <span className="onboarding-ink-muted text-[13px] leading-[18px] font-medium whitespace-nowrap">Your brand</span>
     </div>
   );
 }
 
+/** A label on the drawing (Figma "Goal/…", "Platform/…"): white, 12px corners, faded until picked. */
 function Pill({ icon, label, on, className = "", style }: { icon?: IconSvgElement; label: string; on: boolean; className?: string; style?: React.CSSProperties }) {
   return (
     <span className={`onboarding-pill ${on ? "is-on" : ""} ${className}`} style={style}>
@@ -110,7 +125,7 @@ function Pill({ icon, label, on, className = "", style }: { icon?: IconSvgElemen
   );
 }
 
-/* ---------- 1. goals ---------- */
+/* ---------- 1. goals (Figma 31:78) ---------- */
 
 const GOAL_ICON: Record<AdGoal, IconSvgElement> = {
   leads: UserAdd01Icon,
@@ -122,133 +137,146 @@ const GOAL_ICON: Record<AdGoal, IconSvgElement> = {
   hiring: Briefcase01Icon,
 };
 
-/** Your brand fanning out to every goal. Picked goals are solid, the rest wait faded. */
+/** Your brand fanning out to every goal, 68px apart around the panel's middle. Picked goals are solid, the rest wait faded. */
 export function GoalsDrawing({ goals }: { goals: AdGoal[] }) {
-  const gap = 56;
-  const height = AD_GOALS.length * gap;
-  const mid = height / 2;
-  const pillX = 250;
+  const middle = (AD_GOALS.length - 1) / 2;
+  const yOf = (index: number) => 448 + (index - middle) * 68;
   return (
-    <div className="relative" style={{ width: 420, height }}>
-      <svg className="absolute inset-0 overflow-visible" width={420} height={height}>
+    <Stage>
+      <Wires>
         {/* Faded wires first, so a picked wire is never drawn over by a dashed one. */}
         {[false, true].map((layer) => AD_GOALS.map((goal, index) => (goals.includes(goal.id) === layer
-          ? <Wire key={goal.id} d={elbow(80, mid, 180, pillX, index * gap + gap / 2)} on={layer} />
+          ? <Wire key={goal.id} d={elbow(230, 448, 330, 400, yOf(index))} on={layer} />
           : null)))}
-      </svg>
-      <div className="absolute left-0" style={{ top: mid - 40 }}><BrandPlaceholder /></div>
+      </Wires>
+      <BrandPlaceholder className="absolute" style={{ left: 150, top: 408 }} />
       {AD_GOALS.map((goal, index) => (
-        <Pill key={goal.id} icon={GOAL_ICON[goal.id]} label={goal.label} on={goals.includes(goal.id)} className="absolute" style={{ left: pillX, top: index * gap + gap / 2 - 21 }} />
+        <Pill key={goal.id} icon={GOAL_ICON[goal.id]} label={goal.label} on={goals.includes(goal.id)} className="absolute" style={{ left: 400, top: yOf(index) - 21 }} />
       ))}
-    </div>
+    </Stage>
   );
 }
 
-/* ---------- 2. platforms ---------- */
+/* ---------- 2. platforms (Figma 31:197) ---------- */
 
-type Format = { label: string; w: number; h: number };
-const FORMATS: Record<"LinkedIn" | "Meta", Format[]> = {
-  LinkedIn: [{ label: "1:1", w: 56, h: 56 }, { label: "1.91:1", w: 96, h: 50 }],
-  Meta: [{ label: "1:1", w: 56, h: 56 }, { label: "4:5", w: 52, h: 65 }, { label: "9:16", w: 42, h: 75 }],
-};
+type Format = { label: string; x: number; y: number; w: number; h: number };
+const PLATFORM_ROWS: { id: "LinkedIn" | "Meta"; icon: IconSvgElement; y: number; end: number; formats: Format[] }[] = [
+  { id: "LinkedIn", icon: Linkedin01Icon, y: 348, end: 380, formats: [{ label: "1:1", x: 436, y: 320, w: 56, h: 56 }, { label: "1.91:1", x: 506, y: 323, w: 96, h: 50 }] },
+  { id: "Meta", icon: Facebook02Icon, y: 548, end: 360, formats: [{ label: "1:1", x: 416, y: 520, w: 56, h: 56 }, { label: "4:5", x: 486, y: 516, w: 52, h: 65 }, { label: "9:16", x: 552, y: 511, w: 42, h: 75 }] },
+];
+
+/** One ad size: a frame with an image block and a caption line, its ratio under it. */
+function FormatCard({ format }: { format: Format }) {
+  const inner = format.w - 12;
+  return (
+    <>
+      <span className="onboarding-format absolute rounded-[6px]" style={{ left: format.x, top: format.y, width: format.w, height: format.h }}>
+        <span className="onboarding-format-image absolute top-[5px] left-[5px] rounded-[3px]" style={{ width: inner, height: Math.round((format.h - 2) * 0.47) }} />
+        <span className="onboarding-format-line absolute left-[5px] h-[3px] rounded-[1.5px]" style={{ top: format.h - 11, width: Math.round(inner * 0.8) }} />
+      </span>
+      <span className="onboarding-ink-faint absolute -translate-x-1/2 text-[11px] leading-[14px] whitespace-nowrap" style={{ left: format.x + format.w / 2, top: format.y + format.h + 8 }}>{format.label}</span>
+    </>
+  );
+}
 
 /** Your brand to LinkedIn and Meta, each with the ad sizes it asks for. */
 export function PlatformsDrawing({ platforms }: { platforms: string[] }) {
-  const rows: { id: "LinkedIn" | "Meta"; icon: IconSvgElement; y: number }[] = [
-    { id: "LinkedIn", icon: Linkedin01Icon, y: 60 },
-    { id: "Meta", icon: Facebook02Icon, y: 260 },
-  ];
-  const mid = 160;
-  const pillX = 180;
   return (
-    <div className="relative" style={{ width: 520, height: 320 }}>
-      <svg className="absolute inset-0 overflow-visible" width={520} height={320}>
-        {rows.map((row) => {
+    <Stage>
+      <Wires>
+        {PLATFORM_ROWS.map((row) => {
           const on = platforms.includes(row.id);
-          return <g key={row.id}><Wire d={elbow(80, mid, 130, pillX, row.y)} on={on} /><Wire d={`M ${pillX + 112} ${row.y} L ${pillX + 168} ${row.y}`} on={false} /></g>;
+          return (
+            <g key={row.id}>
+              <Wire d={elbow(152, 448, 212, 250, row.y)} on={on} />
+              <Wire d={`M ${row.end} ${row.y} L ${row.formats[0].x - 8} ${row.y}`} on={false} />
+            </g>
+          );
         })}
-      </svg>
-      <div className="absolute left-0" style={{ top: mid - 40 }}><BrandPlaceholder /></div>
-      {rows.map((row) => {
+      </Wires>
+      <BrandPlaceholder className="absolute" style={{ left: 72, top: 408 }} />
+      {PLATFORM_ROWS.map((row) => {
         const on = platforms.includes(row.id);
         return (
           <div key={row.id}>
-            <Pill icon={row.icon} label={row.id} on={on} className="absolute" style={{ left: pillX, top: row.y - 21 }} />
-            <div className={`onboarding-fade absolute flex items-center gap-ws-7 ${on ? "is-on" : ""}`} style={{ left: pillX + 176, top: row.y - 38 }}>
-              {FORMATS[row.id].map((format) => (
-                <div key={format.label} className="flex flex-col items-center gap-ws-3">
-                  <div className="grid place-items-center" style={{ height: 76 }}>
-                    <span className="onboarding-format block rounded-[8px]" style={{ width: format.w, height: format.h }} />
-                  </div>
-                  <span className="onboarding-ink-muted text-[11px] leading-[14px]">{format.label}</span>
-                </div>
-              ))}
+            <Pill icon={row.icon} label={row.id} on={on} className="absolute" style={{ left: 250, top: row.y - 21 }} />
+            <div className={`onboarding-fade ${on ? "is-on" : ""}`}>
+              {row.formats.map((format) => <FormatCard key={format.label} format={format} />)}
             </div>
           </div>
         );
       })}
-    </div>
+    </Stage>
   );
 }
 
-/* ---------- 3. sells to ---------- */
+/* ---------- 3. sells to (Figma 31:270) ---------- */
 
-function CompanyCard({ faded }: { faded?: boolean }) {
+/** Three people in overlapping circles, the right end of a company card. */
+function Faces() {
   return (
-    <span className={`onboarding-card flex h-[52px] w-[190px] items-center gap-ws-7 px-ws-7 ${faded ? "opacity-60" : ""}`}>
+    <span className="relative h-[20px] w-[44px] shrink-0">
+      {["#d3dae9", "#dbe2f1", "#e0e7f7"].map((fill, index) => (
+        <span key={fill} className="absolute top-0 size-[20px] rounded-full border-[1.5px] border-white" style={{ left: index * 12, background: fill }} />
+      ))}
+    </span>
+  );
+}
+
+function CompanyCard({ faded, style }: { faded?: boolean; style: React.CSSProperties }) {
+  return (
+    <span className={`onboarding-card absolute flex h-[52px] w-[190px] items-center gap-[10px] px-ws-7 py-[10px] ${faded ? "opacity-60" : ""}`} style={style}>
       <span className="onboarding-skel size-7 shrink-0 rounded-[8px]" />
       <span className="flex min-w-0 flex-1 flex-col gap-[6px]">
-        <span className="onboarding-skel h-[6px] w-[72px] rounded-full" />
-        <span className="onboarding-skel h-[6px] w-[48px] rounded-full" />
+        <span className="onboarding-skel-strong h-[6px] w-[72px] rounded-[3px]" />
+        <span className="onboarding-skel h-[4px] w-[48px] rounded-[2px]" />
       </span>
-      <span className="flex -space-x-[6px]">{[0, 1, 2].map((index) => <span key={index} className="onboarding-avatar size-[18px] rounded-full" />)}</span>
+      <Faces />
     </span>
   );
 }
 
-function PersonCard({ faded }: { faded?: boolean }) {
+function PersonCard({ faded, style }: { faded?: boolean; style: React.CSSProperties }) {
   return (
-    <span className={`onboarding-card flex h-[52px] w-[150px] items-center gap-ws-7 px-ws-7 ${faded ? "opacity-60" : ""}`}>
-      <span className="onboarding-avatar size-7 shrink-0 rounded-full" />
+    <span className={`onboarding-card absolute flex h-[52px] w-[150px] items-center gap-[10px] px-ws-7 py-[10px] ${faded ? "opacity-60" : ""}`} style={style}>
+      <span className="onboarding-skel size-7 shrink-0 rounded-full" />
       <span className="flex min-w-0 flex-1 flex-col gap-[6px]">
-        <span className="onboarding-skel h-[6px] w-[64px] rounded-full" />
-        <span className="onboarding-skel h-[6px] w-[40px] rounded-full" />
+        <span className="onboarding-skel-strong h-[6px] w-[64px] rounded-[3px]" />
+        <span className="onboarding-skel h-[4px] w-[40px] rounded-[2px]" />
       </span>
     </span>
   );
 }
 
-/** Your brand to companies, people or both, with who you would be talking to. */
+/** Your brand to companies, people or both. A picked audience fans out to the buyers you would be talking to. */
 export function SellsToDrawing({ sellsTo }: { sellsTo: BusinessProfile["sellsTo"] }) {
   const companies = sellsTo === "b2b" || sellsTo === "both";
   const people = sellsTo === "b2c" || sellsTo === "both";
+  /* Figma places the two rows at 368 and 528. With both picked their card stacks would touch, so they part. */
+  const both = companies && people;
   const rows = [
-    { id: "companies", label: "Companies", icon: Building03Icon, y: 80, on: companies },
-    { id: "people", label: "People", icon: UserGroupIcon, y: 280, on: people },
+    { id: "companies", label: "Companies", icon: Building03Icon, y: both ? 308 : 368, end: 379, on: companies },
+    { id: "people", label: "People", icon: UserGroupIcon, y: both ? 588 : 528, end: 357, on: people },
   ];
-  const mid = 180;
-  const pillX = 180;
-  const cardX = 360;
+  const cardX = 443;
   return (
-    <div className="relative" style={{ width: 560, height: 360 }}>
-      <svg className="absolute inset-0 overflow-visible" width={560} height={360}>
-        {rows.map((row) => <Wire key={row.id} d={elbow(80, mid, 130, pillX, row.y)} on={row.on} />)}
-        {rows.map((row) => [-64, 0, 64].map((offset) => (
-          <g key={`${row.id}${offset}`} className={`onboarding-fade ${row.on ? "is-on" : ""}`}>
-            <Wire d={elbow(pillX + 120, row.y, cardX - 30, cardX, row.y + offset)} on={false} />
-          </g>
-        )))}
-      </svg>
-      <div className="absolute left-0" style={{ top: mid - 40 }}><BrandPlaceholder /></div>
+    <Stage>
+      <Wires>
+        {rows.map((row) => <Wire key={row.id} d={elbow(152, 448, 212, 250, row.y)} on={row.on} />)}
+        {rows.map((row) => (row.on ? [-72, 0, 72].map((offset) => (
+          <Wire key={`${row.id}${offset}`} d={elbow(row.end, row.y, (row.end + cardX) / 2, cardX, row.y + offset)} on={offset === 0} />
+        )) : null))}
+      </Wires>
+      <BrandPlaceholder className="absolute" style={{ left: 72, top: 408 }} />
       {rows.map((row) => (
         <div key={row.id}>
-          <Pill icon={row.icon} label={row.label} on={row.on} className="absolute" style={{ left: pillX, top: row.y - 21 }} />
-          <div className={`onboarding-fade absolute flex flex-col gap-ws-7 ${row.on ? "is-on" : ""}`} style={{ left: cardX, top: row.y - 26 - 64 }}>
-            {[0, 1, 2].map((index) => (row.id === "companies" ? <CompanyCard key={index} faded={index !== 1} /> : <PersonCard key={index} faded={index !== 1} />))}
-          </div>
+          <Pill icon={row.icon} label={row.label} on={row.on} className="absolute" style={{ left: 250, top: row.y - 21 }} />
+          {row.on ? [-72, 0, 72].map((offset) => (row.id === "companies"
+            ? <CompanyCard key={offset} faded={offset !== 0} style={{ left: cardX, top: row.y + offset - 26 }} />
+            : <PersonCard key={offset} faded={offset !== 0} style={{ left: cardX, top: row.y + offset - 26 }} />)) : null}
         </div>
       ))}
-    </div>
+    </Stage>
   );
 }
 
@@ -268,134 +296,140 @@ const FOLDERS: { id: FolderId; label: string; icon: IconSvgElement }[] = [
   { id: "pdfs", label: "PDFs", icon: File02Icon },
 ];
 
+const FOLDER_BACK = "M0.5 12.5C0.5 5.9 5.9 0.5 12.5 0.5H50C54 0.5 56.5 2 58.6 5L62 9.8C63.2 11.5 65 12.5 67 12.5H155.5C162.1 12.5 167.5 17.9 167.5 24.5V91.5C167.5 98.1 162.1 103.5 155.5 103.5H12.5C5.9 103.5 0.5 98.1 0.5 91.5V12.5Z";
+const FOLDER_X = [80, 276, 472];
+const FOLDER_Y = 480;
+
 function Peek({ folder, asset, index, src }: { folder: FolderId; asset: BrandAsset; index: number; src: (asset: BrandAsset) => string }) {
-  const tilt = [-6, 2, 8][index] ?? 0;
-  const left = 20 + index * 38;
-  const base = "onboarding-peek absolute top-[-14px] size-14 overflow-hidden rounded-[8px]";
-  const style = { left, transform: `rotate(${tilt}deg)`, animationDelay: `${index * 70}ms` };
+  const tilt = [6, -3, 2][index] ?? 0;
+  const base = "onboarding-peek absolute top-[-14px] size-14 overflow-hidden rounded-[6px]";
+  const style = { left: 18 + index * 40, transform: `rotate(${tilt}deg)`, animationDelay: `${index * 70}ms` };
   if (folder === "images") return <span className={`${base} onboarding-card`} style={style}><img src={src(asset)} alt="" className="size-full object-cover" /></span>;
   if (folder === "videos") return <span className={`${base} grid place-items-center bg-[#16181d] text-white`} style={style}><Hi icon={PlayIcon} size={14} /></span>;
   return (
     <span className={`${base} onboarding-card flex flex-col gap-[5px] p-[9px]`} style={style}>
-      {[30, 24, 28, 18].map((width, line) => <span key={line} className="onboarding-skel h-[3px] rounded-full" style={{ width }} />)}
+      {[30, 24, 28, 18].map((width, line) => <span key={line} className="onboarding-skel-strong h-[3px] rounded-full" style={{ width }} />)}
     </span>
   );
 }
 
-/** Your brand over three folders. What you drop lands in the right one and peeks out of it. */
+/** Your brand over three folders (Figma 11/12). What you drop lands in the right one and peeks out of it. */
 export function FoldersDrawing({ assets, src }: { assets: BrandAsset[]; src: (asset: BrandAsset) => string }) {
   const grouped = useMemo(() => {
     const out: Record<FolderId, BrandAsset[]> = { images: [], videos: [], pdfs: [] };
     for (const asset of assets) out[folderOf(asset)].push(asset);
     return out;
   }, [assets]);
-  const width = 560;
-  const centers = [84, 280, 476];
   return (
-    <div className="relative" style={{ width, height: 330 }}>
-      <svg className="absolute inset-0 overflow-visible" width={width} height={330}>
-        {centers.map((x, index) => <Wire key={index} d={drop(280, 120, 155, x, 230)} on={grouped[FOLDERS[index].id].length > 0} />)}
-      </svg>
-      <div className="absolute" style={{ left: 240, top: 0 }}><BrandPlaceholder /></div>
+    <Stage>
+      <BrandPlaceholder className="absolute" style={{ left: 320, top: 290 }} />
       {FOLDERS.map((folder, index) => (
-        <div key={folder.id} className="absolute" style={{ left: centers[index] - 84, top: 206, width: 168, height: 124 }}>
-          <span className="onboarding-folder-back absolute inset-x-0 top-0 h-[104px] rounded-[12px]" />
-          <span className="onboarding-folder-tab absolute top-[-8px] left-0 h-[20px] w-[64px] rounded-t-[10px]" />
-          {grouped[folder.id].slice(0, 3).map((asset, at) => <Peek key={asset.key} folder={folder.id} asset={asset} index={at} src={src} />)}
-          <span className="onboarding-card absolute inset-x-0 bottom-0 flex h-[84px] items-end gap-ws-5 p-ws-9">
-            <Hi icon={folder.icon} size={16} className="onboarding-ink-muted" />
-            <span className="text-[14px] leading-[20px] font-medium">{folder.label}</span>
-          </span>
-        </div>
+        <svg key={folder.id} aria-hidden="true" className="absolute" style={{ left: FOLDER_X[index], top: FOLDER_Y }} width={168} height={104} viewBox="0 0 168 104" fill="none">
+          <path d={FOLDER_BACK} fill="#E3EAFA" stroke="#D5DCEB" />
+        </svg>
       ))}
-    </div>
+      <Wires>
+        {FOLDERS.map((folder, index) => {
+          const x = FOLDER_X[index] + 84;
+          return <Wire key={folder.id} d={drop(360, 410, 445, x, grouped[folder.id].length ? 520 : 492)} on />;
+        })}
+      </Wires>
+      {FOLDERS.map((folder, index) => {
+        const filled = grouped[folder.id].length > 0;
+        const peeks = grouped[folder.id].slice(0, folder.id === "pdfs" ? 2 : 3);
+        return (
+          <div key={folder.id} className="absolute" style={{ left: FOLDER_X[index], top: FOLDER_Y, width: 168, height: 124 }}>
+            {peeks.map((asset, at) => <Peek key={asset.key} folder={folder.id} asset={asset} index={at} src={src} />)}
+            <span className="onboarding-card absolute inset-x-0 top-[40px] flex h-[84px] items-end gap-ws-5 rounded-[12px] px-[14px] pb-[12px]">
+              <Hi icon={folder.icon} size={16} className={filled ? "text-[#3c3d46]" : "onboarding-ink-faint"} />
+              <span className={`text-[14px] leading-[20px] font-medium ${filled ? "text-[#0f0f0f]" : "onboarding-ink-muted"}`}>{folder.label}</span>
+            </span>
+          </div>
+        );
+      })}
+    </Stage>
   );
 }
 
 /* ---------- 5. competitors ---------- */
 
-const SLOTS = [
-  { ring: 1, angle: -30 },
-  { ring: 2, angle: 140 },
-  { ring: 2, angle: -120 },
-  { ring: 3, angle: 60 },
-  { ring: 3, angle: -170 },
-  { ring: 1, angle: 165 },
-  { ring: 3, angle: -60 },
-  { ring: 2, angle: 20 },
+/** Pill corners on the Figma 13 stage (left, top of a 40px pill); the first five are Figma's own, the rest sit on the same rings. */
+const SLOTS: [number, number][] = [
+  [491, 308],
+  [125, 517],
+  [448, 692],
+  [133, 192],
+  [63, 277],
+  [540, 500],
+  [115, 621],
+  [290, 133],
 ];
-const RINGS = [0, 110, 175, 240];
-const SWATCHES = ["#ff6a1a", "#16181d", "#6d28d9", "#0ea5e9", "#16a34a", "#e11d48", "#f59e0b", "#4f46e5"];
+const ORBIT_RINGS = [130, 210, 300, 400];
+const BUBBLES: [number, number][] = [[428, 53], [655, 396], [316, 569]];
+const SWATCHES = ["#0a0a0a", "#5e6ad2", "#0ea5e9", "#f97316", "#16a34a", "#ec4899", "#eab308", "#4f46e5"];
 
-/** Your brand in the middle, the competitors you keep on its orbits. Unticked ones fade out of the way. */
+/** Your brand in the middle, the competitors you keep on its orbits (Figma 34:61). Unticked ones fade out of the way. */
 export function OrbitDrawing({ competitors }: { competitors: Competitor[] }) {
-  const size = 560;
-  const c = size / 2;
   const shown = competitors.slice(0, SLOTS.length);
   return (
-    <div className="relative" style={{ width: size, height: size }}>
-      <svg className="absolute inset-0 overflow-visible" width={size} height={size}>
-        {RINGS.slice(1).map((r) => <circle key={r} cx={c} cy={c} r={r} fill="none" strokeWidth={1} className="onboarding-ring" />)}
-      </svg>
-      <div className="onboarding-orbit absolute inset-0">
-        {[{ ring: 2, angle: -80 }, { ring: 3, angle: 110 }, { ring: 1, angle: 95 }].map((dot, index) => {
-          const r = RINGS[dot.ring];
-          const a = (dot.angle * Math.PI) / 180;
-          return <span key={index} className="onboarding-card absolute size-6 rounded-full" style={{ left: c + r * Math.cos(a) - 12, top: c + r * Math.sin(a) - 12 }}><span className="onboarding-skel absolute inset-[8px] rounded-full" /></span>;
-        })}
-      </div>
-      <div className="absolute" style={{ left: c - 40, top: c - 40 }}><BrandPlaceholder /></div>
+    <Stage>
+      <Wires>
+        {ORBIT_RINGS.map((r) => <circle key={r} cx={360} cy={448} r={r - 0.5} stroke="#D3DAE9" />)}
+      </Wires>
+      {BUBBLES.map(([x, y], index) => (
+        <span key={index} className="onboarding-orbit-bubble absolute size-8 rounded-full" style={{ left: x - 16, top: y - 16 }}>
+          <span className="absolute inset-[11px] rounded-full bg-[#c5ccda]" />
+        </span>
+      ))}
+      <BrandPlaceholder className="absolute" style={{ left: 320, top: 408 }} />
       {shown.map((item, index) => {
-        const slot = SLOTS[index];
-        const r = RINGS[slot.ring];
-        const a = (slot.angle * Math.PI) / 180;
+        const [left, top] = SLOTS[index];
         const on = item.state !== "rejected";
         return (
-          <span
-            key={item.name}
-            className={`onboarding-pill onboarding-orbit-pill absolute -translate-x-1/2 -translate-y-1/2 ${on ? "is-on" : ""}`}
-            style={{ left: c + r * Math.cos(a), top: c + r * Math.sin(a), animationDelay: `${index * 60}ms` }}
-          >
-            <span className="grid size-6 shrink-0 place-items-center rounded-full text-[11px] font-semibold text-white" style={{ background: on ? SWATCHES[index % SWATCHES.length] : "#c9ced8" }}>{item.name.slice(0, 1).toUpperCase()}</span>
-            <span className="flex flex-col leading-tight">
-              <span className="text-[13px] font-medium">{item.name}</span>
-              <span className="onboarding-ink-muted text-[11px]">{on ? (item.libraryAds ? `${item.libraryAds} ads` : "Watching") : "Not added"}</span>
+          <span key={item.name} className={`onboarding-orbit-pill absolute ${on ? "is-on" : ""}`} style={{ left, top, animationDelay: `${index * 60}ms` }}>
+            <span className="grid size-[28px] shrink-0 place-items-center rounded-full text-[12px] leading-[16px] font-semibold text-white" style={{ background: on ? SWATCHES[index % SWATCHES.length] : "#c9ced8" }}>{item.name.slice(0, 1).toUpperCase()}</span>
+            <span className="flex flex-col">
+              <span className="text-[13px] leading-[18px] font-medium whitespace-nowrap">{item.name}</span>
+              <span className="text-[11px] leading-[14px] whitespace-nowrap text-[#808490]">{on ? (item.libraryAds ? `${item.libraryAds} ads` : "Watching") : "Not added"}</span>
             </span>
           </span>
         );
       })}
-    </div>
+    </Stage>
   );
 }
 
 /* ---------- 6. source ---------- */
 
-/** Before anything is read: the kit as empty slots, labelled with what will fill them. */
+/** Before anything is read (Figma 31:45): the kit as grey slots, labelled with what will fill them. It runs off the panel's right edge. */
 export function KitSkeleton({ host }: { host?: string }) {
   return (
-    <div className="onboarding-card w-full max-w-[560px] rounded-[16px] p-ws-12">
-      <div className="flex items-center gap-ws-7">
-        <span className="grid size-10 place-items-center rounded-[10px] bg-[#0a0a0a] text-[15px] font-semibold text-white">{(host || "A").slice(0, 1).toUpperCase()}</span>
-        <div>
-          <p className="onboarding-ink-muted text-[12px] leading-[16px]">{host ? `Reading ${host}` : "Fills in from your site"}</p>
-          <p className="text-[15px] leading-[20px] font-medium">Your brand kit</p>
+    <Stage>
+      <div className="onboarding-kit-card absolute top-[152px] left-[96px] flex w-[720px] flex-col gap-[20px] rounded-[16px] p-ws-12">
+        <div className="flex items-center gap-ws-7">
+          <span className="grid size-10 place-items-center rounded-[8px] bg-ws-dynamic-primary-default text-[16px] leading-[20px] font-medium text-ws-dynamic-on-primary-default">{(host || "A").slice(0, 1).toUpperCase()}</span>
+          <div>
+            <p className="text-[12px] leading-[16px] text-ws-static-subtle">{host ? `Reading ${host}` : "Fills in from your site"}</p>
+            <p className="text-[15px] leading-[20px] font-medium">Your brand kit</p>
+          </div>
+        </div>
+        <Slot label="Logo"><span className="block h-10 w-[120px] rounded-[8px] bg-[#f0f0f0]" /></Slot>
+        <Slot label="Colors"><div className="flex gap-ws-5">{["#ececec", "#f0f0f0", "#f3f3f3", "#f5f5f5"].map((fill) => <span key={fill} className="block size-14 rounded-[10px]" style={{ background: fill }} />)}</div></Slot>
+        <Slot label="Type"><span className="text-[40px] leading-[44px] font-medium text-[#d4d4d4]">Aa</span></Slot>
+        <Slot label="Buttons"><div className="flex gap-ws-5"><span className="block h-9 w-[120px] rounded-[18px] bg-[#ececec]" /><span className="block h-9 w-[120px] rounded-[18px] bg-[#f3f3f3]" /></div></Slot>
+        <div className="flex flex-col gap-ws-5">
+          <p className="text-[12px] leading-[16px] font-medium text-ws-static-subtle">Who buys</p>
+          {[280, 200, 240].map((width) => <span key={width} className="block h-2 rounded-[4px] bg-[#ececec]" style={{ width }} />)}
         </div>
       </div>
-      <div className="mt-ws-12 grid gap-ws-12">
-        <Slot label="Logo"><span className="onboarding-shimmer block h-10 w-[120px] rounded-[10px]" /></Slot>
-        <Slot label="Colors"><div className="flex gap-ws-5">{[0, 1, 2, 3].map((index) => <span key={index} className="onboarding-shimmer block size-14 rounded-full" />)}</div></Slot>
-        <Slot label="Type"><span className="onboarding-shimmer-text text-[40px] leading-[44px] font-medium">Aa</span></Slot>
-        <Slot label="Buttons"><div className="flex gap-ws-5"><span className="onboarding-shimmer block h-9 w-[120px] rounded-full" /><span className="onboarding-shimmer block h-9 w-[120px] rounded-full" /></div></Slot>
-        <Slot label="Who buys"><div className="grid gap-ws-5"><span className="onboarding-shimmer block h-2 w-[280px] rounded-full" /><span className="onboarding-shimmer block h-2 w-[200px] rounded-full" /></div></Slot>
-      </div>
-    </div>
+    </Stage>
   );
 }
 
 function Slot({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid gap-ws-5">
-      <p className="onboarding-ink-muted text-[12px] leading-[16px]">{label}</p>
+    <div className="flex flex-col gap-[10px]">
+      <p className="text-[12px] leading-[16px] font-medium text-ws-static-subtle">{label}</p>
       {children}
     </div>
   );
@@ -403,35 +437,11 @@ function Slot({ label, children }: { label: string; children: ReactNode }) {
 
 /* ---------- 7. done ---------- */
 
-const CONFETTI = ["#ff6a1a", "#6d28d9", "#0ea5e9", "#16a34a", "#e11d48", "#f59e0b", "#0a0a0a", "#4f46e5"];
-
-/** A short burst over the whole screen when the kit is ready. Falls once and stays still after. */
+/** A short burst over the whole screen when the kit is ready: Figma 34:157's own confetti, falling once and staying still after. */
 export function Confetti() {
-  const pieces = useMemo(() => Array.from({ length: 90 }, (_, index) => {
-    const seed = Math.sin(index * 12.9898) * 43758.5453;
-    const rand = (k: number) => {
-      const value = Math.sin(seed + k * 78.233) * 10000;
-      return value - Math.floor(value);
-    };
-    return {
-      left: rand(1) * 100,
-      top: rand(2) * 100,
-      color: CONFETTI[index % CONFETTI.length],
-      rotate: Math.round(rand(3) * 360),
-      delay: Math.round(rand(4) * 400),
-      w: rand(5) > 0.5 ? 8 : 4,
-      h: rand(6) > 0.5 ? 4 : 10,
-    };
-  }), []);
   return (
     <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-      {pieces.map((piece, index) => (
-        <span
-          key={index}
-          className="onboarding-confetti absolute rounded-[1px]"
-          style={{ left: `${piece.left}%`, top: `${piece.top}%`, width: piece.w, height: piece.h, background: piece.color, ["--r" as string]: `${piece.rotate}deg`, animationDelay: `${piece.delay}ms` }}
-        />
-      ))}
+      <img src="/onboarding/confetti.svg" alt="" className="absolute top-[7.8%] left-[1.6%] h-[87.7%] w-[94%]" />
     </div>
   );
 }

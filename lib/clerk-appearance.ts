@@ -12,7 +12,7 @@ const field = {
   boxShadow: "inset 0 0 0 1px #ededed, 0 1px 2px rgba(15, 15, 15, 0.04)",
   fontSize: "15px",
   color: "#0f0f0f",
-  "::placeholder": { color: "#999999" },
+  "::placeholder": { color: "#a3a3a3" },
 };
 
 export const brandkinClerkAppearance = {
@@ -118,7 +118,8 @@ export const brandkinClerkAppearance = {
     },
     dividerRow: { marginTop: "24px", marginBottom: "24px" },
     dividerLine: { background: "#ebebeb", height: "1px" },
-    dividerText: { fontSize: "12px", color: "#999999", fontWeight: 400, textTransform: "uppercase" as const },
+    dividerText: { fontSize: "12px", lineHeight: "16px", color: "#a3a3a3", fontWeight: 500, textTransform: "uppercase" as const },
+    formFieldLabelRow: { marginBottom: "6px" },
     formFieldLabel: {
       fontSize: "14px",
       fontWeight: 500,
@@ -180,14 +181,17 @@ export const brandkinClerkAppearance = {
     footerPages: { display: "none !important" },
     badge: { display: "none !important" },
     branding: { display: "none !important" },
+    otpCodeFieldInputs: { gap: "8px" },
     otpCodeFieldInput: {
-      height: "48px !important",
-      minHeight: "48px !important",
+      height: "56px !important",
+      minHeight: "56px !important",
       borderRadius: "8px",
       backgroundColor: "#ffffff",
-      boxShadow: "inset 0 0 0 1px #ededed, 0 1px 2px rgba(15, 15, 15, 0.04)",
-      fontSize: "16px",
+      boxShadow: "inset 0 0 0 1px var(--ws-static-stroke-base)",
+      fontSize: "22px",
+      lineHeight: "28px",
       color: "#0f0f0f",
+      "&:focus": { boxShadow: "inset 0 0 0 1.5px var(--ws-static-stroke-strong)" },
     },
     identityPreview: {
       borderRadius: "8px",
