@@ -69,24 +69,27 @@ const CompanyIcon = hi(Building03Icon);
 const PeopleIcon = hi(UserGroupIcon);
 const BothIcon = hi(Layers01Icon);
 
-/* Tiles as Figma 31:78 and 31:197 draw them: white, 10px corners, 14px sides, a black 1px edge when picked. */
-const TILE = "min-h-0 rounded-[10px] px-[14px] radix-state-checked:bg-ws-static-container radix-state-checked:outline-0";
-const GRID_TILE = `${TILE} h-[48px] py-0 gap-[10px]`;
+/* Tiles as Figma 31:78 and 31:197 draw them: white, tile corners, 14px sides, a black 1px edge when picked. */
+const TILE_BASE = "min-h-0 rounded-ws-tile radix-state-checked:bg-ws-static-container radix-state-checked:outline-0";
+const TILE = `${TILE_BASE} px-ws-8!`;
+const GRID_TILE = `${TILE} h-ws-18 py-0 gap-ws-6`;
+const TILE_TITLE = "[&_[data-slot=tile-title]]:text-ws-350 [&_[data-slot=tile-title]]:leading-ws-500 [&_[data-slot=tile-title]]:font-ws-medium [&_[data-slot=tile-title]]:tracking-ws-normal";
 /** Figma 13: a 56px competitor row on the subtle stroke whether it is ticked or not; the tick says it. */
 const COMPETITOR_TILE = [
   TILE,
-  "h-[56px] py-0 gap-[12px] [&_[data-slot=tile-body]]:items-center [&_[data-slot=tile-body]]:gap-[12px]",
+  "h-ws-19 py-0 gap-ws-7 [&_[data-slot=tile-body]]:items-center [&_[data-slot=tile-body]]:gap-ws-7",
   "onboarding-competitor",
-  "[&_[data-slot=tile-title]]:text-[14px] [&_[data-slot=tile-title]]:leading-[20px] [&_[data-slot=tile-title]]:font-medium",
-  "[&_[data-slot=tile-description]]:text-[12px] [&_[data-slot=tile-description]]:leading-[16px]",
+  TILE_TITLE,
+  "[&_[data-slot=tile-description]]:text-ws-300 [&_[data-slot=tile-description]]:leading-ws-400",
 ].join(" ");
-/** Figma 06/07: 16px icon, 12px to the text, title 14/20 medium over a 13/18 line, 2px apart. */
+/** Figma 06/07: 16px icon, 12px to the text, title 14/20 medium over a 13/18 line, 2px apart. The ring is drawn inside, so a 1px edge is added to the padding. */
 const ROW_TILE = [
-  TILE,
-  "py-[13px] pl-[15px] gap-[12px] [&_[data-slot=tile-body]]:items-center [&_[data-slot=tile-body]]:gap-[12px] [&_[data-slot=tile-body]>div]:gap-[2px]",
-  "[&_[data-slot=tile-icon]]:size-[16px]",
-  "[&_[data-slot=tile-title]]:text-[14px] [&_[data-slot=tile-title]]:leading-[20px] [&_[data-slot=tile-title]]:font-medium",
-  "[&_[data-slot=tile-description]]:text-[13px] [&_[data-slot=tile-description]]:leading-[18px]",
+  TILE_BASE,
+  "py-[calc(var(--spacing-ws-7)_+_var(--spacing-ws-1))] pr-ws-8! pl-[calc(var(--spacing-ws-8)_+_var(--spacing-ws-1))]! gap-ws-7",
+  "[&_[data-slot=tile-body]]:items-center [&_[data-slot=tile-body]]:gap-ws-7 [&_[data-slot=tile-body]>div]:gap-ws-2",
+  "[&_[data-slot=tile-icon]]:size-ws-9",
+  TILE_TITLE,
+  "[&_[data-slot=tile-description]]:text-ws-325 [&_[data-slot=tile-description]]:leading-ws-450",
 ].join(" ");
 const AddIcon = hi(Add01Icon);
 const RemoveIcon = hi(Delete02Icon);

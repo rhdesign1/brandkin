@@ -11,9 +11,9 @@ import { LinkButton } from "@wideset/react";
 
 function Lockup() {
   return (
-    <Link href="/" className="flex items-center gap-[10px]">
+    <Link href="/" className="flex items-center gap-ws-6">
       <ProductMark />
-      <span className="text-[16px] leading-[24px] font-semibold tracking-[-0.24px]">Adkin</span>
+      <span className="text-ws-400 leading-ws-600 font-ws-semibold tracking-ws-tight-25">Adkin</span>
     </Link>
   );
 }
@@ -48,7 +48,7 @@ export function AuthSwitch({ prompt, label, href, onClick }: { prompt: string; l
 export function AuthFrame({ aside, children }: { aside?: ReactNode; footer?: ReactNode; children: ReactNode }) {
   return (
     <div className="adkin-flow flex min-h-screen flex-col bg-ws-static-container text-ws-static-strong">
-      <header className="flex h-[64px] shrink-0 items-center justify-between gap-ws-9 border-b border-ws-static-subtle px-ws-14">
+      <header className="flex h-ws-20 shrink-0 items-center justify-between gap-ws-9 border-b border-ws-static-subtle px-ws-14">
         <Lockup />
         {aside}
       </header>
@@ -92,7 +92,7 @@ export function AccountPreview({
   const [shown, setShown] = useState(false);
   return (
     <form className="w-full" onSubmit={(event) => { event.preventDefault(); onContinue?.(); }}>
-      <h1 className="text-[28px] leading-[34px] font-medium">
+      <h1 className="typography-title-md">
         {verify ? "Check your email" : signup ? "Create your account" : "Sign in to Adkin"}
       </h1>
       {verify ? <p className="typography-body-sm mt-ws-5 text-ws-static-subtle">We sent a 6-digit code to <span className="font-medium text-ws-static-strong">you@company.com</span>.</p> : null}
@@ -107,7 +107,7 @@ export function AccountPreview({
                 inputMode="numeric"
                 maxLength={1}
                 autoComplete={index === 0 ? "one-time-code" : "off"}
-                className="h-[56px] min-w-0 rounded-[8px] bg-ws-static-container text-center text-[22px] leading-[28px] shadow-[inset_0_0_0_1px_var(--ws-static-stroke-base)] outline-none focus:shadow-[inset_0_0_0_1.5px_var(--ws-static-stroke-strong)]"
+                className="h-ws-19 min-w-0 rounded-ws-control-lg bg-ws-static-container text-center text-ws-550 leading-ws-700 shadow-[inset_0_0_0_1px_var(--ws-static-stroke-base)] outline-none focus:shadow-[inset_0_0_0_1.5px_var(--ws-static-stroke-strong)]"
               />
             ))}
           </div>
@@ -134,19 +134,19 @@ export function AccountPreview({
             </div>
           ) : null}
           {signup ? (
-            <p className="mt-ws-12 text-[13px] leading-[18px] text-ws-static-subtle">
-              By creating an account, you accept our <Link href="/terms" target="_blank" className="text-ws-static-strong underline underline-offset-[3px]">Terms</Link> and <Link href="/terms" target="_blank" className="text-ws-static-strong underline underline-offset-[3px]">Privacy Policy</Link>.
+            <p className="typography-body-sm mt-ws-12 text-ws-static-subtle">
+              By creating an account, you accept our <Link href="/terms" target="_blank" className="text-ws-static-strong underline underline-offset-3">Terms</Link> and <Link href="/terms" target="_blank" className="text-ws-static-strong underline underline-offset-3">Privacy Policy</Link>.
             </p>
           ) : null}
         </>
       )}
       <Button type="submit" size="lg" className="mt-ws-12 w-full rounded-ws-control-full">{verify ? "Verify and continue" : signup ? "Create account" : "Continue"}</Button>
       {verify ? (
-        <p className="typography-body-sm mt-[20px] flex items-center justify-center gap-ws-3 text-ws-static-subtle">
+        <p className="typography-body-md mt-ws-11 flex items-center justify-center gap-ws-3 text-ws-static-subtle">
           Wrong address?
           <LinkButton asChild underlined className="text-ws-static-strong"><button type="button" onClick={() => onAlternate?.()}>Use a different email</button></LinkButton>
         </p>
-      ) : signup ? null : <p className="mt-[20px] text-[13px] leading-[18px] text-ws-static-subtle">We&apos;ll send you a sign-in code.</p>}
+      ) : signup ? null : <p className="typography-body-sm mt-ws-11 text-ws-static-subtle">We&apos;ll send you a sign-in code.</p>}
     </form>
   );
 }

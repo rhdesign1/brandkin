@@ -11,6 +11,51 @@
     --ws-radius-250: 0.5rem;
     --ws-radius-300: 1rem;
     --ws-radius-500: 1.5rem;
+    /* Adkin's type (Figma 30:2, Saans): static Regular/Medium/SemiBold, not Inter's variable 480/520/545. */
+    --ws-font-weight-normal: 400;
+    --ws-font-weight-medium: 500;
+    --ws-font-weight-semibold: 600;
+    /* Two steps Wideset's scale lacks: 13px for small body copy, 15px for large controls. */
+    --ws-font-size-325: 0.8125rem;
+    --ws-font-size-375: 0.9375rem;
+    /* One-time-code digits, and the 34px line under a 28px page title. */
+    --ws-font-size-550: 1.375rem;
+    --ws-font-lineheight-850: 2.125rem;
+    /* Placeholder and quiet hints, between neutral-500 and neutral-600. */
+    --ws-static-text-faint: #a3a3a3;
+}
+
+@theme inline {
+    --text-ws-325: var(--ws-font-size-325);
+    --text-ws-375: var(--ws-font-size-375);
+    --text-ws-550: var(--ws-font-size-550);
+    --leading-ws-850: var(--ws-font-lineheight-850);
+    /* Onboarding choice tiles keep 10px corners (Robin's call), off the 8px control grid. */
+    --radius-ws-tile: 0.625rem;
+    --text-color-ws-static-faint: var(--ws-static-text-faint);
+}
+
+/* Wideset type roles re-pointed to Adkin's scale: same class names, Adkin's sizes.
+   Plain rules with doubled class weight, because a second @utility of the same name loses to Wideset's. */
+.typography-body-sm.typography-body-sm {
+  font-size: var(--text-ws-325);
+  line-height: var(--leading-ws-450);
+  letter-spacing: var(--tracking-ws-normal);
+}
+.typography-label-md.typography-label-md,
+.typography-label-strong-md.typography-label-strong-md {
+  font-size: var(--text-ws-375);
+  letter-spacing: var(--tracking-ws-normal);
+}
+/* Page titles: Saans 28/34 medium, no tracking (Figma 30:2). */
+.typography-title-md.typography-title-md {
+  font-size: var(--text-ws-700);
+  line-height: var(--leading-ws-850);
+  letter-spacing: var(--tracking-ws-normal);
+}
+.typography-label-sm.typography-label-sm,
+.typography-label-strong-sm.typography-label-strong-sm {
+  letter-spacing: var(--tracking-ws-normal);
 }
 
 @theme inline {
@@ -246,40 +291,40 @@
   text-align: left !important;
 }
 .auth-clerk .cl-headerTitle {
-  font-size: 28px !important;
-  line-height: 34px !important;
+  font-size: var(--text-ws-700) !important;
+  line-height: var(--leading-ws-850) !important;
   font-weight: 500 !important;
   letter-spacing: -0.02em !important;
-  color: #0a0a0a !important;
+  color: var(--ws-static-text-strong) !important;
 }
 .auth-clerk .cl-socialButtonsBlockButton {
-  height: 48px !important;
-  border-radius: 9999px !important;
+  height: var(--spacing-ws-18) !important;
+  border-radius: var(--radius-ws-control-full) !important;
   border: none !important;
-  background: #fff !important;
-  box-shadow: inset 0 0 0 1px #e5e5e5, 0 1px 3px rgba(10, 10, 10, 0.05) !important;
-  color: #0a0a0a !important;
+  background: var(--ws-static-fill-container) !important;
+  box-shadow: inset 0 0 0 1px var(--ws-static-stroke-base), 0 1px 3px rgba(10, 10, 10, 0.05) !important;
+  color: var(--ws-static-text-strong) !important;
   transition: background-color 160ms ease, box-shadow 160ms ease !important;
 }
 .auth-clerk .cl-socialButtonsBlockButton:hover {
-  background: #f3f3f3 !important;
-  box-shadow: inset 0 0 0 1px #d4d4d4, 0 1px 2px rgba(10, 10, 10, 0.06) !important;
+  background: var(--ws-dynamic-fill-secondary-default) !important;
+  box-shadow: inset 0 0 0 1px var(--ws-static-stroke-strong), 0 1px 2px rgba(10, 10, 10, 0.06) !important;
 }
 .auth-clerk .cl-formButtonPrimary {
-  height: 48px !important;
-  border-radius: 9999px !important;
-  font-size: 15px !important;
-  background: #0a0a0a !important;
-  color: #fff !important;
+  height: var(--spacing-ws-18) !important;
+  border-radius: var(--radius-ws-control-full) !important;
+  font-size: var(--text-ws-375) !important;
+  background: var(--ws-dynamic-fill-primary-default) !important;
+  color: var(--ws-dynamic-text-on-primary-default) !important;
   box-shadow: none !important;
   border: none !important;
   transition: background-color 160ms ease !important;
 }
 .auth-clerk .cl-formButtonPrimary:hover {
-  background: #404040 !important;
+  background: var(--ws-dynamic-fill-primary-hover) !important;
 }
 .auth-clerk .cl-formButtonPrimary:active {
-  background: #262626 !important;
+  background: var(--ws-dynamic-fill-primary-pressed) !important;
 }
 /* Clerk lays a light gradient over the primary button; the design is flat black. */
 .auth-clerk .cl-formButtonPrimary::after,
@@ -287,25 +332,25 @@
   display: none !important;
 }
 .auth-clerk .cl-socialButtonsBlockButtonText {
-  font-size: 15px !important;
+  font-size: var(--text-ws-375) !important;
 }
 .auth-clerk .cl-buttonArrowIcon {
   display: none !important;
 }
 .auth-clerk .cl-formFieldInput,
 .auth-clerk .cl-otpCodeFieldInput {
-  height: 48px !important;
-  min-height: 48px !important;
-  border-radius: 8px !important;
-  font-size: 15px !important;
-  background-color: #fff !important;
+  height: var(--spacing-ws-18) !important;
+  min-height: var(--spacing-ws-18) !important;
+  border-radius: var(--radius-ws-control-lg) !important;
+  font-size: var(--text-ws-375) !important;
+  background-color: var(--ws-static-fill-container) !important;
   border: none !important;
-  box-shadow: inset 0 0 0 1px #e0e0e0, 0 1px 2px rgba(10, 10, 10, 0.04) !important;
+  box-shadow: inset 0 0 0 1px var(--ws-static-stroke-base), 0 1px 2px rgba(10, 10, 10, 0.04) !important;
 }
 .auth-clerk .cl-formFieldLabel {
-  font-size: 14px !important;
+  font-size: var(--text-ws-350) !important;
   font-weight: 500 !important;
-  color: #0a0a0a !important;
+  color: var(--ws-static-text-strong) !important;
 }
 .auth-clerk .cl-footerAction__signIn,
 .auth-clerk .cl-footerAction__signUp {
@@ -313,12 +358,12 @@
 }
 .auth-clerk .cl-dividerText {
   text-transform: uppercase !important;
-  font-size: 12px !important;
+  font-size: var(--text-ws-300) !important;
   font-weight: 500 !important;
-  color: #a3a3a3 !important;
+  color: var(--ws-static-text-faint) !important;
 }
 .auth-clerk .cl-formFieldInput::placeholder {
-  color: #a3a3a3 !important;
+  color: var(--ws-static-text-faint) !important;
 }
 .auth-clerk .cl-footerAction {
   background: transparent !important;
@@ -327,16 +372,16 @@
   justify-content: center !important;
 }
 .auth-clerk .cl-footerActionLink {
-  color: #0a0a0a !important;
+  color: var(--ws-static-text-strong) !important;
   text-decoration: underline !important;
   text-underline-offset: 3px !important;
   transition: color 160ms ease !important;
 }
 .auth-clerk .cl-footerActionLink:hover {
-  color: #0a0a0a !important;
-  background: #efefef !important;
-  border-radius: 4px;
-  box-shadow: 0 0 0 4px #efefef !important;
+  color: var(--ws-static-text-strong) !important;
+  background: var(--ws-dynamic-fill-secondary-default) !important;
+  border-radius: var(--radius-ws-control-sm);
+  box-shadow: 0 0 0 var(--spacing-ws-3) var(--ws-dynamic-fill-secondary-default) !important;
 }
 
 /* Figma 32:2: a pale blue wash, columns of ads drifting up and down. Ads are square, so every card is 200×200. */
@@ -817,11 +862,11 @@
 }
 /* Figma 01: the OR rule is a 1px subtle line, its label 12px medium in neutral-400. */
 .auth-divider .border-b-2 {
-  border-bottom-width: 1px;
+  border-bottom-width: var(--spacing-ws-1);
   border-color: var(--ws-static-stroke-subtle);
 }
 .auth-divider span {
-  color: #a3a3a3;
+  color: var(--ws-static-text-faint);
   font-weight: 500;
 }
 .adkin-flow [data-slot="text-input"]:not([data-danger="true"]):not(:focus-within):not(:hover) {
@@ -829,7 +874,7 @@
 }
 .adkin-flow input::placeholder,
 .adkin-flow textarea::placeholder {
-  color: #a3a3a3;
+  color: var(--ws-static-text-faint);
 }
 /* Figma 11: the Upload / Paste a link switch is a 36px pill with 4px inset and 13px labels. */
 .adkin-flow [data-slot="segmented-control"] {
@@ -968,19 +1013,19 @@ html:root {
 /* ── Real Clerk screens, measured against Figma 30:2 frames 01 and 03 ── */
 /* Fields: label 20px, 6px to the input, 16px between fields. */
 .auth-clerk .cl-formField > div {
-  gap: 6px !important;
+  gap: var(--spacing-ws-4) !important;
 }
 .auth-clerk .cl-form > div:has(> .cl-formFieldRow) {
-  gap: 16px !important;
+  gap: var(--spacing-ws-9) !important;
 }
 /* The eye: an 18px glyph 14px in from the field's right edge. */
 .auth-clerk .cl-formFieldInputShowPasswordButton {
   right: 5px !important;
-  color: #0f0f0f !important;
+  color: var(--ws-static-text-strong) !important;
 }
 .auth-clerk .cl-formFieldInputShowPasswordButton svg {
-  width: 18px !important;
-  height: 18px !important;
+  width: var(--spacing-ws-10) !important;
+  height: var(--spacing-ws-10) !important;
 }
 .auth-clerk .cl-formButtonPrimary {
   background-image: none !important;
@@ -994,34 +1039,34 @@ html:root {
 }
 .auth-clerk .cl-signUp-start .cl-socialButtonsBlockButtonText::after {
   content: "Sign up with Google";
-  font-size: 15px;
+  font-size: var(--text-ws-375);
 }
 .auth-clerk .cl-signUp-start .cl-formButtonPrimary > span::after {
   content: "Create account";
-  font-size: 15px;
+  font-size: var(--text-ws-375);
 }
 .auth-clerk .cl-signUp-emailCode .cl-formButtonPrimary > span::after {
   content: "Verify and continue";
-  font-size: 15px;
+  font-size: var(--text-ws-375);
 }
 /* Sign up: 24px under the password, the terms line (18px, drawn by AuthClerkExtras), 24px, the button. */
 .auth-clerk .cl-signUp-start .cl-formButtonPrimary {
-  margin-top: 50px !important;
+  margin-top: calc(var(--spacing-ws-12) * 2 + var(--leading-ws-450) - var(--spacing-ws-9)) !important;
 }
 .auth-clerk .cl-signUp-start .cl-form {
-  gap: 16px !important;
+  gap: var(--spacing-ws-9) !important;
 }
 .auth-terms {
   position: absolute;
   left: 0;
   right: 0;
   margin: 0;
-  font-size: 13px;
-  line-height: 18px;
-  color: var(--ws-static-text-subtle, #6e6e6e);
+  font-size: var(--text-ws-325);
+  line-height: var(--leading-ws-450);
+  color: var(--ws-static-text-subtle);
 }
 .auth-terms a {
-  color: var(--ws-static-text-strong, #0f0f0f);
+  color: var(--ws-static-text-strong);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -1030,13 +1075,13 @@ html:root {
   display: block !important;
 }
 .auth-clerk .cl-signUp-emailCode .cl-headerTitle {
-  margin-bottom: 8px !important;
+  margin-bottom: var(--spacing-ws-5) !important;
 }
 .auth-clerk .cl-signUp-emailCode .cl-headerSubtitle {
   display: inline !important;
-  font-size: 14px !important;
-  line-height: 20px !important;
-  color: var(--ws-static-text-subtle, #6e6e6e) !important;
+  font-size: var(--text-ws-350) !important;
+  line-height: var(--leading-ws-500) !important;
+  color: var(--ws-static-text-subtle) !important;
 }
 .auth-clerk .cl-signUp-emailCode .cl-headerSubtitle::after {
   content: "\00a0";
@@ -1050,14 +1095,14 @@ html:root {
 .auth-clerk .cl-signUp-emailCode .cl-identityPreviewText::after {
   content: ".";
   font-weight: 400;
-  color: var(--ws-static-text-subtle, #6e6e6e);
+  color: var(--ws-static-text-subtle);
 }
 .auth-clerk .cl-signUp-emailCode .cl-identityPreviewEditButton {
   display: none !important;
 }
 /* The code: a "Verification code" label, six 56px boxes filling the width, 8px apart. */
 .auth-clerk .cl-signUp-emailCode .cl-form {
-  gap: 12px !important;
+  gap: var(--spacing-ws-7) !important;
 }
 .auth-clerk .cl-signUp-emailCode .cl-otpCodeField {
   width: 100% !important;
@@ -1068,11 +1113,11 @@ html:root {
 }
 .auth-clerk .cl-signUp-emailCode .cl-otpCodeField::before {
   content: "Verification code";
-  margin-bottom: 6px;
-  font-size: 14px;
-  line-height: 20px;
+  margin-bottom: var(--spacing-ws-4);
+  font-size: var(--text-ws-350);
+  line-height: var(--leading-ws-500);
   font-weight: 500;
-  color: var(--ws-static-text-strong, #0f0f0f);
+  color: var(--ws-static-text-strong);
 }
 .auth-clerk .cl-otpCodeFieldInputContainer,
 .auth-clerk .cl-otpCodeFieldInputContainer > div,
@@ -1089,11 +1134,11 @@ html:root {
   margin: 0 !important;
 }
 .auth-clerk .cl-signUp-emailCode .cl-formButtonPrimary {
-  margin-top: 12px !important;
+  margin-top: var(--spacing-ws-7) !important;
 }
 /* Figma 03: code boxes are 56px with 22px digits (the shared field rule above sets 48px). */
 .auth-clerk .cl-otpCodeFieldInput {
-  height: 56px !important;
-  min-height: 56px !important;
-  font-size: 22px !important;
+  height: var(--spacing-ws-19) !important;
+  min-height: var(--spacing-ws-19) !important;
+  font-size: var(--text-ws-550) !important;
 }
