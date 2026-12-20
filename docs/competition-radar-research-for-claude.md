@@ -50,7 +50,7 @@ Doporučuji postavit celé UI, datový model i napojení na Remix tak, aby samot
   - Data vždy ukládat do vlastní tabulky `radar_ads` v Supabase a obnovovat jen 1x týdně (nikdy nevolat externí API při otevření stránky). Sdílet cache stejného konkurenta napříč uživateli.
   - Výhoda: silný „wow efekt“ hned po přidání konkurenta, reálná doba běhu a EU data. Nevýhoda: neoficiální zdroj vůči ToS LinkedInu a závislost na třetí straně.
 
-**Zvolený postup pro Clauda:** postavit datový model, UI `/radar`, výběr konkurentů z Brand Kitu a napojení na Remix a rovnou zapojit automatické načítání přes API třetí strany (Cesta B). Jako výchozí poskytovatel se nabízí SearchAPI.io, protože jeho dokumentace pro LinkedIn Ad Library byla ověřená. U ScrapeCreators dokumentace LinkedIn endpointu ověřená nebyla. Shody z vlastní knihovny Adkinu, odkaz do LinkedIn Ad Library a ruční import můžou zůstat jako doplněk a záloha, když externí zdroj nevrátí data.
+**Zvolený postup pro Clauda:** postavit datový model, UI `/radar`, výběr konkurentů z Brand Kitu a napojení na Remix a rovnou zapojit automatické načítání přes API třetí strany (Cesta B). Jako výchozí poskytovatel se nabízí SearchAPI.io, protože jeho dokumentace pro LinkedIn Ad Library byla ověřená. Alternativy jsou Apify, Adyntel, ScrapeCreators, AdLib a RichAPI, popsané v sekci 3. U ScrapeCreators dokumentace LinkedIn endpointu ověřená nebyla. Shody z vlastní knihovny Adkinu, odkaz do LinkedIn Ad Library a ruční import můžou zůstat jako doplněk a záloha, když externí zdroj nevrátí data.
 
 ---
 
@@ -64,7 +64,7 @@ Doporučuji postavit celé UI, datový model i napojení na Remix tak, aby samot
 | [LinkedIn Ad Library API](https://www.linkedin.com/ad-library/api) (oficiální) | LinkedIn | Gated produkt v Developer Portalu, 3-legged OAuth, `GET https://api.linkedin.com/rest/adLibrary` | Základní info o reklamách + pro EU a Brazílii zobrazení, cílení a dobu běhu; 1 rok od posledního zobrazení | **Zákaz komerčního použití** ([Research Tools Program Terms](https://www.linkedin.com/legal/l/research-api-terms)) | Zdarma |
 | [SearchAPI.io](https://www.searchapi.io/docs/linkedin-ad-library-api) (třetí strana) | LinkedIn (+ Meta, Google) | REST API (`linkedin_ad_library` a `linkedin_ad_library_ad_details`) | Seznam reklam podle `advertiser_id`, `advertiser`, `q`, `country`, `time_period`; detail vrací EU datumy, zobrazení, země, cílení | Neoficiální zdroj nad LinkedInem; employer-brand reklamy nejdou v detailu; data zemí mají až 48h zpoždění | Developer $40/měs (10k volání, $4/1k), Production $100/měs (35k, $3/1k), BigData $250/měs (100k) |
 | [ScrapeCreators](https://scrapecreators.com/pricing) (třetí strana) | LinkedIn (+ Meta, TikTok aj.) | REST API + MCP | Veřejná data sociálních sítí a ad libraries | Neoficiální zdroj; přesná pole LinkedIn Ad Library endpointu nebyla ověřena (404 na docs URL) | Free 100 kreditů; Freelance $47 jednorázově (25k kreditů, $1,88/1k); Business $497 (500k, $0,99/1k); kredity neexpirují |
-| Apify aktéry (třetí strana) | LinkedIn | REST API / Apify Store | Závisí na konkrétním komunitním aktéru | Neoficiální zdroj; kvalita a cena se liší podle aktéra | Pay-per-result (ve veřejném popisu jednoho aktéra uvedeno např. $2/1k reklam + $2/1k detailů + $0,005/běh; neověřeno přímo na testu) |
+| Apify, komunitní aktéry (třetí strana) | LinkedIn | Apify API, plánované běhy, webhooky | Podle aktéra: inzerent, ID a odkaz reklamy, formát, text, headline, obrázek. S detaily navíc CTA, landing page, plátce, data běhu a u EU reklam zobrazení, země a cílení | Neoficiální zdroj; aktéry spravují komunitní vývojáři, takže se liší kvalitou a údržbou | Podle aktéra, viz sekce o Apify níže. Např. [alexmorain/linkedin-ad-library-scraper](https://apify.com/alexmorain/linkedin-ad-library-scraper): $1,00 za 1 000 reklam, $2,00 za 1 000 reklam s detailem |
 | Meta Ad Library API (oficiální, pro srovnání) | Meta (FB, IG) | Ověření identity + Meta Developer App, Graph API | Politické reklamy globálně; komerční reklamy jen pokud zasáhly EU nebo UK; drženo cca 1 rok | Komerční reklamy mimo EU/UK chybí; bez engagementu; spend jen u politických; sdílený rate limit (chyba 613) | Zdarma |
 | [Google Ads Transparency Center](https://storage.googleapis.com/ads-transparency-center/api-data/README.txt) | Google | Veřejný web + EU DSA hromadný export (GCS/BigQuery) + třetí strany (např. [SearchAPI.io](https://www.searchapi.io/docs/google-ads-transparency-center-api)) | Reklamy podle `domain` nebo `advertiser_id` (`AR...`), formáty, pro EU navíc transparentnostní údaje | Pro B2B display/search doplňkové, ne hlavní kanál Adkinu | Web a DSA export zdarma; SearchAPI v rámci jejich tarifů |
 
@@ -95,6 +95,26 @@ Podle [stránky programu](https://www.linkedin.com/ad-library/api) a rozboru [Ze
 - **ScrapeCreators** ([ceník](https://scrapecreators.com/pricing)):
   - Velká výhoda pro rané MVP: **pay-as-you-go bez měsíčního paušálu** ($47 za 25 000 kreditů, kredity neexpirují, na test je 100 kreditů zdarma).
   - Dokumentační stránka pro LinkedIn Ad Library při rešerši vrátila 404, takže před implementací je potřeba v dashboardu ověřit přesná vrácená pole a počet kreditů za volání.
+
+#### Apify
+Apify má ve svém obchodě několik komunitních aktérů pro LinkedIn Ad Library. Aktér je hotový nástroj, který se spouští přes Apify API, dá se plánovat a jeho výsledek se čte jako JSON.
+
+- [alexmorain/linkedin-ad-library-scraper](https://apify.com/alexmorain/linkedin-ad-library-scraper): stránka uvádí 301 uživatelů celkem a 108 aktivních uživatelů měsíčně, hodnocení 5,0 z jedné recenze. Hledá podle firmy (slug z URL firemní stránky na LinkedInu), klíčového slova nebo URL vyhledávání. Vrací inzerenta, formát, headline, text, kreativu, video a plátce a u EU reklam data běhu, rozsah zobrazení a cílení. Cena je $1,00 za 1 000 reklam při základní ceně, od $0,50 na tarifu Gold, a $2,00 za 1 000 reklam s detailem, na tarifu Gold $1,00. Má režim jen nových reklam, webhook a plánování běhů.
+- [aurelix/linkedin-ad-library-scraper](https://apify.com/aurelix/linkedin-ad-library-scraper): hledá podle firmy, klíčového slova nebo odkazu z Ad Library, s filtrem země a data. S detaily vrací celé texty, CTA, landing page, plátce, první a poslední den běhu, zobrazení, rozdělení podle zemí a cílení. Na bezplatném tarifu stojí $0,70 za 1 000 reklam a $1,00 za 1 000 reklam s detaily, na placených tarifech od $0,50 a $0,80. Stránka uvádí jen 1 uživatele. Bezplatný tarif Apify podle stránky obsahuje kredit $5 měsíčně.
+- [s_actors/linkedin-ad-library-scraper](https://apify.com/s_actors/linkedin-ad-library-scraper): uvádí $0,89 za 1 000 reklam s detaily a $0,49 za 1 000 reklam jen z karty ve výsledcích.
+- [zinin/linkedin-ad-library-scraper](https://apify.com/zinin/linkedin-ad-library-scraper): podle své stránky získává data přes ScrapeCreators REST API, takže nejde o nezávislý zdroj.
+
+Omezení, která uvádí aktér Aurelix: nejsou k dispozici útrata, kliknutí ani engagement, protože je LinkedIn nezveřejňuje. Data běhu, zobrazení a cílení jsou jen u reklam zobrazených v EU. Odkazy na obrázky a videa na CDN LinkedInu mohou vypršet, proto je potřeba náhledy uložit do vlastního úložiště.
+
+Apify je cenově levné při placení za počet reklam a umí plánované běhy. Nevýhodou je, že aktéry spravují jednotliví komunitní vývojáři. Před výběrem je potřeba konkrétní aktér vyzkoušet na několika B2B firmách a ověřit, jak úplná data vrací.
+
+#### Další API třetích stran
+- [Adyntel](https://docs.adyntel.com/ad-libraries/linkedin): endpoint `POST api.adyntel.com/linkedin` vrací LinkedIn reklamy firmy podle domény nebo ID LinkedIn stránky. Podle [ceníku](https://www.adyntel.com/linkedin-ads-scraper/) stojí 5 000 kreditů $44 měsíčně, 25 000 kreditů $179 měsíčně a 50 000 kreditů $321 měsíčně. Jedno volání stojí 1 kredit a na vyzkoušení je 50 kreditů zdarma. Stejné kredity platí i pro Meta a Google.
+- [AdLib](https://adlibapi.com/blog/best-ad-library-apis): podle vlastního srovnání pokrývá 12 knihoven reklam včetně LinkedInu, má vlastní historii ukončených reklam a webhooky pro sledování. Tarify API jsou předplacené kredity. AdLib o sobě uvádí, že je nový a zatím nemá SLA.
+- [RichAPI](https://richapi.ai/data/ads-data): `POST /linkedin_ad_search` hledá v LinkedIn Ad Library podle inzerenta, klíčového slova, zemí a data za 0,2 kreditu za vrácenou reklamu. `POST /linkedin_ad_details` vrací varianty, zobrazení podle zemí a cílení za 2 kredity za volání. Cenu kreditu v dolarech jsem neověřil.
+- [ScrapeCreators](https://scrapecreators.com/blog/ad-library-apis): jeho článek uvádí, že LinkedIn Ad Library API přijímá `company`, `keyword` nebo `companyId` a volitelné filtry země a data. Výsledky mohou obsahovat text a média, inzerenta, typ reklamy, cílení a zobrazení.
+
+Tyto služby jsou stejně jako SearchAPI.io a Apify neoficiální zdroje dat z veřejné LinkedIn Ad Library.
 
 #### Meta Ad Library API (srovnání s Fastlane)
 Podle přehledu [Meta Ad Library API Limitations (2026)](https://adlibrary.com/posts/meta-ad-library-api-limitations):
@@ -298,6 +318,7 @@ Stávající tabulka `ads` je určená pro kurátorovanou knihovnu archetypů. P
 ### Co nebylo v této rešerši ověřeno
 - **ScrapeCreators LinkedIn endpoint:** ceník byl ověřen přímo na [scrapecreators.com/pricing](https://scrapecreators.com/pricing), ale dokumentační URL pro LinkedIn Ad Library vrátila 404, takže nebyla ověřena přesná struktura odpovědi ani cena v kreditech za jedno LinkedIn volání.
 - **Živý test SearchAPI.io:** dokumentace a ceny byly ověřeny na webu SearchAPI.io, ale nebyl proveden živý API test na reálné B2B SaaS firmě (latence, přesnost lookupu `advertiser_id`, reálná úplnost EU dat).
-- **Konkrétní Apify aktéry:** nebyl testován žádný konkrétní aktér z Apify Store; cena zmíněná v tabulce pochází jen z veřejného úryvku ve vyhledávání.
+- **Apify aktéry:** ceny a popisy jsou převzaté ze stránek jednotlivých aktérů. Žádný aktér nebyl spuštěn na skutečných datech, takže úplnost a spolehlivost výsledků není ověřená.
+- **Další poskytovatelé:** Adyntel, AdLib a RichAPI byly posouzené jen podle jejich veřejných stránek a dokumentace, bez živého testu.
 - **Současné UI Brand Kitu (`app/kit`):** v kódu je potvrzený datový model a backend pro konkurenty (`lib/generate/competitors.ts`, `lib/generate/types.ts`), ale nebylo kontrolováno, jak přesně je dnes správa konkurentů vykreslená v UI v `app/kit`. Claude si to ověří přímo při implementaci.
 - **Možnost individuální komerční licence od LinkedInu:** standardní podmínky Research Tools Programu komerční použití zakazují; zda LinkedIn v praxi uděluje písemné výjimky pro B2B SaaS, nebylo ověřeno.
