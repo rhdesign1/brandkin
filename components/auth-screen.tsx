@@ -95,7 +95,7 @@ export function AccountPreview({
       <h1 className="typography-title-md">
         {verify ? "Check your email" : signup ? "Create your account" : "Sign in to Adkin"}
       </h1>
-      {verify ? <p className="typography-body-sm mt-ws-5 text-ws-static-subtle">We sent a 6-digit code to <span className="font-medium text-ws-static-strong">you@company.com</span>.</p> : null}
+      {verify ? <p className="typography-body-md mt-ws-5 text-ws-static-subtle">We sent a 6-digit code to <span className="font-medium text-ws-static-strong">you@company.com</span>.</p> : null}
       {verify ? (
         <fieldset className="mt-ws-14">
           <legend className="typography-label-sm mb-ws-5">Verification code</legend>
@@ -146,7 +146,7 @@ export function AccountPreview({
           Wrong address?
           <LinkButton asChild underlined className="text-ws-static-strong"><button type="button" onClick={() => onAlternate?.()}>Use a different email</button></LinkButton>
         </p>
-      ) : signup ? null : <p className="typography-body-sm mt-ws-11 text-ws-static-subtle">We&apos;ll send you a sign-in code.</p>}
+      ) : signup ? null : <p className="typography-body-md mt-ws-11 text-ws-static-subtle">We&apos;ll send you a sign-in code.</p>}
     </form>
   );
 }

@@ -265,7 +265,7 @@ export function ListEditor<T>({ label, items, empty, render, onAdd, addLabel, on
   return (
     <section className="mt-ws-14">
       <h2 className="typography-title-sm">{label}</h2>
-      {items.length === 0 ? <p className="typography-body-sm mt-ws-5 text-ws-static-subtle">{empty}</p> : null}
+      {items.length === 0 ? <p className="typography-body-md mt-ws-5 text-ws-static-subtle">{empty}</p> : null}
       <div className="mt-ws-7 grid gap-ws-7">
         {items.map((item, index) => (
           <div key={index} className="flex items-start gap-ws-5">
@@ -452,7 +452,7 @@ export function AssetsStep({ kit, onChange, onBack, onNext }: { kit: BrandKit; o
               <div className="flex items-center gap-ws-7">
                 <div className="min-w-0 flex-1">
                   <p className="text-[15px] leading-[20px] font-medium">{count ? (count === 1 ? "1 ad added" : `${count} ads added`) : `Uploading ${pending === 1 ? "1 file" : `${pending} files`}`}</p>
-                  <p className="text-[13px] leading-[18px] text-ws-static-subtle">{[`${media.length - videos} ${media.length - videos === 1 ? "image" : "images"}`, `${videos} ${videos === 1 ? "video" : "videos"}`, `${pdfs} ${pdfs === 1 ? "PDF" : "PDFs"}`].join(" · ")}</p>
+                  <p className="typography-body-md text-ws-static-subtle">{[`${media.length - videos} ${media.length - videos === 1 ? "image" : "images"}`, `${videos} ${videos === 1 ? "video" : "videos"}`, `${pdfs} ${pdfs === 1 ? "PDF" : "PDFs"}`].join(" · ")}</p>
                 </div>
                 {count ? <LinkButton asChild underlined className="text-[14px] leading-[20px] font-medium"><button type="button" onClick={() => setManaging((value) => !value)}>{managing ? "Done" : "Manage"}</button></LinkButton> : null}
               </div>
@@ -500,12 +500,12 @@ export function AssetsStep({ kit, onChange, onBack, onNext }: { kit: BrandKit; o
             <button type="button" onClick={browse} data-dragging={dragging} {...zone} className="onboarding-drop mt-ws-9 flex h-[200px] w-full flex-col items-center justify-center rounded-[12px] px-ws-12 text-center">
               <Hi icon={Upload04Icon} size={24} />
               <span className="mt-[12px] text-[14px] leading-[20px] font-medium text-ws-static-strong">Drop your current ads</span>
-              <span className="mt-[4px] text-[13px] leading-[18px] text-ws-static-subtle">PNG, JPG, MP4 or PDF. As many as you have.</span>
+              <span className="mt-[4px] typography-body-md text-ws-static-subtle">PNG, JPG, MP4 or PDF. As many as you have.</span>
             </button>
           )}
           {failedUploads.map((upload) => <InlineAlert key={upload.id} className="mt-ws-5" status="error" persistent message={`${upload.name}: ${upload.error}`} />)}
-          <p className="mt-ws-5 text-[13px] leading-[18px] text-ws-static-subtle">{count || pending ? "Adkin reads them while you finish. No need to wait." : "Got brand guidelines or legal lines? Drop them here too."}</p>
-          {manualState === "reading" ? <p className="typography-body-sm mt-ws-5 text-ws-static-subtle" aria-live="polite">Reading the brand manual. This can take half a minute.</p> : null}
+          <p className="mt-ws-5 typography-body-md text-ws-static-subtle">{count || pending ? "Adkin reads them while you finish. No need to wait." : "Got brand guidelines or legal lines? Drop them here too."}</p>
+          {manualState === "reading" ? <p className="typography-body-md mt-ws-5 text-ws-static-subtle" aria-live="polite">Reading the brand manual. This can take half a minute.</p> : null}
           {manualState === "error" && manualError ? <InlineAlert className="mt-ws-7" status="info" persistent message={`${manualError} The file is kept.`} /> : null}
           {manual && business.assets.some((item) => item.key === manual.key) ? <ManualSummary manual={manual} /> : null}
         </>
@@ -515,7 +515,7 @@ export function AssetsStep({ kit, onChange, onBack, onNext }: { kit: BrandKit; o
             <TextInput size="lg" className="min-w-0 flex-1" aria-label="Link to your ads" placeholder="https://" value={link} variant={linkError ? "danger" : "primary"} onChange={(event) => { setLink(event.target.value); setLinkError(null); }} />
             <Button type="submit" size="lg" preset="border" variant="secondary" className="rounded-ws-control-full" disabled={!link.trim()}>Add</Button>
           </form>
-          <p className={`typography-body-sm mt-ws-5 ${linkError ? "text-ws-semantic-negative" : "text-ws-static-subtle"}`} role={linkError ? "alert" : undefined}>{linkError ?? "Meta Ad Library, a LinkedIn page, a Drive folder or a Figma board."}</p>
+          <p className={`typography-body-md mt-ws-5 ${linkError ? "text-ws-semantic-negative" : "text-ws-static-subtle"}`} role={linkError ? "alert" : undefined}>{linkError ?? "Meta Ad Library, a LinkedIn page, a Drive folder or a Figma board."}</p>
           {business.adLinks.length ? (
             <ul className="mt-ws-7 grid gap-ws-3">
               {business.adLinks.map((item) => (
@@ -548,7 +548,7 @@ function ManualSummary({ manual }: { manual: NonNullable<BusinessProfile["manual
     <div className="mt-ws-7 rounded-ws-container-md border border-ws-static-subtle bg-ws-static-container p-ws-9">
       <p className="typography-label-md">What the manual says</p>
       {manual.summary ? <p className="typography-body-sm mt-ws-5">{manual.summary}</p> : null}
-      {manual.voice ? <p className="typography-body-sm mt-ws-5 text-ws-static-subtle">Voice: {manual.voice}</p> : null}
+      {manual.voice ? <p className="typography-body-md mt-ws-5 text-ws-static-subtle">Voice: {manual.voice}</p> : null}
       {manual.dos.length || manual.donts.length ? (
         <div className="mt-ws-7 grid gap-ws-7 sm:grid-cols-2">
           <RuleList title="Do" items={manual.dos} />
@@ -556,7 +556,7 @@ function ManualSummary({ manual }: { manual: NonNullable<BusinessProfile["manual
         </div>
       ) : null}
       {manual.colors.length || manual.fonts.length ? (
-        <p className="typography-body-sm mt-ws-7 text-ws-static-subtle">{[...manual.colors, ...manual.fonts].join(" · ")}</p>
+        <p className="typography-body-md mt-ws-7 text-ws-static-subtle">{[...manual.colors, ...manual.fonts].join(" · ")}</p>
       ) : null}
     </div>
   );

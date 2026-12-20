@@ -100,7 +100,7 @@ function Waiting({ label }: { label: string }) {
     <div className="grid gap-ws-5">
       <Skeleton className="h-ws-14" />
       <Skeleton className="h-ws-12 w-2/3" />
-      <p className="typography-body-sm text-ws-static-subtle">{label}</p>
+      <p className="typography-body-md text-ws-static-subtle">{label}</p>
     </div>
   );
 }
@@ -218,7 +218,7 @@ export function BrandBento({ kit, found, reading, website, business, progress, o
                   {state === "done" ? <Hi icon={Tick02Icon} size={12} /> : state === "now" ? <span className="size-[3px] rounded-full bg-ws-dynamic-primary-default motion-safe:animate-pulse" /> : null}
                 </span>
                 <span className="flex-1">{label}<span className="sr-only">{state === "done" ? ", done" : state === "now" ? ", reading" : ""}</span></span>
-                {state === "now" ? <span className="text-[13px] leading-[18px] font-normal text-ws-static-subtle">{reading.stage || "Reading…"}</span> : null}
+                {state === "now" ? <span className="typography-body-md font-normal text-ws-static-subtle">{reading.stage || "Reading…"}</span> : null}
               </li>
             );
           })}
@@ -295,7 +295,7 @@ export function BrandCard({ kit, found, website, onEdit }: { kit: BrandKit | nul
                 <span className="truncate text-[22px] leading-[28px] font-medium">{name}</span>
               </div>
             ) : <Line width={160} height={20} />}
-            {host ? <p className="-mt-ws-3 truncate text-[13px] leading-[18px] text-ws-static-subtle">From {host}</p> : <Line width={100} />}
+            {host ? <p className="-mt-ws-3 truncate typography-body-md text-ws-static-subtle">From {host}</p> : <Line width={100} />}
           </KitCell>
           <KitCell label="Colors" onEdit={edit("colors")}>
             <div className="flex gap-ws-5">
@@ -345,7 +345,7 @@ export function BrandCard({ kit, found, website, onEdit }: { kit: BrandKit | nul
                     </li>
                   ))}
                 </ul>
-              ) : <p className="text-[13px] leading-[18px] text-ws-static-subtle">Nothing found. Add them with Edit.</p>
+              ) : <p className="typography-body-md text-ws-static-subtle">Nothing found. Add them with Edit.</p>
             ) : <Lines widths={[220, 180, 200]} />}
           </KitCell>
           <KitCell label="What you sell" onEdit={edit("products")}>
@@ -355,11 +355,11 @@ export function BrandCard({ kit, found, website, onEdit }: { kit: BrandKit | nul
                   {business.products.slice(0, 2).map((product, index) => (
                     <li key={`${product.name}-${index}`} className="flex min-w-0 flex-col gap-[2px]">
                       <p className="truncate text-[14px] leading-[20px] font-medium">{product.name}</p>
-                      {product.detail ? <p className="truncate text-[13px] leading-[18px] text-ws-static-subtle">{product.detail}</p> : null}
+                      {product.detail ? <p className="truncate typography-body-md text-ws-static-subtle">{product.detail}</p> : null}
                     </li>
                   ))}
                 </ul>
-              ) : <p className="text-[13px] leading-[18px] text-ws-static-subtle">Nothing found. Add it with Edit.</p>
+              ) : <p className="typography-body-md text-ws-static-subtle">Nothing found. Add it with Edit.</p>
             ) : <Lines widths={[200, 150, 180]} />}
           </KitCell>
         </div>
@@ -376,7 +376,7 @@ export function BrandCard({ kit, found, website, onEdit }: { kit: BrandKit | nul
           </KitCell>
           <KitCell label="Proof" onEdit={edit("positioning")}>
             {kit ? (
-              kit.proof.length ? <ul className="flex flex-col text-[14px] leading-[20px]">{kit.proof.slice(0, 3).map((line) => <li key={line} className="truncate">{line}</li>)}</ul> : <p className="text-[13px] leading-[18px] text-ws-static-subtle">Not set</p>
+              kit.proof.length ? <ul className="flex flex-col text-[14px] leading-[20px]">{kit.proof.slice(0, 3).map((line) => <li key={line} className="truncate">{line}</li>)}</ul> : <p className="typography-body-md text-ws-static-subtle">Not set</p>
             ) : <Lines widths={[200, 150, 120]} />}
           </KitCell>
         </div>
@@ -460,7 +460,7 @@ function BrandEditor({ kit, onChange }: EditorProps) {
       </FormField>
       <section>
         <h3 className="typography-label-md" id="customers-label">Customers you can name</h3>
-        <p className="typography-body-sm mt-ws-3 text-ws-static-subtle">Names an ad may show as social proof.</p>
+        <p className="typography-body-md mt-ws-3 text-ws-static-subtle">Names an ad may show as social proof.</p>
         {business.customers.length ? (
           <div className="mt-ws-7 flex flex-wrap gap-ws-5" aria-labelledby="customers-label" role="list">
             {business.customers.map((item) => (

@@ -1158,6 +1158,8 @@ html:root {
 }
 .auth-clerk .cl-signUp-emailCode .cl-identityPreviewText {
   display: inline !important;
+  font-size: var(--text-ws-350) !important;
+  line-height: var(--leading-ws-500) !important;
 }
 .auth-clerk .cl-signUp-emailCode .cl-identityPreviewText::after {
   content: ".";
