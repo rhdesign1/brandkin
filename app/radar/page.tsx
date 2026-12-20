@@ -11,6 +11,7 @@ import { nameKey } from "@/lib/generate/competitors";
 import { loadBrandKit } from "@/lib/generate/store";
 import { pendingCandidateCount } from "@/lib/inbox";
 import { capabilities } from "@/lib/plan";
+import { confirmedCompetitors } from "@/lib/radar/import";
 import { radarProvider } from "@/lib/radar/provider";
 import { listRadarAds, listWatched, radarStorage } from "@/lib/radar/store";
 import { competitorLimit, type RadarAd, type RadarCompetitor, type RadarSuggestion } from "@/lib/radar/types";
@@ -47,6 +48,7 @@ export default async function RadarPage() {
   const suggestions: RadarSuggestion[] = (kit?.business.competitors ?? [])
     .filter((item) => item.state !== "rejected" && !watched.has(nameKey(item.name)))
     .map((item) => ({ name: item.name, domain: item.domain || null, reason: item.reason || "" }));
+  const fromKit = confirmedCompetitors(kit).filter((item) => !watched.has(nameKey(item.name)));
 
   return (
     <>
@@ -57,6 +59,7 @@ export default async function RadarPage() {
           competitors={competitors}
           ads={ads}
           suggestions={suggestions}
+          fromKit={fromKit}
           hasKit={Boolean(kit)}
           ready={ready}
           reading={radarProvider().configured()}

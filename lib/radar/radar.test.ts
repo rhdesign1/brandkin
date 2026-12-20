@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { isoDate, linkedinSlug, mapFormat, normalizeItem, searchTerm } from "./apify";
+import { confirmedCompetitors } from "./import";
 import { runDaysOf, shouldSync } from "./store";
 import { cleanDescription, fallbackStructure, readStructure } from "./structure";
 import { competitorLimit } from "./types";
@@ -85,5 +86,20 @@ assert.equal(fallbackStructure({ format: "document", headline: "Why do teams chu
 assert.equal(competitorLimit("trial"), 3);
 assert.equal(competitorLimit("pro"), 10);
 assert.equal(competitorLimit("admin"), 12);
+
+// Onboarding hands the radar only the competitors the person kept, closest first.
+assert.deepEqual(
+  confirmedCompetitors({
+    business: {
+      competitors: [
+        { name: " Gong ", domain: "Gong.io", reason: "", state: "confirmed", origin: "suggested", libraryAds: 0 },
+        { name: "Clari", domain: "clari.com", reason: "", state: "rejected", origin: "suggested", libraryAds: 0 },
+        { name: "Outreach", domain: "", reason: "", state: "confirmed", origin: "added", libraryAds: 0 },
+      ],
+    },
+  } as unknown as Parameters<typeof confirmedCompetitors>[0]),
+  [{ name: "Gong", domain: "gong.io" }, { name: "Outreach", domain: null }],
+);
+assert.deepEqual(confirmedCompetitors(null), []);
 
 console.log("radar ok");

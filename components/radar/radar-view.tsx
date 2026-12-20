@@ -12,6 +12,7 @@ import { FilterColumn, FilterToggle, useFilterPanel } from "@/components/filter-
 import { FACET_ICON, FILTER_TRIGGER, FilterChevron, FORMAT_ICON, SearchIcon } from "@/components/filter-column-icons";
 import { attachReference } from "@/components/generate-prompt";
 import { hi } from "@/components/hugeicon";
+import { storedKit } from "@/lib/generate/stored-kit";
 import { CompetitorPanel } from "@/components/radar/competitor-panel";
 import { RadarDetail } from "@/components/radar/radar-detail";
 import { companyKey, radarImage, runLabel } from "@/lib/radar/display";
@@ -77,6 +78,7 @@ export function RadarView({
   competitors: initialCompetitors,
   ads,
   suggestions: initialSuggestions,
+  fromKit,
   hasKit,
   ready,
   reading,
@@ -90,6 +92,8 @@ export function RadarView({
   competitors: RadarCompetitor[];
   ads: RadarAd[];
   suggestions: RadarSuggestion[];
+  /** Competitors confirmed in onboarding that the radar does not watch yet. */
+  fromKit: { name: string; domain: string | null }[];
   hasKit: boolean;
   ready: boolean;
   reading: boolean;
@@ -112,12 +116,51 @@ export function RadarView({
   const [remixing, setRemixing] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [now] = useState(() => Date.now());
+  const [importing, setImporting] = useState(false);
+  const imported = useRef(false);
 
   useEffect(() => setCompetitors(initialCompetitors), [initialCompetitors]);
   useEffect(() => setSuggestions(initialSuggestions), [initialSuggestions]);
   useEffect(() => {
     if (tab !== "all" && !competitors.some((item) => item.id === tab)) setTab("all");
   }, [competitors, tab]);
+
+  const updateCompetitors = useCallback((next: RadarCompetitor[]) => {
+    setCompetitors(next);
+    const watched = new Set(next.map((item) => companyKey(item.name)));
+    setSuggestions((current) => current.filter((item) => !watched.has(companyKey(item.name))));
+    router.refresh();
+  }, [router]);
+
+  // Someone who confirmed competitors in onboarding before the radar existed (or whose kit lives only in
+  // this browser) watches nothing yet: take them over once, so the radar starts reading their ads.
+  useEffect(() => {
+    if (!ready || imported.current || initialCompetitors.length) return;
+    imported.current = true;
+    const local = (storedKit()?.business.competitors ?? [])
+      .filter((item) => item.state === "confirmed" && item.name.trim())
+      .map((item) => ({ name: item.name.trim(), domain: item.domain?.trim() || null }));
+    const seen = new Set<string>();
+    const companies = [...fromKit, ...local].filter((item) => {
+      const key = companyKey(item.name);
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    if (!companies.length) return;
+    setImporting(true);
+    void fetch("/api/radar/competitors/import", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ companies }),
+    })
+      .then(async (response) => {
+        const data = (await response.json().catch(() => ({}))) as { competitors?: RadarCompetitor[] };
+        if (response.ok && data.competitors?.length) updateCompetitors(data.competitors);
+      })
+      .catch(() => undefined)
+      .finally(() => setImporting(false));
+  }, [ready, initialCompetitors.length, fromKit, updateCompetitors]);
 
   // While a competitor's ads are being read, ask the server to collect finished runs, then show what arrived.
   const syncing = competitors.some((item) => item.syncStatus === "syncing");
@@ -137,12 +180,6 @@ export function RadarView({
     };
   }, [syncing, reading, router]);
 
-  const updateCompetitors = useCallback((next: RadarCompetitor[]) => {
-    setCompetitors(next);
-    const watched = new Set(next.map((item) => companyKey(item.name)));
-    setSuggestions((current) => current.filter((item) => !watched.has(companyKey(item.name))));
-    router.refresh();
-  }, [router]);
 
   const watchedIds = useMemo(() => new Set(competitors.map((item) => item.id)), [competitors]);
   const scoped = useMemo(() => ads.filter((ad) => watchedIds.has(ad.competitorId) && (tab === "all" || ad.competitorId === tab)), [ads, watchedIds, tab]);
@@ -248,6 +285,11 @@ export function RadarView({
               <EmptyState
                 title="The radar is not set up yet"
                 description="Its tables are missing from the database. Run the radar migration, then reload this page."
+              />
+            ) : competitors.length === 0 && importing ? (
+              <EmptyState
+                title="Adding your competitors"
+                description="Taking the competitors you confirmed in onboarding. Adkin starts reading their LinkedIn ads now."
               />
             ) : competitors.length === 0 ? (
               <FirstRun

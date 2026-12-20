@@ -1,10 +1,11 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { signedInActor } from "@/lib/generate/access";
 import { extractBrandKit } from "@/lib/generate/extract";
 import { kitFromFigma } from "@/lib/generate/figma";
 import { mockKit } from "@/lib/generate/scrape";
 import { shouldPersistBrandKit } from "@/lib/onboarding-path";
 import { loadBrandKit, saveBrandKit } from "@/lib/generate/store";
+import { confirmedCompetitors, watchKitCompetitors } from "@/lib/radar/import";
 import { coerceBusiness, type BrandKit } from "@/lib/generate/types";
 
 export const dynamic = "force-dynamic";
@@ -55,6 +56,12 @@ export async function POST(request: Request) {
   if (edited) {
     edited.brandId = actor.userId === "local" ? edited.brandId || "local" : actor.userId;
     if (persist) await saveBrandKit(actor.userId, edited).catch(() => undefined);
+    // Finishing onboarding starts the Competition Radar on the competitors the person confirmed,
+    // so their ads are waiting by the time the radar is opened.
+    const companies = confirmedCompetitors(edited);
+    if (persist && edited.business.confirmedAt && companies.length) {
+      after(() => watchKitCompetitors(actor.userId, actor.plan, companies).then(() => undefined, () => undefined));
+    }
     return NextResponse.json({ kit: edited });
   }
   const website = body.website?.trim() || "";

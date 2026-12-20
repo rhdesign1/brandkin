@@ -120,6 +120,19 @@ export function CompetitorPanel({
     onSuggestions((data.suggestions ?? []).map((item) => ({ name: item.name, domain: item.domain || null, reason: item.reason || "" })));
   }
 
+  async function watchAll() {
+    const room = Math.max(0, limit - competitors.length);
+    const companies = suggestions.slice(0, room).map((item) => ({ name: item.name, domain: item.domain }));
+    if (!companies.length) return;
+    setBusy("all");
+    setError(null);
+    setNote(null);
+    const { ok, data } = await send("/api/radar/competitors/import", { method: "POST", body: JSON.stringify({ companies }) });
+    setBusy(null);
+    if (!ok) setError(data.error || "Could not add them.");
+    else if (data.competitors) onCompetitors(data.competitors);
+  }
+
   async function add(event: FormEvent) {
     event.preventDefault();
     const query = typed.trim();
@@ -199,12 +212,19 @@ export function CompetitorPanel({
           <section className="flex flex-col gap-ws-4" aria-labelledby="radar-suggested">
             <div className="flex items-center justify-between gap-ws-5">
               <h3 id="radar-suggested" className="typography-label-md text-ws-static-strong">From your brand kit</h3>
-              {hasKit ? (
-                <Button type="button" size="sm" preset="ghost" variant="secondary" disabled={busy !== null} onClick={() => void suggest()}>
-                  <Button.Icon icon={SuggestIcon} />
-                  {busy === "suggest" ? "Finding…" : suggestions.length ? "Find more" : "Suggest"}
-                </Button>
-              ) : null}
+              <div className="flex items-center gap-ws-3">
+                {hasKit ? (
+                  <Button type="button" size="sm" preset="ghost" variant="secondary" disabled={busy !== null} onClick={() => void suggest()}>
+                    <Button.Icon icon={SuggestIcon} />
+                    {busy === "suggest" ? "Finding…" : suggestions.length ? "Find more" : "Suggest"}
+                  </Button>
+                ) : null}
+                {suggestions.length > 1 && !atLimit ? (
+                  <Button type="button" size="sm" preset="filled" variant="primary" disabled={busy !== null} onClick={() => void watchAll()}>
+                    {busy === "all" ? "Adding…" : suggestions.length > limit - competitors.length ? `Watch top ${limit - competitors.length}` : "Watch all"}
+                  </Button>
+                ) : null}
+              </div>
             </div>
             {suggestions.length ? (
               <ul className="flex flex-col">
