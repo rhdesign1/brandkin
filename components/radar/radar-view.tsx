@@ -249,6 +249,10 @@ export function RadarView({
   const total = ads.filter((ad) => watchedIds.has(ad.competitorId)).length;
   const countOf = (id: string) => ads.filter((ad) => ad.competitorId === id).length;
   const active = competitors.find((item) => item.id === tab) ?? null;
+  // Status for the open tab, told in the empty state in the middle of the page.
+  const inTab = active ? [active] : competitors;
+  const readingNow = inTab.some((item) => item.syncStatus === "syncing");
+  const failedNow = inTab.length > 0 && inTab.every((item) => item.syncStatus === "error");
 
   return (
     <>
@@ -373,7 +377,6 @@ export function RadarView({
                   ) : null}
                 </div>
 
-                <StatusLine competitors={active ? [active] : competitors} reading={reading} />
                 {notice ? <p role="status" className="typography-body-sm text-ws-static-subtle">{notice}</p> : null}
 
                 {shown.length ? (
@@ -391,13 +394,15 @@ export function RadarView({
                   </ul>
                 ) : (
                   <EmptyState
-                    title={scoped.length ? "No ads match" : syncing ? "Reading their ads" : "No LinkedIn ads running"}
+                    title={scoped.length ? "No ads match" : readingNow ? "Reading their ads" : failedNow ? "Could not read their ads" : "No LinkedIn ads running"}
                     description={
                       scoped.length
                         ? "Clear the search or a filter to see more."
-                        : syncing
-                          ? "Adkin is reading LinkedIn's Ad Library. Ads appear here in a few minutes."
-                          : reading
+                        : readingNow
+                          ? `Adkin is reading ${active ? active.name : "your competitors"} from LinkedIn's Ad Library. Ads appear here in a few minutes.`
+                          : failedNow
+                            ? `Adkin could not read ${active ? active.name : "these companies"} from LinkedIn's Ad Library. Refresh it in Competitors.`
+                            : reading
                             ? `LinkedIn's Ad Library shows no ads from ${active ? active.name : "these companies"} right now. If a company advertises under another page name, add it by its LinkedIn page in Competitors.`
                             : "Reading LinkedIn ads is not switched on yet."
                     }
@@ -454,17 +459,6 @@ function toggle<T>(set: Set<T>, value: T): Set<T> {
   if (next.has(value)) next.delete(value);
   else next.add(value);
   return next;
-}
-
-function StatusLine({ competitors, reading }: { competitors: RadarCompetitor[]; reading: boolean }) {
-  const syncing = competitors.filter((item) => item.syncStatus === "syncing");
-  const failed = competitors.filter((item) => item.syncStatus === "error");
-  let text = "";
-  if (syncing.length) text = `Reading ${syncing.map((item) => item.name).join(", ")} from LinkedIn's Ad Library. New ads appear here in a few minutes.`;
-  else if (failed.length) text = `Could not read ${failed.map((item) => item.name).join(", ")}. Refresh it in Competitors.`;
-  else if (!reading) text = "Reading LinkedIn ads is not switched on yet.";
-  if (!text) return null;
-  return <p className="typography-body-sm -mt-ws-5 text-ws-static-subtle">{text}</p>;
 }
 
 function RadarFilters({
