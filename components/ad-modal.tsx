@@ -142,45 +142,6 @@ export function AdModal({
     setNatural(null);
   }, [ad?.id]);
 
-  // TEMPORARY diagnostics: why the detail does not show for some people. Remove once found.
-  useEffect(() => {
-    if (!ad) return;
-    const send = (kind: string, extra: Record<string, unknown> = {}) => {
-      const dialog = document.querySelector<HTMLElement>("[role=dialog].ad-detail");
-      const chain: string[] = [];
-      for (let node: HTMLElement | null = dialog; node && chain.length < 5; node = node.parentElement) {
-        const style = getComputedStyle(node);
-        chain.push(`${node.tagName}:${style.opacity}:${style.transform}:${style.display}:${style.visibility}`);
-      }
-      const rect = dialog?.getBoundingClientRect();
-      const body = JSON.stringify({
-        kind,
-        id: ad.id,
-        url: location.pathname + location.search,
-        viewport: [innerWidth, innerHeight],
-        dialog: rect ? [Math.round(rect.x), Math.round(rect.y), Math.round(rect.width), Math.round(rect.height)] : null,
-        chain,
-        panel: getComputedStyle(document.documentElement).getPropertyValue("--ad-detail-panel"),
-        media: [ad.mediaType, ad.width, ad.height, ad.storageKey ? "file" : "none"],
-        ua: navigator.userAgent,
-        ...extra,
-      });
-      fetch("/api/client-log", { method: "POST", body, keepalive: true }).catch(() => {});
-    };
-    const onError = (event: ErrorEvent) => send("error", { message: String(event.message), stack: String(event.error?.stack ?? "").slice(0, 1200) });
-    const onRejection = (event: PromiseRejectionEvent) => send("rejection", { message: String(event.reason?.message ?? event.reason).slice(0, 600) });
-    window.addEventListener("error", onError);
-    window.addEventListener("unhandledrejection", onRejection);
-    const first = window.setTimeout(() => send("open+1s"), 1000);
-    const second = window.setTimeout(() => send("open+4s"), 4000);
-    return () => {
-      window.clearTimeout(first);
-      window.clearTimeout(second);
-      window.removeEventListener("error", onError);
-      window.removeEventListener("unhandledrejection", onRejection);
-    };
-  }, [ad]);
-
   const showFile = Boolean(ad?.storageKey && (serveMedia || ad?.mediaAvailable));
   const source = ad?.sourceUrl || ad?.adPlatformUrl;
   const stats = ad ? statsFor(ad) : [];
@@ -198,7 +159,7 @@ export function AdModal({
         : 1;
   // The card is as tall as the window allows; the media column takes the ad's own shape at that height.
   const cardHeight = "min(calc(100vh - 8rem), 46rem)";
-  const mediaWidth = `min(calc(${cardHeight} * ${ratio}), calc(100vw - var(--ad-detail-panel) - 12rem))`;
+  const mediaWidth = `min(calc(${cardHeight} * ${ratio}), calc(100vw - var(--detail-panel) - 12rem))`;
   const platform = ad ? valueLabel("platform", ad.platform) : "";
   const title = ad ? ad.hook?.trim() || (ad.archetypeNo != null ? ARCHETYPE_FULL[ad.archetypeNo] : "") || ad.company : "";
   const kind = ad?.archetypeNo != null ? archetypeLabel(ad.archetypeNo).toLowerCase() : "";
@@ -239,8 +200,8 @@ export function AdModal({
               <div
                 role="dialog"
                 aria-modal="true"
-                aria-labelledby="ad-modal-title"
-                className="ad-detail relative flex overflow-hidden rounded-ws-container-xl bg-ws-static-container text-ws-static-strong shadow-xl"
+                aria-labelledby="detail-title"
+                className="relative flex overflow-hidden rounded-ws-container-xl bg-ws-static-container text-ws-static-strong shadow-xl"
                 style={{ height: cardHeight }}
               >
                 <div className="grid shrink-0 place-items-center bg-ws-static-background" style={{ width: mediaWidth }}>
@@ -287,7 +248,7 @@ export function AdModal({
                   </div>
                 </div>
 
-                <div className="flex w-(--ad-detail-panel) shrink-0 flex-col">
+                <div className="flex w-(--detail-panel) shrink-0 flex-col">
                   <div className="flex min-h-0 flex-1 flex-col gap-ws-12 overflow-y-auto p-ws-14">
                     <div className="flex items-start gap-ws-7">
                       <div className="flex min-w-0 flex-1 items-center gap-ws-5 pt-ws-4">
@@ -300,7 +261,7 @@ export function AdModal({
                       <IconButton icon={CloseIcon} aria-label="Close" data-close-detail size="sm" preset="border" variant="secondary" className="rounded-ws-control-full" onClick={onClose} />
                     </div>
 
-                    <h2 id="ad-modal-title" className="typography-title-sm text-ws-static-strong">{title}</h2>
+                    <h2 id="detail-title" className="typography-title-sm text-ws-static-strong">{title}</h2>
 
                     <dl className="grid grid-cols-3 gap-ws-9">
                       {stats.map((stat) => (

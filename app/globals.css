@@ -24,7 +24,7 @@
     /* Placeholder and quiet hints, between neutral-500 and neutral-600. */
     --ws-static-text-faint: #a3a3a3;
     /* The ad detail's information panel, beside the ad. */
-    --ad-detail-panel: 26rem;
+    --detail-panel: 26rem;
 }
 
 @theme inline {
