@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { AiMagicIcon, Bookmark01Icon, InboxIcon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { AiMagicIcon, Bookmark01Icon, InboxIcon, Radar01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { Breadcrumbs, IconButton, StatusBadge, Tooltip } from "@wideset/react";
 import { Hi, hi } from "@/components/hugeicon";
 import { AccountMenu, ClerkAccount, SignInControl, type AccountProfile } from "@/components/account-menu";
@@ -50,6 +50,7 @@ function countLabel(count: number, compact: boolean): string {
 const InboxSlot = hi(InboxIcon);
 const SavedSlot = hi(Bookmark01Icon);
 const GeneratedSlot = hi(AiMagicIcon);
+const RadarSlot = hi(Radar01Icon);
 
 /** Ads generated this session: live slots from the canvas, or what the session kept on a page without the composer. */
 function useGeneratedCount(): number {
@@ -124,7 +125,7 @@ export function AppShell({
   scroll = true,
   profile = undefined,
 }: {
-  active?: "library" | "inbox" | "account" | "saved" | "generated";
+  active?: "library" | "inbox" | "account" | "saved" | "generated" | "radar";
   crumb: ReactNode;
   actions?: ReactNode;
   setup?: SetupStep[];
@@ -154,6 +155,7 @@ export function AppShell({
           {!wide ? (
             <>
               <IconTip href="/saved" label="Saved" icon={SavedSlot} active={active === "saved"} />
+              <IconTip href="/radar" label="Competition Radar" icon={RadarSlot} active={active === "radar"} />
               {showGenerated ? <IconTip href="/generated" label="Generated" icon={GeneratedSlot} active={active === "generated"} badge={generated || null} /> : null}
             </>
           ) : (

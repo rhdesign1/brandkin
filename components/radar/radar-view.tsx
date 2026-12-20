@@ -1,0 +1,611 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Clock01Icon, FilterIcon, SquareLock02Icon, PlayCircleIcon, Radar01Icon, RepeatIcon, Settings02Icon } from "@hugeicons/core-free-icons";
+import { Accordion, Button, Checkbox, ListItem, SegmentedControl, Tabs, TextInput } from "@wideset/react";
+import { AppShell, Crumb } from "@/components/app-shell";
+import { BrandMark } from "@/components/brand-mark";
+import { EmptyState } from "@/components/empty-state";
+import { FilterColumn, FilterToggle, useFilterPanel } from "@/components/filter-panel";
+import { FACET_ICON, FILTER_TRIGGER, FilterChevron, FORMAT_ICON, SearchIcon } from "@/components/filter-column-icons";
+import { attachReference } from "@/components/generate-prompt";
+import { hi } from "@/components/hugeicon";
+import { CompetitorPanel } from "@/components/radar/competitor-panel";
+import { RadarDetail } from "@/components/radar/radar-detail";
+import { companyKey, radarImage, runLabel } from "@/lib/radar/display";
+import { formatLabel, RADAR_FORMATS, type RadarAd, type RadarCompetitor, type RadarFormat, type RadarStructure, type RadarSuggestion } from "@/lib/radar/types";
+import type { Plan } from "@/lib/plan";
+
+
+const RemixIcon = hi(RepeatIcon);
+const ManageIcon = hi(Settings02Icon);
+const LockedIcon = hi(SquareLock02Icon);
+const RadarIcon = hi(Radar01Icon);
+const RunIcon = hi(Clock01Icon);
+const PlayIcon = hi(PlayCircleIcon);
+const FiltersIcon = hi(FilterIcon);
+
+const POLL_MS = 8000;
+const RECENT_DAYS = 14;
+const numberFormat = new Intl.NumberFormat("en");
+
+const RUN_FILTERS = [
+  { id: "running", label: "Running now" },
+  { id: "new", label: `New in the last ${RECENT_DAYS} days` },
+  { id: "30", label: "Running 30+ days" },
+  { id: "90", label: "Running 90+ days" },
+] as const;
+type RunFilter = (typeof RUN_FILTERS)[number]["id"];
+
+const FORMAT_ICON_OF: Record<RadarFormat, string> = {
+  single_image: "single image",
+  video: "video",
+  carousel: "carousel",
+  document: "document",
+  text: "text",
+  other: "other",
+};
+
+function daysAgo(date: string | null, now: number): number | null {
+  if (!date) return null;
+  const time = Date.parse(`${date}T00:00:00Z`);
+  return Number.isFinite(time) ? Math.floor((now - time) / 86_400_000) : null;
+}
+
+function matches(ad: RadarAd, query: string): boolean {
+  if (!query) return true;
+  const text = `${ad.company} ${ad.headline ?? ""} ${ad.introText ?? ""} ${ad.cta ?? ""}`.toLowerCase();
+  return query.toLowerCase().split(/\s+/).filter(Boolean).every((word) => text.includes(word));
+}
+
+function passesRun(ad: RadarAd, run: Set<RunFilter>, now: number): boolean {
+  if (run.has("running") && ad.isActive === false) return false;
+  if (run.has("new")) {
+    const age = daysAgo(ad.firstSeen, now);
+    if (age == null || age > RECENT_DAYS) return false;
+  }
+  if (run.has("90") && (ad.runDays ?? 0) < 90) return false;
+  if (run.has("30") && (ad.runDays ?? 0) < 30) return false;
+  return true;
+}
+
+export function RadarView({
+  plan,
+  limit,
+  competitors: initialCompetitors,
+  ads,
+  suggestions: initialSuggestions,
+  hasKit,
+  ready,
+  reading,
+  allowGenerate,
+  admin,
+  pending,
+  clerk,
+}: {
+  plan: Plan;
+  limit: number;
+  competitors: RadarCompetitor[];
+  ads: RadarAd[];
+  suggestions: RadarSuggestion[];
+  hasKit: boolean;
+  ready: boolean;
+  reading: boolean;
+  allowGenerate: boolean;
+  admin: boolean;
+  pending: number | null;
+  clerk: boolean;
+}) {
+  const router = useRouter();
+  const panel = useFilterPanel();
+  const [competitors, setCompetitors] = useState(initialCompetitors);
+  const [suggestions, setSuggestions] = useState(initialSuggestions);
+  const [tab, setTab] = useState("all");
+  const [query, setQuery] = useState("");
+  const [formats, setFormats] = useState<Set<RadarFormat>>(new Set());
+  const [run, setRun] = useState<Set<RunFilter>>(new Set());
+  const [sort, setSort] = useState<"newest" | "longest">("newest");
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [managing, setManaging] = useState(false);
+  const [remixing, setRemixing] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [now] = useState(() => Date.now());
+
+  useEffect(() => setCompetitors(initialCompetitors), [initialCompetitors]);
+  useEffect(() => setSuggestions(initialSuggestions), [initialSuggestions]);
+  useEffect(() => {
+    if (tab !== "all" && !competitors.some((item) => item.id === tab)) setTab("all");
+  }, [competitors, tab]);
+
+  // While a competitor's ads are being read, ask the server to collect finished runs, then show what arrived.
+  const syncing = competitors.some((item) => item.syncStatus === "syncing");
+  useEffect(() => {
+    if (!syncing || !reading) return;
+    let stopped = false;
+    const timer = window.setInterval(async () => {
+      const response = await fetch("/api/radar/sync", { cache: "no-store" }).catch(() => null);
+      if (!response?.ok || stopped) return;
+      const data = (await response.json().catch(() => null)) as { stored?: number; competitors?: RadarCompetitor[] } | null;
+      if (data?.competitors) setCompetitors(data.competitors);
+      if (data?.stored) router.refresh();
+    }, POLL_MS);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+    };
+  }, [syncing, reading, router]);
+
+  const updateCompetitors = useCallback((next: RadarCompetitor[]) => {
+    setCompetitors(next);
+    const watched = new Set(next.map((item) => companyKey(item.name)));
+    setSuggestions((current) => current.filter((item) => !watched.has(companyKey(item.name))));
+    router.refresh();
+  }, [router]);
+
+  const watchedIds = useMemo(() => new Set(competitors.map((item) => item.id)), [competitors]);
+  const scoped = useMemo(() => ads.filter((ad) => watchedIds.has(ad.competitorId) && (tab === "all" || ad.competitorId === tab)), [ads, watchedIds, tab]);
+  const searched = useMemo(() => scoped.filter((ad) => matches(ad, query.trim())), [scoped, query]);
+  const shown = useMemo(() => {
+    const kept = searched.filter((ad) => (!formats.size || formats.has(ad.format)) && passesRun(ad, run, now));
+    if (sort === "longest") return [...kept].sort((a, b) => (b.runDays ?? -1) - (a.runDays ?? -1));
+    return kept;
+  }, [searched, formats, run, sort, now]);
+
+  const formatCounts = useMemo(() => {
+    const counts = new Map<RadarFormat, number>();
+    for (const ad of searched) if (passesRun(ad, run, now)) counts.set(ad.format, (counts.get(ad.format) ?? 0) + 1);
+    return counts;
+  }, [searched, run, now]);
+  const runCounts = useMemo(() => {
+    const counts = new Map<RunFilter, number>();
+    const kept = searched.filter((ad) => !formats.size || formats.has(ad.format));
+    for (const item of RUN_FILTERS) counts.set(item.id, kept.filter((ad) => passesRun(ad, new Set([item.id]), now)).length);
+    return counts;
+  }, [searched, formats, now]);
+  const hasRunData = scoped.some((ad) => ad.runDays != null || ad.isActive != null || ad.firstSeen);
+  const filtered = formats.size + run.size;
+
+  const openIndex = openId ? shown.findIndex((ad) => ad.id === openId) : -1;
+  const openAd = openIndex >= 0 ? shown[openIndex] : null;
+
+  const remix = useCallback(async (ad: RadarAd): Promise<boolean> => {
+    if (!allowGenerate) return false;
+    setRemixing(ad.id);
+    setNotice(null);
+    try {
+      const response = await fetch(`/api/radar/ads/${encodeURIComponent(ad.id)}/structure`, { method: "POST" });
+      const data = (await response.json().catch(() => ({}))) as { structure?: RadarStructure; error?: string };
+      if (!response.ok || !data.structure) {
+        setNotice(data.error || "Could not read this ad's structure. Try again.");
+        return false;
+      }
+      // Only the structure goes to the generator. The thumbnail stays in the composer as a reminder of which ad it was.
+      attachReference({
+        id: `radar-${ad.id}`,
+        company: ad.company,
+        storageKey: ad.storageKey,
+        thumb: radarImage(ad) ?? undefined,
+        archetypeNo: data.structure.archetypeNo,
+        hookType: data.structure.hookType,
+        layout: data.structure.layout,
+        visualElements: null,
+        visualDescription: data.structure.visualDescription,
+      });
+      return true;
+    } finally {
+      setRemixing(null);
+    }
+  }, [allowGenerate]);
+
+  const atLimit = competitors.length >= limit;
+  const total = ads.filter((ad) => watchedIds.has(ad.competitorId)).length;
+  const countOf = (id: string) => ads.filter((ad) => ad.competitorId === id).length;
+  const active = competitors.find((item) => item.id === tab) ?? null;
+
+  return (
+    <>
+      <AppShell
+        active="radar"
+        admin={admin}
+        pending={pending}
+        clerk={clerk}
+        scroll={false}
+        rail={ready && competitors.length ? <FilterToggle /> : null}
+        crumb={<Crumb items={["Competition Radar"]} />}
+        actions={
+          <>
+            {ready && competitors.length ? (
+              <SegmentedControl aria-label="Sort" size="sm" value={sort} onValueChange={(value) => setSort(value === "longest" ? "longest" : "newest")}>
+                <SegmentedControl.Item value="newest">Newest</SegmentedControl.Item>
+                <SegmentedControl.Item value="longest">Longest running</SegmentedControl.Item>
+              </SegmentedControl>
+            ) : null}
+            <Button type="button" size="sm" preset="border" variant="secondary" onClick={() => setManaging(true)}>
+              <Button.Icon icon={ManageIcon} />
+              {`Competitors ${competitors.length}/${limit}`}
+            </Button>
+          </>
+        }
+      >
+        <h1 className="sr-only">Competition Radar</h1>
+        <div className="flex min-h-0 flex-1">
+          {ready && competitors.length ? <FilterColumn>
+            <RadarFilters
+              formats={formats}
+              formatCounts={formatCounts}
+              onFormat={(format) => setFormats((current) => toggle(current, format))}
+              run={run}
+              runCounts={runCounts}
+              showRun={hasRunData}
+              onRun={(id) => setRun((current) => toggle(current, id))}
+              onClear={filtered ? () => { setFormats(new Set()); setRun(new Set()); } : undefined}
+            />
+          </FilterColumn> : null}
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-ws-9 overflow-auto px-ws-9 pt-ws-9 pb-ws-28">
+            {!ready ? (
+              <EmptyState
+                title="The radar is not set up yet"
+                description="Its tables are missing from the database. Run the radar migration, then reload this page."
+              />
+            ) : competitors.length === 0 ? (
+              <FirstRun
+                suggestions={suggestions}
+                hasKit={hasKit}
+                limit={limit}
+                onManage={() => setManaging(true)}
+              />
+            ) : (
+              <>
+                <div className="flex items-center gap-ws-5">
+                  <div className="min-w-0 flex-1" role="search">
+                    <TextInput>
+                      <TextInput.Prefix inner>
+                        <TextInput.Icon icon={SearchIcon} />
+                      </TextInput.Prefix>
+                      <TextInput.Input
+                        type="search"
+                        value={query}
+                        placeholder="Search competitors' headlines and copy"
+                        aria-label="Search competitor ads"
+                        onChange={(event: ChangeEvent<HTMLInputElement>) => setQuery(event.target.value)}
+                      />
+                      <TextInput.Suffix inner>
+                        <TextInput.ClearButton onClick={() => setQuery("")} />
+                      </TextInput.Suffix>
+                    </TextInput>
+                  </div>
+                  {panel ? (
+                    <Button
+                      type="button"
+                      size="md"
+                      preset={panel.open ? "filled" : "border"}
+                      variant="secondary"
+                      aria-expanded={panel.open}
+                      aria-controls="library-filters"
+                      onClick={panel.toggle}
+                    >
+                      <Button.Icon icon={FiltersIcon} />
+                      {filtered ? `Filters ${filtered}` : "Filters"}
+                    </Button>
+                  ) : null}
+                </div>
+
+                <div className="flex items-end gap-ws-5">
+                  <Tabs type="regular" size="sm" value={tab} onValueChange={setTab} className="min-w-0 flex-1">
+                    <Tabs.List className="scroll-hide overflow-x-auto" aria-label="Competitors">
+                      <Tabs.Item value="all">
+                        <Tabs.Label>All</Tabs.Label>
+                        <Tabs.Count>{numberFormat.format(total)}</Tabs.Count>
+                      </Tabs.Item>
+                      {competitors.map((item) => (
+                        <Tabs.Item key={item.id} value={item.id} className="gap-ws-4">
+                          <BrandMark company={item.domain || item.name} />
+                          <Tabs.Label>{item.name}</Tabs.Label>
+                          {item.syncStatus === "syncing" ? (
+                            <Tabs.Count className="animate-pulse">…</Tabs.Count>
+                          ) : (
+                            <Tabs.Count>{numberFormat.format(countOf(item.id))}</Tabs.Count>
+                          )}
+                        </Tabs.Item>
+                      ))}
+                    </Tabs.List>
+                  </Tabs>
+                  {atLimit && plan === "trial" ? (
+                    <Button asChild size="sm" preset="ghost" variant="secondary" className="mb-ws-3 shrink-0">
+                      <Link href="/account">
+                        <Button.Icon icon={LockedIcon} />
+                        Watch more on Pro
+                      </Link>
+                    </Button>
+                  ) : null}
+                </div>
+
+                <StatusLine competitors={active ? [active] : competitors} reading={reading} />
+                {notice ? <p role="status" className="typography-body-sm text-ws-static-subtle">{notice}</p> : null}
+
+                {shown.length ? (
+                  <ul className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-x-ws-9 gap-y-ws-12" aria-label="Competitor ads">
+                    {shown.map((ad) => (
+                      <RadarCard
+                        key={ad.id}
+                        ad={ad}
+                        allowGenerate={allowGenerate}
+                        remixing={remixing === ad.id}
+                        onOpen={() => setOpenId(ad.id)}
+                        onRemix={() => void remix(ad)}
+                      />
+                    ))}
+                  </ul>
+                ) : (
+                  <EmptyState
+                    title={scoped.length ? "No ads match" : syncing ? "Reading their ads" : "No ads yet"}
+                    description={
+                      scoped.length
+                        ? "Clear the search or a filter to see more."
+                        : syncing
+                          ? "Adkin is reading LinkedIn's Ad Library. Ads appear here in a few minutes."
+                          : reading
+                            ? "No LinkedIn ads were found for this company. Check its LinkedIn page in Competitors."
+                            : "Reading LinkedIn ads is not switched on yet."
+                    }
+                    action={scoped.length && (query || filtered) ? (
+                      <Button type="button" size="md" preset="border" variant="secondary" onClick={() => { setQuery(""); setFormats(new Set()); setRun(new Set()); }}>
+                        Clear search and filters
+                      </Button>
+                    ) : undefined}
+                  />
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      </AppShell>
+
+      <RadarDetail
+        ad={openAd}
+        index={openIndex}
+        count={shown.length}
+        allowGenerate={allowGenerate}
+        remixing={openAd ? remixing === openAd.id : false}
+        onClose={() => setOpenId(null)}
+        onStep={(delta) => {
+          const next = shown[openIndex + delta];
+          if (next) setOpenId(next.id);
+        }}
+        onRemix={async (ad) => {
+          if (await remix(ad)) setOpenId(null);
+        }}
+      />
+
+      <CompetitorPanel
+        open={managing}
+        onOpenChange={setManaging}
+        plan={plan}
+        limit={limit}
+        competitors={competitors}
+        suggestions={suggestions}
+        hasKit={hasKit}
+        reading={reading}
+        onCompetitors={updateCompetitors}
+        onSuggestions={(next) => {
+          const watched = new Set(competitors.map((item) => companyKey(item.name)));
+          setSuggestions(next.filter((item) => !watched.has(companyKey(item.name))));
+        }}
+      />
+    </>
+  );
+}
+
+function toggle<T>(set: Set<T>, value: T): Set<T> {
+  const next = new Set(set);
+  if (next.has(value)) next.delete(value);
+  else next.add(value);
+  return next;
+}
+
+function StatusLine({ competitors, reading }: { competitors: RadarCompetitor[]; reading: boolean }) {
+  const syncing = competitors.filter((item) => item.syncStatus === "syncing");
+  const failed = competitors.filter((item) => item.syncStatus === "error");
+  const last = competitors.map((item) => item.lastSyncedAt).filter((value): value is string => Boolean(value)).sort().at(0);
+  let text = "";
+  if (syncing.length) text = `Reading ${syncing.map((item) => item.name).join(", ")} from LinkedIn's Ad Library. New ads appear here in a few minutes.`;
+  else if (failed.length) text = `Could not read ${failed.map((item) => item.name).join(", ")}. Refresh it in Competitors.`;
+  else if (last) text = `LinkedIn ads, read ${new Date(last).toLocaleDateString("en", { day: "numeric", month: "short" })}. Adkin reads them again every week.`;
+  else if (!reading) text = "Reading LinkedIn ads is not switched on yet.";
+  if (!text) return null;
+  return <p className="typography-body-sm -mt-ws-5 text-ws-static-subtle">{text}</p>;
+}
+
+function RadarFilters({
+  formats,
+  formatCounts,
+  onFormat,
+  run,
+  runCounts,
+  showRun,
+  onRun,
+  onClear,
+}: {
+  formats: Set<RadarFormat>;
+  formatCounts: Map<RadarFormat, number>;
+  onFormat: (format: RadarFormat) => void;
+  run: Set<RunFilter>;
+  runCounts: Map<RunFilter, number>;
+  showRun: boolean;
+  onRun: (id: RunFilter) => void;
+  onClear?: () => void;
+}) {
+  // Only formats the radar holds, so every box can change the grid.
+  const present = RADAR_FORMATS.filter((item) => (formatCounts.get(item.id) ?? 0) > 0 || formats.has(item.id));
+  const FormatIcon = FACET_ICON.format;
+  return (
+    <div className="flex flex-col gap-ws-5">
+      {onClear ? (
+        <Button type="button" preset="ghost" variant="secondary" size="sm" className="self-start px-ws-0" onClick={onClear}>Clear filters</Button>
+      ) : null}
+      <Accordion type="multiple" defaultValue={["format", "run"]}>
+        <Accordion.Item value="format">
+          <Accordion.Trigger className={FILTER_TRIGGER}>
+            {FormatIcon ? <Accordion.Icon icon={FormatIcon} /> : null}
+            <Accordion.Title>Format</Accordion.Title>
+            {formats.size ? <span className="typography-number-xs text-ws-static-subtle">{formats.size}</span> : null}
+            <FilterChevron />
+          </Accordion.Trigger>
+          <Accordion.Content>
+            <Checkbox.Group aria-label="Format" className="flex w-full flex-col items-stretch gap-ws-3 py-ws-4">
+              {present.length ? present.map((item) => {
+                const Icon = FORMAT_ICON[FORMAT_ICON_OF[item.id]];
+                return (
+                  <ListItem key={item.id} shouldDisplayCheckmark={false} className="w-full justify-start px-ws-5">
+                    <Checkbox size="sm" checked={formats.has(item.id)} onCheckedChange={() => onFormat(item.id)}>
+                      <Checkbox.Label className="flex items-center gap-ws-5">
+                        {Icon ? <Icon className="size-ws-9" /> : null}
+                        {item.label}
+                      </Checkbox.Label>
+                    </Checkbox>
+                    <ListItem.Suffix className="ml-auto">
+                      <span className="typography-number-xs tabular-nums text-ws-static-subtle">{numberFormat.format(formatCounts.get(item.id) ?? 0)}</span>
+                    </ListItem.Suffix>
+                  </ListItem>
+                );
+              }) : <p className="typography-body-sm px-ws-5 text-ws-static-subtle">No ads yet.</p>}
+            </Checkbox.Group>
+          </Accordion.Content>
+        </Accordion.Item>
+        {showRun ? (
+          <Accordion.Item value="run">
+            <Accordion.Trigger className={FILTER_TRIGGER}>
+              <Accordion.Icon icon={RunIcon} />
+              <Accordion.Title>Run</Accordion.Title>
+              {run.size ? <span className="typography-number-xs text-ws-static-subtle">{run.size}</span> : null}
+              <FilterChevron />
+            </Accordion.Trigger>
+            <Accordion.Content>
+              <Checkbox.Group aria-label="Run" className="flex w-full flex-col items-stretch gap-ws-3 py-ws-4">
+                {RUN_FILTERS.map((item) => (
+                  <ListItem key={item.id} shouldDisplayCheckmark={false} className="w-full justify-start px-ws-5">
+                    <Checkbox size="sm" checked={run.has(item.id)} onCheckedChange={() => onRun(item.id)}>
+                      <Checkbox.Label>{item.label}</Checkbox.Label>
+                    </Checkbox>
+                    <ListItem.Suffix className="ml-auto">
+                      <span className="typography-number-xs tabular-nums text-ws-static-subtle">{numberFormat.format(runCounts.get(item.id) ?? 0)}</span>
+                    </ListItem.Suffix>
+                  </ListItem>
+                ))}
+              </Checkbox.Group>
+            </Accordion.Content>
+          </Accordion.Item>
+        ) : null}
+      </Accordion>
+    </div>
+  );
+}
+
+function RadarCard({
+  ad,
+  allowGenerate,
+  remixing,
+  onOpen,
+  onRemix,
+}: {
+  ad: RadarAd;
+  allowGenerate: boolean;
+  remixing: boolean;
+  onOpen: () => void;
+  onRemix: () => void;
+}) {
+  const image = radarImage(ad);
+  const [failed, setFailed] = useState(false);
+  const title = ad.headline?.trim() || ad.introText?.trim() || ad.company;
+  const run = runLabel(ad);
+  return (
+    <li className="group relative flex min-w-0 flex-col gap-ws-5">
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-label={`${ad.company}, ${title}`}
+        className="relative block aspect-square w-full overflow-hidden rounded-ws-container-lg bg-ws-static-background outline-none focus-visible:ring-2 focus-visible:ring-ws-static-strong"
+      >
+        {image && !failed ? (
+          <img
+            src={image}
+            alt=""
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            draggable={false}
+            className="h-full w-full object-contain"
+            ref={(node) => {
+              // An image that failed before hydration never fires onError.
+              if (node?.complete && node.naturalWidth === 0) setFailed(true);
+            }}
+            onError={() => setFailed(true)}
+          />
+        ) : (
+          <span className="typography-title-sm line-clamp-6 flex h-full w-full items-center p-ws-12 text-left text-ws-static-strong">{title}</span>
+        )}
+        {ad.format === "video" ? (
+          <span className="absolute bottom-ws-5 left-ws-5 grid place-items-center rounded-ws-control-full bg-ws-static-overlay p-ws-3 text-ws-static-strong">
+            <PlayIcon className="size-ws-9" />
+          </span>
+        ) : null}
+      </button>
+      {allowGenerate ? (
+        <Button
+          type="button"
+          size="sm"
+          preset="filled"
+          variant="primary"
+          disabled={remixing}
+          className="absolute top-ws-5 right-ws-5 z-10 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 data-[busy=true]:opacity-100"
+          data-busy={remixing}
+          onClick={onRemix}
+        >
+          <Button.Icon icon={RemixIcon} />
+          {remixing ? "Reading…" : "Remix"}
+        </Button>
+      ) : null}
+      <div className="flex min-w-0 flex-col gap-ws-3">
+        <div className="flex min-w-0 items-center gap-ws-4">
+          <BrandMark company={ad.company} />
+          <p className="typography-label-md min-w-0 flex-1 truncate text-ws-static-strong">{ad.company}</p>
+          <span className="typography-body-sm shrink-0 text-ws-static-subtle">{formatLabel(ad.format)}</span>
+        </div>
+        <p className="typography-body-sm line-clamp-2 text-ws-static-base">{title}</p>
+        {run ? <p className="typography-body-sm text-ws-static-subtle">{run}</p> : null}
+      </div>
+    </li>
+  );
+}
+
+function FirstRun({
+  suggestions,
+  hasKit,
+  limit,
+  onManage,
+}: {
+  suggestions: RadarSuggestion[];
+  hasKit: boolean;
+  limit: number;
+  onManage: () => void;
+}) {
+  return (
+    <EmptyState
+      title="Watch your competitors' ads"
+      description={
+        suggestions.length
+          ? `Your brand kit names ${suggestions.length} competitors. Confirm up to ${limit} and Adkin reads their LinkedIn ads for you.`
+          : hasKit
+            ? `Pick up to ${limit} competitors. Adkin reads their LinkedIn ads and keeps them here.`
+            : `Add up to ${limit} competitors by name, website or LinkedIn page. Adkin reads their LinkedIn ads and keeps them here.`
+      }
+      action={
+        <Button type="button" size="md" preset="filled" variant="primary" onClick={onManage}>
+          <Button.Icon icon={RadarIcon} />
+          Choose competitors
+        </Button>
+      }
+    />
+  );
+}

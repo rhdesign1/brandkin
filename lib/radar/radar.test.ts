@@ -1,0 +1,89 @@
+import assert from "node:assert/strict";
+import { isoDate, linkedinSlug, mapFormat, normalizeItem, searchTerm } from "./apify";
+import { runDaysOf, shouldSync } from "./store";
+import { cleanDescription, fallbackStructure, readStructure } from "./structure";
+import { competitorLimit } from "./types";
+
+// Formats as LinkedIn names them.
+assert.equal(mapFormat("Single Image Ad"), "single_image");
+assert.equal(mapFormat("Video Ad"), "video");
+assert.equal(mapFormat("Carousel Ad"), "carousel");
+assert.equal(mapFormat("Document Ad"), "document");
+assert.equal(mapFormat("Message Ad"), "text");
+assert.equal(mapFormat("Job Ad"), "other");
+
+assert.equal(isoDate("Apr 23, 2026"), "2026-04-23");
+assert.equal(isoDate("Sep 3, 2026"), "2026-09-03");
+assert.equal(isoDate("2026-01-05T00:00:00Z"), "2026-01-05");
+assert.equal(isoDate(""), null);
+assert.equal(isoDate("soon"), null);
+
+assert.equal(linkedinSlug("https://www.linkedin.com/company/Front-App/"), "front-app");
+assert.equal(linkedinSlug("frontapp"), "frontapp");
+assert.equal(linkedinSlug("front.com"), null);
+assert.equal(searchTerm({ name: "Front", linkedinSlug: "frontapp", domain: null }), "frontapp");
+assert.equal(searchTerm({ name: "Front", linkedinSlug: null, domain: "front.com" }), "Front");
+
+const item = normalizeItem({
+  ad_id: "1279725554",
+  detail_url: "https://www.linkedin.com/ad-library/detail/1279725554",
+  advertiser: "Example Corp",
+  format: "Single Image Ad",
+  headline: "Grow your pipeline",
+  body_preview: "Short copy",
+  body: "Full copy",
+  image_urls: ["https://media.licdn.com/a.jpg"],
+  video_urls: [],
+  ran_from: "Apr 23, 2026",
+  ran_to: "Apr 30, 2026",
+  days_running: 8,
+  is_active: false,
+  impressions_display: "30k-50k",
+  impressions_by_country: [{ country: "France", share: "100%" }, { nope: 1 }],
+  targeting_segments: ["Targeting includes English"],
+  has_details: true,
+});
+assert.ok(item);
+assert.equal(item.platformAdId, "1279725554");
+assert.equal(item.format, "single_image");
+assert.equal(item.mediaType, "image");
+assert.equal(item.introText, "Full copy");
+assert.equal(item.firstSeen, "2026-04-23");
+assert.equal(item.runDays, 8);
+assert.deepEqual(item.impressionsByCountry, [{ country: "France", share: "100%" }]);
+assert.equal(normalizeItem({ advertiser: "No id" }), null);
+assert.equal(normalizeItem({ detail_url: "https://www.linkedin.com/ad-library/detail/42" })?.platformAdId, "42");
+assert.equal(normalizeItem({ ad_id: "7", format: "Carousel Ad", carousel_images: [{ image_url: "https://x/c.jpg" }] })?.mediaType, "carousel");
+
+// Run length: the provider's figure first, then the dates, both ends counted.
+assert.equal(runDaysOf({ runDays: 3, firstSeen: null, lastSeen: null }), 3);
+assert.equal(runDaysOf({ runDays: null, firstSeen: "2026-04-01", lastSeen: "2026-04-10" }), 10);
+assert.equal(runDaysOf({ runDays: null, firstSeen: "2026-04-01", lastSeen: null }, new Date("2026-04-01T12:00:00Z")), 1);
+assert.equal(runDaysOf({ runDays: null, firstSeen: null, lastSeen: null }), null);
+
+const now = Date.parse("2026-12-20T12:00:00Z");
+assert.equal(shouldSync({ last_synced_at: null, sync_status: "idle" }, false, now), true);
+assert.equal(shouldSync({ last_synced_at: null, sync_status: "syncing" }, true, now), false);
+assert.equal(shouldSync({ last_synced_at: "2026-12-19T00:00:00Z", sync_status: "ok" }, false, now), false);
+assert.equal(shouldSync({ last_synced_at: "2026-12-19T00:00:00Z", sync_status: "ok" }, true, now), true);
+assert.equal(shouldSync({ last_synced_at: "2026-12-20T00:00:00Z", sync_status: "ok" }, true, now), false);
+assert.equal(shouldSync({ last_synced_at: "2026-12-10T00:00:00Z", sync_status: "ok" }, false, now), true);
+
+// Remix structure: codes from the taxonomy only, and no wording, numbers or brand in the description.
+const ad = { company: "Acme", headline: "Close books three days faster", introText: "Finance teams use Acme to close the books faster every month" };
+const read = readStructure({ archetypeNo: 3, hookType: "stat_number", layout: "not_a_layout", visualDescription: "Large headline over a muted product screenshot." }, ad);
+assert.equal(read.archetypeNo, 3);
+assert.equal(read.hookType, "stat_number");
+assert.equal(read.layout, null);
+assert.equal(read.visualDescription, "Large headline over a muted product screenshot.");
+assert.equal(readStructure({ archetypeNo: 99 }, ad).archetypeNo, null);
+assert.equal(cleanDescription("Acme logo on a dark field", ad), null);
+assert.equal(cleanDescription("Shows 3 charts", ad), null);
+assert.equal(cleanDescription("A photo, then close the books faster every month", ad), null);
+assert.equal(fallbackStructure({ format: "document", headline: "Why do teams churn?", introText: null }).hookType, "question");
+
+assert.equal(competitorLimit("trial"), 3);
+assert.equal(competitorLimit("pro"), 10);
+assert.equal(competitorLimit("admin"), 12);
+
+console.log("radar ok");

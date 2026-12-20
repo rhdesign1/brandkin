@@ -26,6 +26,11 @@ export function FilterPanelProvider({ children, initialOpen = true }: { children
   return <FilterPanelContext.Provider value={{ open, toggle }}>{children}</FilterPanelContext.Provider>;
 }
 
+/** The left filter column's state, for a page's own Filters button. */
+export function useFilterPanel(): { open: boolean; toggle: () => void } | null {
+  return useContext(FilterPanelContext);
+}
+
 export function FilterToggle() {
   const panel = useContext(FilterPanelContext);
   if (!panel) return null;
