@@ -17,9 +17,9 @@ import { clearFacet, filterKey, hiddenFields, href, toggleString } from "@/lib/f
 import { Button } from "@wideset/react";
 import { ClassificationEditor } from "@/components/classification-editor";
 import type { AccountProfile } from "@/components/account-menu";
-import { FilterColumn, FilterPanelProvider, FilterToggle } from "@/components/filter-panel";
+import { FilterColumn, FilterPanelProvider } from "@/components/filter-panel";
 import { FILTER_PANEL_COOKIE, filterPanelOpen } from "@/lib/filter-panel-state";
-import { LibraryFilterHeader, LibrarySort } from "@/components/library-filter-header";
+import { LibraryFilterHeader, LibrarySearchBar, LibrarySort } from "@/components/library-filter-header";
 import { archetypeLabel, ARCHETYPE_FULL, facetOf, FORMATS, taxonomy, valueLabel, valueTitle } from "@/lib/taxonomy";
 import type { Ad, FacetCount, Filters, QueryResult } from "@/lib/types";
 import { capabilities, type Plan } from "@/lib/plan";
@@ -225,7 +225,6 @@ export async function LibraryView({
         clerk={clerkConfigured()}
         crumb={active === "saved" ? <Crumb items={["Saved"]} /> : active === "generated" ? <Crumb items={["Generated"]} /> : <LibraryCrumb />}
         scroll={!caps.filters}
-        rail={caps.filters ? <FilterToggle /> : null}
         profile={profile}
         actions={caps.filters && active !== "generated" ? (
           <LibrarySort
@@ -250,13 +249,12 @@ export async function LibraryView({
                   LinkedIn: href(filters, { platform: ["LinkedIn"], ad: null }, path),
                   Meta: href(filters, { platform: ["Meta"], ad: null }, path),
                 }}
-                q={filters.q}
-                hidden={hidden}
               />
               <FacetSidebar filters={filters} result={result} path={path} keys={["industry_code", "archetype", "hook_type", "format", "color_tags"]} />
             </FilterColumn>
           ) : null}
           <div className={caps.filters ? "flex min-h-0 min-w-0 flex-1 flex-col overflow-auto px-ws-9 pt-ws-9 pb-ws-28" : "flex min-h-full flex-1 flex-col"}>
+          {caps.filters && active !== "generated" ? <div className="mb-ws-9"><LibrarySearchBar q={filters.q} hidden={hidden} /></div> : null}
           {active === "generated" ? null : caps.filters ? <LivePinned /> : (
             <ActiveFilterBar
               chips={chips(filters).map((chip) => ({

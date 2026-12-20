@@ -2,11 +2,11 @@
 
 import { Accordion } from "@wideset/react";
 import { FACET_ICON, FILTER_TRIGGER, FilterChevron } from "@/components/filter-column-icons";
-import { AppShell, LibraryCrumb } from "@/components/app-shell";
-import { FilterColumn, FilterPanelProvider, FilterToggle } from "@/components/filter-panel";
+import { AppShell, Crumb, LibraryCrumb } from "@/components/app-shell";
+import { FilterColumn, FilterPanelProvider } from "@/components/filter-panel";
 import { GeneratePrompt } from "@/components/generate-prompt";
 import { GhostMasonry } from "@/components/ghost-card";
-import { LibraryFilterHeader, LibrarySort } from "@/components/library-filter-header";
+import { LibraryFilterHeader, LibrarySearchBar, LibrarySort } from "@/components/library-filter-header";
 import { defaultFilters, href } from "@/lib/filters";
 
 const GROUPS: { key: string; label: string; icon: (typeof FACET_ICON)[string] }[] = [
@@ -24,7 +24,7 @@ function FacetRowsPlaceholder() {
   return (
     <div aria-hidden className="flex w-full flex-col gap-ws-3 py-ws-4">
       {ROW_WIDTHS.map((width, index) => (
-        <div key={index} className="flex animate-pulse items-center gap-ws-5 py-ws-3 motion-reduce:animate-none">
+        <div key={index} className="flex animate-pulse items-center gap-ws-5 px-ws-2 py-ws-3 motion-reduce:animate-none">
           <span className="size-ws-9 shrink-0 rounded-ws-control-sm bg-ws-static-background" />
           <span className="h-ws-5 rounded-full bg-ws-static-background" style={{ width }} />
           <span className="ml-auto h-ws-5 w-ws-12 rounded-full bg-ws-static-background" />
@@ -40,23 +40,24 @@ export function LibrarySkeleton({
   clerk = false,
   showFilters = true,
   generate = false,
+  active = "library",
 }: {
   admin?: boolean;
   clerk?: boolean;
   showFilters?: boolean;
   generate?: boolean;
+  active?: "library" | "saved" | "generated";
 }) {
   const filters = defaultFilters();
   return (
     <>
       <FilterPanelProvider initialOpen={showFilters}>
         <AppShell
-          active="library"
+          active={active}
           admin={admin}
           clerk={clerk}
-          crumb={<LibraryCrumb />}
+          crumb={active === "saved" ? <Crumb items={["Saved"]} /> : active === "generated" ? <Crumb items={["Generated"]} /> : <LibraryCrumb />}
           scroll={!showFilters}
-          rail={showFilters ? <FilterToggle /> : null}
           actions={showFilters ? (
             <LibrarySort
               value={filters.sort}
@@ -69,7 +70,7 @@ export function LibrarySkeleton({
             />
           ) : null}
         >
-          <h1 className="sr-only">Library</h1>
+          <h1 className="sr-only">{active === "saved" ? "Saved" : active === "generated" ? "Generated" : "Library"}</h1>
           <div className={showFilters ? "flex min-h-0 flex-1" : "px-ws-9 pt-ws-9 pb-ws-28"}>
             {showFilters ? (
               <FilterColumn>
@@ -80,8 +81,6 @@ export function LibrarySkeleton({
                     LinkedIn: href(filters, { platform: ["LinkedIn"] }),
                     Meta: href(filters, { platform: ["Meta"] }),
                   }}
-                  q=""
-                  hidden={[]}
                 />
                 <Accordion type="multiple" defaultValue={["industry", "archetype"]}>
                   {GROUPS.map((group) => (
@@ -100,6 +99,7 @@ export function LibrarySkeleton({
               </FilterColumn>
             ) : null}
             <div className={showFilters ? "min-h-0 min-w-0 flex-1 overflow-auto px-ws-9 pt-ws-9 pb-ws-28" : undefined}>
+              {active === "generated" ? null : <div className="mb-ws-9"><LibrarySearchBar q="" hidden={[]} /></div>}
               <GhostMasonry />
             </div>
           </div>

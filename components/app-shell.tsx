@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { AiMagicIcon, Bookmark01Icon, InboxIcon, Radar01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { AiMagicIcon, Bookmark01Icon, InboxIcon, LibraryIcon, Radar01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { Breadcrumbs, IconButton, StatusBadge, Tooltip } from "@wideset/react";
 import { Hi, hi } from "@/components/hugeicon";
 import { AccountMenu, ClerkAccount, SignInControl, type AccountProfile } from "@/components/account-menu";
@@ -51,6 +51,7 @@ const InboxSlot = hi(InboxIcon);
 const SavedSlot = hi(Bookmark01Icon);
 const GeneratedSlot = hi(AiMagicIcon);
 const RadarSlot = hi(Radar01Icon);
+const LibrarySlot = hi(LibraryIcon);
 
 /** Ads generated this session: live slots from the canvas, or what the session kept on a page without the composer. */
 function useGeneratedCount(): number {
@@ -154,6 +155,7 @@ export function AppShell({
           {!wide ? rail : null}
           {!wide ? (
             <>
+              <IconTip href="/" label="Library" icon={LibrarySlot} active={active === "library"} />
               <IconTip href="/saved" label="Saved" icon={SavedSlot} active={active === "saved"} />
               <IconTip href="/radar" label="Competition Radar" icon={RadarSlot} active={active === "radar"} />
               {showGenerated ? <IconTip href="/generated" label="Generated" icon={GeneratedSlot} active={active === "generated"} badge={generated || null} /> : null}
@@ -219,7 +221,12 @@ export function Crumb({ items }: { items: string[] }) {
   return (
     <Breadcrumbs>
       {items.map((item, index) => (
-        <Breadcrumbs.Item key={`${item}-${index}`} aria-disabled={index === items.length - 1} tabIndex={index === items.length - 1 ? -1 : 0}>
+        <Breadcrumbs.Item
+          key={`${item}-${index}`}
+          aria-disabled={index === items.length - 1}
+          tabIndex={index === items.length - 1 ? -1 : 0}
+          className={index === items.length - 1 ? "typography-label-strong-md text-ws-static-strong" : undefined}
+        >
           {item}
         </Breadcrumbs.Item>
       ))}

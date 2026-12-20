@@ -14,7 +14,7 @@ function PlaceholderCard({ className }: { className: string }) {
 /** Three ad cards, fanned, for an empty library or saved view. */
 export function EmptyAds() {
   return (
-    <div className="mb-ws-14 flex items-center justify-center" aria-hidden>
+    <div className="mb-ws-18 flex items-center justify-center" aria-hidden>
       <PlaceholderCard className="-mr-ws-9 translate-y-ws-5 -rotate-12" />
       <PlaceholderCard className="z-10 -translate-y-ws-3" />
       <PlaceholderCard className="-ml-ws-9 translate-y-ws-5 rotate-12" />
@@ -39,8 +39,8 @@ export function EmptyState({
     <div className={`flex min-h-full w-full flex-1 flex-col items-center justify-center px-ws-9 py-ws-16 text-center ${className}`}>
       {illustration ? <EmptyAds /> : null}
       <h2 className="typography-title-sm text-ws-static-strong">{title}</h2>
-      <p className="typography-body-sm text-ws-static-subtle mt-ws-3 max-w-sm">{description}</p>
-      {action ? <div className="mt-ws-8">{action}</div> : null}
+      <p className="typography-body-sm text-ws-static-subtle mt-ws-5 max-w-sm">{description}</p>
+      {action ? <div className="mt-ws-14">{action}</div> : null}
     </div>
   );
 }

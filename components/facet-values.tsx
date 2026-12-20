@@ -43,7 +43,7 @@ function Row({ facet, row }: { facet: string; row: FacetRow }) {
   const counted = results?.result.counts[facet]?.find((item) => item.value === row.code)?.n;
   const count = untagged ? (results?.result.untagged[facet] ?? row.count) : (counted ?? row.count);
   return (
-    <ListItem shouldDisplayCheckmark={false} title={row.title} className="w-full justify-start px-ws-5">
+    <ListItem shouldDisplayCheckmark={false} title={row.title} className="w-full justify-start px-ws-2">
       <Checkbox
         size="sm"
         checked={checked}

@@ -1211,3 +1211,8 @@ html:root {
   min-height: var(--spacing-ws-19) !important;
   font-size: var(--text-ws-550) !important;
 }
+
+/* The section you are in reads as the page's name: larger and semibold. */
+[data-slot="breadcrumbs-item"][aria-disabled="true"].typography-label-strong-md {
+  font-weight: var(--font-weight-ws-semibold);
+}

@@ -8,7 +8,7 @@ import { Accordion, Button, Checkbox, ListItem, SegmentedControl, Tabs, TextInpu
 import { AppShell, Crumb } from "@/components/app-shell";
 import { BrandMark } from "@/components/brand-mark";
 import { EmptyState } from "@/components/empty-state";
-import { FilterColumn, FilterToggle, useFilterPanel } from "@/components/filter-panel";
+import { FilterColumn, useFilterPanel } from "@/components/filter-panel";
 import { FACET_ICON, FILTER_TRIGGER, FilterChevron, FORMAT_ICON, SearchIcon } from "@/components/filter-column-icons";
 import { attachReference } from "@/components/generate-prompt";
 import { hi } from "@/components/hugeicon";
@@ -262,7 +262,6 @@ export function RadarView({
         pending={pending}
         clerk={clerk}
         scroll={false}
-        rail={ready && competitors.length ? <FilterToggle /> : null}
         crumb={<Crumb items={["Competition Radar"]} />}
         actions={
           <>
@@ -501,7 +500,7 @@ function RadarFilters({
               {present.length ? present.map((item) => {
                 const Icon = FORMAT_ICON[FORMAT_ICON_OF[item.id]];
                 return (
-                  <ListItem key={item.id} shouldDisplayCheckmark={false} className="w-full justify-start px-ws-5">
+                  <ListItem key={item.id} shouldDisplayCheckmark={false} className="w-full justify-start px-ws-2">
                     <Checkbox size="sm" checked={formats.has(item.id)} onCheckedChange={() => onFormat(item.id)}>
                       <Checkbox.Label className="flex items-center gap-ws-5">
                         {Icon ? <Icon className="size-ws-9" /> : null}
@@ -513,7 +512,7 @@ function RadarFilters({
                     </ListItem.Suffix>
                   </ListItem>
                 );
-              }) : <p className="typography-body-sm px-ws-5 text-ws-static-subtle">No ads yet.</p>}
+              }) : <p className="typography-body-sm px-ws-2 text-ws-static-subtle">No ads yet.</p>}
             </Checkbox.Group>
           </Accordion.Content>
         </Accordion.Item>
@@ -528,7 +527,7 @@ function RadarFilters({
             <Accordion.Content>
               <Checkbox.Group aria-label="Run" className="flex w-full flex-col items-stretch gap-ws-3 py-ws-4">
                 {RUN_FILTERS.map((item) => (
-                  <ListItem key={item.id} shouldDisplayCheckmark={false} className="w-full justify-start px-ws-5">
+                  <ListItem key={item.id} shouldDisplayCheckmark={false} className="w-full justify-start px-ws-2">
                     <Checkbox size="sm" checked={run.has(item.id)} onCheckedChange={() => onRun(item.id)}>
                       <Checkbox.Label>{item.label}</Checkbox.Label>
                     </Checkbox>

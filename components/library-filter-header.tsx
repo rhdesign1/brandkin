@@ -1,10 +1,17 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { SegmentedControl } from "@wideset/react";
+import { FilterIcon } from "@hugeicons/core-free-icons";
+import { Button, SegmentedControl } from "@wideset/react";
+import { useFilterPanel } from "@/components/filter-panel";
+import { hi } from "@/components/hugeicon";
 import { SearchBox } from "@/components/search-box";
 import { useFilterSelection } from "@/components/library-query";
+import { facetSelected } from "@/lib/filters";
 import type { SortKey } from "@/lib/types";
+
+const FiltersIcon = hi(FilterIcon);
+const FACETS = ["industry_code", "archetype", "hook_type", "format", "color_tags"];
 
 const SORTS = [
   ["relevance", "Relevance"],
@@ -29,16 +36,41 @@ export function LibrarySort({ value, hrefs }: { value: string; hrefs: Record<(ty
   );
 }
 
+/** Search over the grid, with the button that opens the filter column, as on the radar. */
+export function LibrarySearchBar({ q, hidden }: { q: string; hidden: { name: string; value: string }[] }) {
+  const selection = useFilterSelection();
+  const panel = useFilterPanel();
+  const filters = selection?.filters;
+  const count = filters ? FACETS.reduce((total, facet) => total + facetSelected(filters, facet).length, 0) + (filters.untagged ? 1 : 0) : 0;
+  return (
+    <div className="flex items-center gap-ws-5">
+      <div className="min-w-0 flex-1">
+        <SearchBox q={filters?.q ?? q} hidden={hidden} onSearch={selection ? (query) => selection.patch({ q: query }) : undefined} />
+      </div>
+      {panel ? (
+        <Button
+          type="button"
+          size="md"
+          preset={panel.open ? "filled" : "border"}
+          variant="secondary"
+          aria-expanded={panel.open}
+          aria-controls="library-filters"
+          onClick={panel.toggle}
+        >
+          <Button.Icon icon={FiltersIcon} />
+          {count ? `Filters ${count}` : "Filters"}
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
 export function LibraryFilterHeader({
   platform,
   platformHrefs,
-  q,
-  hidden,
 }: {
   platform: "all" | "LinkedIn" | "Meta";
   platformHrefs: { all: string; LinkedIn: string; Meta: string };
-  q: string;
-  hidden: { name: string; value: string }[];
 }) {
   const router = useRouter();
   const selection = useFilterSelection();
@@ -48,8 +80,7 @@ export function LibraryFilterHeader({
       : "all"
     : platform;
   return (
-    <div className="gap-ws-6 flex flex-col">
-      <SegmentedControl
+    <SegmentedControl
         aria-label="Platform"
         size="sm"
         variant="fullWidth"
@@ -62,8 +93,6 @@ export function LibraryFilterHeader({
         <SegmentedControl.Item value="all">All</SegmentedControl.Item>
         <SegmentedControl.Item value="LinkedIn">LinkedIn</SegmentedControl.Item>
         <SegmentedControl.Item value="Meta">Meta</SegmentedControl.Item>
-      </SegmentedControl>
-      <SearchBox q={selection?.filters.q ?? q} hidden={hidden} onSearch={selection ? (query) => selection.patch({ q: query }) : undefined} />
-    </div>
+    </SegmentedControl>
   );
 }
