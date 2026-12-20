@@ -137,8 +137,9 @@ export function apifyProvider(): RadarProvider {
     id: `apify:${actor}`,
     configured: () => Boolean(token()),
     async start(target, options) {
+      const query = options.search === "keyword" ? { keyword: target.name } : { advertisers: [searchTerm(target)] };
       const input = {
-        advertisers: [searchTerm(target)],
+        ...query,
         includeDetails: true,
         maxAdsPerQuery: Math.max(1, Math.min(100, Math.round(options.maxAds))),
         // Formats with a creative to learn from; job and follow ads are left out and never billed.

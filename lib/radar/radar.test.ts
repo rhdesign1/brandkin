@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { isoDate, linkedinSlug, mapFormat, normalizeItem, searchTerm } from "./apify";
 import { confirmedCompetitors } from "./import";
+import { fromCompany } from "./match";
 import { runDaysOf, shouldSync } from "./store";
 import { cleanDescription, fallbackStructure, readStructure } from "./structure";
 import { competitorLimit } from "./types";
@@ -101,5 +102,14 @@ assert.deepEqual(
   [{ name: "Gong", domain: "gong.io" }, { name: "Outreach", domain: null }],
 );
 assert.deepEqual(confirmedCompetitors(null), []);
+
+
+// Keyword runs keep the company's own ads: its name, a short form of it, or a link to its domain.
+const adBy = (advertiserName: string, introText: string | null = null) => ({ advertiserName, advertiserUrl: null, payerName: null, introText, headline: null });
+assert.equal(fromCompany(adBy("Cue"), { name: "Cuedesk", domain: "cuedesk.com" }), true);
+assert.equal(fromCompany(adBy("HubSpot"), { name: "Hubspot", domain: null }), true);
+assert.equal(fromCompany(adBy("Acme Agency", "We help teams on cuedesk.com"), { name: "Cuedesk", domain: "cuedesk.com" }), true);
+assert.equal(fromCompany(adBy("Zendesk"), { name: "Cuedesk", domain: "cuedesk.com" }), false);
+assert.equal(fromCompany(adBy("Cu"), { name: "Cuedesk", domain: null }), false);
 
 console.log("radar ok");

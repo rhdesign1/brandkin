@@ -42,6 +42,9 @@ export type ProviderAd = {
 
 export type ProviderRun = { runId: string };
 
+/** advertiser: the company's own page in the Ad Library; keyword: a word search, kept to the company's ads. */
+export type RadarSearch = "advertiser" | "keyword";
+
 export type ProviderResult =
   | { status: "running" }
   | { status: "ok"; ads: ProviderAd[]; costUsd: number | null }
@@ -52,7 +55,7 @@ export interface RadarProvider {
   readonly id: string;
   configured(): boolean;
   /** Start fetching one competitor's ads. Returns at once; the run finishes on the provider's side. */
-  start(target: RadarTarget, options: { maxAds: number }): Promise<ProviderRun>;
+  start(target: RadarTarget, options: { maxAds: number; search?: RadarSearch }): Promise<ProviderRun>;
   /** Check a run and, once it has finished, return its ads. */
   collect(runId: string): Promise<ProviderResult>;
 }

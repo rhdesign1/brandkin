@@ -3,7 +3,8 @@ import { supabaseConfigured } from "@/lib/auth";
 import { nameKey } from "@/lib/generate/competitors";
 import { hdrReason } from "@/lib/hdr";
 import { saveRemoteMedia } from "@/lib/media";
-import type { ProviderAd, ProviderResult, RadarProvider } from "@/lib/radar/provider";
+import { fromCompany } from "@/lib/radar/match";
+import type { ProviderAd, ProviderResult, RadarProvider, RadarSearch } from "@/lib/radar/provider";
 import type { RadarAd, RadarCompetitor, RadarFormat, RadarStructure, SyncStatus } from "@/lib/radar/types";
 import { supabaseRest } from "@/lib/supabase-rest";
 
@@ -56,7 +57,7 @@ type AdRow = {
   fetched_at: string;
 };
 
-type RunRow = { id: string; competitor_id: string; provider: string; provider_run_id: string | null; status: string; started_at: string };
+type RunRow = { id: string; competitor_id: string; provider: string; provider_run_id: string | null; status: string; started_at: string; search: RadarSearch };
 
 const AD_COLUMNS = [
   "id", "competitor_id", "platform", "platform_ad_id", "ad_library_url", "advertiser_name", "payer_name", "format",
@@ -241,7 +242,7 @@ export function shouldSync(row: Pick<CompetitorRow, "last_synced_at" | "sync_sta
 export async function openRuns(competitorIds: string[]): Promise<RunRow[]> {
   if (!competitorIds.length) return [];
   const { data } = await supabaseRest<RunRow[]>(
-    `radar_sync_runs?competitor_id=in.${list(competitorIds)}&status=in.(running,collecting)&select=id,competitor_id,provider,provider_run_id,status,started_at&order=started_at.asc`,
+    `radar_sync_runs?competitor_id=in.${list(competitorIds)}&status=in.(running,collecting)&select=id,competitor_id,provider,provider_run_id,status,started_at,search&order=started_at.asc`,
   );
   return data ?? [];
 }
@@ -255,14 +256,14 @@ async function setRun(id: string, patch: Record<string, unknown>) {
 }
 
 /** Start a provider run for one competitor and record it. */
-export async function startSync(provider: RadarProvider, row: CompetitorRow): Promise<void> {
+export async function startSync(provider: RadarProvider, row: CompetitorRow, search: RadarSearch = "advertiser"): Promise<void> {
   await setCompetitor(row.id, { sync_status: "syncing", sync_error: null });
   try {
-    const run = await provider.start({ name: row.name, linkedinSlug: row.linkedin_slug, domain: row.domain }, { maxAds: ADS_PER_COMPETITOR });
+    const run = await provider.start({ name: row.name, linkedinSlug: row.linkedin_slug, domain: row.domain }, { maxAds: ADS_PER_COMPETITOR, search });
     await supabaseRest("radar_sync_runs", {
       method: "POST",
       headers: { Prefer: "return=minimal" },
-      body: JSON.stringify({ competitor_id: row.id, provider: provider.id, provider_run_id: run.runId, status: "running", api_calls_used: 1 }),
+      body: JSON.stringify({ competitor_id: row.id, provider: provider.id, provider_run_id: run.runId, status: "running", api_calls_used: 1, search }),
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not start reading ads.";
@@ -404,10 +405,23 @@ export async function collectRuns(provider: RadarProvider, competitorIds: string
       await setCompetitor(run.competitor_id, { sync_status: "error", sync_error: result.error.slice(0, 300) });
       continue;
     }
+    const company = await competitorById(run.competitor_id).catch(() => null);
+    // No page under the company's name: search the word once, as the company may advertise under another name.
+    if (run.search !== "keyword" && !result.ads.length && company && !company.linkedin_slug) {
+      await setRun(run.id, { status: "ok", ads_found: 0, ads_new: 0, finished_at: finished, cost_usd: result.costUsd });
+      try {
+        await startSync(provider, company, "keyword");
+        pending += 1;
+      } catch {
+        // startSync already marked the competitor as failed.
+      }
+      continue;
+    }
+    const ads = run.search === "keyword" && company ? result.ads.filter((ad) => fromCompany(ad, company)) : result.ads;
     try {
-      const fresh = await storeAds(run.competitor_id, result.ads);
-      stored += result.ads.length;
-      await setRun(run.id, { status: "ok", ads_found: result.ads.length, ads_new: fresh, finished_at: finished, cost_usd: result.costUsd });
+      const fresh = await storeAds(run.competitor_id, ads);
+      stored += ads.length;
+      await setRun(run.id, { status: "ok", ads_found: ads.length, ads_new: fresh, finished_at: finished, cost_usd: result.costUsd });
       await setCompetitor(run.competitor_id, { sync_status: "ok", sync_error: null, last_synced_at: finished });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Could not store the ads.";
