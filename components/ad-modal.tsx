@@ -17,6 +17,7 @@ import type { Ad } from "@/lib/types";
 const spring = { type: "spring" as const, visualDuration: 0.28, bounce: 0.1 };
 const SaveIcon = hi(Bookmark01Icon);
 const SavedIcon = hi(BookmarkCheck01Icon);
+const SourceIcon = hi(SquareArrowUpRightIcon);
 
 export function mediaSrc(ad: Ad): string {
   return `/api/media/${encodeURIComponent(ad.storageKey || "")}`;
@@ -250,15 +251,17 @@ export function AdModal({
                   </div>
                   <div className="ml-auto flex items-center gap-1.5">
                     {onRemove && ad.reviewStatus !== "rejected" ? (
-                      <button
+                      <Button
                         type="button"
                         data-remove-one
                         disabled={removing}
-                        className="h-8 rounded-full bg-muted px-3 text-xs font-medium disabled:opacity-50"
+                        size="sm"
+                        preset="filled"
+                        variant="secondary"
                         onClick={() => onRemove(ad)}
                       >
                         Remove from library
-                      </button>
+                      </Button>
                     ) : null}
                     {allowSimilar || allowGenerate ? (
                       <Button
@@ -281,14 +284,14 @@ export function AdModal({
                       aria-label={saved ? "Saved" : "Save"}
                       title={saved ? "Saved" : "Save"}
                       size="sm"
-                      preset="border"
+                      preset="filled"
                       variant="secondary"
                       onClick={() => toggleShortlist(ad.id)}
                     />
                     {source ? (
-                      <a href={source} target="_blank" rel="noreferrer" aria-label="Source" title="Source" className="grid size-8 place-items-center rounded-full bg-muted">
-                        <Hi icon={SquareArrowUpRightIcon} size={14} className="size-3.5" />
-                      </a>
+                      <IconButton asChild icon={SourceIcon} aria-label="Source" title="Source" size="sm" preset="filled" variant="secondary">
+                        <a href={source} target="_blank" rel="noreferrer" />
+                      </IconButton>
                     ) : null}
                   </div>
                 </div>

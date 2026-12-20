@@ -210,16 +210,7 @@ export function AppShell({
 }
 
 export function LibraryCrumb() {
-  const [name, setName] = useState<string | null>(null);
-  useEffect(() => {
-    try {
-      const kit = JSON.parse(localStorage.getItem("brandkin.kit") || "null") as BrandKit | null;
-      if (kit?.name) setName(kit.name);
-    } catch {
-      setName(null);
-    }
-  }, []);
-  return <Crumb items={name ? [name, "Library"] : ["Library"]} />;
+  return <Crumb items={["Library"]} />;
 }
 
 export function Crumb({ items }: { items: string[] }) {

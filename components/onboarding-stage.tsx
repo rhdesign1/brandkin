@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, type ReactNode } from "react";
+import { useMemo, type CSSProperties, type ReactNode } from "react";
 import {
   Briefcase01Icon,
   Building03Icon,
@@ -353,46 +353,66 @@ export function FoldersDrawing({ assets, src }: { assets: BrandAsset[]; src: (as
 
 /* ---------- 5. competitors ---------- */
 
-/** Pill corners on the Figma 13 stage (left, top of a 40px pill); the first five are Figma's own, the rest sit on the same rings. */
-const SLOTS: [number, number][] = [
-  [491, 308],
-  [125, 517],
-  [448, 692],
-  [133, 192],
-  [63, 277],
-  [540, 500],
-  [115, 621],
-  [290, 133],
+/**
+ * Figma 13 draws the competitors on rings around your brand; here they travel along them.
+ * Every ring fits inside the 720px stage, pill included, so none is cut at the panel's edge.
+ * All of them turn at the same angular speed, so pills on neighbouring rings never run into each other.
+ */
+const ORBIT_CENTER: [number, number] = [360, 448];
+const ORBIT_RINGS = [130, 210, 290];
+/** Ring radius and starting angle (degrees, clockwise from three o'clock) for each competitor, in order. */
+const ORBIT_SLOTS: [number, number][] = [
+  [290, -15],
+  [210, 120],
+  [290, 75],
+  [210, 210],
+  [290, 165],
+  [210, 300],
+  [290, 255],
+  [210, 30],
 ];
-const ORBIT_RINGS = [130, 210, 300, 400];
-const BUBBLES: [number, number][] = [[428, 53], [655, 396], [316, 569]];
+const ORBIT_BUBBLES: [number, number][] = [[130, -100], [130, 80], [210, 165], [290, 210]];
 const SWATCHES = ["#0a0a0a", "#5e6ad2", "#0ea5e9", "#f97316", "#16a34a", "#ec4899", "#eab308", "#4f46e5"];
+
+/** Puts its child on a ring at an angle, turning with the rest and staying upright. */
+function OnOrbit({ radius, angle, children }: { radius: number; angle: number; children: ReactNode }) {
+  const style = { left: ORBIT_CENTER[0], top: ORBIT_CENTER[1], "--orbit-r": `${radius}px`, "--orbit-a": `${angle}deg` } as CSSProperties;
+  return (
+    <span className="onboarding-orbit-arm absolute" style={style}>
+      <span className="onboarding-orbit-upright absolute">{children}</span>
+    </span>
+  );
+}
 
 /** Your brand in the middle, the competitors you keep on its orbits (Figma 34:61). Unticked ones fade out of the way. */
 export function OrbitDrawing({ competitors }: { competitors: Competitor[] }) {
-  const shown = competitors.slice(0, SLOTS.length);
+  const shown = competitors.slice(0, ORBIT_SLOTS.length);
   return (
     <Stage>
       <Wires>
-        {ORBIT_RINGS.map((r) => <circle key={r} cx={360} cy={448} r={r - 0.5} stroke="#D3DAE9" />)}
+        {ORBIT_RINGS.map((r) => <circle key={r} cx={ORBIT_CENTER[0]} cy={ORBIT_CENTER[1]} r={r - 0.5} stroke="#D3DAE9" />)}
       </Wires>
-      {BUBBLES.map(([x, y], index) => (
-        <span key={index} className="onboarding-orbit-bubble absolute size-8 rounded-full" style={{ left: x - 16, top: y - 16 }}>
-          <span className="absolute inset-[11px] rounded-full bg-[#c5ccda]" />
-        </span>
+      {ORBIT_BUBBLES.map(([radius, angle], index) => (
+        <OnOrbit key={index} radius={radius} angle={angle}>
+          <span className="onboarding-orbit-bubble relative block size-8 rounded-full">
+            <span className="absolute inset-[11px] rounded-full bg-[#c5ccda]" />
+          </span>
+        </OnOrbit>
       ))}
       <BrandPlaceholder className="absolute" style={{ left: 320, top: 408 }} />
       {shown.map((item, index) => {
-        const [left, top] = SLOTS[index];
+        const [radius, angle] = ORBIT_SLOTS[index];
         const on = item.state !== "rejected";
         return (
-          <span key={item.name} className={`onboarding-orbit-pill absolute ${on ? "is-on" : ""}`} style={{ left, top, animationDelay: `${index * 60}ms` }}>
-            <span className="grid size-[28px] shrink-0 place-items-center rounded-full text-[12px] leading-[16px] font-semibold text-white" style={{ background: on ? SWATCHES[index % SWATCHES.length] : "#c9ced8" }}>{item.name.slice(0, 1).toUpperCase()}</span>
-            <span className="flex flex-col">
-              <span className="text-[13px] leading-[18px] font-medium whitespace-nowrap">{item.name}</span>
-              <span className="text-[11px] leading-[14px] whitespace-nowrap text-[#808490]">{on ? (item.libraryAds ? `${item.libraryAds} ads` : "Watching") : "Not added"}</span>
+          <OnOrbit key={item.name} radius={radius} angle={angle}>
+            <span className={`onboarding-orbit-pill ${on ? "is-on" : ""}`} style={{ animationDelay: `${index * 60}ms` }}>
+              <span className="grid size-[28px] shrink-0 place-items-center rounded-full text-[12px] leading-[16px] font-semibold text-white" style={{ background: on ? SWATCHES[index % SWATCHES.length] : "#c9ced8" }}>{item.name.slice(0, 1).toUpperCase()}</span>
+              <span className="flex flex-col">
+                <span className="text-[13px] leading-[18px] font-medium whitespace-nowrap">{item.name}</span>
+                <span className="text-[11px] leading-[14px] whitespace-nowrap text-[#808490]">{on ? (item.libraryAds ? `${item.libraryAds} ads` : "Watching") : "Not added"}</span>
+              </span>
             </span>
-          </span>
+          </OnOrbit>
         );
       })}
     </Stage>

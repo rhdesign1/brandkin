@@ -297,7 +297,9 @@ export function GeneratePrompt() {
   const [doneNote, setDoneNote] = useState<string | null>(null);
   const slots = useCanvasSlots();
   const [runIds, setRunIds] = useState<string[]>([]);
-  const grown = engaged && !collapsed && !resting;
+  // A click outside or Escape folds it even while a reference or a draft keeps it engaged; both stay for later.
+  const [dismissed, setDismissed] = useState(false);
+  const grown = engaged && !dismissed && !collapsed && !resting;
   const showThread = open && !collapsed && !resting;
   // The fade comes in as soon as the person reaches for the composer, not only once they type.
   const [hovered, setHovered] = useState(false);
@@ -335,7 +337,7 @@ export function GeneratePrompt() {
     function onAdDrag(event: Event) {
       const on = Boolean((event as CustomEvent<boolean>).detail);
       setDragging(on);
-      if (on) setResting(false);
+      if (on) { setResting(false); setDismissed(false); }
       if (!on) setDropOver(false);
     }
     function stopDrag() {
@@ -367,12 +369,14 @@ export function GeneratePrompt() {
 
   // With no header, the chat folds back down on Escape or a click outside it.
   useEffect(() => {
-    if (!open && !pinned) return;
+    if (!grown) return;
     function onKey(event: KeyboardEvent) {
       if (event.key !== "Escape" || document.querySelector("[data-radix-popper-content-wrapper]")) return;
       setOpen(false);
       setPinned(false);
       setPeek(false);
+      setDismissed(true);
+      field.current?.blur();
     }
     function onPointer(event: PointerEvent) {
       const target = event.target;
@@ -381,6 +385,7 @@ export function GeneratePrompt() {
       setOpen(false);
       setPinned(false);
       setPeek(false);
+      setDismissed(true);
     }
     document.addEventListener("keydown", onKey);
     document.addEventListener("pointerdown", onPointer);
@@ -388,7 +393,7 @@ export function GeneratePrompt() {
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("pointerdown", onPointer);
     };
-  }, [open, pinned]);
+  }, [grown]);
 
   useEffect(() => {
     function onGenerate(event: Event) {
@@ -402,6 +407,7 @@ export function GeneratePrompt() {
       setReference(detail);
       referenceRef.current = detail;
       setResting(false);
+      setDismissed(false);
       requestAnimationFrame(() => field.current?.focus());
     }
     window.addEventListener("brandkin-generate", onGenerate);
@@ -716,7 +722,7 @@ export function GeneratePrompt() {
           className="composer-bare min-h-0 flex-1"
           contentClassName="px-ws-3"
           onChange={(event) => setDraft(event.target.value)}
-          onFocus={() => { setFocused(true); if (items.length) setOpen(true); }}
+          onFocus={() => { setFocused(true); setDismissed(false); if (items.length) setOpen(true); }}
           onBlur={() => setFocused(false)}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey) {
@@ -747,7 +753,7 @@ export function GeneratePrompt() {
         readOnly
         placeholder="Describe an ad to generate..."
         className="composer-bare min-w-0 flex-1"
-        onFocus={() => { setFocused(true); if (items.length) setOpen(true); requestAnimationFrame(() => field.current?.focus()); }}
+        onFocus={() => { setFocused(true); setDismissed(false); if (items.length) setOpen(true); requestAnimationFrame(() => field.current?.focus()); }}
       />
       <Button
         type="button"
@@ -755,7 +761,7 @@ export function GeneratePrompt() {
         preset="filled"
         variant="primary"
         style={{ height: `calc(100% - ${PILL_PAD * 2}px)`, borderRadius: PILL_RADIUS - PILL_PAD - PILL_EDGE }}
-        onClick={() => { setFocused(true); requestAnimationFrame(() => field.current?.focus()); }}
+        onClick={() => { setFocused(true); setDismissed(false); requestAnimationFrame(() => field.current?.focus()); }}
       >Generate</Button>
     </form>
   );
@@ -782,7 +788,7 @@ export function GeneratePrompt() {
         }
         setResting(false);
         setDoneNote(null);
-        setFocused(true);
+        setFocused(true); setDismissed(false);
         requestAnimationFrame(() => field.current?.focus());
       }}
     >
@@ -811,7 +817,7 @@ export function GeneratePrompt() {
         data-chat={open ? "open" : "closed"}
         data-composer={grown ? "box" : "pill"}
         onPointerEnter={() => setHovered(true)}
-        onPointerDown={() => { setPinned(true); if (!busy) setResting(false); }}
+        onPointerDown={() => { setPinned(true); setDismissed(false); if (!busy) setResting(false); }}
         onDragEnter={acceptDrag}
         onDragOver={acceptDrag}
         onDragLeave={(event) => {

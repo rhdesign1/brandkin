@@ -4,6 +4,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { VariantVote } from "@/components/variant-vote";
 import { phaseAtLeast, type BuildPhase } from "@/lib/generate/build";
 import { fontFace, primaryButton, safeTracking } from "@/lib/generate/templates";
+import { fontStack, useBrandFonts } from "@/lib/brand-fonts";
 import type { BrandKit } from "@/lib/generate/types";
 import { storedKit } from "@/lib/generate/stored-kit";
 import type { CanvasSlot } from "@/lib/generate/canvas-store";
@@ -47,6 +48,7 @@ export function GeneratedCard({ slot, onOpen }: { slot: CanvasSlot; onOpen?: () 
   const kit = storedKit();
   const display = fontFace(kit, "display");
   const textFont = fontFace(kit, "text");
+  useBrandFonts([display, textFont].filter((font) => font !== null));
   const button = primaryButton(kit);
   const done = slot.state === "ready";
   const show = (target: BuildPhase) => phaseAtLeast(phase, target);
@@ -93,16 +95,16 @@ export function GeneratedCard({ slot, onOpen }: { slot: CanvasSlot; onOpen?: () 
             <motion.img src={logo} alt="" className="mb-3 h-6 w-auto max-w-[40%] object-contain object-left" initial={reduce ? false : { opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={fade} />
           ) : <span className="h-6" />}
           {show("headline") ? (
-            <motion.span className={`font-serif leading-none ${image ? "text-xl" : "text-2xl"}`} style={{ fontFamily: display?.family, fontWeight: display?.weight, letterSpacing: safeTracking(display) }} initial={reduce ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={fade}>{headline}</motion.span>
+            <motion.span className={`font-serif leading-none ${image ? "text-xl" : "text-2xl"}`} style={{ fontFamily: fontStack(display?.family), fontWeight: display?.weight, letterSpacing: safeTracking(display) }} initial={reduce ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={fade}>{headline}</motion.span>
           ) : null}
           {show("copy") ? (
-            <motion.span className={`mt-3 text-xs leading-snug ${image ? "line-clamp-2" : "line-clamp-4"}`} style={{ fontFamily: textFont?.family, fontWeight: textFont?.weight }} initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 0.8 }} transition={fade}>{body}</motion.span>
+            <motion.span className={`mt-3 text-xs leading-snug ${image ? "line-clamp-2" : "line-clamp-4"}`} style={{ fontFamily: fontStack(textFont?.family), fontWeight: textFont?.weight }} initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 0.8 }} transition={fade}>{body}</motion.span>
           ) : null}
           {show("visual") && image ? (
             <motion.img src={image} alt="" className="mt-3 min-h-0 w-full flex-1 rounded-md object-cover" initial={reduce ? false : { opacity: 0, scale: 1.04 }} animate={{ opacity: 1, scale: 1 }} transition={reduce ? { duration: 0 } : { duration: 0.9, ease: "easeOut" }} />
           ) : null}
           {show("copy") && cta ? (
-            <motion.span className={`${show("visual") && image ? "mt-3" : "mt-auto"} inline-flex w-fit px-2.5 py-1 text-[11px]`} style={{ background: button.treatment === "fill" ? (button.fill || colors.accent) : "transparent", color: button.text || colors.bg, borderRadius: button.shape === "pill" ? 999 : button.radiusPx, border: button.treatment === "outline" ? `1px solid ${button.border || button.text}` : undefined, fontFamily: textFont?.family }} initial={reduce ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={fade}>{cta}{button.hasIcon ? " →" : ""}</motion.span>
+            <motion.span className={`${show("visual") && image ? "mt-3" : "mt-auto"} inline-flex w-fit px-2.5 py-1 text-[11px]`} style={{ background: button.treatment === "fill" ? (button.fill || colors.accent) : "transparent", color: button.text || colors.bg, borderRadius: button.shape === "pill" ? 999 : button.radiusPx, border: button.treatment === "outline" ? `1px solid ${button.border || button.text}` : undefined, fontFamily: fontStack(textFont?.family) }} initial={reduce ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={fade}>{cta}{button.hasIcon ? " →" : ""}</motion.span>
           ) : null}
         </motion.div>
       </motion.div>

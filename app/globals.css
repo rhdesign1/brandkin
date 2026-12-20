@@ -780,6 +780,28 @@
 .onboarding-competitor[data-state]:hover { --tw-inset-ring-color: var(--ws-static-stroke-base); }
 .onboarding-competitor [data-slot="tile-icon"] { width: 28px; height: 28px; }
 .onboarding-orbit-bubble { background: #fff; box-shadow: inset 0 0 0 1px #dbe2f1; }
+/* Figma 13 in motion: each competitor rides its ring around your brand, once every two minutes, upright all the way. */
+.onboarding-orbit-arm {
+  width: 0;
+  height: 0;
+  rotate: var(--orbit-a);
+  animation: onboarding-orbit 120s linear infinite;
+}
+.onboarding-orbit-upright {
+  left: var(--orbit-r);
+  top: 0;
+  translate: -50% -50%;
+  rotate: calc(-1 * var(--orbit-a));
+  animation: onboarding-orbit-upright 120s linear infinite;
+}
+@keyframes onboarding-orbit {
+  from { rotate: var(--orbit-a); }
+  to { rotate: calc(var(--orbit-a) + 360deg); }
+}
+@keyframes onboarding-orbit-upright {
+  from { rotate: calc(-1 * var(--orbit-a)); }
+  to { rotate: calc(-1 * var(--orbit-a) - 360deg); }
+}
 .onboarding-brand-tile {
   background: #fff;
   border: 1.25px dashed #c5ccda;
@@ -876,19 +898,27 @@
 .adkin-flow textarea::placeholder {
   color: var(--ws-static-text-faint);
 }
-/* Figma 11: the Upload / Paste a link switch is a 36px pill with 4px inset and 13px labels. */
+/* Figma 11: the Upload / Paste a link switch, 4px inset and gap, 13px labels, a flat thumb.
+   The track is a rounded rectangle like the fields, not a pill (Robin's call); the thumb sits 4px inside it. */
 .adkin-flow [data-slot="segmented-control"] {
-  height: 36px;
-  padding: 4px;
-  gap: 0;
-  border-radius: 9999px;
+  height: auto;
+  padding: var(--spacing-ws-3);
+  gap: var(--spacing-ws-3);
+  border-radius: var(--radius-ws-control-lg);
+}
+.adkin-flow [data-slot="segmented-control"] > button,
+.adkin-flow [data-slot="segmented-control"] > span[aria-hidden] {
+  border-radius: var(--radius-ws-control-sm);
 }
 .adkin-flow [data-slot="segmented-control"] > button {
   min-width: 0;
-  padding: 0 16px;
-  border-radius: 9999px;
-  font-size: 13px;
-  line-height: 18px;
+  height: auto;
+  padding: var(--spacing-ws-4) var(--spacing-ws-9);
+  font-size: var(--text-ws-325);
+  line-height: var(--leading-ws-450);
+}
+.adkin-flow [data-slot="segmented-control"] > span[aria-hidden] {
+  box-shadow: none;
 }
 /* Figma 11/12: the drop area is a soft #fafafa field on a dashed base stroke. */
 .onboarding-drop {
@@ -922,7 +952,9 @@
   .onboarding-shimmer,
   .onboarding-shimmer-text,
   .onboarding-peek,
-  .onboarding-orbit-pill { animation: none; }
+  .onboarding-orbit-pill,
+  .onboarding-orbit-arm,
+  .onboarding-orbit-upright { animation: none; }
   .onboarding-confetti { animation: none; opacity: 1; }
 }
 

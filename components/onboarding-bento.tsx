@@ -6,6 +6,7 @@ import { Add01Icon, Cancel01Icon, Delete02Icon, PencilEdit02Icon, Tick02Icon, Up
 import { Hi, hi } from "@/components/hugeicon";
 import { Footer, Heading, ListEditor, TextBlock, type ReadingState } from "@/components/onboarding-business";
 import { OnboardingSplit } from "@/components/onboarding-stage";
+import { fontStack, useBrandFonts } from "@/lib/brand-fonts";
 import { AD_GOALS, emptyLogo, emptyVisual, type BrandKit, type BusinessProfile, type KitButton, type KitColor, type KitFont, type KitLogo, type VisualStyle } from "@/lib/generate/types";
 
 /** What the crawl streams before the whole kit is ready: the look arrives first. */
@@ -104,8 +105,9 @@ function Waiting({ label }: { label: string }) {
   );
 }
 
-function fontLinks(fonts: KitFont[]) {
-  return fonts.filter((font) => font.cssUrl).map((font) => <link key={font.cssUrl} rel="stylesheet" href={font.cssUrl ?? undefined} />);
+function BrandFonts({ fonts }: { fonts: KitFont[] }) {
+  useBrandFonts(fonts);
+  return null;
 }
 
 function buttonStyle(button: KitButton) {
@@ -119,7 +121,7 @@ function buttonStyle(button: KitButton) {
 }
 
 function BrandButton({ button, label, font }: { button: KitButton; label: string; font: string }) {
-  return <span className="inline-flex h-10 items-center px-[18px] text-[14px] font-medium whitespace-nowrap" style={{ ...buttonStyle(button), fontFamily: font || undefined }}>{label}</span>;
+  return <span className="inline-flex h-10 items-center px-[18px] text-[14px] font-medium whitespace-nowrap" style={{ ...buttonStyle(button), fontFamily: fontStack(font) }}>{label}</span>;
 }
 
 /** The two buttons the ads use. Made up from the palette when the site gave none. */
@@ -282,7 +284,7 @@ export function BrandCard({ kit, found, website, onEdit }: { kit: BrandKit | nul
   const row = "flex border-t border-ws-static-subtle first:border-t-0 [&>*]:flex-1 [&>*+*]:border-l [&>*+*]:border-ws-static-subtle";
   return (
     <div className="onboarding-kit-card w-full max-w-[592px] overflow-hidden rounded-[16px] text-left text-ws-static-strong">
-      {fontLinks(fonts)}
+      <BrandFonts fonts={fonts} />
       <div className="flex flex-col">
         <div className={row}>
           <KitCell label="Logo" onEdit={edit("brand")} className="min-h-[144px]">
@@ -311,7 +313,7 @@ export function BrandCard({ kit, found, website, onEdit }: { kit: BrandKit | nul
             <div className="grid grid-cols-2 gap-ws-12">
               {([["Headline", display, 500], ["Body", text, 400]] as const).map(([role, font, fallback]) => (
                 <div key={role} className="flex min-w-0 flex-col gap-ws-5">
-                  <p className={`text-[40px] leading-[44px] ${font ? "" : "onboarding-shimmer-text"}`} style={{ fontFamily: font?.family || undefined, fontWeight: font?.weight || fallback }}>Aa</p>
+                  <p className={`text-[40px] leading-[44px] ${font ? "" : "onboarding-shimmer-text"}`} style={{ fontFamily: fontStack(font?.family), fontWeight: font?.weight || fallback }}>Aa</p>
                   {font ? (
                     <div className="flex min-w-0 flex-col gap-[2px] text-[13px] leading-[18px]">
                       <p className="font-medium">{role}</p>
@@ -530,7 +532,7 @@ function TypeEditor({ kit, onChange }: EditorProps) {
   }
   return (
     <div className="grid gap-ws-12">
-      {fontLinks(kit.fonts)}
+      <BrandFonts fonts={kit.fonts} />
       {(["display", "text"] as const).map((role) => {
         const font = ensure(role);
         return (
@@ -538,7 +540,7 @@ function TypeEditor({ kit, onChange }: EditorProps) {
             <FormField label={role === "display" ? "Headlines" : "Body text"} htmlFor={`font-${role}`}>
               <TextInput id={`font-${role}`} placeholder={role === "display" ? "e.g. Inter Display" : "e.g. Inter"} value={font.family} onChange={(event) => update(role, event.target.value)} />
             </FormField>
-            <p className="mt-ws-7 truncate" style={{ fontFamily: font.family || undefined, fontWeight: font.weight, fontSize: role === "display" ? 28 : 16, lineHeight: 1.2 }}>{role === "display" ? "The quick brown fox" : "The quick brown fox jumps over the lazy dog."}</p>
+            <p className="mt-ws-7 truncate" style={{ fontFamily: fontStack(font.family), fontWeight: font.weight, fontSize: role === "display" ? 28 : 16, lineHeight: 1.2 }}>{role === "display" ? "The quick brown fox" : "The quick brown fox jumps over the lazy dog."}</p>
           </div>
         );
       })}
