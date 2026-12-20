@@ -475,23 +475,27 @@ export function LibraryBrowser({
         onlyGenerated ? (
           <EmptyState
             title="No generated ads yet"
+            art="basket"
             description="Pick a type and a goal in the prompt below and press Generate. New ads land here."
           />
         ) : onlySaved && !narrowed ? (
           <EmptyState
             title="No saved ads yet"
+            art="bookmarks"
             description="Bookmark ads in the library to keep them here."
             action={<Button asChild><Link href="/">Browse the library</Link></Button>}
           />
         ) : onlySaved ? (
           <EmptyState
             title="Nothing saved matches"
+            art="sieve"
             description="Try a different filter, or clear them to see everything you saved."
             action={onReset ? <Button type="button" preset="border" variant="secondary" onClick={onReset}>Clear filters</Button> : undefined}
           />
         ) : (
           <EmptyState
             title="Nothing matches"
+            art="sieve"
             description="Try a different filter, or go back to the full library."
             action={onReset
               ? <Button type="button" onClick={onReset}>Back to the full library</Button>

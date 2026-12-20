@@ -383,6 +383,7 @@ export function InboxBoard({
       {visual.length === 0 ? (
         <EmptyState
           title="Nothing in this queue"
+          art="drawer"
           description="Ads you add will wait here until they are ready for the library."
         />
       ) : (

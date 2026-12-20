@@ -304,11 +304,14 @@ export function RadarView({
             {!ready ? (
               <EmptyState
                 title="The radar is not set up yet"
+                art="plug"
                 description="Its tables are missing from the database. Run the radar migration, then reload this page."
               />
             ) : competitors.length === 0 && importing ? (
               <EmptyState
                 title="Adding your competitors"
+                art="dish"
+                busy
                 description="Taking the competitors you confirmed in onboarding. Adkin starts reading their LinkedIn and Meta ads now."
               />
             ) : competitors.length === 0 ? (
@@ -405,6 +408,8 @@ export function RadarView({
                   </ul>
                 ) : (
                   <EmptyState
+                    art={scoped.length ? "sieve" : failedNow ? "plug" : "dish"}
+                    busy={!scoped.length && readingNow}
                     title={scoped.length ? "No ads match" : readingNow ? "Reading their ads" : failedNow ? "Could not read their ads" : "No ads running"}
                     description={
                       scoped.length
@@ -662,6 +667,7 @@ function FirstRun({
   return (
     <EmptyState
       title="Watch your competitors' ads"
+      art="dish"
       description={
         suggestions.length
           ? `Your brand kit names ${suggestions.length} competitors. Confirm up to ${limit} and Adkin reads their LinkedIn and Meta ads for you.`

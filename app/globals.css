@@ -1222,3 +1222,13 @@ html:root {
   border: 2px solid var(--border-color-ws-static-base);
   border-top-color: var(--text-color-ws-static-strong);
 }
+
+/* Hairline figures (empty states): the palette from Wideset tokens, so dark mode follows on its own.
+   The stroke tokens are too faint for line drawings, so the greys are mixed from the subtle text token. */
+.adkin-hairline {
+  --hairline-plate: var(--background-color-ws-static-container);
+  --hairline-hi: var(--border-color-ws-semantic-info);
+  --hairline-edge: color-mix(in oklab, var(--text-color-ws-static-subtle) 62%, var(--hairline-plate));
+  --hairline-mid: color-mix(in oklab, var(--text-color-ws-static-subtle) 40%, var(--hairline-plate));
+  --hairline-lo: color-mix(in oklab, var(--text-color-ws-static-subtle) 20%, var(--hairline-plate));
+}
