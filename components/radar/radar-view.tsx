@@ -29,6 +29,7 @@ const PlayIcon = hi(PlayCircleIcon);
 const FiltersIcon = hi(FilterIcon);
 
 const POLL_MS = 8000;
+const IMPORT_KEY = "brandkin.radar.imported";
 const RECENT_DAYS = 14;
 const numberFormat = new Intl.NumberFormat("en");
 
@@ -135,15 +136,23 @@ export function RadarView({
   // Someone who confirmed competitors in onboarding before the radar existed (or whose kit lives only in
   // this browser) watches nothing yet: take them over once, so the radar starts reading their ads.
   useEffect(() => {
-    if (!ready || imported.current || initialCompetitors.length) return;
+    if (!ready || imported.current) return;
     imported.current = true;
+    // Once per browser: a competitor the person later stops watching stays unwatched.
+    try {
+      if (localStorage.getItem(IMPORT_KEY)) return;
+      localStorage.setItem(IMPORT_KEY, new Date().toISOString());
+    } catch {
+      return;
+    }
+    const watchedKeys = new Set(initialCompetitors.map((item) => companyKey(item.name)));
     const local = (storedKit()?.business.competitors ?? [])
       .filter((item) => item.state === "confirmed" && item.name.trim())
       .map((item) => ({ name: item.name.trim(), domain: item.domain?.trim() || null }));
     const seen = new Set<string>();
     const companies = [...fromKit, ...local].filter((item) => {
       const key = companyKey(item.name);
-      if (!key || seen.has(key)) return false;
+      if (!key || seen.has(key) || watchedKeys.has(key)) return false;
       seen.add(key);
       return true;
     });
@@ -160,7 +169,7 @@ export function RadarView({
       })
       .catch(() => undefined)
       .finally(() => setImporting(false));
-  }, [ready, initialCompetitors.length, fromKit, updateCompetitors]);
+  }, [ready, initialCompetitors, fromKit, updateCompetitors]);
 
   // While a competitor's ads are being read, ask the server to collect finished runs, then show what arrived.
   const syncing = competitors.some((item) => item.syncStatus === "syncing");
@@ -382,14 +391,14 @@ export function RadarView({
                   </ul>
                 ) : (
                   <EmptyState
-                    title={scoped.length ? "No ads match" : syncing ? "Reading their ads" : "No ads yet"}
+                    title={scoped.length ? "No ads match" : syncing ? "Reading their ads" : "No LinkedIn ads running"}
                     description={
                       scoped.length
                         ? "Clear the search or a filter to see more."
                         : syncing
                           ? "Adkin is reading LinkedIn's Ad Library. Ads appear here in a few minutes."
                           : reading
-                            ? "No LinkedIn ads were found for this company. Check its LinkedIn page in Competitors."
+                            ? `LinkedIn's Ad Library shows no ads from ${active ? active.name : "these companies"} right now. If a company advertises under another page name, add it by its LinkedIn page in Competitors.`
                             : "Reading LinkedIn ads is not switched on yet."
                     }
                     action={scoped.length && (query || filtered) ? (
