@@ -185,14 +185,16 @@ export function CompetitorPanel({
             </section>
           ) : null}
 
-          <form onSubmit={add} className="flex flex-col gap-ws-5">
-            <FormField label="Add a competitor" htmlFor="radar-add" helperText="A company name, its website or its LinkedIn page.">
-              <TextInput id="radar-add" value={typed} placeholder="e.g. linkedin.com/company/acme" onChange={(event) => setTyped(event.target.value)} disabled={atLimit} />
+          <form onSubmit={add}>
+            <FormField label="Add a competitor" htmlFor="radar-add">
+              <div className="flex items-center gap-ws-5">
+                <TextInput id="radar-add" className="min-w-0 flex-1" value={typed} placeholder="A company name, its website or its LinkedIn page" onChange={(event) => setTyped(event.target.value)} disabled={atLimit} />
+                <Button type="submit" size="md" preset="border" variant="secondary" className="shrink-0" disabled={atLimit || !typed.trim() || busy !== null}>
+                  <Button.Icon icon={AddIcon} />
+                  {busy === "typed" ? "Adding…" : "Add"}
+                </Button>
+              </div>
             </FormField>
-            <Button type="submit" size="md" preset="border" variant="secondary" className="self-start" disabled={atLimit || !typed.trim() || busy !== null}>
-              <Button.Icon icon={AddIcon} />
-              {busy === "typed" ? "Adding…" : "Add"}
-            </Button>
           </form>
 
           {atLimit ? (
