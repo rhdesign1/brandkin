@@ -123,6 +123,28 @@ function Thumb({ item, onRemove, size = "md" }: { item: Attachment; onRemove?: (
   );
 }
 
+/** Three ads fanned out: what Home makes, in place of an icon. */
+function AdStack() {
+  const card = "absolute inset-0 overflow-hidden rounded-ws-container-sm border border-ws-static-subtle bg-ws-static-container p-ws-3 home-stack-card";
+  return (
+    <div aria-hidden className="relative h-ws-22 w-ws-20">
+      <div className={`${card} -translate-x-1/2 -rotate-12`}>
+        <div className="h-1/2 rounded-ws-control-sm bg-ws-static-background" />
+        <div className="mt-ws-2 h-ws-2 w-3/4 rounded-ws-control-full bg-ws-static-background" />
+      </div>
+      <div className={`${card} translate-x-1/2 rotate-12`}>
+        <div className="h-1/2 rounded-ws-control-sm bg-ws-static-background" />
+        <div className="mt-ws-2 h-ws-2 w-3/4 rounded-ws-control-full bg-ws-static-background" />
+      </div>
+      <div className={`${card} flex flex-col`}>
+        <div className="h-ws-2 w-1/2 rounded-ws-control-full bg-ws-static-foreground" />
+        <div className="mt-ws-2 h-ws-2 w-3/4 rounded-ws-control-full bg-ws-static-background" />
+        <div className="mt-auto h-1/2 rounded-ws-control-sm bg-ws-non-semantic-green-subtle" />
+      </div>
+    </div>
+  );
+}
+
 function CostHint({ images, videos }: { images: number; videos: number }) {
   const estimate = estimateRun({ images, videos });
   return (
@@ -340,18 +362,17 @@ export function HomeView({ admin, pending, clerk, profile }: { admin: boolean; p
       {run ? (
         <RunView run={run} onBack={() => setRun(null)} />
       ) : (
-        <div className="flex min-h-full flex-col items-center px-ws-9 py-ws-20">
+        <div className="flex min-h-full flex-col items-center justify-center px-ws-9 py-ws-14">
           <div className="flex w-full max-w-2xl flex-col items-center">
-            <div className="grid size-ws-18 place-items-center rounded-ws-container-md border border-ws-static-subtle bg-ws-static-container text-ws-static-strong shadow-ws-low">
-              <Hi icon={SparklesIcon} size={24} />
-            </div>
-            <h1 className="mt-ws-9 text-center typography-title-lg text-ws-static-strong">What ads should we make?</h1>
+            <AdStack />
+            <h1 className="mt-ws-12 text-center typography-title-lg text-ws-static-strong">What ads should we make?</h1>
             <p className="mt-ws-5 text-center typography-body-md text-ws-static-subtle">
               Describe the ad, or drop in ads you like. Adkin makes four in your brand.
             </p>
 
+            <div className="relative mt-ws-14 w-full">
             <div
-              className="mt-ws-14 w-full rounded-ws-container-lg bg-ws-static-background p-ws-3"
+              className="relative w-full rounded-ws-container-lg bg-ws-static-background p-ws-3"
               onDragEnter={onDrag}
               onDragOver={onDrag}
               onDragLeave={onDrag}
@@ -459,7 +480,9 @@ export function HomeView({ admin, pending, clerk, profile }: { admin: boolean; p
               </div>
             </div>
 
-            <div className="mt-ws-14 w-full">
+            </div>
+
+            <div className="relative mt-ws-14 w-full">
               <p className="px-ws-5 typography-label-sm text-ws-static-subtle">Suggestions</p>
               <ul className="mt-ws-3 flex flex-col">
                 {SUGGESTIONS.map((item) => (

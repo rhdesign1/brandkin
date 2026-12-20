@@ -1232,3 +1232,8 @@ html:root {
   --hairline-mid: color-mix(in oklab, var(--text-color-ws-static-subtle) 40%, var(--hairline-plate));
   --hairline-lo: color-mix(in oklab, var(--text-color-ws-static-subtle) 20%, var(--hairline-plate));
 }
+
+/* Home: the three ad cards lift only a little off the page. */
+.home-stack-card {
+  box-shadow: 0 var(--spacing-ws-1) var(--spacing-ws-3) color-mix(in srgb, var(--text-color-ws-static-strong) 5%, transparent);
+}
