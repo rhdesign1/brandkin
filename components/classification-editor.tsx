@@ -9,8 +9,11 @@ const HOOKS = facetOf("hook_type")?.values ?? [];
 const INDUSTRIES = facetOf("industry_code")?.values ?? [];
 
 /** Admin correction of the fields the library filters on. */
-export function ClassificationEditor({ ad, onSaved }: { ad: Ad; onSaved?: (ad: Ad) => void }) {
-  const [open, setOpen] = useState(false);
+/** With `open` given, the caller owns the toggle and only the form is drawn. */
+export function ClassificationEditor({ ad, onSaved, open: shown }: { ad: Ad; onSaved?: (ad: Ad) => void; open?: boolean }) {
+  const [toggled, setOpen] = useState(false);
+  const controlled = shown !== undefined;
+  const open = controlled ? shown : toggled;
   const [draft, setDraft] = useState(ad);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,13 +52,16 @@ export function ClassificationEditor({ ad, onSaved }: { ad: Ad; onSaved?: (ad: A
     onSaved?.(payload.ad);
   }
 
+  if (controlled && !open) return null;
   return (
-    <div className="border-t border-border px-3 py-3">
-      <Button type="button" preset="ghost" variant="secondary" size="sm" aria-expanded={open} onClick={() => setOpen((current) => !current)}>
-        {open ? "Hide classification" : "Correct classification"}
-      </Button>
+    <div className={controlled ? "" : "border-t border-border px-3 py-3"}>
+      {controlled ? null : (
+        <Button type="button" preset="ghost" variant="secondary" size="sm" aria-expanded={open} onClick={() => setOpen((current) => !current)}>
+          {open ? "Hide classification" : "Correct classification"}
+        </Button>
+      )}
       {open ? (
-        <div className="mt-ws-5 gap-ws-5 grid sm:grid-cols-2">
+        <div className={controlled ? "flex flex-col gap-ws-7" : "mt-ws-5 gap-ws-5 grid sm:grid-cols-2"}>
           <FormField label="Archetype">
             <Select
               value={draft.archetypeNo != null ? String(draft.archetypeNo) : undefined}

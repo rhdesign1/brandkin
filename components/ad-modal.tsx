@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ArrowLeft01Icon, ArrowRight01Icon, Bookmark01Icon, BookmarkCheck01Icon, Cancel01Icon, Delete02Icon, RepeatIcon, SquareArrowUpRightIcon } from "@hugeicons/core-free-icons";
+import { ArrowLeft01Icon, ArrowRight01Icon, Bookmark01Icon, BookmarkCheck01Icon, Cancel01Icon, Delete02Icon, PencilEdit02Icon, RepeatIcon, SquareArrowUpRightIcon } from "@hugeicons/core-free-icons";
 import { Button, IconButton } from "@wideset/react";
 import { hi } from "@/components/hugeicon";
 import { BrandMark } from "@/components/brand-mark";
@@ -21,6 +21,7 @@ const SourceIcon = hi(SquareArrowUpRightIcon);
 const SimilarIcon = hi(RepeatIcon);
 const RemoveIcon = hi(Delete02Icon);
 const CloseIcon = hi(Cancel01Icon);
+const EditIcon = hi(PencilEdit02Icon);
 const PreviousIcon = hi(ArrowLeft01Icon);
 const NextIcon = hi(ArrowRight01Icon);
 
@@ -103,6 +104,7 @@ export function AdModal({
   const saved = useShortlisted(ad?.id ?? "");
   const [mediaHeight, setMediaHeight] = useState(0);
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
+  const [editing, setEditing] = useState(false);
   const observer = useRef<ResizeObserver | null>(null);
   const watchMedia = (node: HTMLElement | null) => {
     observer.current?.disconnect();
@@ -140,6 +142,7 @@ export function AdModal({
 
   useEffect(() => {
     setNatural(null);
+    setEditing(false);
   }, [ad?.id]);
 
   const showFile = Boolean(ad?.storageKey && (serveMedia || ad?.mediaAvailable));
@@ -258,6 +261,18 @@ export function AdModal({
                           <span className="text-ws-static-subtle">{` · ${platform} ad`}</span>
                         </p>
                       </div>
+                      {canEdit ? (
+                        <IconButton
+                          icon={EditIcon}
+                          aria-label={editing ? "Hide classification" : "Correct classification"}
+                          aria-pressed={editing}
+                          size="sm"
+                          preset={editing ? "filled" : "border"}
+                          variant="secondary"
+                          className="rounded-ws-control-full"
+                          onClick={() => setEditing((current) => !current)}
+                        />
+                      ) : null}
                       <IconButton icon={CloseIcon} aria-label="Close" data-close-detail size="sm" preset="border" variant="secondary" className="rounded-ws-control-full" onClick={onClose} />
                     </div>
 
@@ -283,7 +298,9 @@ export function AdModal({
                       </dl>
                     ) : null}
 
-                    {allowSimilar || allowGenerate ? (
+                    {canEdit ? <ClassificationEditor ad={ad} onSaved={onClassified} open={editing} /> : null}
+
+                    {!editing && (allowSimilar || allowGenerate) ? (
                       <div className="flex flex-col gap-ws-3 rounded-ws-control-lg bg-ws-static-background p-ws-9">
                         <p className="typography-label-md text-ws-static-strong">What Remix does</p>
                         <p className="typography-body-sm text-ws-static-base">
@@ -292,7 +309,6 @@ export function AdModal({
                       </div>
                     ) : null}
 
-                    {canEdit ? <ClassificationEditor ad={ad} onSaved={onClassified} /> : null}
                   </div>
 
                   <div className="flex items-center gap-ws-5 border-t border-ws-static-subtle px-ws-14 py-ws-12">
