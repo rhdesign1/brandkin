@@ -1,4 +1,5 @@
 import { apifyProvider } from "@/lib/radar/apify";
+import { metaProvider } from "@/lib/radar/meta";
 import type { RadarFormat } from "@/lib/radar/types";
 
 /**
@@ -12,6 +13,8 @@ export type RadarTarget = {
   /** linkedin.com/company/<slug>: the exact way to find a company in the LinkedIn Ad Library. */
   linkedinSlug: string | null;
   domain: string | null;
+  /** The company's Facebook page id, learned from its first Meta read. */
+  metaPageId?: string | null;
 };
 
 /** One ad from any provider, already in the radar's own terms. */
@@ -20,6 +23,8 @@ export type ProviderAd = {
   platformAdId: string;
   adLibraryUrl: string | null;
   advertiserName: string;
+  /** The advertiser's id on the platform, when it has one (a Facebook page id). */
+  advertiserId?: string | null;
   advertiserUrl: string | null;
   payerName: string | null;
   format: RadarFormat;
@@ -53,6 +58,8 @@ export type ProviderResult =
 export interface RadarProvider {
   /** Stored with every sync run, e.g. "apify:alexmorain/linkedin-ad-library-scraper". */
   readonly id: string;
+  /** The ad platform it reads. */
+  readonly platform: "linkedin" | "meta";
   configured(): boolean;
   /** Start fetching one competitor's ads. Returns at once; the run finishes on the provider's side. */
   start(target: RadarTarget, options: { maxAds: number; search?: RadarSearch }): Promise<ProviderRun>;
@@ -60,7 +67,17 @@ export interface RadarProvider {
   collect(runId: string): Promise<ProviderResult>;
 }
 
-/** The provider in use. RADAR_PROVIDER picks another one once more than Apify exists. */
+/** The LinkedIn provider; its configured() also says whether reading ads is switched on at all. */
 export function radarProvider(): RadarProvider {
   return apifyProvider();
+}
+
+/** Every source a competitor's ads are read from: LinkedIn and Meta. */
+export function radarProviders(): RadarProvider[] {
+  return [apifyProvider(), metaProvider()];
+}
+
+/** The provider that started a stored run. Runs from an actor no longer in use fall back to LinkedIn's. */
+export function providerById(id: string): RadarProvider {
+  return radarProviders().find((item) => item.id === id) ?? (id.includes("facebook") ? metaProvider() : apifyProvider());
 }

@@ -15,7 +15,7 @@ import { hi } from "@/components/hugeicon";
 import { storedKit } from "@/lib/generate/stored-kit";
 import { CompetitorPanel } from "@/components/radar/competitor-panel";
 import { RadarDetail } from "@/components/radar/radar-detail";
-import { companyKey, radarImage, runLabel } from "@/lib/radar/display";
+import { companyKey, platformLabel, radarImage, runLabel } from "@/lib/radar/display";
 import { formatLabel, RADAR_FORMATS, type RadarAd, type RadarCompetitor, type RadarFormat, type RadarStructure, type RadarSuggestion } from "@/lib/radar/types";
 import type { Plan } from "@/lib/plan";
 
@@ -110,6 +110,7 @@ export function RadarView({
   const [tab, setTab] = useState("all");
   const [query, setQuery] = useState("");
   const [formats, setFormats] = useState<Set<RadarFormat>>(new Set());
+  const [platform, setPlatform] = useState<"all" | "linkedin" | "meta">("all");
   const [run, setRun] = useState<Set<RunFilter>>(new Set());
   const [sort, setSort] = useState<"newest" | "longest">("newest");
   const [openId, setOpenId] = useState<string | null>(null);
@@ -192,7 +193,10 @@ export function RadarView({
 
   const watchedIds = useMemo(() => new Set(competitors.map((item) => item.id)), [competitors]);
   const scoped = useMemo(() => ads.filter((ad) => watchedIds.has(ad.competitorId) && (tab === "all" || ad.competitorId === tab)), [ads, watchedIds, tab]);
-  const searched = useMemo(() => scoped.filter((ad) => matches(ad, query.trim())), [scoped, query]);
+  const searched = useMemo(
+    () => scoped.filter((ad) => (platform === "all" || ad.platform === platform) && matches(ad, query.trim())),
+    [scoped, query, platform],
+  );
   const shown = useMemo(() => {
     const kept = searched.filter((ad) => (!formats.size || formats.has(ad.format)) && passesRun(ad, run, now));
     if (sort === "longest") return [...kept].sort((a, b) => (b.runDays ?? -1) - (a.runDays ?? -1));
@@ -211,7 +215,7 @@ export function RadarView({
     return counts;
   }, [searched, formats, now]);
   const hasRunData = scoped.some((ad) => ad.runDays != null || ad.isActive != null || ad.firstSeen);
-  const filtered = formats.size + run.size;
+  const filtered = formats.size + run.size + (platform === "all" ? 0 : 1);
 
   const openIndex = openId ? shown.findIndex((ad) => ad.id === openId) : -1;
   const openAd = openIndex >= 0 ? shown[openIndex] : null;
@@ -271,10 +275,12 @@ export function RadarView({
                 <SegmentedControl.Item value="longest">Longest running</SegmentedControl.Item>
               </SegmentedControl>
             ) : null}
-            <Button type="button" size="sm" preset="border" variant="secondary" onClick={() => setManaging(true)}>
-              <Button.Icon icon={ManageIcon} />
-              {`Competitors ${competitors.length}/${limit}`}
-            </Button>
+            {ready && competitors.length ? null : (
+              <Button type="button" size="sm" preset="border" variant="secondary" onClick={() => setManaging(true)}>
+                <Button.Icon icon={ManageIcon} />
+                {`Competitors ${competitors.length}/${limit}`}
+              </Button>
+            )}
           </>
         }
       >
@@ -282,6 +288,8 @@ export function RadarView({
         <div className="flex min-h-0 flex-1">
           {ready && competitors.length ? <FilterColumn>
             <RadarFilters
+              platform={platform}
+              onPlatform={setPlatform}
               formats={formats}
               formatCounts={formatCounts}
               onFormat={(format) => setFormats((current) => toggle(current, format))}
@@ -289,7 +297,7 @@ export function RadarView({
               runCounts={runCounts}
               showRun={hasRunData}
               onRun={(id) => setRun((current) => toggle(current, id))}
-              onClear={filtered ? () => { setFormats(new Set()); setRun(new Set()); } : undefined}
+              onClear={filtered ? () => { setFormats(new Set()); setRun(new Set()); setPlatform("all"); } : undefined}
             />
           </FilterColumn> : null}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-ws-9 overflow-auto px-ws-9 pt-ws-9 pb-ws-28">
@@ -301,7 +309,7 @@ export function RadarView({
             ) : competitors.length === 0 && importing ? (
               <EmptyState
                 title="Adding your competitors"
-                description="Taking the competitors you confirmed in onboarding. Adkin starts reading their LinkedIn ads now."
+                description="Taking the competitors you confirmed in onboarding. Adkin starts reading their LinkedIn and Meta ads now."
               />
             ) : competitors.length === 0 ? (
               <FirstRun
@@ -346,16 +354,16 @@ export function RadarView({
                   ) : null}
                 </div>
 
-                <div className="flex items-end gap-ws-5">
+                <div className="flex items-end gap-ws-5 border-b border-ws-static-subtle">
                   <Tabs type="regular" size="sm" value={tab} onValueChange={setTab} className="min-w-0 flex-1">
-                    <Tabs.List className="scroll-hide overflow-x-auto" aria-label="Competitors">
+                    <Tabs.List className="scroll-hide overflow-x-auto border-b-0" aria-label="Competitors">
                       <Tabs.Item value="all">
                         <Tabs.Label>All</Tabs.Label>
                         <Tabs.Count>{numberFormat.format(total)}</Tabs.Count>
                       </Tabs.Item>
                       {competitors.map((item) => (
                         <Tabs.Item key={item.id} value={item.id} className="gap-ws-4">
-                          <BrandMark company={item.domain || item.name} />
+                          <BrandMark size="round" company={item.domain || item.name} />
                           <Tabs.Label>{item.name}</Tabs.Label>
                           {item.syncStatus === "syncing" ? (
                             <Tabs.Count className="animate-pulse">…</Tabs.Count>
@@ -366,6 +374,10 @@ export function RadarView({
                       ))}
                     </Tabs.List>
                   </Tabs>
+                  <Button type="button" size="sm" preset="ghost" variant="secondary" className="mb-ws-3 shrink-0 text-ws-static-subtle" onClick={() => setManaging(true)}>
+                    <Button.Icon icon={ManageIcon} />
+                    {`Competitors ${competitors.length}/${limit}`}
+                  </Button>
                   {atLimit && plan === "trial" ? (
                     <Button asChild size="sm" preset="ghost" variant="secondary" className="mb-ws-3 shrink-0">
                       <Link href="/account">
@@ -393,20 +405,20 @@ export function RadarView({
                   </ul>
                 ) : (
                   <EmptyState
-                    title={scoped.length ? "No ads match" : readingNow ? "Reading their ads" : failedNow ? "Could not read their ads" : "No LinkedIn ads running"}
+                    title={scoped.length ? "No ads match" : readingNow ? "Reading their ads" : failedNow ? "Could not read their ads" : "No ads running"}
                     description={
                       scoped.length
                         ? "Clear the search or a filter to see more."
                         : readingNow
-                          ? `Adkin is reading ${active ? active.name : "your competitors"} from LinkedIn's Ad Library. Ads appear here in a few minutes.`
+                          ? `Adkin is reading ${active ? active.name : "your competitors"} from the LinkedIn and Meta ad libraries. Ads appear here in a few minutes.`
                           : failedNow
-                            ? `Adkin could not read ${active ? active.name : "these companies"} from LinkedIn's Ad Library. Refresh it in Competitors.`
+                            ? `Adkin could not read ${active ? active.name : "these companies"} from the LinkedIn and Meta ad libraries. Refresh it in Competitors.`
                             : reading
-                            ? `LinkedIn's Ad Library shows no ads from ${active ? active.name : "these companies"} right now. If a company advertises under another page name, add it by its LinkedIn page in Competitors.`
-                            : "Reading LinkedIn ads is not switched on yet."
+                            ? `The LinkedIn and Meta ad libraries show no ads from ${active ? active.name : "these companies"} right now. If a company advertises under another page name, add it by its LinkedIn page in Competitors.`
+                            : "Reading ads is not switched on yet."
                     }
                     action={scoped.length && (query || filtered) ? (
-                      <Button type="button" size="md" preset="border" variant="secondary" onClick={() => { setQuery(""); setFormats(new Set()); setRun(new Set()); }}>
+                      <Button type="button" size="md" preset="border" variant="secondary" onClick={() => { setQuery(""); setFormats(new Set()); setRun(new Set()); setPlatform("all"); }}>
                         Clear search and filters
                       </Button>
                     ) : undefined}
@@ -461,6 +473,8 @@ function toggle<T>(set: Set<T>, value: T): Set<T> {
 }
 
 function RadarFilters({
+  platform,
+  onPlatform,
   formats,
   formatCounts,
   onFormat,
@@ -470,6 +484,8 @@ function RadarFilters({
   onRun,
   onClear,
 }: {
+  platform: "all" | "linkedin" | "meta";
+  onPlatform: (platform: "all" | "linkedin" | "meta") => void;
   formats: Set<RadarFormat>;
   formatCounts: Map<RadarFormat, number>;
   onFormat: (format: RadarFormat) => void;
@@ -484,6 +500,17 @@ function RadarFilters({
   const FormatIcon = FACET_ICON.format;
   return (
     <div className="flex flex-col gap-ws-5">
+      <SegmentedControl
+        aria-label="Platform"
+        size="sm"
+        variant="fullWidth"
+        value={platform}
+        onValueChange={(value) => onPlatform(value === "linkedin" || value === "meta" ? value : "all")}
+      >
+        <SegmentedControl.Item value="all">All</SegmentedControl.Item>
+        <SegmentedControl.Item value="linkedin">LinkedIn</SegmentedControl.Item>
+        <SegmentedControl.Item value="meta">Meta</SegmentedControl.Item>
+      </SegmentedControl>
       {onClear ? (
         <Button type="button" preset="ghost" variant="secondary" size="sm" className="self-start px-ws-0" onClick={onClear}>Clear filters</Button>
       ) : null}
@@ -612,7 +639,7 @@ function RadarCard({
         <div className="flex min-w-0 items-center gap-ws-4">
           <BrandMark company={ad.company} />
           <p className="typography-label-md min-w-0 flex-1 truncate text-ws-static-strong">{ad.company}</p>
-          <span className="typography-body-sm shrink-0 text-ws-static-subtle">{formatLabel(ad.format)}</span>
+          <span className="typography-body-sm shrink-0 text-ws-static-subtle">{`${platformLabel(ad.platform)} · ${formatLabel(ad.format)}`}</span>
         </div>
         <p className="typography-body-sm line-clamp-2 text-ws-static-base">{title}</p>
         {run ? <p className="typography-body-sm text-ws-static-subtle">{run}</p> : null}
@@ -637,10 +664,10 @@ function FirstRun({
       title="Watch your competitors' ads"
       description={
         suggestions.length
-          ? `Your brand kit names ${suggestions.length} competitors. Confirm up to ${limit} and Adkin reads their LinkedIn ads for you.`
+          ? `Your brand kit names ${suggestions.length} competitors. Confirm up to ${limit} and Adkin reads their LinkedIn and Meta ads for you.`
           : hasKit
-            ? `Pick up to ${limit} competitors. Adkin reads their LinkedIn ads and keeps them here.`
-            : `Add up to ${limit} competitors by name, website or LinkedIn page. Adkin reads their LinkedIn ads and keeps them here.`
+            ? `Pick up to ${limit} competitors. Adkin reads their LinkedIn and Meta ads and keeps them here.`
+            : `Add up to ${limit} competitors by name, website or LinkedIn page. Adkin reads their LinkedIn and Meta ads and keeps them here.`
       }
       action={
         <Button type="button" size="md" preset="filled" variant="primary" onClick={onManage}>

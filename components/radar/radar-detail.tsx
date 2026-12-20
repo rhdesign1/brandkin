@@ -7,7 +7,7 @@ import { ArrowLeft01Icon, ArrowRight01Icon, Cancel01Icon, RepeatIcon, SquareArro
 import { Button, IconButton } from "@wideset/react";
 import { BrandMark } from "@/components/brand-mark";
 import { hi } from "@/components/hugeicon";
-import { radarImage } from "@/lib/radar/display";
+import { platformLabel, radarImage } from "@/lib/radar/display";
 import { formatLabel, type RadarAd } from "@/lib/radar/types";
 
 const spring = { type: "spring" as const, visualDuration: 0.28, bounce: 0.1 };
@@ -100,6 +100,8 @@ export function RadarDetail({
   }, [ad, onClose, onStep]);
 
   const image = ad ? radarImage(ad, 960) : null;
+  // The picture is on its way: a pulsing placeholder holds its place until it has loaded.
+  const loading = Boolean(image && !failed && !natural);
   const ratio = natural ? natural.w / natural.h : ad?.width && ad?.height ? ad.width / ad.height : 1;
   const cardHeight = "min(calc(100vh - 8rem), 46rem)";
   const mediaWidth = `min(calc(${cardHeight} * ${ratio}), calc(100vw - var(--detail-panel) - 12rem))`;
@@ -139,8 +141,14 @@ export function RadarDetail({
                 className="relative flex overflow-hidden rounded-ws-container-xl bg-ws-static-container text-ws-static-strong shadow-xl"
                 style={{ height: cardHeight }}
               >
-                <div className="grid shrink-0 place-items-center bg-ws-static-background" style={{ width: mediaWidth }}>
-                  <div className="max-h-full w-full overflow-hidden" style={{ aspectRatio: ratio }}>
+                <div className="grid shrink-0 place-items-center bg-ws-static-background" style={{ width: mediaWidth }} aria-busy={loading || undefined}>
+                  <div className="relative max-h-full w-full overflow-hidden" style={{ aspectRatio: ratio }}>
+                    {loading ? (
+                      <div role="status" className="absolute inset-0 grid place-items-center bg-ws-static-background">
+                        <span className="size-ws-14 animate-spin rounded-ws-control-full adkin-spinner motion-reduce:animate-none" />
+                        <span className="sr-only">Loading the ad</span>
+                      </div>
+                    ) : null}
                     {image && !failed ? (
                       <img
                         key={image}
@@ -148,7 +156,7 @@ export function RadarDetail({
                         alt=""
                         referrerPolicy="no-referrer"
                         draggable={false}
-                        className="hdr-limit block h-full w-full select-none object-contain"
+                        className={`hdr-limit block h-full w-full select-none object-contain transition-opacity duration-200 motion-reduce:transition-none ${loading ? "opacity-0" : "opacity-100"}`}
                         onError={() => setFailed(true)}
                         onLoad={(event) => {
                           const el = event.currentTarget;
@@ -170,7 +178,7 @@ export function RadarDetail({
                         <BrandMark company={ad.company} />
                         <p className="typography-body-md truncate">
                           <span className="text-ws-static-strong">{ad.company}</span>
-                          <span className="text-ws-static-subtle"> · LinkedIn ad</span>
+                          <span className="text-ws-static-subtle">{` · ${platformLabel(ad.platform)} ad`}</span>
                         </p>
                       </div>
                       <IconButton icon={CloseIcon} aria-label="Close" size="sm" preset="border" variant="secondary" className="rounded-ws-control-full" onClick={onClose} />
@@ -232,8 +240,8 @@ export function RadarDetail({
                       <IconButton
                         asChild
                         icon={SourceIcon}
-                        aria-label="Open in LinkedIn Ad Library"
-                        title="Open in LinkedIn Ad Library"
+                        aria-label={`Open in ${platformLabel(ad.platform)} Ad Library`}
+                        title={`Open in ${platformLabel(ad.platform)} Ad Library`}
                         size="lg"
                         preset="border"
                         variant="secondary"

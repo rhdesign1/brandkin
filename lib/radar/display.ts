@@ -14,6 +14,11 @@ export function radarImage(ad: RadarAd, width = 480): string | null {
   return null;
 }
 
+/** The ad platform's name as people know it. */
+export function platformLabel(platform: RadarAd["platform"]): string {
+  return platform === "meta" ? "Meta" : platform === "google" ? "Google" : "LinkedIn";
+}
+
 export function runLabel(ad: RadarAd): string {
   if (ad.runDays == null) return ad.isActive ? "Running" : "";
   const days = `${numberFormat.format(ad.runDays)} ${ad.runDays === 1 ? "day" : "days"}`;

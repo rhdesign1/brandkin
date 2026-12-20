@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { tooMany } from "@/lib/rate-limit";
 import { radarActor } from "@/lib/radar/access";
 import { radarProvider } from "@/lib/radar/provider";
-import { collectRuns, competitorById, listWatched, openRuns, shouldSync, startSync } from "@/lib/radar/store";
+import { collectRuns, competitorById, listWatched, openRuns, syncCompetitor } from "@/lib/radar/store";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -30,11 +30,9 @@ export async function POST(request: Request) {
     if (!row) continue;
     // A competitor left "syncing" without an open run (a crashed request) can start again.
     const state = row.sync_status === "syncing" && !running.has(row.id) ? { ...row, sync_status: "error" as const } : row;
-    if (!shouldSync(state, force)) {
-      waiting += 1;
-      continue;
-    }
-    await startSync(provider, row).then(() => { started += 1; }, () => undefined);
+    const count = await syncCompetitor(row, force, state).catch(() => 0);
+    if (count) started += count;
+    else waiting += 1;
   }
   if (force && !started) {
     return NextResponse.json({ error: "Read less than a day ago. Refresh works once a day.", competitors: await listWatched(actor.userId) }, { status: 429 });
@@ -48,9 +46,8 @@ export async function GET() {
   if ("error" in actor) return NextResponse.json({ error: actor.error }, { status: actor.status });
   if (tooMany(`radar-collect:${actor.userId}`, 30, 60_000)) return NextResponse.json({ error: "Too many requests." }, { status: 429 });
   const watched = await listWatched(actor.userId);
-  const provider = radarProvider();
-  const result = provider.configured()
-    ? await collectRuns(provider, watched.map((item) => item.id))
+  const result = radarProvider().configured()
+    ? await collectRuns(watched.map((item) => item.id))
     : { pending: 0, stored: 0 };
   return NextResponse.json({ ...result, competitors: result.stored ? await listWatched(actor.userId) : watched });
 }

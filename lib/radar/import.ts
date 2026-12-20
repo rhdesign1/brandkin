@@ -3,7 +3,7 @@ import { loadBrandKit, saveBrandKit } from "@/lib/generate/store";
 import type { BrandKit } from "@/lib/generate/types";
 import type { Plan } from "@/lib/plan";
 import { radarProvider } from "@/lib/radar/provider";
-import { ensureCompetitor, listWatched, radarStorage, shouldSync, startSync, watchCompetitor } from "@/lib/radar/store";
+import { ensureCompetitor, listWatched, radarStorage, syncCompetitor, watchCompetitor } from "@/lib/radar/store";
 import { competitorLimit, type RadarCompetitor } from "@/lib/radar/types";
 
 export type KitCompany = { name: string; domain: string | null };
@@ -35,7 +35,7 @@ export async function watchKitCompetitors(userId: string, plan: Plan, companies:
     if (watched.some((item) => item.id === row.id)) continue;
     await watchCompetitor(userId, row.id, "brand_kit");
     count += 1;
-    if (provider.configured() && shouldSync(row, false)) await startSync(provider, row).catch(() => undefined);
+    if (provider.configured()) await syncCompetitor(row, false).catch(() => undefined);
   }
   return count === watched.length ? watched : listWatched(userId);
 }

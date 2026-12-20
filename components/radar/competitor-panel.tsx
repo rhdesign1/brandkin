@@ -82,7 +82,7 @@ export function CompetitorPanel({
       return false;
     }
     if (data.competitors) onCompetitors(data.competitors);
-    if (data.sync === "unconfigured") setNote("Added. Reading LinkedIn ads is not switched on yet, so its ads come later.");
+    if (data.sync === "unconfigured") setNote("Added. Reading ads is not switched on yet, so its ads come later.");
     else if (data.sync === "error") setNote("Added, but reading its ads did not start. Refresh it in a minute.");
     return true;
   }
@@ -146,7 +146,7 @@ export function CompetitorPanel({
         <Sidepanel.Header className="flex-row items-start justify-between gap-ws-7">
           <div className="flex min-w-0 flex-col gap-ws-3">
             <Sidepanel.Title>Your competitors</Sidepanel.Title>
-            <Sidepanel.Description>{`You watch ${competitors.length} of ${limit}. Adkin reads their LinkedIn ads every week.`}</Sidepanel.Description>
+            <Sidepanel.Description>{`You watch ${competitors.length} of ${limit}. Adkin reads their LinkedIn and Meta ads every week.`}</Sidepanel.Description>
           </div>
           <Sidepanel.Close asChild>
             <IconButton type="button" icon={CloseIcon} aria-label="Close" size="sm" preset="border" variant="secondary" className="rounded-ws-control-full" />

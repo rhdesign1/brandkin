@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { isoDate, linkedinSlug, mapFormat, normalizeItem, searchTerm } from "./apify";
 import { confirmedCompetitors } from "./import";
 import { fromCompany } from "./match";
-import { runDaysOf, shouldSync } from "./store";
+import { metaLibraryUrl, normalizeMetaItem } from "./meta";
+import { mainPageId, runDaysOf, shouldSync } from "./store";
 import { cleanDescription, fallbackStructure, readStructure } from "./structure";
 import { competitorLimit } from "./types";
 
@@ -111,5 +112,48 @@ assert.equal(fromCompany(adBy("HubSpot"), { name: "Hubspot", domain: null }), tr
 assert.equal(fromCompany(adBy("Acme Agency", "We help teams on cuedesk.com"), { name: "Cuedesk", domain: "cuedesk.com" }), true);
 assert.equal(fromCompany(adBy("Zendesk"), { name: "Cuedesk", domain: "cuedesk.com" }), false);
 assert.equal(fromCompany(adBy("Cu"), { name: "Cuedesk", domain: null }), false);
+
+// Meta: a name search first, the company's page once known.
+assert.match(metaLibraryUrl({ name: "Intercom", metaPageId: null }), /q=Intercom&search_type=keyword_exact_phrase/);
+assert.match(metaLibraryUrl({ name: "Intercom", metaPageId: "123" }), /search_type=page&view_all_page_id=123/);
+
+const metaImage = normalizeMetaItem({
+  ad_archive_id: "998877",
+  page_id: "4455",
+  page_name: "Intercom",
+  is_active: true,
+  start_date: 1765152000,
+  impressions_with_index: { impressions_text: "1K-5K" },
+  snapshot: {
+    display_format: "IMAGE",
+    body: { text: "Resolve tickets <br/>faster" },
+    title: "Meet Fin",
+    cta_text: "Learn more",
+    link_url: "https://www.intercom.com/fin",
+    images: [{ original_image_url: "https://scontent.example/fin.jpg" }],
+  },
+});
+assert.ok(metaImage);
+assert.equal(metaImage.platform, "meta");
+assert.equal(metaImage.format, "single_image");
+assert.equal(metaImage.mediaType, "image");
+assert.equal(metaImage.introText, "Resolve tickets \nfaster");
+assert.equal(metaImage.headline, "Meet Fin");
+assert.equal(metaImage.firstSeen, "2025-12-08");
+assert.equal(metaImage.lastSeen, null);
+assert.equal(metaImage.advertiserId, "4455");
+assert.equal(metaImage.impressions, "1K-5K");
+assert.equal(metaImage.adLibraryUrl, "https://www.facebook.com/ads/library/?id=998877");
+
+const metaVideo = normalizeMetaItem({ ad_archive_id: 5, page_name: "Intercom", is_active: false, end_date: 1765238400, snapshot: { display_format: "VIDEO", videos: [{ video_hd_url: "https://video.example/a.mp4", video_preview_image_url: "https://img.example/a.jpg" }] } });
+assert.equal(metaVideo?.format, "video");
+assert.equal(metaVideo?.imageUrl, "https://img.example/a.jpg");
+assert.equal(metaVideo?.lastSeen, "2025-12-09");
+const metaCarousel = normalizeMetaItem({ ad_archive_id: "6", snapshot: { display_format: "DCO", body: { text: "{{product.brand}}" }, cards: [{ original_image_url: "https://img.example/1.jpg", title: "One" }, { original_image_url: "https://img.example/2.jpg" }] } });
+assert.equal(metaCarousel?.format, "carousel");
+assert.equal(metaCarousel?.introText, null);
+assert.equal(metaCarousel?.headline, "One");
+assert.equal(normalizeMetaItem({ error: "blocked" }), null);
+assert.equal(mainPageId([{ advertiserId: "1" }, { advertiserId: "2" }, { advertiserId: "2" }, { advertiserId: null }]), "2");
 
 console.log("radar ok");

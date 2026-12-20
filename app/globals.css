@@ -1216,3 +1216,9 @@ html:root {
 [data-slot="breadcrumbs-item"][aria-disabled="true"].typography-label-strong-md {
   font-weight: var(--font-weight-ws-semibold);
 }
+
+/* A loading ring: a light track with a strong arc, both from tokens. */
+.adkin-spinner {
+  border: 2px solid var(--border-color-ws-static-base);
+  border-top-color: var(--text-color-ws-static-strong);
+}

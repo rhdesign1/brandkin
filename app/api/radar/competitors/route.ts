@@ -3,7 +3,7 @@ import { tooMany } from "@/lib/rate-limit";
 import { radarActor } from "@/lib/radar/access";
 import { markKitCompetitor, parseCompetitorInput } from "@/lib/radar/kit";
 import { radarProvider } from "@/lib/radar/provider";
-import { competitorById, ensureCompetitor, listWatched, shouldSync, startSync, unwatchCompetitor, watchCompetitor } from "@/lib/radar/store";
+import { competitorById, ensureCompetitor, listWatched, syncCompetitor, unwatchCompetitor, watchCompetitor } from "@/lib/radar/store";
 import { competitorLimit } from "@/lib/radar/types";
 
 export const dynamic = "force-dynamic";
@@ -41,8 +41,8 @@ export async function POST(request: Request) {
   const provider = radarProvider();
   let sync: "started" | "fresh" | "unconfigured" | "error" = "fresh";
   if (!provider.configured()) sync = "unconfigured";
-  else if (shouldSync(row, false)) {
-    sync = await startSync(provider, row).then(() => "started" as const, () => "error" as const);
+  else {
+    sync = await syncCompetitor(row, false).then((count) => (count ? "started" as const : "fresh" as const), () => "error" as const);
   }
   return NextResponse.json({ competitorId: row.id, sync, competitors: await listWatched(actor.userId) });
 }

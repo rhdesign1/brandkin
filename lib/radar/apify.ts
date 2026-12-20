@@ -11,7 +11,7 @@ const API = "https://api.apify.com/v2";
 /** Detail mode reads about one ad every three seconds; leave slack for LinkedIn's rate limit. */
 const RUN_TIMEOUT_S = 600;
 
-function token(): string {
+export function apifyToken(): string {
   return process.env.APIFY_TOKEN?.trim() || "";
 }
 
@@ -20,11 +20,11 @@ export function actorName(): string {
   return value && /^[\w.-]+\/[\w.-]+$/.test(value) ? value : DEFAULT_ACTOR;
 }
 
-async function apify<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function apify<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(`${API}${path}`, {
     ...init,
     cache: "no-store",
-    headers: { Authorization: `Bearer ${token()}`, "Content-Type": "application/json", ...(init.headers || {}) },
+    headers: { Authorization: `Bearer ${apifyToken()}`, "Content-Type": "application/json", ...(init.headers || {}) },
     signal: AbortSignal.timeout(25_000),
   });
   if (!response.ok) {
@@ -71,7 +71,7 @@ export function isoDate(value: unknown): string | null {
   return null;
 }
 
-function str(value: unknown, max = 4000): string | null {
+export function str(value: unknown, max = 4000): string | null {
   if (typeof value !== "string") return null;
   const text = value.trim();
   return text ? text.slice(0, max) : null;
@@ -129,13 +129,14 @@ export function normalizeItem(item: Record<string, unknown>): ProviderAd | null 
   };
 }
 
-type RunData = { id: string; status: string; defaultDatasetId: string; usageTotalUsd?: number; statusMessage?: string };
+export type RunData = { id: string; status: string; defaultDatasetId: string; usageTotalUsd?: number; statusMessage?: string };
 
 export function apifyProvider(): RadarProvider {
   const actor = actorName();
   return {
     id: `apify:${actor}`,
-    configured: () => Boolean(token()),
+    platform: "linkedin",
+    configured: () => Boolean(apifyToken()),
     async start(target, options) {
       const query = options.search === "keyword" ? { keyword: target.name } : { advertisers: [searchTerm(target)] };
       const input = {

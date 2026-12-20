@@ -13,15 +13,16 @@ export function companyDomain(company: string): string | null {
 }
 
 /** A company's logo. "tile" is the larger app-icon style for lists of companies. */
-export function BrandMark({ company, size = "sm" }: { company: string; size?: "sm" | "tile" }) {
+export function BrandMark({ company, size = "sm" }: { company: string; size?: "sm" | "round" | "tile" }) {
   const domain = companyDomain(company);
   const [failed, setFailed] = useState(!domain);
   const letter = (company.trim().charAt(0) || "?").toUpperCase();
-  if (size === "tile") {
+  if (size === "tile" || size === "round") {
+    const frame = size === "tile" ? "size-ws-16 rounded-ws-control-lg" : "size-ws-12 rounded-ws-control-full";
     return (
-      <span aria-hidden className="grid size-ws-16 shrink-0 place-items-center overflow-hidden rounded-ws-control-lg border border-ws-static-subtle bg-ws-static-container">
+      <span aria-hidden className={`grid shrink-0 place-items-center overflow-hidden border border-ws-static-subtle bg-ws-static-container ${frame}`}>
         {failed || !domain ? (
-          <span className="typography-label-strong-md text-ws-static-strong">{letter}</span>
+          <span className={size === "tile" ? "typography-label-strong-md text-ws-static-strong" : "typography-label-strong-sm text-ws-static-strong"}>{letter}</span>
         ) : (
           <img
             src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`}
