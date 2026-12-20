@@ -22,6 +22,13 @@ import type { Ad, Filters, LibraryAd } from "@/lib/types";
 
 const GHOST_RATIOS = [1, 4 / 5, 1.91];
 const SaveIcon = hi(Bookmark01Icon);
+
+/** The ad open in the detail, kept outside the grid so a remount (catalog arriving) does not close it. */
+let lastOpen: { ad: Ad; pushed: boolean } | null = null;
+function carriedOpen(): Ad | null {
+  if (typeof window === "undefined" || !lastOpen) return null;
+  return new URLSearchParams(window.location.search).get("ad") === lastOpen.ad.id ? lastOpen.ad : null;
+}
 const SavedIcon = hi(BookmarkCheck01Icon);
 const RemixIcon = hi(RepeatIcon);
 
@@ -224,7 +231,8 @@ export function LibraryBrowser({
     if (onlyGenerated) return lead;
     return onlySaved ? visibleAds : [...lead, ...visibleAds];
   }, [onlyGenerated, onlySaved, slots, visibleAds]);
-  const [opened, setOpened] = useState<Ad | null>(focus && filters.ad === focus.id ? focus : null);
+  // The grid remounts when the full catalog arrives; keep an ad opened just before that open.
+  const [opened, setOpened] = useState<Ad | null>(() => focus && filters.ad === focus.id ? focus : carriedOpen());
   const [loading, setLoading] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [removeError, setRemoveError] = useState<string | null>(null);
@@ -233,7 +241,10 @@ export function LibraryBrowser({
   const pageRef = useRef(1);
   const loadingRef = useRef(false);
   const sentinel = useRef<HTMLDivElement>(null);
-  const pushed = useRef(false);
+  const pushed = useRef(Boolean(lastOpen && lastOpen.pushed && carriedOpen()));
+  useEffect(() => {
+    lastOpen = opened ? { ad: opened, pushed: pushed.current } : null;
+  }, [opened]);
   useEffect(() => {
     if (!onlySaved) return;
     const sync = () => {
