@@ -11,10 +11,6 @@
     --ws-radius-250: 0.5rem;
     --ws-radius-300: 1rem;
     --ws-radius-500: 1.5rem;
-    /* Adkin's type (Figma 30:2, Saans): static Regular/Medium/SemiBold, not Inter's variable 480/520/545. */
-    --ws-font-weight-normal: 400;
-    --ws-font-weight-medium: 500;
-    --ws-font-weight-semibold: 600;
     /* Two steps Wideset's scale lacks: 13px for small body copy, 15px for large controls. */
     --ws-font-size-325: 0.8125rem;
     --ws-font-size-375: 0.9375rem;
@@ -49,7 +45,7 @@
   font-size: var(--text-ws-375);
   letter-spacing: var(--tracking-ws-normal);
 }
-/* Page titles: Saans 28/34 medium, no tracking (Figma 30:2). */
+/* Page titles: 28/34, no tracking (Figma 30:2). */
 .typography-title-md.typography-title-md {
   font-size: var(--text-ws-700);
   line-height: var(--leading-ws-850);
@@ -61,10 +57,10 @@
 }
 
 @theme inline {
-    --font-heading: var(--font-ws-sans), Inter, ui-sans-serif, system-ui, sans-serif;
+    --font-heading: var(--font-display);
     --font-sans: var(--font-ws-sans), Inter, ui-sans-serif, system-ui, sans-serif;
     --font-mono: var(--font-geist-mono), ui-monospace, monospace;
-    --font-serif: var(--font-ws-sans), Inter, ui-sans-serif, system-ui, sans-serif;
+    --font-serif: var(--font-display);
     --color-brand: var(--brand);
     --color-brand-foreground: var(--brand-foreground);
     --color-sidebar-ring: var(--sidebar-ring);
@@ -293,6 +289,7 @@
   text-align: left !important;
 }
 .auth-clerk .cl-headerTitle {
+  font-family: var(--font-display) !important;
   font-size: var(--text-ws-700) !important;
   line-height: var(--leading-ws-850) !important;
   font-weight: 500 !important;
@@ -1036,7 +1033,18 @@
   src: local("Saans-TRIAL-HeavyItalic"), local("Saans-TRIAL Heavy Italic"), local("Saans-HeavyItalic"), local("Saans Heavy Italic");
 }
 html:root {
-  --font-ws-sans: "Adkin Saans", var(--font-inter), Inter, ui-sans-serif, system-ui, sans-serif;
+  /* Inter for everything; Saans for headings only. */
+  --font-ws-sans: var(--font-inter), Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Adkin Saans", var(--font-ws-sans);
+}
+
+/* Headings in Saans, Medium (Figma 30:2). Saans is static, so the weight is a real cut, not Inter's 520. */
+.typography-title-sm,
+.typography-title-md,
+.typography-title-lg,
+.font-heading {
+  font-family: var(--font-display);
+  font-weight: 500;
 }
 
 /* Segmented controls: only the selected item is strong; the rest read as regular labels. */

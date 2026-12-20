@@ -101,7 +101,7 @@ export type ReadingState = { host: string; stage: string; busy: boolean; ready: 
 export function Heading({ title, body }: { title: string; body?: string }) {
   return (
     <div className="flex flex-col">
-      <h1 className="text-[28px] leading-[34px] font-medium tracking-[-0.02em]">{title}</h1>
+      <h1 className="font-heading text-[28px] leading-[34px] font-medium tracking-[-0.02em]">{title}</h1>
       {body ? <p className="typography-body-md mt-ws-5 text-ws-static-subtle">{body}</p> : null}
     </div>
   );

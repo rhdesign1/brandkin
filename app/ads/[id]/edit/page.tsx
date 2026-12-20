@@ -17,7 +17,7 @@ export default async function EditAdPage({ params }: { params: Promise<{ id: str
   return (
     <AppShell active="library" admin crumb={<Crumb items={[ad.company, "Edit"]} />} clerk={clerkConfigured()}>
       <div className="mx-auto max-w-3xl px-5 py-6">
-        <h1 className="mb-4 text-[32px] font-medium tracking-[-0.02em]">Tag {ad.company}</h1>
+        <h1 className="font-heading mb-4 text-[32px] font-medium tracking-[-0.02em]">Tag {ad.company}</h1>
         <AdEditor ad={ad} mode="edit" />
       </div>
     </AppShell>
