@@ -2,41 +2,64 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ArrowLeft01Icon, ArrowRight01Icon, Bookmark01Icon, BookmarkCheck01Icon, Cancel01Icon, SquareArrowUpRightIcon } from "@hugeicons/core-free-icons";
+import { ArrowLeft01Icon, ArrowRight01Icon, Bookmark01Icon, BookmarkCheck01Icon, Cancel01Icon, Delete02Icon, RepeatIcon, SquareArrowUpRightIcon } from "@hugeicons/core-free-icons";
 import { Button, IconButton } from "@wideset/react";
-import { Hi, hi } from "@/components/hugeicon";
+import { hi } from "@/components/hugeicon";
 import { BrandMark } from "@/components/brand-mark";
 import { ClassificationEditor } from "@/components/classification-editor";
 import { Poster } from "@/components/poster";
 import { attachReference } from "@/components/generate-prompt";
 import { creativeRatio } from "@/lib/feed";
 import { toggleShortlist, useShortlisted } from "@/lib/shortlist";
-import { archetypeLabel, ARCHETYPE_FULL, valueLabel, valueTitle } from "@/lib/taxonomy";
+import { archetypeLabel, ARCHETYPE_FULL, ARCHETYPE_NOTE, valueLabel, valueTitle } from "@/lib/taxonomy";
 import type { Ad } from "@/lib/types";
 
 const spring = { type: "spring" as const, visualDuration: 0.28, bounce: 0.1 };
 const SaveIcon = hi(Bookmark01Icon);
 const SavedIcon = hi(BookmarkCheck01Icon);
 const SourceIcon = hi(SquareArrowUpRightIcon);
+const SimilarIcon = hi(RepeatIcon);
+const RemoveIcon = hi(Delete02Icon);
+const CloseIcon = hi(Cancel01Icon);
+const PreviousIcon = hi(ArrowLeft01Icon);
+const NextIcon = hi(ArrowRight01Icon);
 
 export function mediaSrc(ad: Ad): string {
   return `/api/media/${encodeURIComponent(ad.storageKey || "")}`;
 }
 
-function chipsFor(ad: Ad): { label: string; title: string }[] {
-  const chips: { label: string; title: string }[] = [];
-  const seen = new Set<string>();
-  const add = (label: string, title: string) => {
-    const key = label.trim().toLowerCase();
-    if (!key || seen.has(key) || chips.length >= 4) return;
-    seen.add(key);
-    chips.push({ label, title: title || label });
-  };
-  if (ad.archetypeNo != null) add(archetypeLabel(ad.archetypeNo), ARCHETYPE_FULL[ad.archetypeNo] ?? "");
-  if (ad.hookType) add(valueLabel("hook_type", ad.hookType), valueTitle("hook_type", ad.hookType));
-  if (ad.industryCode) add(valueLabel("industry_code", ad.industryCode), valueTitle("industry_code", ad.industryCode));
-  else if (ad.industry?.trim()) add(ad.industry.trim(), ad.industry.trim());
-  return chips;
+type Detail = { label: string; value: string; title?: string };
+
+function labels(facet: string, codes: (string | null | undefined)[]): string {
+  return codes
+    .filter((code): code is string => Boolean(code))
+    .map((code) => valueLabel(facet, code))
+    .filter((label) => label.trim().toLowerCase() !== "none")
+    .join(", ");
+}
+
+/** The three headline facts: what kind of ad, how it opens, what it is. */
+function statsFor(ad: Ad): Detail[] {
+  const stats: Detail[] = [];
+  if (ad.archetypeNo != null) stats.push({ value: archetypeLabel(ad.archetypeNo), label: "ad type", title: ARCHETYPE_NOTE[ad.archetypeNo] ?? ARCHETYPE_FULL[ad.archetypeNo] });
+  if (ad.hookType) stats.push({ value: valueLabel("hook_type", ad.hookType), label: "hook", title: valueTitle("hook_type", ad.hookType) });
+  stats.push({ value: valueLabel("format", ad.format), label: ad.mediaType === "video" && ad.durationS ? `${Math.round(ad.durationS)} s video` : "format", title: valueTitle("format", ad.format) });
+  return stats;
+}
+
+/** The library's tags for this ad, only the ones it has. */
+function detailsFor(ad: Ad): Detail[] {
+  const rows: Detail[] = [
+    { label: "Offer", value: ad.offerType ? valueLabel("offer_type", ad.offerType) : "" },
+    { label: "Funnel", value: ad.funnelStage ? valueLabel("funnel_stage", ad.funnelStage) : "" },
+    { label: "CTA", value: ad.cta?.trim() ? ad.cta.trim() : ad.ctaType ? valueLabel("cta_type", ad.ctaType) : "" },
+    { label: "Industry", value: ad.industryCode ? valueLabel("industry_code", ad.industryCode) : ad.industry?.trim() ?? "" },
+    { label: "Audience", value: labels("persona_tags", ad.personaTags) },
+    { label: "Proof", value: labels("proof_tags", ad.proofTags) },
+    { label: "Tone", value: labels("tone_tags", ad.toneTags) },
+    { label: "Layout", value: ad.layout ? valueLabel("layout", ad.layout) : "" },
+  ];
+  return rows.filter((row) => row.value);
 }
 
 function insets(ad: Ad) {
@@ -121,7 +144,8 @@ export function AdModal({
 
   const showFile = Boolean(ad?.storageKey && (serveMedia || ad?.mediaAvailable));
   const source = ad?.sourceUrl || ad?.adPlatformUrl;
-  const chips = ad ? chipsFor(ad) : [];
+  const stats = ad ? statsFor(ad) : [];
+  const details = ad ? detailsFor(ad) : [];
   const crop = ad ? insets(ad) : { top: 0, right: 0, bottom: 0, left: 0 };
   const trimmed = crop.top + crop.right + crop.bottom + crop.left > 0;
   const storedW = ad?.width && ad?.height ? Math.max(1, ad.width - crop.left - crop.right) : null;
@@ -133,7 +157,13 @@ export function AdModal({
       : ad
         ? creativeRatio(ad)
         : 1;
-  const mediaWidth = `min(70vw, calc((100vh - 12rem) * ${ratio}))`;
+  // The card is as tall as the window allows; the media column takes the ad's own shape at that height.
+  const cardHeight = "min(calc(100vh - 8rem), 46rem)";
+  const mediaWidth = `min(calc(${cardHeight} * ${ratio}), calc(100vw - var(--ad-detail-panel) - 12rem))`;
+  const platform = ad ? valueLabel("platform", ad.platform) : "";
+  const title = ad ? ad.hook?.trim() || (ad.archetypeNo != null ? ARCHETYPE_FULL[ad.archetypeNo] : "") || ad.company : "";
+  const kind = ad?.archetypeNo != null ? archetypeLabel(ad.archetypeNo).toLowerCase() : "";
+  const hook = ad?.hookType ? valueLabel("hook_type", ad.hookType).toLowerCase() : "";
 
   return (
     <AnimatePresence>
@@ -149,46 +179,33 @@ export function AdModal({
             transition={reduce ? { duration: 0 } : { duration: 0.16 }}
             onClick={onClose}
           />
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-16">
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-ws-14">
             <motion.div
-              className="pointer-events-auto flex items-start gap-3"
+              className="pointer-events-auto flex items-center gap-ws-7"
               initial={reduce ? false : { opacity: 0, scale: 0.98 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.98 }}
               transition={reduce ? { duration: 0 } : spring}
             >
-              <button
-                type="button"
+              <IconButton
+                icon={PreviousIcon}
                 aria-label="Previous"
-                className="grid size-11 shrink-0 place-items-center rounded-full border border-white/45 bg-transparent text-white hover:bg-white/15 disabled:opacity-35"
-                style={{ marginTop: Math.max(0, 12 + mediaHeight / 2 - 22) }}
+                size="md"
+                preset="filled"
+                variant="secondary"
+                className="rounded-ws-control-full"
                 onClick={() => onStep(-1)}
                 disabled={index <= 0}
-              >
-                <Hi icon={ArrowLeft01Icon} size={20} className="size-5" />
-              </button>
+              />
               <div
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="ad-modal-title"
-                className="relative overflow-hidden bg-card text-card-foreground shadow-xl"
-                style={{ borderRadius: 24, width: `calc(${mediaWidth} + 24px)` }}
+                className="ad-detail relative flex overflow-hidden rounded-ws-500 bg-ws-static-container text-ws-static-strong shadow-xl"
+                style={{ height: cardHeight }}
               >
-                <button
-                  type="button"
-                  aria-label="Close"
-                  data-close-detail
-                  onClick={onClose}
-                  className="absolute -top-9 -right-9 z-10 grid size-8 place-items-center rounded-full bg-card text-foreground shadow-md ring-1 ring-border"
-                >
-                  <Hi icon={Cancel01Icon} size={16} className="size-4" />
-                </button>
-                <div className="px-3 pt-3">
-                  <div
-                    ref={watchMedia}
-                    className="overflow-hidden"
-                    style={{ width: "100%", aspectRatio: ratio, borderRadius: 8 }}
-                  >
+                <div className="grid shrink-0 place-items-center bg-ws-static-background" style={{ width: mediaWidth }}>
+                  <div ref={watchMedia} className="max-h-full w-full overflow-hidden" style={{ aspectRatio: ratio }}>
                     {showFile && ad.mediaType === "video" ? (
                       <video
                         key={ad.storageKey}
@@ -230,44 +247,60 @@ export function AdModal({
                     {!showFile ? <Poster ad={ad} /> : null}
                   </div>
                 </div>
-                <div className="flex w-full min-w-0 flex-wrap items-center gap-2 px-3 py-3.5" style={{ width: 0, minWidth: "100%" }}>
-                  <div className="flex min-w-0 items-center gap-2">
-                    <BrandMark company={ad.company} />
-                    <div className="min-w-0">
-                      <p id="ad-modal-title" className="truncate text-sm font-medium">{ad.company}</p>
-                      <p className="truncate text-[11px] text-muted-foreground">
-                        <span title={valueTitle("platform", ad.platform)}>{valueLabel("platform", ad.platform)}</span>
-                        {" · "}
-                        <span title={valueTitle("format", ad.format)}>{valueLabel("format", ad.format)}</span>
-                      </p>
+
+                <div className="flex w-(--ad-detail-panel) shrink-0 flex-col">
+                  <div className="flex min-h-0 flex-1 flex-col gap-ws-12 overflow-y-auto p-ws-14">
+                    <div className="flex items-start gap-ws-7">
+                      <div className="flex min-w-0 flex-1 items-center gap-ws-5 pt-ws-4">
+                        <BrandMark company={ad.company} />
+                        <p className="typography-body-md truncate">
+                          <span className="text-ws-static-strong">{ad.company}</span>
+                          <span className="text-ws-static-subtle">{` · ${platform} ad`}</span>
+                        </p>
+                      </div>
+                      <IconButton icon={CloseIcon} aria-label="Close" data-close-detail size="sm" preset="border" variant="secondary" className="rounded-ws-control-full" onClick={onClose} />
                     </div>
-                  </div>
-                  <div className="flex min-w-0 flex-wrap gap-1">
-                    {chips.map((chip) => (
-                      <span key={chip.label} title={chip.title} className="rounded-full bg-muted px-2 py-0.5 text-[11px]">
-                        {chip.label}
-                      </span>
-                    ))}
-                  </div>
-                  <div className="ml-auto flex items-center gap-1.5">
-                    {onRemove && ad.reviewStatus !== "rejected" ? (
-                      <Button
-                        type="button"
-                        data-remove-one
-                        disabled={removing}
-                        size="sm"
-                        preset="filled"
-                        variant="secondary"
-                        onClick={() => onRemove(ad)}
-                      >
-                        Remove from library
-                      </Button>
+
+                    <h2 id="ad-modal-title" className="typography-title-sm text-ws-static-strong">{title}</h2>
+
+                    <dl className="grid grid-cols-3 gap-ws-9">
+                      {stats.map((stat) => (
+                        <div key={stat.label} className="flex min-w-0 flex-col gap-ws-2" title={stat.title}>
+                          <dd className="typography-subtitle-md truncate text-ws-static-strong">{stat.value}</dd>
+                          <dt className="typography-body-sm order-last text-ws-static-subtle">{stat.label}</dt>
+                        </div>
+                      ))}
+                    </dl>
+
+                    {details.length ? (
+                      <dl className="grid grid-cols-[auto_1fr] gap-x-ws-12 gap-y-ws-5">
+                        {details.map((row) => (
+                          <div key={row.label} className="contents">
+                            <dt className="typography-body-md text-ws-static-subtle">{row.label}</dt>
+                            <dd className="typography-body-md text-ws-static-strong">{row.value}</dd>
+                          </div>
+                        ))}
+                      </dl>
                     ) : null}
+
+                    {allowSimilar || allowGenerate ? (
+                      <div className="flex flex-col gap-ws-3 rounded-ws-control-lg bg-ws-static-background p-ws-9">
+                        <p className="typography-label-md text-ws-static-strong">What Remix does</p>
+                        <p className="typography-body-sm text-ws-static-base">
+                          {`We keep this ad's structure${kind ? ` (${kind})` : ""}${hook ? ` and its ${hook} hook` : ""}, then write and design it for your brand. You see it before anything goes out.`}
+                        </p>
+                      </div>
+                    ) : null}
+
+                    {canEdit ? <ClassificationEditor ad={ad} onSaved={onClassified} /> : null}
+                  </div>
+
+                  <div className="flex items-center gap-ws-5 border-t border-ws-static-subtle px-ws-14 py-ws-12">
                     {allowSimilar || allowGenerate ? (
                       <Button
                         type="button"
                         data-create-similar
-                        size="sm"
+                        size="md"
                         preset="filled"
                         variant="primary"
                         onClick={() => {
@@ -275,7 +308,16 @@ export function AdModal({
                           onClose();
                         }}
                       >
-                        Create similar
+                        <Button.Icon icon={SimilarIcon} />
+                        Remix
+                      </Button>
+                    ) : null}
+                    {source ? (
+                      <Button asChild size="md" preset="border" variant="secondary">
+                        <a href={source} target="_blank" rel="noreferrer">
+                          <Button.Icon icon={SourceIcon} />
+                          {`Open on ${platform === "other" ? "source" : platform}`}
+                        </a>
                       </Button>
                     ) : null}
                     <IconButton
@@ -283,30 +325,38 @@ export function AdModal({
                       aria-pressed={saved}
                       aria-label={saved ? "Saved" : "Save"}
                       title={saved ? "Saved" : "Save"}
-                      size="sm"
-                      preset="filled"
+                      size="md"
+                      preset="border"
                       variant="secondary"
                       onClick={() => toggleShortlist(ad.id)}
                     />
-                    {source ? (
-                      <IconButton asChild icon={SourceIcon} aria-label="Source" title="Source" size="sm" preset="filled" variant="secondary">
-                        <a href={source} target="_blank" rel="noreferrer" />
-                      </IconButton>
+                    {onRemove && ad.reviewStatus !== "rejected" ? (
+                      <IconButton
+                        icon={RemoveIcon}
+                        data-remove-one
+                        aria-label="Remove from library"
+                        title="Remove from library"
+                        disabled={removing}
+                        size="md"
+                        preset="ghost"
+                        variant="danger"
+                        className="ml-auto"
+                        onClick={() => onRemove(ad)}
+                      />
                     ) : null}
                   </div>
                 </div>
-                {canEdit ? <ClassificationEditor ad={ad} onSaved={onClassified} /> : null}
               </div>
-              <button
-                type="button"
+              <IconButton
+                icon={NextIcon}
                 aria-label="Next"
-                className="grid size-11 shrink-0 place-items-center rounded-full border border-white/45 bg-transparent text-white hover:bg-white/15 disabled:opacity-35"
-                style={{ marginTop: Math.max(0, 12 + mediaHeight / 2 - 22) }}
+                size="md"
+                preset="filled"
+                variant="secondary"
+                className="rounded-ws-control-full"
                 onClick={() => onStep(1)}
                 disabled={!canNext}
-              >
-                <Hi icon={ArrowRight01Icon} size={20} className="size-5" />
-              </button>
+              />
             </motion.div>
           </div>
         </div>

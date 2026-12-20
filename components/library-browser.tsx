@@ -2,10 +2,10 @@
 
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { Bookmark01Icon, BookmarkCheck01Icon, SparklesIcon } from "@hugeicons/core-free-icons";
+import { Bookmark01Icon, BookmarkCheck01Icon, RepeatIcon } from "@hugeicons/core-free-icons";
 import { Button, IconButton } from "@wideset/react";
 import { EmptyState } from "@/components/empty-state";
-import { Hi, hi } from "@/components/hugeicon";
+import { hi } from "@/components/hugeicon";
 import { VirtualColumn } from "@/components/virtual-column";
 import { AdModal, mediaSrc } from "@/components/ad-modal";
 import { BrandMark } from "@/components/brand-mark";
@@ -23,6 +23,7 @@ import type { Ad, Filters, LibraryAd } from "@/lib/types";
 const GHOST_RATIOS = [1, 4 / 5, 1.91];
 const SaveIcon = hi(Bookmark01Icon);
 const SavedIcon = hi(BookmarkCheck01Icon);
+const RemixIcon = hi(RepeatIcon);
 
 function preloadMedia(ad: Ad) {
   if (!ad.storageKey) return;
@@ -108,6 +109,32 @@ const AdCard = memo(function AdCard({
       className="group absolute inset-0 block overflow-hidden rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <Creative ad={ad} serveMedia={serveMedia} fit="cover" lazy={!priority} priority={priority} onIntrinsic={ad.width && ad.height ? undefined : report} />
+      {allowSimilar || allowGenerate ? (
+        <Button
+          type="button"
+          data-remix
+          size="sm"
+          preset="filled"
+          variant="primary"
+          className="absolute top-ws-5 right-ws-5 z-10 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 data-[revealed=true]:opacity-100"
+          data-revealed={revealed}
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            attachReference(ad);
+          }}
+        >
+          <Button.Icon icon={RemixIcon} />
+          Remix
+        </Button>
+      ) : null}
+      <div
+        data-revealed={revealed}
+        className="pointer-events-none absolute inset-x-0 bottom-0 flex translate-y-1 items-center gap-ws-5 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-ws-6 pt-ws-14 opacity-0 transition duration-150 motion-reduce:transition-none group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100 data-[revealed=true]:translate-y-0 data-[revealed=true]:opacity-100"
+      >
+        <BrandMark company={ad.company} />
+        <p className="min-w-0 flex-1 truncate text-sm font-medium text-white">{ad.company}</p>
+      </div>
       <IconButton
         icon={saved ? SavedIcon : SaveIcon}
         aria-label={saved ? "Saved" : "Save"}
@@ -116,35 +143,13 @@ const AdCard = memo(function AdCard({
         size="sm"
         preset="border"
         variant="secondary"
-        className="absolute top-2 right-2 z-10 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 aria-pressed:opacity-100"
+        className="absolute right-ws-5 bottom-ws-5 z-10 rounded-ws-control-full opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 aria-pressed:opacity-100"
         onClick={(event) => {
           event.preventDefault();
           event.stopPropagation();
           toggleShortlist(ad.id);
         }}
       />
-      <div
-        data-revealed={revealed}
-        className="pointer-events-none absolute inset-x-0 bottom-0 flex translate-y-1 items-center gap-2 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-2.5 pt-8 opacity-0 transition duration-150 motion-reduce:transition-none group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100 data-[revealed=true]:translate-y-0 data-[revealed=true]:opacity-100"
-      >
-        <BrandMark company={ad.company} />
-        <p className="min-w-0 flex-1 truncate text-sm font-medium text-white">{ad.company}</p>
-        {allowSimilar || allowGenerate ? (
-        <button
-          type="button"
-          aria-label="Create similar"
-          title="Create similar"
-          className="pointer-events-auto grid size-7 place-items-center rounded-full bg-white/15 text-white"
-          onClick={(event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            attachReference(ad);
-          }}
-        >
-          <Hi icon={SparklesIcon} size={14} className="size-3.5" />
-        </button>
-        ) : null}
-      </div>
     </Link>
   );
   return (

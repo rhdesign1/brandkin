@@ -17,6 +17,13 @@ export const GEMINI_COPY_MODEL = "gemini-4-neon";
 
 const THINKING_LEVELS = new Set(["LOW", "MEDIUM", "HIGH", "XHIGH"]);
 
+/** Gemini said it is out of credit or over its rate limit: skip it for a while, so each call goes straight to Claude. */
+const GEMINI_PAUSE_MS = 10 * 60_000;
+let geminiPausedUntil = 0;
+export function geminiPaused(now = Date.now()): boolean {
+  return now < geminiPausedUntil;
+}
+
 /** Neon is the composer. Claude is only used when Gemini is unset and an Anthropic key is present. */
 export function copyBackend(env: NodeJS.ProcessEnv = process.env): ProviderStatus["copy"] {
   if (env.GEMINI_API_KEY?.trim()) return "gemini";
@@ -75,7 +82,7 @@ function geminiBody(system: string, user: string, options: { json: boolean; maxO
   });
 }
 
-async function geminiText(system: string, user: string, options: { json: boolean; maxOutputTokens: number }): Promise<string | null> {
+async function geminiText(system: string, user: string, options: { json: boolean; maxOutputTokens: number; signal?: AbortSignal }): Promise<string | null> {
   const key = process.env.GEMINI_API_KEY?.trim();
   if (!key) return null;
   const model = process.env.GEMINI_MODEL?.trim() || GEMINI_COPY_MODEL;
@@ -83,8 +90,10 @@ async function geminiText(system: string, user: string, options: { json: boolean
     method: "POST",
     headers: { "content-type": "application/json", "x-goog-api-key": key },
     body: geminiBody(system, user, options, process.env),
+    signal: options.signal,
   });
   if (!response.ok) {
+    if (response.status === 402 || response.status === 429) geminiPausedUntil = Date.now() + GEMINI_PAUSE_MS;
     console.error(`[gemini] ${model} answered ${response.status}: ${(await response.text().catch(() => "")).slice(0, 400)}`);
     return null;
   }
@@ -132,22 +141,34 @@ async function* geminiDeltas(system: string, user: string): AsyncGenerator<strin
 }
 
 /** Compose copy. Gemini 4 Neon is first. Claude runs only when Neon is unset or its call returns nothing and an Anthropic key is present. */
-export async function composeText(system: string, user: string, options: { json?: boolean; maxOutputTokens?: number } = {}): Promise<{ text: string | null; provider: ProviderStatus["copy"] }> {
+export async function composeText(
+  system: string,
+  user: string,
+  options: { json?: boolean; maxOutputTokens?: number; timeoutMs?: number } = {},
+): Promise<{ text: string | null; provider: ProviderStatus["copy"] }> {
   const json = options.json === true;
   const maxOutputTokens = options.maxOutputTokens ?? (json ? 8192 : 2048);
-  if (process.env.GEMINI_API_KEY?.trim()) {
-    const text = await geminiText(system, user, { json, maxOutputTokens }).catch((error) => { console.error("[gemini] call failed:", error); return null; });
+  // Answer before the route's 60 second limit, and leave Claude time to answer when Gemini is slow.
+  const deadline = Date.now() + (options.timeoutMs ?? 50_000);
+  const hasClaude = Boolean(process.env.ANTHROPIC_API_KEY?.trim());
+  if (process.env.GEMINI_API_KEY?.trim() && !geminiPaused()) {
+    const started = Date.now();
+    const budget = Math.max(5_000, deadline - started - (hasClaude ? 20_000 : 0));
+    const text = await geminiText(system, user, { json, maxOutputTokens, signal: AbortSignal.timeout(budget) }).catch((error) => { console.error("[gemini] call failed:", error); return null; });
     if (text) return { text, provider: "gemini" };
+    console.warn(`[gemini] no answer after ${Date.now() - started} ms${hasClaude ? ", trying Claude" : ""}`);
   }
-  if (process.env.ANTHROPIC_API_KEY?.trim()) {
-    const text = await anthropicText(system, user, maxOutputTokens).catch((error) => { console.error("[anthropic] call failed:", error); return null; });
+  if (hasClaude) {
+    const started = Date.now();
+    const text = await anthropicText(system, user, Math.min(maxOutputTokens, 8192), AbortSignal.timeout(Math.max(5_000, deadline - started))).catch((error) => { console.error("[anthropic] call failed:", error); return null; });
+    console.log(`[anthropic] ${text ? "answered" : "no answer"} in ${Date.now() - started} ms`);
     if (text) return { text, provider: "anthropic" };
   }
   return { text: null, provider: "mock" };
 }
 
 export async function* composeDeltas(system: string, user: string): AsyncGenerator<string> {
-  if (process.env.GEMINI_API_KEY?.trim()) {
+  if (process.env.GEMINI_API_KEY?.trim() && !geminiPaused()) {
     let yielded = false;
     for await (const text of geminiDeltas(system, user)) {
       yielded = true;
@@ -160,7 +181,7 @@ export async function* composeDeltas(system: string, user: string): AsyncGenerat
   }
 }
 
-async function anthropicText(system: string, user: string, maxTokens = 1200): Promise<string | null> {
+async function anthropicText(system: string, user: string, maxTokens = 1200, signal?: AbortSignal): Promise<string | null> {
   const key = process.env.ANTHROPIC_API_KEY?.trim();
   if (!key) return null;
   const model = process.env.ANTHROPIC_MODEL?.trim() || "claude-sonnet-4-5";
@@ -172,6 +193,7 @@ async function anthropicText(system: string, user: string, maxTokens = 1200): Pr
       "content-type": "application/json",
       ...(process.env.ANTHROPIC_WORKSPACE_ID?.trim() ? { "anthropic-workspace-id": process.env.ANTHROPIC_WORKSPACE_ID.trim() } : {}),
     },
+    signal,
     body: JSON.stringify({
       model,
       max_tokens: maxTokens,
@@ -183,8 +205,10 @@ async function anthropicText(system: string, user: string, maxTokens = 1200): Pr
     console.error(`[anthropic] ${model} answered ${response.status}: ${(await response.text().catch(() => "")).slice(0, 400)}`);
     return null;
   }
-  const payload = (await response.json()) as { content?: { type: string; text?: string }[] };
-  return payload.content?.find((block) => block.type === "text")?.text ?? null;
+  const payload = (await response.json()) as { content?: { type: string; text?: string }[]; stop_reason?: string };
+  const text = payload.content?.find((block) => block.type === "text")?.text ?? null;
+  if (!text) console.error(`[anthropic] ${model} returned no text (stop: ${payload.stop_reason ?? "none"})`);
+  return text;
 }
 
 /** Live text deltas. Yields the growing headline when a key is set. */
