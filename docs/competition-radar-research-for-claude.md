@@ -38,6 +38,8 @@ Cíl této rešerše: navrhnout co nejjednodušší, funkční první verzi sekc
 
 Robin 20. 12. 2026 zvolil **Cestu B**: automatické načítání LinkedIn reklam konkurence přes placené API třetí strany. K riziku vůči podmínkám LinkedInu uvedl, že mu nevadí a že případný ban by dostal poskytovatel. Toto rozhodnutí ber jako platné pro MVP.
 
+**Poskytovatel: Apify.** Robin 20. 12. 2026 uvedl, že Apify už má. Výchozím zdrojem pro automatické načítání LinkedIn reklam je proto Apify. Doporučený výchozí aktér je [alexmorain/linkedin-ad-library-scraper](https://apify.com/alexmorain/linkedin-ad-library-scraper), protože má z nalezených aktérů nejvíc uživatelů, hledá podle firmy, vrací EU data a umí režim jen nových reklam a webhook. Aktér musí jít v adapteru změnit přes konfiguraci, aby šel vyměnit, pokud by přestal fungovat. Přístupový token Apify drž jen na serveru jako proměnnou prostředí, například `APIFY_TOKEN`, a nikdy ho neposílej do prohlížeče.
+
 Doporučuji postavit celé UI, datový model i napojení na Remix tak, aby samotné načítání reklam bylo schované za jeden malý adapter (`lib/radar/provider.ts`). Díky tomu půjde poskytovatele později vyměnit, kdyby přestal data dodávat. Pro srovnání zůstávají popsané obě cesty:
 
 - **Cesta A (nejbezpečnější, nulové ToS riziko, nejrychlejší start):**
@@ -46,11 +48,11 @@ Doporučuji postavit celé UI, datový model i napojení na Remix tak, aby samot
   - U každého konkurenta je 1-klik odkaz přímo do veřejné LinkedIn Ad Library s předvyplněným názvem firmy + jednoduchý ruční import reklamy (vložení URL z LinkedIn Ad Library nebo nahrání screenshotu a textu do vlastního Radaru).
   - Výhoda: 100 % čisté vůči podmínkám LinkedInu, žádné náklady na externí API, hotové za zlomek času. Nevýhoda: uživatel nemá plně automatický živý feed nových reklam konkurence.
 - **Cesta B (plnohodnotný automatický Radar jako ve Fastlane, ale pro LinkedIn):**
-  - Napojit `lib/radar/provider.ts` na **SearchAPI.io** ($40/měs za 10 000 volání) nebo **ScrapeCreators** ($47 jednorázově za 25 000 kreditů, bez měsíčního paušálu).
+  - Napojit `lib/radar/provider.ts` na **Apify**, které Robin už má, přes aktér pro LinkedIn Ad Library. Jako záložní možnosti zůstávají **SearchAPI.io** ($40/měs za 10 000 volání) a **ScrapeCreators** ($47 jednorázově za 25 000 kreditů, bez měsíčního paušálu).
   - Data vždy ukládat do vlastní tabulky `radar_ads` v Supabase a obnovovat jen 1x týdně (nikdy nevolat externí API při otevření stránky). Sdílet cache stejného konkurenta napříč uživateli.
   - Výhoda: silný „wow efekt“ hned po přidání konkurenta, reálná doba běhu a EU data. Nevýhoda: neoficiální zdroj vůči ToS LinkedInu a závislost na třetí straně.
 
-**Zvolený postup pro Clauda:** postavit datový model, UI `/radar`, výběr konkurentů z Brand Kitu a napojení na Remix a rovnou zapojit automatické načítání přes API třetí strany (Cesta B). Jako výchozí poskytovatel se nabízí SearchAPI.io, protože jeho dokumentace pro LinkedIn Ad Library byla ověřená. Alternativy jsou Apify, Adyntel, ScrapeCreators, AdLib a RichAPI, popsané v sekci 3. U ScrapeCreators dokumentace LinkedIn endpointu ověřená nebyla. Shody z vlastní knihovny Adkinu, odkaz do LinkedIn Ad Library a ruční import můžou zůstat jako doplněk a záloha, když externí zdroj nevrátí data.
+**Zvolený postup pro Clauda:** postavit datový model, UI `/radar`, výběr konkurentů z Brand Kitu a napojení na Remix a rovnou zapojit automatické načítání přes API třetí strany (Cesta B). Výchozím poskytovatelem je **Apify**, protože ho Robin už má. Výchozí aktér je `alexmorain/linkedin-ad-library-scraper`, popsaný v sekci 3. Záložní možnosti jsou SearchAPI.io, Adyntel, ScrapeCreators, AdLib a RichAPI, popsané v sekci 3. U ScrapeCreators dokumentace LinkedIn endpointu ověřená nebyla. Shody z vlastní knihovny Adkinu, odkaz do LinkedIn Ad Library a ruční import můžou zůstat jako doplněk a záloha, když externí zdroj nevrátí data.
 
 ---
 
@@ -106,7 +108,7 @@ Apify má ve svém obchodě několik komunitních aktérů pro LinkedIn Ad Libra
 
 Omezení, která uvádí aktér Aurelix: nejsou k dispozici útrata, kliknutí ani engagement, protože je LinkedIn nezveřejňuje. Data běhu, zobrazení a cílení jsou jen u reklam zobrazených v EU. Odkazy na obrázky a videa na CDN LinkedInu mohou vypršet, proto je potřeba náhledy uložit do vlastního úložiště.
 
-Apify je cenově levné při placení za počet reklam a umí plánované běhy. Nevýhodou je, že aktéry spravují jednotliví komunitní vývojáři. Před výběrem je potřeba konkrétní aktér vyzkoušet na několika B2B firmách a ověřit, jak úplná data vrací.
+**Apify je výchozí zdroj pro Adkin, protože ho Robin už má.** Apify je cenově levné při placení za počet reklam a umí plánované běhy. Nevýhodou je, že aktéry spravují jednotliví komunitní vývojáři. Před výběrem je potřeba konkrétní aktér vyzkoušet na několika B2B firmách a ověřit, jak úplná data vrací.
 
 #### Další API třetích stran
 - [Adyntel](https://docs.adyntel.com/ad-libraries/linkedin): endpoint `POST api.adyntel.com/linkedin` vrací LinkedIn reklamy firmy podle domény nebo ID LinkedIn stránky. Podle [ceníku](https://www.adyntel.com/linkedin-ads-scraper/) stojí 5 000 kreditů $44 měsíčně, 25 000 kreditů $179 měsíčně a 50 000 kreditů $321 měsíčně. Jedno volání stojí 1 kredit a na vyzkoušení je 50 kreditů zdarma. Stejné kredity platí i pro Meta a Google.
@@ -262,6 +264,7 @@ Stávající tabulka `ads` je určená pro kurátorovanou knihovnu archetypů. P
 - **Týdenní synchronizace:** cron jednou týdně projde unikátní firmy v `radar_competitors`, které má alespoň jeden aktivní uživatel.
 - **Ruční obnova:** tlačítko „Obnovit“ s cooldownem (např. max 1x za 24 hodin na firmu).
 - **Limit na konkurenta:** držet v cache např. 30 až 60 nejnovějších / nejdéle běžících reklam na firmu (stejný limit jako Fastlane).
+- **Náklady u Apify:** aktéry se platí za počet vrácených reklam. U `alexmorain/linkedin-ad-library-scraper` je to $1,00 za 1 000 reklam a $2,00 za 1 000 reklam s detailem při základní ceně. Při limitu 30 až 60 reklam na konkurenta a týdenní synchronizaci proto vychází načítání jedné firmy na jednotky centů týdně.
 - **Hrubý odhad nákladů při použití SearchAPI.io nebo ScrapeCreators:**
   - 1 konkurent = 1 až 2 volání týdně na seznam reklam (detail jen na vyžádání v modalu).
   - Při 50 unikátních sledovaných firmách = cca 100 volání týdně = cca 400 volání měsíčně.
@@ -275,7 +278,7 @@ Stávající tabulka `ads` je určená pro kurátorovanou knihovnu archetypů. P
 1. Databázová migrace pro `radar_competitors`, `user_radar_competitors`, `radar_ads`, `radar_sync_runs`.
 2. Rozhraní `lib/radar/provider.ts` se dvěma jednoduchými implementacemi:
    - Shody ze stávající knihovny Adkinu + ruční import (URL / screenshot + text) + přímý odkaz do veřejné LinkedIn Ad Library.
-   - Adapter na SearchAPI.io pro automatické stažení seznamu LinkedIn reklam. Robin tuto cestu zvolil 20. 12. 2026. ScrapeCreators je možná alternativa, ale jeho LinkedIn endpoint nebyl ověřen.
+   - Adapter na Apify pro automatické stažení seznamu LinkedIn reklam, s výchozím aktérem `alexmorain/linkedin-ad-library-scraper`. Robin 20. 12. 2026 zvolil automatické načítání přes API třetí strany a uvedl, že Apify už má. Běh aktéra spouštěj ze serveru přes Apify API a výsledek čti z jeho datasetu. Aktér nastav přes konfiguraci. SearchAPI.io a další zdroje v sekci 3 jsou záloha.
 3. Stránka `/radar` v levém menu:
    - Načtení potvrzených konkurentů z `BrandKit.business.competitors` + přidání/odebrání konkurenta (s limitem).
    - Mřížka karet reklam, základní filtry (konkurent, formát, hledání) a detail reklamy.
@@ -311,7 +314,7 @@ Stávající tabulka `ads` je určená pro kurátorovanou knihovnu archetypů. P
 ## 9. Otevřené otázky a co nebylo ověřeno
 
 ### Rozhodnutí, která potřebuje udělat Robin před kódováním
-1. **Zdroj dat v MVP:** Rozhodnuto. Robin 20. 12. 2026 zvolil **Cestu B**, tedy placené API třetí strany pro automatické načítání LinkedIn reklam.
+1. **Zdroj dat v MVP:** Rozhodnuto. Robin 20. 12. 2026 zvolil **Cestu B**, tedy placené API třetí strany pro automatické načítání LinkedIn reklam. Poskytovatelem je Apify, které už má.
 2. **Limit konkurentů podle tarifu:** Kolik konkurentů povolit v základu (návrh: 5) a kolik ve vyšším tarifu (návrh: 10 až 12)?
 3. **Kde upravovat konkurenty:** Jen na `/radar`, nebo synchronizovaně na `/radar` i v Brand Kitu (`/kit`)? Doporučení: jeden sdílený seznam v `BrandKit.business.competitors` / `user_radar_competitors`, editovatelný z obou míst.
 
