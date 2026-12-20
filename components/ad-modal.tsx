@@ -30,8 +30,8 @@ export function mediaSrc(ad: Ad): string {
 
 type Detail = { label: string; value: string; title?: string };
 
-function labels(facet: string, codes: (string | null | undefined)[]): string {
-  return codes
+function labels(facet: string, codes: (string | null | undefined)[] | null | undefined): string {
+  return (Array.isArray(codes) ? codes : [])
     .filter((code): code is string => Boolean(code))
     .map((code) => valueLabel(facet, code))
     .filter((label) => label.trim().toLowerCase() !== "none")
@@ -50,14 +50,14 @@ function statsFor(ad: Ad): Detail[] {
 /** The library's tags for this ad, only the ones it has. */
 function detailsFor(ad: Ad): Detail[] {
   const rows: Detail[] = [
-    { label: "Offer", value: ad.offerType ? valueLabel("offer_type", ad.offerType) : "" },
-    { label: "Funnel", value: ad.funnelStage ? valueLabel("funnel_stage", ad.funnelStage) : "" },
-    { label: "CTA", value: ad.cta?.trim() ? ad.cta.trim() : ad.ctaType ? valueLabel("cta_type", ad.ctaType) : "" },
+    { label: "Offer", value: labels("offer_type", [ad.offerType]) },
+    { label: "Funnel", value: labels("funnel_stage", [ad.funnelStage]) },
+    { label: "CTA", value: ad.cta?.trim() ? ad.cta.trim() : labels("cta_type", [ad.ctaType]) },
     { label: "Industry", value: ad.industryCode ? valueLabel("industry_code", ad.industryCode) : ad.industry?.trim() ?? "" },
     { label: "Audience", value: labels("persona_tags", ad.personaTags) },
     { label: "Proof", value: labels("proof_tags", ad.proofTags) },
     { label: "Tone", value: labels("tone_tags", ad.toneTags) },
-    { label: "Layout", value: ad.layout ? valueLabel("layout", ad.layout) : "" },
+    { label: "Layout", value: labels("layout", [ad.layout]) },
   ];
   return rows.filter((row) => row.value);
 }
@@ -201,7 +201,7 @@ export function AdModal({
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="ad-modal-title"
-                className="ad-detail relative flex overflow-hidden rounded-ws-500 bg-ws-static-container text-ws-static-strong shadow-xl"
+                className="ad-detail relative flex overflow-hidden rounded-ws-container-xl bg-ws-static-container text-ws-static-strong shadow-xl"
                 style={{ height: cardHeight }}
               >
                 <div className="grid shrink-0 place-items-center bg-ws-static-background" style={{ width: mediaWidth }}>
@@ -300,9 +300,10 @@ export function AdModal({
                       <Button
                         type="button"
                         data-create-similar
-                        size="md"
+                        size="lg"
                         preset="filled"
                         variant="primary"
+                        className="flex-1"
                         onClick={() => {
                           attachReference(ad);
                           onClose();
@@ -313,19 +314,24 @@ export function AdModal({
                       </Button>
                     ) : null}
                     {source ? (
-                      <Button asChild size="md" preset="border" variant="secondary">
-                        <a href={source} target="_blank" rel="noreferrer">
-                          <Button.Icon icon={SourceIcon} />
-                          {`Open on ${platform === "other" ? "source" : platform}`}
-                        </a>
-                      </Button>
+                      <IconButton
+                        asChild
+                        icon={SourceIcon}
+                        aria-label={`Open on ${platform === "other" ? "source" : platform}`}
+                        title={`Open on ${platform === "other" ? "source" : platform}`}
+                        size="lg"
+                        preset="border"
+                        variant="secondary"
+                      >
+                        <a href={source} target="_blank" rel="noreferrer" />
+                      </IconButton>
                     ) : null}
                     <IconButton
                       icon={saved ? SavedIcon : SaveIcon}
                       aria-pressed={saved}
                       aria-label={saved ? "Saved" : "Save"}
                       title={saved ? "Saved" : "Save"}
-                      size="md"
+                      size="lg"
                       preset="border"
                       variant="secondary"
                       onClick={() => toggleShortlist(ad.id)}
@@ -337,10 +343,9 @@ export function AdModal({
                         aria-label="Remove from library"
                         title="Remove from library"
                         disabled={removing}
-                        size="md"
+                        size="lg"
                         preset="ghost"
                         variant="danger"
-                        className="ml-auto"
                         onClick={() => onRemove(ad)}
                       />
                     ) : null}
