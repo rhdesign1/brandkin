@@ -42,7 +42,6 @@ export function FilterToggle() {
           variant="secondary"
           size="md"
           onClick={panel.toggle}
-          className={panel.open ? "bg-ws-dynamic-secondary-hover" : undefined}
         />
       </Tooltip.Trigger>
       <Tooltip.Content side="right">
