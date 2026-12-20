@@ -12,10 +12,32 @@ export function companyDomain(company: string): string | null {
   return `${slug}.com`;
 }
 
-export function BrandMark({ company }: { company: string }) {
+/** A company's logo. "tile" is the larger app-icon style for lists of companies. */
+export function BrandMark({ company, size = "sm" }: { company: string; size?: "sm" | "tile" }) {
   const domain = companyDomain(company);
   const [failed, setFailed] = useState(!domain);
   const letter = (company.trim().charAt(0) || "?").toUpperCase();
+  if (size === "tile") {
+    return (
+      <span aria-hidden className="grid size-ws-16 shrink-0 place-items-center overflow-hidden rounded-ws-control-lg border border-ws-static-subtle bg-ws-static-container">
+        {failed || !domain ? (
+          <span className="typography-label-strong-md text-ws-static-strong">{letter}</span>
+        ) : (
+          <img
+            src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`}
+            alt=""
+            width={40}
+            height={40}
+            className="size-full object-cover"
+            onError={() => setFailed(true)}
+            onLoad={(event) => {
+              if (event.currentTarget.naturalWidth > 0 && event.currentTarget.naturalWidth <= 16) setFailed(true);
+            }}
+          />
+        )}
+      </span>
+    );
+  }
   if (failed || !domain) {
     return (
       <span aria-hidden className="grid size-5 shrink-0 place-items-center rounded-full bg-white text-[10px] font-semibold text-neutral-900">

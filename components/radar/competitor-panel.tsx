@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { Add01Icon, Cancel01Icon, Delete02Icon, Refresh01Icon, SparklesIcon } from "@hugeicons/core-free-icons";
-import { Button, FormField, IconButton, ListItem, Sidepanel, StatusBadge, TextInput, Tooltip } from "@wideset/react";
+import { Button, FormField, IconButton, Sidepanel, TextInput, Tooltip } from "@wideset/react";
 import { BrandMark } from "@/components/brand-mark";
 import { hi } from "@/components/hugeicon";
 import type { Plan } from "@/lib/plan";
@@ -152,23 +152,23 @@ export function CompetitorPanel({
             <IconButton type="button" icon={CloseIcon} aria-label="Close" size="sm" preset="border" variant="secondary" className="rounded-ws-control-full" />
           </Sidepanel.Close>
         </Sidepanel.Header>
-        <Sidepanel.Content className="flex flex-col gap-ws-12">
+        <Sidepanel.Content className="flex flex-col gap-ws-12 pr-ws-8">
           {error ? <p role="alert" className="typography-body-sm text-ws-dynamic-danger-default">{error}</p> : null}
           {note ? <p role="status" className="typography-body-sm text-ws-static-subtle">{note}</p> : null}
 
           {competitors.length ? (
             <section className="flex flex-col gap-ws-4" aria-labelledby="radar-watched">
               <h3 id="radar-watched" className="typography-label-md text-ws-static-strong">Watching</h3>
-              <ul className="flex flex-col">
+              <ul className="flex flex-col divide-y divide-ws-static-subtle">
                 {competitors.map((item) => (
                   <li key={item.id}>
-                    <ListItem shouldDisplayCheckmark={false} className="w-full justify-start gap-ws-5 px-ws-0">
-                      <BrandMark company={item.domain || item.name} />
+                    <div className="flex w-full items-center gap-ws-7 py-ws-7">
+                      <BrandMark size="tile" company={item.domain || item.name} />
                       <div className="flex min-w-0 flex-1 flex-col">
                         <span className="typography-label-md truncate text-ws-static-strong">{item.name}</span>
                         <span className="typography-body-sm truncate text-ws-static-subtle" title={item.syncError ?? undefined}>{statusOf(item)}</span>
                       </div>
-                      <ListItem.Suffix className="ml-auto flex items-center gap-ws-3">
+                      <div className="ml-auto flex shrink-0 items-center gap-ws-3">
                         {reading ? (
                           <Tip label="Read its ads again">
                             <IconButton type="button" icon={RefreshIcon} aria-label={`Read ${item.name}'s ads again`} size="sm" preset="ghost" variant="secondary" disabled={busy !== null || item.syncStatus === "syncing"} onClick={() => void refresh(item)} />
@@ -177,8 +177,8 @@ export function CompetitorPanel({
                         <Tip label="Stop watching">
                           <IconButton type="button" icon={RemoveIcon} aria-label={`Stop watching ${item.name}`} size="sm" preset="ghost" variant="secondary" disabled={busy !== null} onClick={() => void remove(item)} />
                         </Tip>
-                      </ListItem.Suffix>
-                    </ListItem>
+                      </div>
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -227,21 +227,21 @@ export function CompetitorPanel({
               </div>
             </div>
             {suggestions.length ? (
-              <ul className="flex flex-col">
+              <ul className="flex flex-col divide-y divide-ws-static-subtle">
                 {suggestions.map((item) => (
                   <li key={item.name}>
-                    <ListItem shouldDisplayCheckmark={false} className="w-full justify-start gap-ws-5 px-ws-0">
-                      <BrandMark company={item.domain || item.name} />
+                    <div className="flex w-full items-center gap-ws-7 py-ws-7">
+                      <BrandMark size="tile" company={item.domain || item.name} />
                       <div className="flex min-w-0 flex-1 flex-col">
                         <span className="typography-label-md truncate text-ws-static-strong">{item.name}</span>
                         {item.reason ? <span className="typography-body-sm line-clamp-2 text-ws-static-subtle">{item.reason}</span> : null}
                       </div>
-                      <ListItem.Suffix className="ml-auto">
+                      <div className="ml-auto shrink-0">
                         <Button type="button" size="sm" preset="border" variant="secondary" disabled={atLimit || busy !== null} onClick={() => void watch(item.name, { name: item.name, domain: item.domain })}>
                           {busy === item.name ? "Adding…" : "Watch"}
                         </Button>
-                      </ListItem.Suffix>
-                    </ListItem>
+                      </div>
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -252,10 +252,6 @@ export function CompetitorPanel({
             )}
           </section>
         </Sidepanel.Content>
-        <Sidepanel.Footer>
-          <StatusBadge size="sm" shape="rounded" color="neutral">LinkedIn</StatusBadge>
-          <span className="typography-body-sm text-ws-static-subtle">Meta ads come next.</span>
-        </Sidepanel.Footer>
       </Sidepanel.Panel>
     </Sidepanel>
   );
