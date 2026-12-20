@@ -142,6 +142,45 @@ export function AdModal({
     setNatural(null);
   }, [ad?.id]);
 
+  // TEMPORARY diagnostics: why the detail does not show for some people. Remove once found.
+  useEffect(() => {
+    if (!ad) return;
+    const send = (kind: string, extra: Record<string, unknown> = {}) => {
+      const dialog = document.querySelector<HTMLElement>("[role=dialog].ad-detail");
+      const chain: string[] = [];
+      for (let node: HTMLElement | null = dialog; node && chain.length < 5; node = node.parentElement) {
+        const style = getComputedStyle(node);
+        chain.push(`${node.tagName}:${style.opacity}:${style.transform}:${style.display}:${style.visibility}`);
+      }
+      const rect = dialog?.getBoundingClientRect();
+      const body = JSON.stringify({
+        kind,
+        id: ad.id,
+        url: location.pathname + location.search,
+        viewport: [innerWidth, innerHeight],
+        dialog: rect ? [Math.round(rect.x), Math.round(rect.y), Math.round(rect.width), Math.round(rect.height)] : null,
+        chain,
+        panel: getComputedStyle(document.documentElement).getPropertyValue("--ad-detail-panel"),
+        media: [ad.mediaType, ad.width, ad.height, ad.storageKey ? "file" : "none"],
+        ua: navigator.userAgent,
+        ...extra,
+      });
+      fetch("/api/client-log", { method: "POST", body, keepalive: true }).catch(() => {});
+    };
+    const onError = (event: ErrorEvent) => send("error", { message: String(event.message), stack: String(event.error?.stack ?? "").slice(0, 1200) });
+    const onRejection = (event: PromiseRejectionEvent) => send("rejection", { message: String(event.reason?.message ?? event.reason).slice(0, 600) });
+    window.addEventListener("error", onError);
+    window.addEventListener("unhandledrejection", onRejection);
+    const first = window.setTimeout(() => send("open+1s"), 1000);
+    const second = window.setTimeout(() => send("open+4s"), 4000);
+    return () => {
+      window.clearTimeout(first);
+      window.clearTimeout(second);
+      window.removeEventListener("error", onError);
+      window.removeEventListener("unhandledrejection", onRejection);
+    };
+  }, [ad]);
+
   const showFile = Boolean(ad?.storageKey && (serveMedia || ad?.mediaAvailable));
   const source = ad?.sourceUrl || ad?.adPlatformUrl;
   const stats = ad ? statsFor(ad) : [];
