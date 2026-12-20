@@ -892,8 +892,9 @@ h1, h2 {
   padding-inline: 14px;
   gap: 10px;
 }
-/* The field already carries the 14px sides: the input inside adds none of its own. */
-.adkin-flow [data-slot="text-input"].h-ws-forms-lg [data-slot="text-input-input"] {
+/* The field already carries the 14px sides: the input and the icon inside add none of their own. */
+.adkin-flow [data-slot="text-input"].h-ws-forms-lg [data-slot="text-input-input"],
+.adkin-flow [data-slot="text-input"].h-ws-forms-lg [data-slot="text-input-prefix"] {
   padding-inline: 0;
 }
 /* Figma 01: the eye is an 18px glyph 14px from the field's edge; its 32px hit area overhangs into the padding. */
