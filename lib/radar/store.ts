@@ -380,16 +380,19 @@ export async function collectRuns(provider: RadarProvider, competitorIds: string
       pending += 1;
       continue;
     }
-    if (!run.provider_run_id || lost) {
+    let result: ProviderResult | null = null;
+    if (run.provider_run_id) {
+      try {
+        result = await provider.collect(run.provider_run_id);
+      } catch (error) {
+        result = { status: "error", error: error instanceof Error ? error.message : "Could not read the run." };
+      }
+    }
+    // A finished run is stored however late someone collects it; only a run still going past its time is given up.
+    if (!result || (lost && (result.status === "running" || run.status === "collecting"))) {
       await setRun(run.id, { status: "error", error: "The run did not finish in time.", finished_at: new Date().toISOString() });
       await setCompetitor(run.competitor_id, { sync_status: "error", sync_error: "Reading ads took too long. Try Refresh later." });
       continue;
-    }
-    let result: ProviderResult;
-    try {
-      result = await provider.collect(run.provider_run_id);
-    } catch (error) {
-      result = { status: "error", error: error instanceof Error ? error.message : "Could not read the run." };
     }
     if (result.status === "running") {
       pending += 1;
