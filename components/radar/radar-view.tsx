@@ -15,8 +15,8 @@ import { hi } from "@/components/hugeicon";
 import { storedKit } from "@/lib/generate/stored-kit";
 import { CompetitorPanel } from "@/components/radar/competitor-panel";
 import { RadarDetail } from "@/components/radar/radar-detail";
-import { companyKey, platformLabel, radarImage, runLabel } from "@/lib/radar/display";
-import { formatLabel, RADAR_FORMATS, type RadarAd, type RadarCompetitor, type RadarFormat, type RadarStructure, type RadarSuggestion } from "@/lib/radar/types";
+import { companyKey, radarImage, runLabel } from "@/lib/radar/display";
+import { RADAR_FORMATS, type RadarAd, type RadarCompetitor, type RadarFormat, type RadarStructure, type RadarSuggestion } from "@/lib/radar/types";
 import type { Plan } from "@/lib/plan";
 
 
@@ -644,10 +644,9 @@ function RadarCard({
         <div className="flex min-w-0 items-center gap-ws-4">
           <BrandMark company={ad.company} />
           <p className="typography-label-md min-w-0 flex-1 truncate text-ws-static-strong">{ad.company}</p>
-          <span className="typography-body-sm shrink-0 text-ws-static-subtle">{`${platformLabel(ad.platform)} · ${formatLabel(ad.format)}`}</span>
+          {run ? <span className="typography-body-sm shrink-0 text-ws-static-subtle">{run}</span> : null}
         </div>
         <p className="typography-body-sm line-clamp-2 text-ws-static-base">{title}</p>
-        {run ? <p className="typography-body-sm text-ws-static-subtle">{run}</p> : null}
       </div>
     </li>
   );
