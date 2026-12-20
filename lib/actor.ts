@@ -1,5 +1,5 @@
 import { currentUser } from "@clerk/nextjs/server";
-import { isEnvAdmin, verifiedEmails } from "@/lib/admin-env";
+import { isEnvAdmin, isEnvPro, verifiedEmails } from "@/lib/admin-env";
 import { clerkConfigured, supabaseConfigured } from "@/lib/auth";
 import { parsePlan, type Plan } from "@/lib/plan";
 import { sessionUserId } from "@/lib/session";
@@ -19,7 +19,7 @@ async function planFromTable(userId: string): Promise<Plan | null> {
   }
 }
 
-/** Signed-in plan. An env admin is admin. Otherwise Clerk publicMetadata wins, then the entitlements table, then trial. */
+/** Signed-in plan. An env admin is admin. Otherwise Clerk publicMetadata wins, then the entitlements table, then trial; a trial listed in PRO_EMAILS is pro. */
 export async function currentActor(): Promise<Actor | null> {
   if (!clerkConfigured()) return null;
   const userId = await sessionUserId();
@@ -35,5 +35,7 @@ export async function currentActor(): Promise<Actor | null> {
   }
   if (isEnvAdmin({ userId, emails })) return { userId, plan: "admin" };
   const plan = clerkPlan ?? (await planFromTable(userId)) ?? "trial";
+  // A listed email lifts a trial to pro; it never lowers a plan someone already has.
+  if (plan === "trial" && isEnvPro({ userId, emails })) return { userId, plan: "pro" };
   return { userId, plan };
 }

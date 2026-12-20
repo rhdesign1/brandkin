@@ -16,6 +16,17 @@ export function isEnvAdmin(
   return (input.emails ?? []).some((email) => emails.has(email.trim().toLowerCase()));
 }
 
+/** True when the signed-in user is named in PRO_USER_IDS or PRO_EMAILS: access granted by hand, without a Clerk or table entry. */
+export function isEnvPro(
+  input: { userId: string; emails?: string[] },
+  env: { PRO_EMAILS?: string; PRO_USER_IDS?: string } = {
+    PRO_EMAILS: process.env.PRO_EMAILS,
+    PRO_USER_IDS: process.env.PRO_USER_IDS,
+  },
+): boolean {
+  return isEnvAdmin(input, { ADMIN_EMAILS: env.PRO_EMAILS, ADMIN_USER_IDS: env.PRO_USER_IDS });
+}
+
 export function verifiedEmails(user: { emailAddresses?: { emailAddress?: string | null; verification?: { status?: string | null } | null }[] } | null | undefined): string[] {
   return (user?.emailAddresses ?? [])
     .filter((entry) => entry.verification?.status === "verified" && entry.emailAddress)
