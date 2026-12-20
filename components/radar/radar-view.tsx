@@ -459,11 +459,9 @@ function toggle<T>(set: Set<T>, value: T): Set<T> {
 function StatusLine({ competitors, reading }: { competitors: RadarCompetitor[]; reading: boolean }) {
   const syncing = competitors.filter((item) => item.syncStatus === "syncing");
   const failed = competitors.filter((item) => item.syncStatus === "error");
-  const last = competitors.map((item) => item.lastSyncedAt).filter((value): value is string => Boolean(value)).sort().at(0);
   let text = "";
   if (syncing.length) text = `Reading ${syncing.map((item) => item.name).join(", ")} from LinkedIn's Ad Library. New ads appear here in a few minutes.`;
   else if (failed.length) text = `Could not read ${failed.map((item) => item.name).join(", ")}. Refresh it in Competitors.`;
-  else if (last) text = `LinkedIn ads, read ${new Date(last).toLocaleDateString("en", { day: "numeric", month: "short" })}. Adkin reads them again every week.`;
   else if (!reading) text = "Reading LinkedIn ads is not switched on yet.";
   if (!text) return null;
   return <p className="typography-body-sm -mt-ws-5 text-ws-static-subtle">{text}</p>;
