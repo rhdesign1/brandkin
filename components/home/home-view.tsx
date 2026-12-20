@@ -125,7 +125,7 @@ function Thumb({ item, onRemove, size = "md" }: { item: Attachment; onRemove?: (
 
 /** Three ads fanned out: what Home makes, in place of an icon. */
 function AdStack() {
-  const card = "absolute inset-0 overflow-hidden rounded-ws-container-sm border border-ws-static-subtle bg-ws-static-container p-ws-3 home-stack-card";
+  const card = "absolute inset-0 overflow-hidden rounded-ws-container-sm border border-ws-static-subtle bg-ws-static-container p-ws-3 home-soft-shadow";
   return (
     <div aria-hidden className="relative h-ws-22 w-ws-20">
       <div className={`${card} -translate-x-1/2 -rotate-12`}>
@@ -409,7 +409,7 @@ export function HomeView({ admin, pending, clerk, profile }: { admin: boolean; p
 
               <div
                 data-dragging={dragging ? "" : undefined}
-                className="relative rounded-ws-container-md border border-ws-static-subtle bg-ws-static-container shadow-ws-low data-dragging:border-dashed data-dragging:border-ws-static-strong"
+                className="relative rounded-ws-container-md border border-ws-static-subtle bg-ws-static-container home-soft-shadow data-dragging:border-dashed data-dragging:border-ws-static-strong"
               >
                 {dragging ? (
                   <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center rounded-ws-container-md bg-ws-static-container">
