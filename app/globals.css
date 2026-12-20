@@ -49,10 +49,10 @@
   line-height: var(--leading-ws-850);
 }
 
-/* Negative tracking everywhere (Robin's call): text -1 %, headings -2 %.
+/* Negative tracking everywhere (Robin's call): text and headings -2 %.
    In em, so it scales with each size. Doubled weight beats each role's own letter-spacing. */
 :root {
-  --tracking-adkin-text: -0.01em;
+  --tracking-adkin-text: -0.02em;
   --tracking-adkin-heading: -0.02em;
 }
 body,
