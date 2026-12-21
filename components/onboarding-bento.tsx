@@ -215,7 +215,7 @@ export function BrandBento({ kit, found, reading, website, business, progress, o
             return (
               <li key={label} className={`flex h-[44px] items-center gap-ws-7 rounded-[10px] px-[14px] text-[14px] leading-[20px] ${state === "now" ? "bg-ws-static-background" : ""} ${state === "later" ? "text-[#a3a3a3]" : "font-medium"}`}>
                 <span aria-hidden="true" className={`grid size-5 shrink-0 place-items-center rounded-full ${state === "done" ? "bg-ws-dynamic-primary-default text-ws-dynamic-on-primary-default" : state === "now" ? "border border-ws-static-strong" : "border border-ws-static-base"}`}>
-                  {state === "done" ? <Hi icon={Tick02Icon} size={12} /> : state === "now" ? <span className="size-[3px] rounded-full bg-ws-dynamic-primary-default motion-safe:animate-pulse" /> : null}
+                  {state === "done" ? <Hi icon={Tick02Icon} size={14} className="[&_path]:stroke-[2.5]" /> : state === "now" ? <span className="size-[4px] rounded-full bg-ws-dynamic-primary-default motion-safe:animate-pulse" /> : null}
                 </span>
                 <span className="flex-1">{label}<span className="sr-only">{state === "done" ? ", done" : state === "now" ? ", reading" : ""}</span></span>
                 {state === "now" ? <span className="typography-body-md font-normal text-ws-static-subtle">{reading.stage || "Reading…"}</span> : null}

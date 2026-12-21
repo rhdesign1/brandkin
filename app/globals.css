@@ -1543,8 +1543,9 @@ html:root {
   color: #0f0f0f;
 }
 /* A bolder check in every checkbox: the 24 px check is drawn at 12 px, so 3 here is 1.5 px on screen. */
-[role="checkbox"] [data-state="checked"] svg path,
-[role="checkbox"][data-state="checked"] svg path {
+/* Only the tick itself: a tile is a checkbox too, and its own icon keeps its normal stroke. */
+.onboarding-check svg path,
+[data-slot="checkbox"] svg path {
   stroke-width: 3;
 }
 /* Home's ad stack fans out a little on hover. */
