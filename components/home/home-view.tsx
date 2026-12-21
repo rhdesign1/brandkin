@@ -650,7 +650,7 @@ export function HomeView({ admin, pending, clerk, profile }: { admin: boolean; p
                   <ChipSelect label="Ad type" options={TYPE_OPTIONS} value={type} onChange={setType} />
                   <ChipSelect label="Goal" options={GOAL_OPTIONS} value={goal} onChange={setGoal} />
                   <ChipSelect label="Format" options={FORMAT_OPTIONS} value={format} onChange={setFormat} />
-                  <button type="button" aria-label="Generate" className="home-send ml-ws-3" disabled={!ready} onClick={submit}>
+                  <button type="button" aria-label="Generate" className="home-send ml-ws-5" disabled={!ready} onClick={submit}>
                     <Hi icon={ArrowUp02Icon} size={20} />
                   </button>
                 </div>
