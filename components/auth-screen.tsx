@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { ViewIcon, ViewOffSlashIcon } from "@hugeicons/core-free-icons";
 import { hi } from "@/components/hugeicon";
 import Link from "next/link";
+import { AuthCollage } from "@/components/auth-collage";
 import { ProductMark } from "@/components/product-mark";
 import { Button, Divider, FormField, TextInput } from "@/components/ws";
 import { LinkButton } from "@wideset/react";
@@ -43,7 +44,7 @@ export function AuthSwitch({ prompt, label, href, onClick }: { prompt: string; l
   );
 }
 
-/** Sign in, sign up and verify: a top bar, the form centred in the left half, Figma's wall of ad slots filling the right half. */
+/** Sign in, sign up and verify: a top bar, the form centred in the left half, the wall of ads filling the right half. */
 export function AuthFrame({ aside, children }: { aside?: ReactNode; footer?: ReactNode; children: ReactNode }) {
   return (
     <div className="adkin-flow flex min-h-screen flex-col bg-ws-static-container text-ws-static-strong">
@@ -56,7 +57,7 @@ export function AuthFrame({ aside, children }: { aside?: ReactNode; footer?: Rea
           <div className="auth-clerk relative w-full max-w-[400px]">{children}</div>
         </main>
         <div className="relative overflow-hidden max-md:hidden">
-          <img src="/onboarding/auth-side.webp" alt="" className="absolute inset-0 size-full object-cover object-center" />
+          <div className="absolute inset-0"><AuthCollage /></div>
         </div>
       </div>
     </div>
