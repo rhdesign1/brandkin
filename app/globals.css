@@ -220,29 +220,177 @@ h1, h2 {
   overflow: hidden;
   padding: 8px 8px 8px 0;
 }
+/*
+ * Sidebar: 52px of icons, or 204px with labels (Figma 106:4285 and 111:75).
+ * The state sits on <html data-sidebar="open">, set before paint, so a reload does not jump.
+ */
 .app-side {
   position: relative;
   z-index: 30;
-  width: 76px;
+  width: 52px;
   flex: none;
   align-self: stretch;
   min-height: 0;
   max-height: 100%;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  overflow: visible;
+  overflow: hidden;
+  padding: 10px;
+  transition: width 180ms ease, padding 180ms ease;
+}
+html[data-sidebar="open"] .app-side {
+  width: 204px;
   padding: 10px 8px 12px;
 }
-.app-side[data-wide] {
-  width: 256px;
-  align-items: stretch;
-  overflow: auto;
-  padding: 10px 14px 10px 16px;
-  scrollbar-width: none;
-}
-.app-side[data-wide]::-webkit-scrollbar {
+html:not([data-sidebar="open"]) .side-label {
   display: none;
+}
+.side-logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  flex: none;
+  padding: 0 4px;
+  border-radius: 8px;
+}
+html[data-sidebar="open"] .side-logo {
+  padding: 0 8px;
+}
+.side-nav {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+}
+html[data-sidebar="open"] .side-nav,
+html[data-sidebar="open"] .side-foot {
+  padding: 0 8px;
+}
+.side-search {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  margin-bottom: 13px;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 0.03);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.04);
+  color: var(--ws-static-text-faint);
+  font-size: 12px;
+  line-height: 15px;
+  font-weight: 500;
+  letter-spacing: -0.28px;
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+.side-search .side-label {
+  color: #6e6e6e;
+}
+html[data-sidebar="open"] .side-search {
+  width: 100%;
+  height: 34px;
+  justify-content: flex-start;
+  padding-left: 9px;
+  margin-bottom: 12px;
+}
+.side-search:hover {
+  background: rgb(0 0 0 / 0.05);
+}
+.side-link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 8px;
+  color: #767676;
+  font-size: 14px;
+  line-height: 17px;
+  font-weight: 500;
+  letter-spacing: -0.28px;
+  white-space: nowrap;
+  transition: background 120ms ease, color 120ms ease;
+}
+html[data-sidebar="open"] .side-link {
+  width: 100%;
+  padding-right: 8px;
+}
+.side-link:hover {
+  background: rgb(0 0 0 / 0.05);
+  color: #0f0f0f;
+}
+.side-link[data-on] {
+  color: #0f0f0f;
+}
+.side-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+}
+.side-icon[data-fill] svg path {
+  fill: currentColor;
+}
+.side-dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #0f0f0f;
+  box-shadow: 0 0 0 1.5px #f5f5f5;
+}
+.side-foot {
+  margin-top: auto;
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.side-account {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 32px;
+  min-width: 0;
+  padding: 2px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+html[data-sidebar="open"] .side-account {
+  width: 100%;
+  padding: 2px 4px 2px 2px;
+}
+.side-account:hover {
+  background: rgb(0 0 0 / 0.05);
+}
+.side-avatar.side-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.08);
+}
+.bell-dot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #eb4236;
+  box-shadow: 0 0 0 1.5px #fff;
+  pointer-events: none;
 }
 .scroll-hide {
   scrollbar-width: none;
@@ -268,8 +416,8 @@ h1, h2 {
   flex: none;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 14px 0 20px;
+  gap: 4px;
+  padding: 0 14px 0 12px;
   border-bottom: 1px solid #f0f0f0;
 }
 .mark-dot {
@@ -756,9 +904,59 @@ h1, h2 {
 
 /* Onboarding split: the right panel and its drawings. Raw colours here are the drawing's own
    palette (a soft blue wash and blue-grey lines), which no Wideset token describes. */
+/* Figma 120:6794: a blue wash rising from the bottom, a white glow and a blue-violet glow drifting
+   across it at 28°. Every drawing sits above them. */
 .onboarding-panel {
-  background: linear-gradient(180deg, #eaf0fd 0%, #f7f9fe 60%, #ffffff 100%);
+  background: linear-gradient(0deg, #fff 0%, #f8fbfd 12%, #edf7ff 45%, #e3efff 100%);
   color: #0f0f0f;
+  isolation: isolate;
+}
+.onboarding-panel::before,
+.onboarding-panel::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 1074px;
+  border-radius: 50%;
+  rotate: -28deg;
+  pointer-events: none;
+}
+.onboarding-panel::before {
+  left: -630px;
+  top: 652px;
+  height: 332px;
+  background: rgb(255 255 255 / 0.3);
+  filter: blur(100px);
+}
+.onboarding-panel::after {
+  left: -105px;
+  top: 578px;
+  height: 359px;
+  background: linear-gradient(90deg, #c6deed, #7e6bfd 55%, #bf00e5);
+  opacity: 0.15;
+  filter: blur(140px);
+}
+.onboarding-art { max-width: none; }
+.onboarding-art-swap { animation: onboarding-art-in 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes onboarding-art-in {
+  from { opacity: 0; translate: 0 6px; }
+  to { opacity: 1; translate: 0 0; }
+}
+/* Figma 04: the scanner sweeps the page top to bottom and back, beam centred on the browser. */
+.onboarding-scan { animation: onboarding-scan 2.8s ease-in-out infinite alternate; }
+@keyframes onboarding-scan {
+  from { translate: 0 -96px; }
+  to { translate: 0 100px; }
+}
+/* Figma 13: your brand as a white disc inside a blue glass halo. */
+.onboarding-halo {
+  background: radial-gradient(circle at 50% 35%, rgb(160 190 255 / 0.55), rgb(92 140 255 / 0.55));
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.6), 0 12px 32px -8px rgb(54 107 255 / 0.35);
+  backdrop-filter: blur(8px);
+}
+.onboarding-disc {
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(20 21 26 / 0.06), 0 6px 16px -4px rgb(20 21 26 / 0.12);
 }
 .onboarding-ink-muted { color: #666a74; }
 .onboarding-ink-faint { color: #989ca9; }
@@ -793,7 +991,7 @@ h1, h2 {
   padding: 6px 14px 6px 6px;
   border-radius: 9999px;
   background: #fff;
-  box-shadow: inset 0 0 0 1px #dbe2f1, 0 1px 1px rgba(20, 21, 26, 0.03);
+  box-shadow: 0 1px 2px rgba(20, 21, 26, 0.05), 0 4px 12px -2px rgba(20, 21, 26, 0.08);
   transition: opacity 200ms ease;
   animation: onboarding-pop 420ms cubic-bezier(0.34, 1.4, 0.64, 1) both;
 }
@@ -802,7 +1000,7 @@ h1, h2 {
 .onboarding-competitor[data-state] { --tw-inset-ring-color: var(--ws-static-stroke-subtle); }
 .onboarding-competitor[data-state]:hover { --tw-inset-ring-color: var(--ws-static-stroke-base); }
 .onboarding-competitor [data-slot="tile-icon"] { width: 28px; height: 28px; }
-.onboarding-orbit-bubble { background: #fff; box-shadow: inset 0 0 0 1px #dbe2f1; }
+.onboarding-orbit-bubble { background: #fff; box-shadow: 0 1px 2px rgba(20, 21, 26, 0.05), 0 4px 12px -2px rgba(20, 21, 26, 0.08); }
 /* Figma 13 in motion: each competitor rides its ring around your brand, once every two minutes, upright all the way. */
 .onboarding-orbit-arm {
   width: 0;
@@ -977,6 +1175,8 @@ h1, h2 {
   .onboarding-shimmer-text,
   .onboarding-peek,
   .onboarding-orbit-pill,
+  .onboarding-scan,
+  .onboarding-art-swap,
   .onboarding-orbit-arm,
   .onboarding-orbit-upright { animation: none; }
   .onboarding-confetti { animation: none; opacity: 1; }
@@ -1234,6 +1434,156 @@ html:root {
 }
 
 /* Home: the ad cards and the composer lift only a little off the page. */
+/* Home (Figma 106:4285): the composer, its glow and dot field, the stack of ads, the ideas. */
+.home-stack-card {
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.1), 0 4px 3px -3px rgb(0 0 0 / 0.04), 0 4px 4px -3px rgb(0 0 0 / 0.03), 0 6px 4px rgb(0 0 0 / 0.01);
+}
+.home-composer {
+  z-index: 1;
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: 0 0 0 2px rgb(0 0 0 / 0.05), 0 9px 11px -6px rgb(0 0 0 / 0.12), 0 14px 15px -8px rgb(0 0 0 / 0.06), 0 21px 24px -8px rgb(0 0 0 / 0.04);
+}
+.home-composer[data-dragging] {
+  box-shadow: 0 0 0 2px #0f0f0f, 0 9px 11px -6px rgb(0 0 0 / 0.12);
+}
+.home-field textarea {
+  min-height: 80px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: -0.28px;
+  color: #0f0f0f;
+}
+.home-field textarea::placeholder {
+  color: rgb(15 15 15 / 0.4);
+}
+.home-plus.home-plus {
+  border-radius: 999px;
+  box-shadow: 0 1px 1px rgb(0 0 0 / 0.03);
+}
+.home-chip.home-chip {
+  gap: 4px;
+  padding-left: 8px !important;
+  padding-right: 8px !important;
+  font-size: 12px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: -0.28px;
+  color: #0f0f0f;
+}
+.home-chip.home-chip > svg {
+  width: 12px !important;
+  height: 12px !important;
+  opacity: 1 !important;
+  padding: 0 !important;
+  margin-inline-start: 4px !important;
+}
+.home-chip.home-chip:hover {
+  background: rgb(0 0 0 / 0.04);
+  border-color: transparent;
+}
+.home-send {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 999px;
+  background: #0f0f0f;
+  color: #fff;
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+.home-send:disabled {
+  background: #dbdbdb;
+  cursor: default;
+}
+.home-send:not(:disabled):hover {
+  background: #2a2a2a;
+}
+.home-glow {
+  position: absolute;
+  left: 50%;
+  top: -56px;
+  width: 730px;
+  height: 284px;
+  margin-left: -310px;
+  border-radius: 50%;
+  background: linear-gradient(90deg, #c5dded 4%, #6bbbfd 45%, #1979ff);
+  opacity: 0.12;
+  filter: blur(100px);
+  pointer-events: none;
+}
+.home-glow::after {
+  content: "";
+  position: absolute;
+  left: 37px;
+  top: 259px;
+  width: 452px;
+  height: 164px;
+  border-radius: 50%;
+  background: linear-gradient(90deg, #c5dded 4%, #7e6bfd 45%, #bf00e5);
+  opacity: 2;
+  filter: blur(40px);
+}
+.home-dots {
+  position: absolute;
+  left: -43px;
+  right: -43px;
+  top: -26px;
+  height: 212px;
+  background-image: radial-gradient(circle, rgb(0 0 0 / 0.12) 1px, transparent 1.2px);
+  background-size: 10px 10px;
+  -webkit-mask-image: radial-gradient(ellipse at center, transparent 30%, #000 55%, transparent 75%);
+  mask-image: radial-gradient(ellipse at center, transparent 30%, #000 55%, transparent 75%);
+  pointer-events: none;
+}
+.home-idea {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 50px;
+  padding: 8px;
+  border-radius: 12px;
+  text-align: left;
+  font-size: 12px;
+  line-height: 1.4;
+  font-weight: 500;
+  color: #3b3b3b;
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+.home-idea:hover {
+  background: rgb(0 0 0 / 0.04);
+}
 .home-soft-shadow {
   box-shadow: 0 var(--spacing-ws-1) var(--spacing-ws-3) color-mix(in srgb, var(--text-color-ws-static-strong) 5%, transparent);
+}
+
+/* Library (Figma 168:83): the floating generate pill, white with a soft shadow. */
+.gen-bar {
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px -6px rgb(0 0 0 / 0.12);
+}
+/* Sort in the top bar: a quiet track, a white pill for the choice, grey for the rest. */
+.sort-subtle.sort-subtle {
+  background: rgb(0 0 0 / 0.04);
+  box-shadow: none;
+}
+.sort-subtle [data-slot="segmented-control-item"][data-state="unchecked"] {
+  color: #737373;
+}
+.sort-subtle [data-slot="segmented-control-item"][data-state="unchecked"]:hover {
+  color: #0f0f0f;
+}
+/* Library search: outlined only, no fill shadow. */
+.lib-search [data-slot="text-input"] {
+  box-shadow: none;
+  border-color: rgb(0 0 0 / 0.1);
+  background: #fff;
 }

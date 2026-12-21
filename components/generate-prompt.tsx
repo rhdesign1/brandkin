@@ -39,7 +39,7 @@ import { RefThumb } from "@/components/ref-thumb";
 
 const spring = { type: "spring" as const, visualDuration: 0.35, bounce: 0.08 };
 /** 48px collapsed bar. Radius is half the height, so the pill is fully round. */
-const PILL_H = 48;
+const PILL_H = 44;
 const PILL_PAD = 8;
 /** The glass edge is 1px, so the visible inset is the padding plus that edge. */
 const PILL_EDGE = 1;
@@ -48,7 +48,7 @@ const OPEN_RADIUS = 24;
 /** The composer grows to this box once the page scrolls or someone starts using it. */
 const BOX_H = 156;
 const BOX_W = 640;
-const PILL_W = 376;
+const PILL_W = 440;
 /** The status pill while ads build is a little wider, for the line it carries. */
 const STATUS_W = 440;
 const RemoveIcon = hi(Cancel01Icon);
@@ -823,7 +823,7 @@ export function GeneratePrompt() {
           }
         }}
         onPointerLeave={() => setHovered(false)}
-        className="fixed inset-x-0 bottom-5 z-30 mx-auto shadow-[0_18px_48px_-12px_rgba(0,0,0,0.55)]"
+        className="gen-bar fixed inset-x-0 bottom-5 z-30 mx-auto"
         initial={false}
         animate={{ height: boxHeight, width, borderRadius: radius }}
         transition={reduce ? { duration: 0 } : spring}
@@ -832,12 +832,12 @@ export function GeneratePrompt() {
         <BorderBeam
           size="md"
           colorVariant="colorful"
-          theme="dark"
+          theme="light"
           strength={1}
-          brightness={1.9}
-          saturation={1.5}
-          glowSize={1.4}
-          active
+          brightness={1.2}
+          saturation={1.2}
+          glowSize={1}
+          active={busy}
           borderRadius={radius}
           className="h-full w-full"
           css={`
@@ -849,7 +849,7 @@ export function GeneratePrompt() {
             }
           `}
         >
-          <div className="dark h-full w-full overflow-hidden border border-white/20 bg-[rgba(18,18,18,0.94)] text-ws-static-strong backdrop-blur-md" style={{ borderRadius: "var(--prompt-r)" }}>
+          <div className="h-full w-full overflow-hidden border border-black/[0.08] bg-ws-static-container text-ws-static-strong" style={{ borderRadius: "var(--prompt-r)" }}>
             <div className="flex h-full flex-col">
               {showThread ? thread : null}
               {statusPill ?? composer}

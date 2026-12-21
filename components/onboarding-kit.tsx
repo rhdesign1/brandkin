@@ -8,8 +8,8 @@ import { AccountPreview, AuthFrame, AuthSwitch } from "@/components/auth-screen"
 import { ProductMark } from "@/components/product-mark";
 import { Button, DropdownMenu, IconButton, InlineAlert, LinkButton, StatusBadge, TextInput } from "@wideset/react";
 import { brandSteps, continueAccount, nextBrandStep, previewSteps, previousBrandStep, switchAccount, type BrandStep } from "@/lib/onboarding-path";
-import { AboutStep, AssetsStep, CompetitorsStep, Heading, ProfilePanel, assetUrl, type ReadingState } from "@/components/onboarding-business";
-import { Confetti, FlowDots, FoldersDrawing, GoalsDrawing, KitSkeleton, OnboardingSplit, OrbitDrawing, PlatformsDrawing, SellsToDrawing } from "@/components/onboarding-stage";
+import { AboutStep, AssetsStep, CompetitorsStep, Heading, ProfilePanel, type ReadingState } from "@/components/onboarding-business";
+import { Confetti, FlowDots, FoldersDrawing, GoalsDrawing, OnboardingSplit, OrbitDrawing, PlatformsDrawing, ScanDrawing, SellsToDrawing } from "@/components/onboarding-stage";
 import { AnswerRows, BrandBento, answerRows, type Found } from "@/components/onboarding-bento";
 import { Alert02Icon, FigmaIcon, Globe02Icon, Loading03Icon, MoreHorizontalIcon, PencilEdit02Icon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { Hi, hi } from "@/components/hugeicon";
@@ -262,10 +262,10 @@ export function OnboardingKit({
 
   const flowAt = step === "source" ? 0 : step === "about" ? 1 + question : step === "profile" ? 4 : step === "assets" ? 5 : step === "competitors" ? 6 : -1;
   const dots = flowAt >= 0 ? <FlowDots count={7} at={flowAt} /> : null;
-  const panel = step === "source" ? <KitSkeleton />
-    : step === "about" ? (question === 0 ? <GoalsDrawing goals={business.goals} /> : question === 1 ? <PlatformsDrawing platforms={business.platforms} /> : <SellsToDrawing sellsTo={business.sellsTo} />)
-    : step === "assets" ? <FoldersDrawing assets={kit?.business.assets ?? []} src={(asset) => assetUrl(asset.key)} />
-    : step === "competitors" ? <OrbitDrawing competitors={kit?.business.competitors ?? []} />
+  const panel = step === "source" ? <ScanDrawing />
+    : step === "about" ? (question === 0 ? <GoalsDrawing /> : question === 1 ? <PlatformsDrawing platforms={business.platforms} /> : <SellsToDrawing sellsTo={business.sellsTo} />)
+    : step === "assets" ? <FoldersDrawing filled={Boolean(kit && kit.business.assets.length + kit.business.adLinks.length > 0)} />
+    : step === "competitors" ? <OrbitDrawing competitors={kit?.business.competitors ?? []} logo={kit?.logo?.icon || kit?.logo?.primary} />
     : null;
 
   const stepContent = (
@@ -343,6 +343,14 @@ export function OnboardingKit({
           <div ref={topRef} />
           {step === "profile" ? (
             <div key={step} className="onboarding-step flex flex-1 flex-col" data-direction={direction}>{stepContent}</div>
+          ) : step === "done" ? (
+            /* Figma 14: the end of setup stands alone in the middle, confetti all around it. */
+            <main className="relative z-[1] flex flex-1 items-center justify-center px-ws-12 py-ws-14">
+              <div key={step} className="onboarding-step w-full max-w-[400px]" data-direction={direction}>
+                {stepError}
+                {stepContent}
+              </div>
+            </main>
           ) : (
             <OnboardingSplit panel={panel}>
               <div key={step} className="onboarding-step" data-direction={direction}>
@@ -517,8 +525,8 @@ function DoneStep({ kit, onStart, onReview }: { kit: BrandKit; onStart: () => vo
   const rules = kit.business.notes.split("\n").filter((line) => line.trim()).length;
   const confirmed = kit.business.competitors.filter((item) => item.state === "confirmed").length;
   return (
-    <div className="flex flex-col">
-      <span className="mb-[20px] grid size-[40px] place-items-center rounded-full bg-ws-dynamic-primary-default text-ws-dynamic-on-primary-default"><Hi icon={Tick02Icon} size={18} /></span>
+    <div className="flex flex-col text-center">
+      <span className="mx-auto mb-[20px] grid size-[40px] place-items-center rounded-full bg-ws-dynamic-primary-default text-ws-dynamic-on-primary-default"><Hi icon={Tick02Icon} size={18} /></span>
       <Heading title={`${kit.name || "Your brand"} is ready`} body="Your brand, goal and rules are set. Every ad starts from here." />
       <div className="mt-[28px]">
         <AnswerRows rows={[

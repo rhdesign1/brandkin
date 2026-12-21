@@ -25,7 +25,7 @@ export function LibrarySort({ value, hrefs }: { value: string; hrefs: Record<(ty
   const selection = useFilterSelection();
   const current = selection?.filters.sort ?? value;
   return (
-    <SegmentedControl aria-label="Sort" size="sm" value={current} onValueChange={(next) => {
+    <SegmentedControl aria-label="Sort" size="sm" className="sort-subtle" value={current} onValueChange={(next) => {
       if (selection) selection.patch({ sort: next as SortKey });
       else router.push(hrefs[next as (typeof SORTS)[number][0]]);
     }}>
@@ -44,7 +44,7 @@ export function LibrarySearchBar({ q, hidden }: { q: string; hidden: { name: str
   const count = filters ? FACETS.reduce((total, facet) => total + facetSelected(filters, facet).length, 0) + (filters.untagged ? 1 : 0) : 0;
   return (
     <div className="flex items-center gap-ws-5">
-      <div className="min-w-0 flex-1">
+      <div className="lib-search min-w-0 flex-1">
         <SearchBox q={filters?.q ?? q} hidden={hidden} onSearch={selection ? (query) => selection.patch({ q: query }) : undefined} />
       </div>
       {panel ? (

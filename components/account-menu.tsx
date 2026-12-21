@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useClerk, useUser } from "@clerk/nextjs";
-import { UserIcon } from "@hugeicons/core-free-icons";
+import { MoreVerticalIcon, UserIcon } from "@hugeicons/core-free-icons";
 import { Avatar, Button, DropdownMenu } from "@wideset/react";
 import { Hi } from "@/components/hugeicon";
 import Link from "next/link";
@@ -45,26 +45,23 @@ export function AccountMenu({
   const router = useRouter();
   const mark = initials(profile.name, profile.email);
   const avatar = profile.imageUrl ? (
-    <Avatar size="lg" shape="round" src={profile.imageUrl} alt="" initials={mark} />
+    <Avatar size="md" shape="square" src={profile.imageUrl} alt="" initials={mark} className="side-avatar" />
   ) : (
-    <Avatar size="lg" shape="round" initials={mark} />
+    <Avatar size="md" shape="square" initials={mark} className="side-avatar" />
   );
   return (
     <DropdownMenu>
       <DropdownMenu.Trigger asChild>
-        <Button
-          type="button"
-          preset="ghost"
-          variant="secondary"
-          size="md"
-          aria-label={wide ? `Account, ${profile.name}` : "Account"}
-          className={wide ? "w-full min-w-0 justify-start" : "w-ws-forms-md px-ws-0"}
-        >
+        <button type="button" aria-label={`Account, ${profile.name}`} className="side-account">
           {avatar}
-          {wide ? <span className="min-w-0 truncate">{profile.name}</span> : null}
-        </Button>
+          <span className="side-label flex min-w-0 flex-1 flex-col items-start gap-[2px] text-left">
+            <span className="w-full truncate text-[12px] leading-[15px] font-medium tracking-[-0.28px] text-ws-static-strong">{profile.name}</span>
+            <span className="w-full truncate text-[10px] leading-[12px] font-medium tracking-[-0.2px] text-ws-static-subtle">{admin ? "Admin" : brandName ?? "Member"}</span>
+          </span>
+          <span className="side-label shrink-0 text-ws-static-subtle"><Hi icon={MoreVerticalIcon} size={14} /></span>
+        </button>
       </DropdownMenu.Trigger>
-      <DropdownMenu.Content side="right" align="end">
+      <DropdownMenu.Content side="right" align="end" sideOffset={8}>
         <DropdownMenu.Label className="gap-ws-1 flex flex-col">
           <span className="typography-label-strong-sm text-ws-static-strong">{profile.name}</span>
           {profile.email && profile.email !== profile.name ? (
@@ -97,7 +94,7 @@ export function ClerkAccount({
 }) {
   const { isLoaded, isSignedIn, user } = useUser();
   const { signOut } = useClerk();
-  if (!isLoaded) return <Avatar size="lg" shape="round" icon={<Hi icon={UserIcon} size={20} />} aria-label="Account" />;
+  if (!isLoaded) return <Avatar size="md" shape="square" icon={<Hi icon={UserIcon} size={16} />} aria-label="Account" className="side-avatar" />;
   if (!isSignedIn || !user) return <SignInControl wide={wide} />;
   const email = user.primaryEmailAddress?.emailAddress || "";
   const name = user.fullName || email || "Account";

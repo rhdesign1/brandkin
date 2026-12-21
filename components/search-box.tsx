@@ -8,7 +8,14 @@ export function SearchBox({ q, hidden, onSearch }: { q: string; hidden: { name: 
   const form = useRef<HTMLFormElement>(null);
   const timer = useRef<number | null>(null);
   const [text, setText] = useState(q);
+  const input = useRef<HTMLInputElement>(null);
   useEffect(() => setText(q), [q]);
+  // The sidebar's Search lands here as /#search: put the cursor in the field.
+  useEffect(() => {
+    if (window.location.hash !== "#search") return;
+    input.current?.focus();
+    history.replaceState(null, "", window.location.pathname + window.location.search);
+  }, []);
   useEffect(() => () => {
     if (timer.current) window.clearTimeout(timer.current);
   }, []);
@@ -26,6 +33,7 @@ export function SearchBox({ q, hidden, onSearch }: { q: string; hidden: { name: 
           <TextInput.Icon icon={SearchIcon} />
         </TextInput.Prefix>
         <TextInput.Input
+          ref={input}
           type="search"
           name="q"
           value={text}

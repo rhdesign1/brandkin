@@ -2,18 +2,21 @@
 
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
 import Link from "next/link";
+import type { IconSvgElement } from "@hugeicons/react";
 import {
+  Add01Icon,
   ArrowLeft01Icon,
   ArrowUp02Icon,
   Cancel01Icon,
   CheckmarkCircle02Icon,
+  Clock01Icon,
+  CloudUploadIcon,
   InformationCircleIcon,
-  LibraryIcon,
+  Linkedin01Icon,
   Loading03Icon,
   PlayIcon,
-  Radar01Icon,
-  SparklesIcon,
   Upload01Icon,
+  UserAdd01Icon,
 } from "@hugeicons/core-free-icons";
 import { Button, IconButton, ListItem, Select, Textarea, Tooltip } from "@/components/ws";
 import { Hi, hi } from "@/components/hugeicon";
@@ -25,6 +28,7 @@ import { ARCHETYPE_FULL } from "@/lib/taxonomy";
 import { GeneratedCard } from "@/components/generated-card";
 import { RefThumb } from "@/components/ref-thumb";
 import { applyBuild, beginRun, useCanvasSlots, type CanvasSlot } from "@/lib/generate/canvas-store";
+import { notify } from "@/lib/notifications";
 import type { InlineImage } from "@/lib/generate/providers";
 import { readLines } from "@/lib/generate/read-lines";
 import type { BuildEvent } from "@/lib/generate/run";
@@ -36,9 +40,7 @@ const SendIcon = hi(ArrowUp02Icon);
 const RemoveIcon = hi(Cancel01Icon);
 const BackIcon = hi(ArrowLeft01Icon);
 const UploadIcon = hi(Upload01Icon);
-const LibrarySlot = hi(LibraryIcon);
-const RadarSlot = hi(Radar01Icon);
-const SuggestIcon = hi(SparklesIcon);
+const AddIcon = hi(Add01Icon);
 
 /** Enough for a folder of someone's ads, small enough that the browser keeps every preview in memory. */
 const MAX_FILES = 50;
@@ -66,11 +68,11 @@ const FORMAT_RATIO: Record<string, string> = {
   "li-1-1": "1 / 1",
 };
 
-const SUGGESTIONS: { text: string; type?: string; goal?: string }[] = [
-  { text: "Turn our best customer quote into a LinkedIn ad", type: "4", goal: "demo" },
-  { text: "Ads for our new feature, in the style of the ads I uploaded", goal: "launch" },
-  { text: "A before and after ad that shows the time we save", type: "2", goal: "trial" },
-  { text: "Invite heads of marketing to our next webinar", goal: "event" },
+const SUGGESTIONS: { text: string; prompt: string; icon: IconSvgElement; brand?: boolean; type?: string; goal?: string }[] = [
+  { text: "LinkedIn ad with our best customer quote", prompt: "Turn our best customer quote into a LinkedIn ad", icon: Linkedin01Icon, brand: true, type: "4", goal: "demo" },
+  { text: "New feature ads styled like my uploads", prompt: "Ads for our new feature, in the style of the ads I uploaded", icon: CloudUploadIcon, goal: "launch" },
+  { text: "Show time saved in a before-and-after ad", prompt: "A before and after ad that shows the time we save", icon: Clock01Icon, type: "2", goal: "trial" },
+  { text: "Invite marketing heads to our next webinar", prompt: "Invite heads of marketing to our next webinar", icon: UserAdd01Icon, goal: "event" },
 ];
 
 function fileKey(file: File): string {
@@ -89,8 +91,8 @@ function ChipSelect({ label, options, value, onChange }: { label: string; option
   const selected = labelOf(options, value);
   return (
     <Select value={value} onValueChange={(next) => onChange(String(next))}>
-      <Select.Trigger aria-label={label} size="sm" preset="border" className="w-auto min-w-0 rounded-ws-control-full">
-        <span className={selected ? "truncate" : "truncate text-ws-static-subtle"}>{selected ?? label}</span>
+      <Select.Trigger aria-label={label} size="sm" preset="ghost" className="home-chip w-auto min-w-0 rounded-ws-control-full">
+        <span className="truncate">{selected ?? label}</span>
       </Select.Trigger>
       <Select.Content>
         {options.map((item) => (
@@ -104,9 +106,9 @@ function ChipSelect({ label, options, value, onChange }: { label: string; option
 }
 
 function Thumb({ item, onRemove, size = "md" }: { item: Attachment; onRemove?: () => void; size?: "sm" | "md" }) {
-  const box = size === "sm" ? "size-ws-16" : "size-ws-19";
+  const box = size === "sm" ? "size-ws-16 rounded-ws-container-sm" : "size-[54px] rounded-[6px]";
   return (
-    <div className={`group relative ${box} shrink-0 overflow-hidden rounded-ws-container-sm border border-ws-static-subtle bg-ws-static-background`}>
+    <div className={`group relative ${box} shrink-0 overflow-hidden border border-ws-static-subtle bg-ws-static-background`}>
       {item.kind === "image" ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={item.url} alt={item.file.name} className="size-full object-cover" />
@@ -134,24 +136,29 @@ function Thumb({ item, onRemove, size = "md" }: { item: Attachment; onRemove?: (
   );
 }
 
-/** Three ads fanned out: what Home makes, in place of an icon. */
+/** Three ad cards fanned out (Figma 106:4321): what Home makes, in place of an icon. */
 function AdStack() {
-  const card = "absolute inset-0 overflow-hidden rounded-ws-container-sm border border-ws-static-subtle bg-ws-static-container p-ws-3 home-soft-shadow";
+  function Card({ className }: { className: string }) {
+    return (
+      <div className={`home-stack-card absolute ${className}`}>
+        <div className="relative size-full rounded-[8px] bg-black/[0.03]">
+          <span className="absolute top-[36px] right-[6px] flex flex-col gap-[4px]">
+            <span className="size-[8px] rounded-full bg-black/[0.16]" />
+            <span className="size-[8px] rounded-[2px] bg-black/[0.16]" />
+            <span className="size-[8px] rounded-full bg-black/[0.16]" />
+          </span>
+          <span className="absolute right-[6px] bottom-[6px] left-[6px] grid h-[10px] place-items-center rounded-full bg-black/[0.16]">
+            <span className="h-[2px] w-[22px] rounded-full bg-white" />
+          </span>
+        </div>
+      </div>
+    );
+  }
   return (
-    <div aria-hidden className="relative h-ws-22 w-ws-20">
-      <div className={`${card} -translate-x-1/2 -rotate-12`}>
-        <div className="h-1/2 rounded-ws-control-sm bg-ws-static-background" />
-        <div className="mt-ws-2 h-ws-2 w-3/4 rounded-ws-control-full bg-ws-static-background" />
-      </div>
-      <div className={`${card} translate-x-1/2 rotate-12`}>
-        <div className="h-1/2 rounded-ws-control-sm bg-ws-static-background" />
-        <div className="mt-ws-2 h-ws-2 w-3/4 rounded-ws-control-full bg-ws-static-background" />
-      </div>
-      <div className={`${card} flex flex-col`}>
-        <div className="h-ws-2 w-1/2 rounded-ws-control-full bg-ws-static-foreground" />
-        <div className="mt-ws-2 h-ws-2 w-3/4 rounded-ws-control-full bg-ws-static-background" />
-        <div className="mt-auto h-1/2 rounded-ws-control-sm bg-ws-non-semantic-green-subtle" />
-      </div>
+    <div aria-hidden className="relative h-[104px] w-[104px]">
+      <Card className="top-[16px] left-[2px] h-[80px] w-[55px] -rotate-[8deg] p-[3px] opacity-60" />
+      <Card className="top-[10px] right-[2px] h-[80px] w-[55px] rotate-[8deg] p-[3px] opacity-60" />
+      <Card className="top-0 left-[16px] h-[104px] w-[72px] p-[4px]" />
     </div>
   );
 }
@@ -161,7 +168,7 @@ function CostHint({ images, videos }: { images: number; videos: number }) {
   return (
     <Tooltip size="sm" delayDuration={200}>
       <Tooltip.Trigger asChild>
-        <button type="button" className="flex items-center gap-ws-3 rounded-ws-control-sm px-ws-3 typography-label-sm text-ws-static-subtle outline-none focus-visible:underline">
+        <button type="button" className="flex items-center gap-ws-3 rounded-ws-control-sm px-ws-3 text-[12px] leading-[20px] font-medium text-[#6e6e6e] outline-none focus-visible:underline">
           <span>About {formatCost(estimate.total)} for {estimate.variants} ads</span>
           <Hi icon={InformationCircleIcon} size={14} />
         </button>
@@ -313,6 +320,7 @@ function RunView({ run, onBack }: { run: Sent; onBack: () => void }) {
       });
       if (building) say({ id: building, from: "step", done: true, text: ready.size ? `${ready.size} of ${made.length} ads ready` : "The ads did not finish." });
       say({ from: "adkin", text: ready.size ? "Here they are. Reply to change something, and I will make a new round." : "Nothing came back this time. Send it again in a moment." });
+      if (ready.size) notify({ text: `${ready.size} ${ready.size === 1 ? "ad is" : "ads are"} ready`, detail: run.prompt.slice(0, 60) || undefined, href: "/generated" });
     } catch (caught) {
       say({ from: "adkin", text: caught instanceof Error ? caught.message : "Could not generate." });
     } finally {
@@ -554,40 +562,17 @@ export function HomeView({ admin, pending, clerk, profile }: { admin: boolean; p
       {run ? (
         <RunView run={run} onBack={() => setRun(null)} />
       ) : (
-        <div className="flex min-h-full flex-col items-center justify-center px-ws-9 py-ws-14">
-          <div className="flex w-full max-w-2xl flex-col items-center">
+        <div className="relative flex min-h-full flex-col items-center overflow-hidden px-ws-9 pt-[80px] pb-ws-14">
+          <div className="flex w-full max-w-[506px] flex-col items-center">
             <AdStack />
-            <h1 className="mt-ws-12 text-center typography-title-lg text-ws-static-strong">What ads should we make?</h1>
-            <p className="mt-ws-5 text-center typography-body-md text-ws-static-subtle">
+            <h1 className="font-heading mt-ws-9 text-center text-[40px] leading-[48px] font-medium tracking-[-0.8px] text-ws-static-strong">What ads should we make?</h1>
+            <p className="mt-ws-7 text-center text-[14px] leading-[20px] font-medium tracking-[-0.28px] text-[#6e6e6e]">
               Describe the ad, or drop in ads you like. Adkin makes four in your brand.
             </p>
 
-            <div className="relative mt-ws-14 w-full">
-            <div
-              className="relative w-full rounded-ws-container-lg bg-ws-static-background p-ws-3"
-              onDragEnter={onDrag}
-              onDragOver={onDrag}
-              onDragLeave={onDrag}
-              onDrop={onDrop}
-            >
-              <div className="flex flex-wrap items-center gap-ws-2 px-ws-3 pb-ws-3">
-                <Button type="button" size="sm" preset="ghost" variant="secondary" onClick={() => picker.current?.click()}>
-                  <Button.Icon icon={UploadIcon} />
-                  Upload ads
-                </Button>
-                <Button asChild size="sm" preset="ghost" variant="secondary">
-                  <Link href="/">
-                    <Button.Icon icon={LibrarySlot} />
-                    From the library
-                  </Link>
-                </Button>
-                <Button asChild size="sm" preset="ghost" variant="secondary">
-                  <Link href="/radar">
-                    <Button.Icon icon={RadarSlot} />
-                    From competitors
-                  </Link>
-                </Button>
-              </div>
+            <div className="relative mt-[80px] w-full">
+              <div aria-hidden className="home-glow" />
+              <div aria-hidden className="home-dots" />
               <input
                 ref={picker}
                 type="file"
@@ -598,13 +583,16 @@ export function HomeView({ admin, pending, clerk, profile }: { admin: boolean; p
                 aria-hidden="true"
                 onChange={(event) => { add(pick(event.target.files)); event.target.value = ""; }}
               />
-
               <div
                 data-dragging={dragging ? "" : undefined}
-                className="relative rounded-ws-container-md border border-ws-static-subtle bg-ws-static-container home-soft-shadow data-dragging:border-dashed data-dragging:border-ws-static-strong"
+                className="home-composer relative"
+                onDragEnter={onDrag}
+                onDragOver={onDrag}
+                onDragLeave={onDrag}
+                onDrop={onDrop}
               >
                 {dragging ? (
-                  <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center rounded-ws-container-md bg-ws-static-container">
+                  <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center rounded-[24px] bg-ws-static-container">
                     <span className="flex items-center gap-ws-5 typography-label-md text-ws-static-strong">
                       <Hi icon={Upload01Icon} size={16} />
                       Drop ads to add them, up to {MAX_FILES}
@@ -613,23 +601,21 @@ export function HomeView({ admin, pending, clerk, profile }: { admin: boolean; p
                 ) : null}
 
                 {files.length ? (
-                  <div className="px-ws-7 pt-ws-7">
-                    <div className="scroll-hide flex gap-ws-3 overflow-x-auto pb-ws-2">
+                  <div className="px-[10px] pt-[10px]">
+                    <div className="scroll-hide flex gap-[6px] overflow-x-auto">
                       {files.map((item) => <Thumb key={item.id} item={item} onRemove={() => remove(item.id)} />)}
                     </div>
-                    <div className="mt-ws-3 flex items-center gap-ws-5 typography-caption-md text-ws-static-subtle">
-                      <span>
-                        {files.length} of {MAX_FILES} files
-                      </span>
-                      <button type="button" className="underline-offset-4 hover:underline focus-visible:underline outline-none" onClick={clear}>
+                    <div className="mt-[6px] flex items-center gap-ws-5 px-[2px] text-[11px] leading-[16px] font-medium text-[#6e6e6e]">
+                      <span>{files.length} of {MAX_FILES} files</span>
+                      <button type="button" className="underline-offset-4 outline-none hover:underline focus-visible:underline" onClick={clear}>
                         Remove all
                       </button>
                     </div>
                   </div>
                 ) : null}
-                {note ? <p className="px-ws-7 pt-ws-3 typography-caption-md text-ws-static-subtle">{note}</p> : null}
+                {note ? <p className="px-[12px] pt-ws-3 typography-caption-md text-ws-static-subtle">{note}</p> : null}
 
-                <div className="flex items-start gap-ws-5 p-ws-5">
+                <div className="p-[12px]">
                   <Textarea
                     ref={field}
                     aria-label="Describe the ads"
@@ -638,8 +624,8 @@ export function HomeView({ admin, pending, clerk, profile }: { admin: boolean; p
                     resize="none"
                     size="md"
                     placeholder="Describe the ad you want, or drop in a folder of ads you like"
-                    className="composer-bare min-h-0 flex-1"
-                    contentClassName="px-ws-3"
+                    className="composer-bare home-field min-h-0 w-full"
+                    contentClassName="px-ws-0"
                     onChange={(event) => setDraft(event.target.value)}
                     onPaste={onPaste}
                     onKeyDown={(event) => {
@@ -649,52 +635,49 @@ export function HomeView({ admin, pending, clerk, profile }: { admin: boolean; p
                       }
                     }}
                   />
-                  <IconButton
-                    type="button"
-                    icon={SendIcon}
-                    aria-label="Generate"
-                    size="md"
-                    preset="filled"
-                    variant="primary"
-                    className="rounded-ws-control-full"
-                    disabled={!ready}
-                    onClick={submit}
-                  />
                 </div>
 
-                <div className="flex flex-wrap items-center gap-ws-3 px-ws-7 pb-ws-7">
+                <div className="flex items-center gap-ws-3 px-[16px] pb-[16px]">
+                  <Tooltip size="sm" delayDuration={300}>
+                    <Tooltip.Trigger asChild>
+                      <IconButton type="button" icon={AddIcon} aria-label="Add ads you like" size="md" preset="border" variant="secondary" className="home-plus" onClick={() => picker.current?.click()} />
+                    </Tooltip.Trigger>
+                    <Tooltip.Content side="bottom">
+                      <Tooltip.Label>Add ads you like, up to {MAX_FILES}</Tooltip.Label>
+                    </Tooltip.Content>
+                  </Tooltip>
+                  <span className="flex-1" />
                   <ChipSelect label="Ad type" options={TYPE_OPTIONS} value={type} onChange={setType} />
                   <ChipSelect label="Goal" options={GOAL_OPTIONS} value={goal} onChange={setGoal} />
                   <ChipSelect label="Format" options={FORMAT_OPTIONS} value={format} onChange={setFormat} />
-                  <span className="flex-1" />
-                  <CostHint images={counts.images} videos={counts.videos} />
+                  <button type="button" aria-label="Generate" className="home-send ml-ws-3" disabled={!ready} onClick={submit}>
+                    <Hi icon={ArrowUp02Icon} size={20} />
+                  </button>
                 </div>
+              </div>
+              <div className="relative mt-[11px] flex justify-end">
+                <CostHint images={counts.images} videos={counts.videos} />
               </div>
             </div>
 
-            </div>
-
-            <div className="relative mt-ws-14 w-full">
-              <p className="px-ws-5 typography-label-sm text-ws-static-subtle">Suggestions</p>
-              <ul className="mt-ws-3 flex flex-col">
+            <div className="relative mt-[57px] w-full">
+              <p className="text-center text-[14px] leading-[20px] font-medium tracking-[-0.28px] text-ws-static-strong">Not sure where to start? Try one of these:</p>
+              <ul className="mt-ws-9 grid grid-cols-2 gap-ws-5">
                 {SUGGESTIONS.map((item) => (
                   <li key={item.text}>
-                    <Button
+                    <button
                       type="button"
-                      size="md"
-                      preset="ghost"
-                      variant="secondary"
-                      className="w-full justify-start text-ws-static-base"
+                      className="home-idea"
                       onClick={() => {
-                        setDraft(item.text);
+                        setDraft(item.prompt);
                         if (item.type) setType(item.type);
                         if (item.goal) setGoal(item.goal);
                         field.current?.focus();
                       }}
                     >
-                      <Button.Icon icon={SuggestIcon} />
-                      <Button.TruncatedText>{item.text}</Button.TruncatedText>
-                    </Button>
+                      <span className={item.brand ? "text-[#0a66c2]" : "text-ws-static-strong"}><Hi icon={item.icon} size={20} /></span>
+                      <span>{item.text}</span>
+                    </button>
                   </li>
                 ))}
               </ul>
