@@ -29,8 +29,6 @@ import {
   Image02Icon,
   JusticeScale01Icon,
   TaskDone01Icon,
-  MetaIcon as MetaLogoIcon,
-  Linkedin01Icon,
   Megaphone01Icon,
   Money03Icon,
   Presentation01Icon,
@@ -42,6 +40,7 @@ import {
   Upload04Icon,
 } from "@hugeicons/core-free-icons";
 import { Hi, hi } from "@/components/hugeicon";
+import { BothMarks, LinkedInMark, MetaMark } from "@/components/brand-marks";
 import {
   AD_GOALS,
   type AdGoal,
@@ -63,8 +62,6 @@ const GOAL_ICONS: Record<AdGoal, ReturnType<typeof hi>> = {
   events: hi(Presentation01Icon),
   hiring: hi(Briefcase01Icon),
 };
-const LinkedInIcon = hi(Linkedin01Icon);
-const MetaIcon = hi(MetaLogoIcon);
 const CompanyIcon = hi(Building03Icon);
 const PeopleIcon = hi(UserGroupIcon);
 const BothIcon = hi(Layers01Icon);
@@ -91,6 +88,8 @@ const ROW_TILE = [
   TILE_TITLE,
   "[&_[data-slot=tile-description]]:text-ws-325 [&_[data-slot=tile-description]]:leading-ws-450",
 ].join(" ");
+/** Platform tiles carry the platforms' own logos, a little larger than an outline icon. */
+const LOGO_TILE = "[&_[data-slot=tile-icon]]:size-[24px] [&_[data-slot=tile-icon]>svg]:size-[22px]";
 const AddIcon = hi(Add01Icon);
 const RemoveIcon = hi(Delete02Icon);
 const CloseIcon = hi(Cancel01Icon);
@@ -132,12 +131,12 @@ function Check({ radio = false }: { radio?: boolean }) {
 }
 const TickIcon = hi(Tick02Icon);
 
-type Choice = { value: string; title: string; description?: string; icon?: ReturnType<typeof hi> };
+type Choice = { value: string; title: string; description?: string; icon?: (props: { className?: string }) => React.ReactNode };
 
 const PLATFORM_CHOICES: Choice[] = [
-  { value: "LinkedIn", title: "LinkedIn", description: "Sponsored content", icon: LinkedInIcon },
-  { value: "Meta", title: "Meta", description: "Facebook and Instagram", icon: MetaIcon },
-  { value: "both", title: "Both", description: "LinkedIn and Meta", icon: BothIcon },
+  { value: "LinkedIn", title: "LinkedIn", description: "Sponsored content", icon: LinkedInMark },
+  { value: "Meta", title: "Meta", description: "Facebook and Instagram", icon: MetaMark },
+  { value: "both", title: "Both", description: "LinkedIn and Meta", icon: BothMarks },
 ];
 
 const SELLS_CHOICES: Choice[] = [
@@ -242,7 +241,7 @@ export function AboutStep({ business, index, onChange, onIndex, onBack, onDone }
       ) : (
         <Tile.RadioGroup aria-label={question.title} className="mt-[10px] grid gap-ws-5" value={question.value} onValueChange={(value) => pick.current(value)}>
           {question.choices.map((choice) => (
-            <Tile.Radio key={choice.value} value={choice.value} icon={choice.icon} title={choice.title} description={choice.description} className={ROW_TILE}>
+            <Tile.Radio key={choice.value} value={choice.value} icon={choice.icon} title={choice.title} description={choice.description} className={question.choices === PLATFORM_CHOICES ? `${ROW_TILE} ${LOGO_TILE}` : ROW_TILE}>
               <Check radio />
             </Tile.Radio>
           ))}

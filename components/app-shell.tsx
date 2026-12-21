@@ -121,7 +121,7 @@ function SideLink({ href, label, icon, active, open, fill = false, badge }: { hr
   const link = (
     <Link href={href} aria-label={badge ? `${label}, ${badge}` : label} aria-current={active ? "page" : undefined} data-on={active || undefined} className="side-link">
       <span className="side-icon" data-fill={fill && active ? "" : undefined}>
-        <Hi icon={icon} size={24} />
+        <Hi icon={icon} size={20} />
         {badge && !open ? <span className="side-dot" aria-hidden /> : null}
       </span>
       <span className="side-label">{label}</span>
@@ -153,7 +153,7 @@ function SideSearch({ open }: { open: boolean }) {
         else router.push("/#search");
       }}
     >
-      <Hi icon={Search01Icon} size={24} className="shrink-0 text-ws-static-faint" />
+      <Hi icon={Search01Icon} size={20} className="shrink-0 text-ws-static-faint" />
       <span className="side-label">Search</span>
     </button>
   );

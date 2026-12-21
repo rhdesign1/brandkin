@@ -54,11 +54,11 @@ export function AccountMenu({
       <DropdownMenu.Trigger asChild>
         <button type="button" aria-label={`Account, ${profile.name}`} className="side-account">
           {avatar}
-          <span className="side-label flex min-w-0 flex-1 flex-col items-start gap-[2px] text-left">
-            <span className="w-full truncate text-[12px] leading-[15px] font-medium tracking-[-0.28px] text-ws-static-strong">{profile.name}</span>
-            <span className="w-full truncate text-[10px] leading-[12px] font-medium tracking-[-0.2px] text-ws-static-subtle">{admin ? "Admin" : brandName ?? "Member"}</span>
+          <span className="side-label flex min-w-0 flex-1 flex-col items-start gap-[1px] text-left">
+            <span className="w-full truncate text-[14px] leading-[17px] font-medium tracking-[-0.28px] text-ws-static-strong">{profile.name}</span>
+            <span className="w-full truncate text-[12px] leading-[15px] font-medium tracking-[-0.24px] text-ws-static-subtle">{admin ? "Admin" : brandName ?? "Member"}</span>
           </span>
-          <span className="side-label shrink-0 text-ws-static-subtle"><Hi icon={MoreVerticalIcon} size={14} /></span>
+          <span className="side-label side-more shrink-0 text-ws-static-subtle"><Hi icon={MoreVerticalIcon} size={16} /></span>
         </button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Content side="right" align="end" sideOffset={8}>

@@ -1,10 +1,10 @@
 "use client";
 
-import { type CSSProperties, type ReactNode } from "react";
-import { Building03Icon, UserGroupIcon } from "@hugeicons/core-free-icons";
+import { useId, type CSSProperties, type ReactNode } from "react";
+import { Briefcase01Icon, Building03Icon, Calendar03Icon, Megaphone01Icon, Money03Icon, Presentation01Icon, Rocket01Icon, UserAdd01Icon, UserGroupIcon } from "@hugeicons/core-free-icons";
 import type { IconSvgElement } from "@hugeicons/react";
 import { Hi } from "@/components/hugeicon";
-import type { BusinessProfile, Competitor } from "@/lib/generate/types";
+import type { AdGoal, BrandAsset, BusinessProfile, Competitor } from "@/lib/generate/types";
 
 /*
  * The right half of the onboarding: a soft gradient panel with a small drawing of the step.
@@ -119,11 +119,135 @@ function Art({ src, left, top, width, height, className = "" }: { src: string; l
   return <img src={src} alt="" width={width} height={height} draggable={false} className={`onboarding-art absolute select-none ${className}`} style={{ left, top, width, height }} />;
 }
 
-/* ---------- 1. goals (Figma 106:7609) ---------- */
+/* ---------- the folder (Figma 147:94), shared by goals and ads ---------- */
 
-/** Your brand as a blue folder, the goals as documents going into it. */
-export function GoalsDrawing() {
-  return <Stage><Art src="/onboarding/goal-folder.webp" left={182} top={217} width={340} height={380} /></Stage>;
+/** What a document in the folder shows: a goal's icon, a picture, a video or a page of text. */
+type FolderDoc = { id: string; kind: "goal" | "image" | "video" | "pdf"; icon?: IconSvgElement };
+
+/* Figma's folder frame is 286×338; with 60px of room for shadows it sits at 157,179 on the stage. */
+const PAD = 60;
+const DOC_W = 72.8;
+const DOC_H = 93.6;
+const MAX_DOCS = 5;
+
+/** Where the i-th of n documents rests: a fan from left to right, the middle one highest. */
+function docSlot(index: number, count: number): { left: number; top: number; rotate: number } {
+  const t = count === 1 ? 0 : (index / (count - 1)) * 2 - 1;
+  const reach = count === 1 ? 0 : count === 2 ? 34 : count === 3 ? 57 : 72;
+  const centre = 143 + t * reach;
+  return { left: PAD + centre - DOC_W / 2, top: PAD + 122 + (count > 1 ? 16 * t * t : 0), rotate: count === 1 ? 2 : t * (count > 3 ? 11 : 8.5) + 0.5 };
+}
+
+function DocFace({ doc }: { doc: FolderDoc }) {
+  if (doc.kind === "goal") {
+    return (
+      <>
+        {doc.icon ? <span className="absolute left-[10.4px] top-[10.4px] text-[#2e6bff]"><Hi icon={doc.icon} size={23} /></span> : null}
+        <span className="folder-line left-[10.4px] top-[44px] h-[5.2px] w-[52px] bg-black/[0.14]" />
+        <span className="folder-line left-[10.4px] top-[55px] h-[3.9px] w-[52px] bg-black/[0.07]" />
+        <span className="folder-line left-[10.4px] top-[64px] h-[3.9px] w-[40px] bg-black/[0.07]" />
+        <span className="folder-line left-[10.4px] top-[73px] h-[3.9px] w-[47px] bg-black/[0.07]" />
+      </>
+    );
+  }
+  if (doc.kind === "pdf") {
+    return (
+      <>
+        {[57.2, 46.8, 57.2, 36.4, 52, 41.6].map((width, row) => (
+          <span key={row} className="folder-line left-[7.8px] h-[5.2px] bg-[#ebedf2]" style={{ top: 10.4 * (row + 1), width }} />
+        ))}
+      </>
+    );
+  }
+  return (
+    <>
+      <span className={`absolute left-[7.8px] top-[7.8px] h-[41.6px] w-[57.2px] rounded-[3.9px] ${doc.kind === "video" ? "bg-[#cccfd6]" : "bg-[#e0e3e8]"}`}>
+        {doc.kind === "video" ? (
+          <svg aria-hidden width="13" height="11.7" viewBox="0 0 13 11.7" className="absolute left-[23.4px] top-[14.3px] -rotate-90">
+            <path d="M6.5 11.7 0 0h13z" fill="#fff" />
+          </svg>
+        ) : null}
+      </span>
+      <span className="folder-line left-[7.8px] top-[57.2px] h-[5.2px] w-[46.8px] bg-[#ebedf2]" />
+      <span className="folder-line left-[7.8px] top-[67.6px] h-[5.2px] w-[33.8px] bg-[#ebedf2]" />
+    </>
+  );
+}
+
+/**
+ * The folder's name pressed into the glass (Figma 133:29): blue at 55%, a dark inner shadow
+ * along the top of each letter and a thin white edge under it. CSS has no inner shadow for
+ * text, so it is an SVG filter.
+ */
+function FolderLabel({ text }: { text: string }) {
+  const id = useId().replace(/:/g, "");
+  return (
+    <svg aria-hidden width={234} height={40} viewBox="0 0 234 40" className="absolute select-none overflow-visible" style={{ left: PAD + 26, top: PAD + 248 }}>
+      <defs>
+        <filter id={`press-${id}`} x="-10%" y="-30%" width="120%" height="160%">
+          <feOffset in="SourceAlpha" dy="1.3" result="below" />
+          <feFlood floodColor="#fff" floodOpacity="0.45" />
+          <feComposite in2="below" operator="in" result="edge" />
+          <feOffset in="SourceAlpha" dy="1.3" result="down" />
+          <feGaussianBlur in="down" stdDeviation="0.65" result="soft" />
+          <feComposite in="SourceAlpha" in2="soft" operator="out" result="rim" />
+          <feFlood floodColor="rgb(5 26 115)" floodOpacity="0.55" />
+          <feComposite in2="rim" operator="in" result="inner" />
+          <feMerge>
+            <feMergeNode in="edge" />
+            <feMergeNode in="SourceGraphic" />
+            <feMergeNode in="inner" />
+          </feMerge>
+        </filter>
+      </defs>
+      <text x="117" y="27" textAnchor="middle" className="folder-label" filter={`url(#press-${id})`}>{text}</text>
+    </svg>
+  );
+}
+
+/**
+ * A glass folder that starts empty. Each thing the person adds drops in as a document, the
+ * newest five fanned out above the front; the fan re-spreads as more come in.
+ */
+function FolderDrawing({ label, docs }: { label: string; docs: FolderDoc[] }) {
+  const shown = docs.slice(-MAX_DOCS);
+  return (
+    <Stage>
+      <div className="absolute" style={{ left: 157, top: 179, width: 406, height: 458 }}>
+        <img src="/onboarding/folder-back.webp" alt="" draggable={false} className="onboarding-art absolute inset-0 h-full w-full select-none" />
+        {shown.map((doc, index) => {
+          const slot = docSlot(index, shown.length);
+          return (
+            <span key={doc.id} className="folder-doc" style={{ left: slot.left, top: slot.top, width: DOC_W, height: DOC_H, rotate: `${slot.rotate}deg` }}>
+              <span className="folder-doc-card">
+                <DocFace doc={doc} />
+              </span>
+            </span>
+          );
+        })}
+        <span className="folder-glass" style={{ left: PAD + 26, top: PAD + 200.2, width: 234, height: 137.8 }} />
+        <img src="/onboarding/folder-front.webp" alt="" draggable={false} className="onboarding-art absolute inset-0 h-full w-full select-none" />
+        <FolderLabel text={label} />
+      </div>
+    </Stage>
+  );
+}
+
+/* ---------- 1. goals ---------- */
+
+const GOAL_MARKS: Record<AdGoal, IconSvgElement> = {
+  leads: UserAdd01Icon,
+  demos: Calendar03Icon,
+  signups: Rocket01Icon,
+  sales: Money03Icon,
+  awareness: Megaphone01Icon,
+  events: Presentation01Icon,
+  hiring: Briefcase01Icon,
+};
+
+/** Your brand as a folder; every goal picked drops in as a document with its icon. */
+export function GoalsDrawing({ goals }: { goals: AdGoal[] }) {
+  return <FolderDrawing label="Your goals" docs={goals.map((goal) => ({ id: goal, kind: "goal", icon: GOAL_MARKS[goal] }))} />;
 }
 
 /* ---------- 2. platforms (Figma 120:6672, 151:146) ---------- */
@@ -132,12 +256,21 @@ export function GoalsDrawing() {
 export function PlatformsDrawing({ platforms }: { platforms: string[] }) {
   const linkedin = platforms.includes("LinkedIn");
   const meta = platforms.includes("Meta");
-  const art = linkedin && !meta
-    ? { src: "/onboarding/platform-linkedin.webp", left: 151, top: 198, width: 420, height: 420 }
-    : meta && !linkedin
-      ? { src: "/onboarding/platform-meta.webp", left: 149, top: 208, width: 420, height: 400 }
-      : { src: "/onboarding/platform-both.webp", left: 149, top: 208, width: 420, height: 400 };
-  return <Stage><Art key={art.src} {...art} className="onboarding-art-swap" /></Stage>;
+  /* Figma 147:186 at 1.35×: both posts start grey, a pick brings its brand ad in. LinkedIn sits on top. */
+  const box = { left: 76, top: 138, width: 567, height: 540 };
+  const layer = (src: string, on: boolean, origin: string) => (
+    <img src={src} alt="" draggable={false} data-on={on ? "" : undefined} className="onboarding-art platform-layer absolute inset-0 h-full w-full select-none" style={{ transformOrigin: origin }} />
+  );
+  return (
+    <Stage>
+      <div className="absolute" style={box}>
+        {layer("/onboarding/platform-li-off.webp", !linkedin, "33% 56%")}
+        {layer("/onboarding/platform-meta-off.webp", !meta, "70% 49%")}
+        {layer("/onboarding/platform-meta-on.webp", meta, "70% 49%")}
+        {layer("/onboarding/platform-li-on.webp", linkedin, "33% 56%")}
+      </div>
+    </Stage>
+  );
 }
 
 /* ---------- 3. sells to (Figma 31:270) ---------- */
@@ -213,12 +346,15 @@ export function SellsToDrawing({ sellsTo }: { sellsTo: BusinessProfile["sellsTo"
 /* ---------- 4. your ads (Figma 145:147, 145:233) ---------- */
 
 /** Your ads falling into the brand folder, and once something is dropped, tucked inside it. */
-export function FoldersDrawing({ filled }: { filled: boolean }) {
-  return (
-    <Stage>
-      <Art key={String(filled)} src={filled ? "/onboarding/ads-inside.webp" : "/onboarding/ads-falling.webp"} left={157} top={179} width={406} height={458} className="onboarding-art-swap" />
-    </Stage>
-  );
+export function FoldersDrawing({ assets, links }: { assets: BrandAsset[]; links: string[] }) {
+  const docs: FolderDoc[] = [
+    ...links.map((link): FolderDoc => ({ id: `link:${link}`, kind: "image" })),
+    ...assets.map((asset): FolderDoc => ({
+      id: asset.key,
+      kind: asset.mime.startsWith("video/") ? "video" : asset.mime === "application/pdf" || asset.kind === "manual" ? "pdf" : "image",
+    })),
+  ];
+  return <FolderDrawing label="Your ads" docs={docs} />;
 }
 
 /* ---------- 5. competitors ---------- */

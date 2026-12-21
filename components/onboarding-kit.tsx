@@ -263,8 +263,8 @@ export function OnboardingKit({
   const flowAt = step === "source" ? 0 : step === "about" ? 1 + question : step === "profile" ? 4 : step === "assets" ? 5 : step === "competitors" ? 6 : -1;
   const dots = flowAt >= 0 ? <FlowDots count={7} at={flowAt} /> : null;
   const panel = step === "source" ? <ScanDrawing />
-    : step === "about" ? (question === 0 ? <GoalsDrawing /> : question === 1 ? <PlatformsDrawing platforms={business.platforms} /> : <SellsToDrawing sellsTo={business.sellsTo} />)
-    : step === "assets" ? <FoldersDrawing filled={Boolean(kit && kit.business.assets.length + kit.business.adLinks.length > 0)} />
+    : step === "about" ? (question === 0 ? <GoalsDrawing goals={business.goals} /> : question === 1 ? <PlatformsDrawing platforms={business.platforms} /> : <SellsToDrawing sellsTo={business.sellsTo} />)
+    : step === "assets" ? <FoldersDrawing assets={kit?.business.assets ?? []} links={kit?.business.adLinks ?? []} />
     : step === "competitors" ? <OrbitDrawing competitors={kit?.business.competitors ?? []} logo={kit?.logo?.icon || kit?.logo?.primary} />
     : null;
 
