@@ -209,23 +209,31 @@ function FolderLabel({ text }: { text: string }) {
  * A glass folder that starts empty. Each thing the person adds drops in as a document, the
  * newest five fanned out above the front; the fan re-spreads as more come in.
  */
+/** Where the folder's front glass sits on the 406×458 frame (Figma 133:29). */
+const GLASS = { left: PAD + 26, top: PAD + 200.2, width: 234, height: 137.8 };
+
 function FolderDrawing({ label, docs }: { label: string; docs: FolderDoc[] }) {
   const shown = docs.slice(-MAX_DOCS);
+  const papers = shown.map((doc, index) => {
+    const slot = docSlot(index, shown.length);
+    return (
+      <span key={doc.id} className="folder-doc" style={{ left: slot.left, top: slot.top, width: DOC_W, height: DOC_H, rotate: `${slot.rotate}deg` }}>
+        <span className="folder-doc-card">
+          <DocFace doc={doc} />
+        </span>
+      </span>
+    );
+  });
   return (
     <Stage>
       <div className="absolute" style={{ left: 157, top: 179, width: 406, height: 458 }}>
         <img src="/onboarding/folder-back.webp" alt="" draggable={false} className="onboarding-art absolute inset-0 h-full w-full select-none" />
-        {shown.map((doc, index) => {
-          const slot = docSlot(index, shown.length);
-          return (
-            <span key={doc.id} className="folder-doc" style={{ left: slot.left, top: slot.top, width: DOC_W, height: DOC_H, rotate: `${slot.rotate}deg` }}>
-              <span className="folder-doc-card">
-                <DocFace doc={doc} />
-              </span>
-            </span>
-          );
-        })}
-        <span className="folder-glass" style={{ left: PAD + 26, top: PAD + 200.2, width: 234, height: 137.8 }} />
+        {/* Sharp papers stop at the glass; below it a blurred copy shows through. A plain filter blurs in every
+            browser, where a backdrop blur does not. */}
+        <div className="absolute inset-0" style={{ clipPath: `inset(0 0 ${458 - GLASS.top}px 0)` }}>{papers}</div>
+        <span className="folder-glass" style={GLASS}>
+          <span className="folder-glass-blur" style={{ left: -GLASS.left, top: -GLASS.top }}>{papers}</span>
+        </span>
         <img src="/onboarding/folder-front.webp" alt="" draggable={false} className="onboarding-art absolute inset-0 h-full w-full select-none" />
         <FolderLabel text={label} />
       </div>

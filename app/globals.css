@@ -988,9 +988,14 @@ html[data-sidebar="open"] .side-account {
 }
 .folder-glass {
   position: absolute;
+  overflow: hidden;
   border-radius: 20.8px;
-  backdrop-filter: blur(7.8px);
-  -webkit-backdrop-filter: blur(7.8px);
+}
+.folder-glass-blur {
+  position: absolute;
+  width: 406px;
+  height: 458px;
+  filter: blur(7.8px);
 }
 .folder-label {
   font-size: 19.5px;
@@ -1536,6 +1541,11 @@ html:root {
   font-weight: 500;
   letter-spacing: -0.28px;
   color: #0f0f0f;
+}
+/* A bolder check in every checkbox: the 24 px check is drawn at 12 px, so 3 here is 1.5 px on screen. */
+[role="checkbox"] [data-state="checked"] svg path,
+[role="checkbox"][data-state="checked"] svg path {
+  stroke-width: 3;
 }
 /* Home's ad stack fans out a little on hover. */
 .home-stack-card {

@@ -68,13 +68,13 @@ const BothIcon = hi(Layers01Icon);
 
 /* Tiles as Figma 31:78 and 31:197 draw them: white, tile corners, 14px sides, a black 1px edge when picked. */
 const TILE_BASE = "min-h-0 rounded-ws-tile radix-state-checked:bg-ws-static-container radix-state-checked:outline-0";
-const TILE = `${TILE_BASE} px-ws-8!`;
-const GRID_TILE = `${TILE} h-ws-18 py-0 gap-ws-6`;
-const TILE_TITLE = "[&_[data-slot=tile-title]]:text-ws-350 [&_[data-slot=tile-title]]:leading-ws-500 [&_[data-slot=tile-title]]:font-ws-medium [&_[data-slot=tile-title]]:tracking-ws-normal";
-/** Figma 13: a 56px competitor row on the subtle stroke whether it is ticked or not; the tick says it. */
+const TILE = `${TILE_BASE} px-ws-9!`;
+const TILE_TITLE = "[&_[data-slot=tile-title]]:text-[15px] [&_[data-slot=tile-title]]:leading-[20px] [&_[data-slot=tile-title]]:font-ws-medium [&_[data-slot=tile-title]]:tracking-[-0.15px]";
+const GRID_TILE = `${TILE} h-ws-19 py-0 gap-ws-6 [&_[data-slot=tile-icon]]:size-[18px] [&_[data-slot=tile-icon]>svg]:size-[18px] ${TILE_TITLE}`;
+/** Figma 13 (a step larger): a 64px competitor row on the subtle stroke whether it is ticked or not; the tick says it. */
 const COMPETITOR_TILE = [
   TILE,
-  "h-ws-19 py-0 gap-ws-7 [&_[data-slot=tile-body]]:items-center [&_[data-slot=tile-body]]:gap-ws-7",
+  "h-ws-20 py-0 gap-ws-7 [&_[data-slot=tile-body]]:items-center [&_[data-slot=tile-body]]:gap-ws-7",
   "onboarding-competitor",
   TILE_TITLE,
   "[&_[data-slot=tile-description]]:text-ws-300 [&_[data-slot=tile-description]]:leading-ws-400",
@@ -82,14 +82,14 @@ const COMPETITOR_TILE = [
 /** Figma 06/07: 16px icon, 12px to the text, title 14/20 medium over a 13/18 line, 2px apart. The ring is drawn inside, so a 1px edge is added to the padding. */
 const ROW_TILE = [
   TILE_BASE,
-  "py-[calc(var(--spacing-ws-7)_+_var(--spacing-ws-1))] pr-ws-8! pl-[calc(var(--spacing-ws-8)_+_var(--spacing-ws-1))]! gap-ws-7",
+  "py-[calc(var(--spacing-ws-9)_+_var(--spacing-ws-1))] pr-ws-9! pl-[calc(var(--spacing-ws-9)_+_var(--spacing-ws-1))]! gap-ws-7",
   "[&_[data-slot=tile-body]]:items-center [&_[data-slot=tile-body]]:gap-ws-7 [&_[data-slot=tile-body]>div]:gap-ws-2",
-  "[&_[data-slot=tile-icon]]:size-ws-9",
+  "[&_[data-slot=tile-icon]]:size-[18px] [&_[data-slot=tile-icon]>svg]:size-[18px]",
   TILE_TITLE,
   "[&_[data-slot=tile-description]]:text-ws-325 [&_[data-slot=tile-description]]:leading-ws-450",
 ].join(" ");
 /** Platform tiles carry the platforms' own logos, a little larger than an outline icon. */
-const LOGO_TILE = "[&_[data-slot=tile-icon]]:size-[24px] [&_[data-slot=tile-icon]>svg]:size-[22px]";
+const LOGO_TILE = "[&_[data-slot=tile-icon]]:size-[24px]! [&_[data-slot=tile-icon]>svg]:size-[22px]!";
 const AddIcon = hi(Add01Icon);
 const RemoveIcon = hi(Delete02Icon);
 const CloseIcon = hi(Cancel01Icon);
@@ -657,7 +657,7 @@ export function CompetitorsStep({ kit, onChange, onBack, onNext }: { kit: BrandK
       <Heading title="Are these your competitors?" body="We'll study their ads so yours stand apart." />
       {state === "loading" ? (
         <div className="mt-[28px] grid gap-ws-5" aria-busy="true" aria-label="Finding competitors">
-          {Array.from({ length: 4 }, (_, index) => <div key={index} className="onboarding-shimmer h-[56px] rounded-[10px]" />)}
+          {Array.from({ length: 4 }, (_, index) => <div key={index} className="onboarding-shimmer h-[64px] rounded-[10px]" />)}
         </div>
       ) : null}
       {message ? <InlineAlert className="mt-ws-12" status="info" persistent message={message} /> : null}
