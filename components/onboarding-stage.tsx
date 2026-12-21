@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, type CSSProperties, type ReactNode } from "react";
-import { Briefcase01Icon, Building03Icon, Calendar03Icon, Megaphone01Icon, Money03Icon, Presentation01Icon, Rocket01Icon, UserAdd01Icon, UserGroupIcon } from "@hugeicons/core-free-icons";
+import { Briefcase01Icon, Building03Icon, Calendar03Icon, Megaphone01Icon, Money03Icon, Presentation01Icon, Rocket01Icon, UserAdd01Icon } from "@hugeicons/core-free-icons";
 import type { IconSvgElement } from "@hugeicons/react";
 import { Hi } from "@/components/hugeicon";
 import type { AdGoal, BrandAsset, BusinessProfile, Competitor } from "@/lib/generate/types";
@@ -36,41 +36,6 @@ export function Stage({ children }: { children: ReactNode }) {
   return <div className="relative h-[896px] w-[720px] shrink-0">{children}</div>;
 }
 
-const R = 10;
-
-/** An elbow from (x1, y1) right to x, then vertical, then right to (x2, y2), with rounded corners. */
-function elbow(x1: number, y1: number, x: number, x2: number, y2: number): string {
-  if (Math.abs(y2 - y1) < 1) return `M ${x1} ${y1} L ${x2} ${y2}`;
-  const down = y2 > y1 ? 1 : -1;
-  return [
-    `M ${x1} ${y1}`,
-    `L ${x - R} ${y1}`,
-    `Q ${x} ${y1} ${x} ${y1 + down * R}`,
-    `L ${x} ${y2 - down * R}`,
-    `Q ${x} ${y2} ${x + R} ${y2}`,
-    `L ${x2} ${y2}`,
-  ].join(" ");
-}
-
-/** A vertical drop from (x1, y1) to a bus at busY, across, and down into (x2, y2). */
-export function drop(x1: number, y1: number, busY: number, x2: number, y2: number): string {
-  if (Math.abs(x2 - x1) < 1) return `M ${x1} ${y1} L ${x2} ${y2}`;
-  const side = x2 > x1 ? 1 : -1;
-  return [
-    `M ${x1} ${y1}`,
-    `L ${x1} ${busY - R}`,
-    `Q ${x1} ${busY} ${x1 + side * R} ${busY}`,
-    `L ${x2 - side * R} ${busY}`,
-    `Q ${x2} ${busY} ${x2} ${busY + R}`,
-    `L ${x2} ${y2}`,
-  ].join(" ");
-}
-
-/** A connector: solid once its end is picked, dashed while it waits. */
-export function Wire({ d, on }: { d: string; on: boolean }) {
-  return <path d={d} fill="none" strokeWidth={1} strokeLinecap="round" strokeLinejoin="round" className={`onboarding-wire ${on ? "is-on" : ""}`} />;
-}
-
 /** The wires of a drawing, on the stage's own coordinates. */
 function Wires({ children }: { children: ReactNode }) {
   return <svg className="absolute inset-0" width={720} height={896} viewBox="0 0 720 896" fill="none">{children}</svg>;
@@ -84,28 +49,6 @@ export function FlowDots({ count, at }: { count: number; at: number }) {
         <span key={index} className={`h-[4px] rounded-[2px] bg-ws-dynamic-primary-default transition-all duration-300 ${index === at ? "w-ws-9" : index < at ? "w-[4px]" : "w-[4px] opacity-[0.17]"}`} />
       ))}
     </div>
-  );
-}
-
-/** The person's brand before we know what it looks like: a dashed tile, so a wide logo never has to fit a circle. */
-export function BrandPlaceholder({ className = "", style }: { className?: string; style?: React.CSSProperties }) {
-  return (
-    <div className={`flex w-20 flex-col items-center gap-ws-7 ${className}`} style={style}>
-      <span className="onboarding-brand-tile grid size-20 place-items-center rounded-[20px]">
-        <Hi icon={Building03Icon} size={28} className="onboarding-ink-faint" />
-      </span>
-      <span className="onboarding-ink-muted text-[13px] leading-[18px] font-medium whitespace-nowrap">Your brand</span>
-    </div>
-  );
-}
-
-/** A label on the drawing (Figma "Goal/…", "Platform/…"): white, 12px corners, faded until picked. */
-function Pill({ icon, label, on, className = "", style }: { icon?: IconSvgElement; label: string; on: boolean; className?: string; style?: React.CSSProperties }) {
-  return (
-    <span className={`onboarding-pill ${on ? "is-on" : ""} ${className}`} style={style}>
-      {icon ? <Hi icon={icon} size={16} /> : null}
-      {label}
-    </span>
   );
 }
 
@@ -281,72 +224,34 @@ export function PlatformsDrawing({ platforms }: { platforms: string[] }) {
   );
 }
 
-/* ---------- 3. sells to (Figma 31:270) ---------- */
+/* ---------- 3. sells to (Figma 203:83, 203:292, 203:496) ---------- */
 
-/** Three people in overlapping circles, the right end of a company card. */
-function Faces() {
-  return (
-    <span className="relative h-[20px] w-[44px] shrink-0">
-      {["#d3dae9", "#dbe2f1", "#e0e7f7"].map((fill, index) => (
-        <span key={fill} className="absolute top-0 size-[20px] rounded-full border-[1.5px] border-white" style={{ left: index * 12, background: fill }} />
-      ))}
-    </span>
-  );
-}
-
-function CompanyCard({ faded, style }: { faded?: boolean; style: React.CSSProperties }) {
-  return (
-    <span className={`onboarding-card absolute flex h-[52px] w-[190px] items-center gap-[10px] px-ws-7 py-[10px] ${faded ? "opacity-60" : ""}`} style={style}>
-      <span className="onboarding-skel size-7 shrink-0 rounded-[8px]" />
-      <span className="flex min-w-0 flex-1 flex-col gap-[6px]">
-        <span className="onboarding-skel-strong h-[6px] w-[72px] rounded-[3px]" />
-        <span className="onboarding-skel h-[4px] w-[48px] rounded-[2px]" />
-      </span>
-      <Faces />
-    </span>
-  );
-}
-
-function PersonCard({ faded, style }: { faded?: boolean; style: React.CSSProperties }) {
-  return (
-    <span className={`onboarding-card absolute flex h-[52px] w-[150px] items-center gap-[10px] px-ws-7 py-[10px] ${faded ? "opacity-60" : ""}`} style={style}>
-      <span className="onboarding-skel size-7 shrink-0 rounded-full" />
-      <span className="flex min-w-0 flex-1 flex-col gap-[6px]">
-        <span className="onboarding-skel-strong h-[6px] w-[64px] rounded-[3px]" />
-        <span className="onboarding-skel h-[4px] w-[40px] rounded-[2px]" />
-      </span>
-    </span>
-  );
-}
-
-/** Your brand to companies, people or both. A picked audience fans out to the buyers you would be talking to. */
+/** A company page and a person card, both grey until picked; the pick comes forward in its brand colour. */
 export function SellsToDrawing({ sellsTo }: { sellsTo: BusinessProfile["sellsTo"] }) {
   const companies = sellsTo === "b2b" || sellsTo === "both";
   const people = sellsTo === "b2c" || sellsTo === "both";
-  /* Figma places the two rows at 368 and 528. With both picked their card stacks would touch, so they part. */
-  const both = companies && people;
-  const rows = [
-    { id: "companies", label: "Companies", icon: Building03Icon, y: both ? 308 : 368, end: 379, on: companies },
-    { id: "people", label: "People", icon: UserGroupIcon, y: both ? 588 : 528, end: 357, on: people },
-  ];
-  const cardX = 443;
+  /* The Figma frame is 340×320 with 60 of room for shadows, drawn at 1.35× like the platform posts. */
+  const box = { left: 50, top: 111, width: 621, height: 594 };
+  const layer = (src: string, on: boolean, origin: string) => (
+    <img src={src} alt="" draggable={false} data-on={on ? "" : undefined} className="onboarding-art platform-layer absolute inset-0 h-full w-full select-none" style={{ transformOrigin: origin }} />
+  );
+  const companyCard = (
+    <>
+      {layer("/onboarding/sells-companies-off.webp", !companies, "37% 53%")}
+      {layer("/onboarding/sells-companies-on.webp", companies, "37% 53%")}
+    </>
+  );
+  const personCard = (
+    <>
+      {layer("/onboarding/sells-people-off.webp", !people, "69% 39%")}
+      {layer("/onboarding/sells-people-on.webp", people, "69% 39%")}
+    </>
+  );
   return (
     <Stage>
-      <Wires>
-        {rows.map((row) => <Wire key={row.id} d={elbow(152, 448, 212, 250, row.y)} on={row.on} />)}
-        {rows.map((row) => (row.on ? [-72, 0, 72].map((offset) => (
-          <Wire key={`${row.id}${offset}`} d={elbow(row.end, row.y, (row.end + cardX) / 2, cardX, row.y + offset)} on={offset === 0} />
-        )) : null))}
-      </Wires>
-      <BrandPlaceholder className="absolute" style={{ left: 72, top: 408 }} />
-      {rows.map((row) => (
-        <div key={row.id}>
-          <Pill icon={row.icon} label={row.label} on={row.on} className="absolute" style={{ left: 250, top: row.y - 21 }} />
-          {row.on ? [-72, 0, 72].map((offset) => (row.id === "companies"
-            ? <CompanyCard key={offset} faded={offset !== 0} style={{ left: cardX, top: row.y + offset - 26 }} />
-            : <PersonCard key={offset} faded={offset !== 0} style={{ left: cardX, top: row.y + offset - 26 }} />)) : null}
-        </div>
-      ))}
+      <div className="absolute" style={box}>
+        {people && !companies ? <>{companyCard}{personCard}</> : <>{personCard}{companyCard}</>}
+      </div>
     </Stage>
   );
 }
