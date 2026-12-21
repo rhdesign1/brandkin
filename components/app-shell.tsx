@@ -282,7 +282,7 @@ export function AppShell({
       <div className="app-main">
         <div className="app-bar">
           <SidebarToggle open={open} />
-          <div className="flex min-w-0 items-center gap-ws-4 pl-ws-1">{crumb}</div>
+          <div className="-ml-[2px] flex min-w-0 items-center gap-ws-4">{crumb}</div>
           <div className="flex-1" />
           <div className="flex items-center gap-ws-5">{actions}</div>
           <Notifications />

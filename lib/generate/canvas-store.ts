@@ -124,7 +124,11 @@ export function pushChat(item: ChatItem) {
   emit();
 }
 
-export function beginRun(count = 4, size = { width: 1080, height: 1350 }): string[] {
+type Size = { width: number; height: number };
+
+/** One size for every card, or one per card (cycled) when a run makes several formats. */
+export function beginRun(count = 4, size: Size | Size[] = { width: 1080, height: 1350 }): string[] {
+  const sizes = Array.isArray(size) ? size : [size];
   const run = Date.now().toString(36);
   const pending = Array.from({ length: count }, (_, index) => ({
     id: `pending-${run}-${index + 1}`,
@@ -134,8 +138,8 @@ export function beginRun(count = 4, size = { width: 1080, height: 1350 }): strin
     headline: "",
     body: "",
     cta: "",
-    width: size.width,
-    height: size.height,
+    width: sizes[index % sizes.length].width,
+    height: sizes[index % sizes.length].height,
   }));
   slots = [...pending, ...slots.filter((slot) => slot.state === "ready")];
   emit();

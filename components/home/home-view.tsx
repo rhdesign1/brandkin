@@ -18,7 +18,7 @@ import {
   Upload01Icon,
   UserAdd01Icon,
 } from "@hugeicons/core-free-icons";
-import { Button, IconButton, ListItem, Select, Textarea, Tooltip } from "@/components/ws";
+import { Button, Divider, IconButton, ListItem, Select, Textarea, Tooltip } from "@/components/ws";
 import { Hi, hi } from "@/components/hugeicon";
 import { AppShell, Crumb } from "@/components/app-shell";
 import type { AccountProfile } from "@/components/account-menu";
@@ -52,7 +52,11 @@ type Choice = { value: string; label: string };
 
 const TYPE_OPTIONS: Choice[] = Object.entries(ARCHETYPE_FULL).map(([no, label]) => ({ value: no, label }));
 const GOAL_OPTIONS: Choice[] = GOALS.map((goal) => ({ value: goal.id, label: goal.label }));
+/** "All" makes the four ads in four shapes; LinkedIn 1:1 is left out because it is the same square as Meta 1:1. */
+const ALL_FORMATS = "all";
+const ALL_FORMAT_IDS = ["meta-1-1", "meta-4-5", "meta-9-16", "li-1-2-1"];
 const FORMAT_OPTIONS: Choice[] = [
+  { value: ALL_FORMATS, label: "All formats" },
   { value: "meta-1-1", label: "Meta 1:1" },
   { value: "meta-4-5", label: "Meta 4:5" },
   { value: "meta-9-16", label: "Meta 9:16" },
@@ -87,15 +91,26 @@ function labelOf(options: Choice[], value: string): string | null {
   return options.find((item) => item.value === value)?.label ?? null;
 }
 
+/** An "all" option sits on top of the list with a line under it. */
 function ChipSelect({ label, options, value, onChange }: { label: string; options: Choice[]; value: string; onChange: (value: string) => void }) {
   const selected = labelOf(options, value);
+  const all = options[0]?.value === ALL_FORMATS ? options[0] : null;
+  const rest = all ? options.slice(1) : options;
   return (
     <Select value={value} onValueChange={(next) => onChange(String(next))}>
       <Select.Trigger aria-label={label} size="sm" preset="ghost" className="home-chip w-auto min-w-0 rounded-ws-control-full">
         <span className="truncate">{selected ?? label}</span>
       </Select.Trigger>
-      <Select.Content>
-        {options.map((item) => (
+      <Select.Content className="home-menu">
+        {all ? (
+          <>
+            <Select.Option value={all.value} textValue={all.label}>
+              <ListItem.Label>{all.label}</ListItem.Label>
+            </Select.Option>
+            <Divider className="my-ws-3" />
+          </>
+        ) : null}
+        {rest.map((item) => (
           <Select.Option key={item.value} value={item.value} textValue={item.label}>
             <ListItem.Label>{item.label}</ListItem.Label>
           </Select.Option>
@@ -106,7 +121,7 @@ function ChipSelect({ label, options, value, onChange }: { label: string; option
 }
 
 function Thumb({ item, onRemove, size = "md" }: { item: Attachment; onRemove?: () => void; size?: "sm" | "md" }) {
-  const box = size === "sm" ? "size-ws-16 rounded-ws-container-sm" : "size-[54px] rounded-[6px]";
+  const box = size === "sm" ? "size-ws-16 rounded-ws-container-sm" : "size-[72px] rounded-[8px]";
   return (
     <div className={`group relative ${box} shrink-0 overflow-hidden border border-ws-static-subtle bg-ws-static-background`}>
       {item.kind === "image" ? (
@@ -238,7 +253,8 @@ function RunView({ run, onBack }: { run: Sent; onBack: () => void }) {
   const images = run.files.filter((item) => item.kind === "image").length;
   const videos = run.files.length - images;
   const estimate = estimateRun({ images, videos });
-  const ratio = FORMAT_RATIO[run.format] ?? "1 / 1";
+  const shapes = run.format === ALL_FORMATS ? ALL_FORMAT_IDS : [run.format];
+  const ratioAt = (index: number) => FORMAT_RATIO[shapes[index % shapes.length]] ?? "1 / 1";
   const tags = [labelOf(TYPE_OPTIONS, run.type), labelOf(GOAL_OPTIONS, run.goal), labelOf(FORMAT_OPTIONS, run.format)].filter(Boolean);
   const [lines, setLines] = useState<ChatLine[]>([]);
   const [reply, setReply] = useState("");
@@ -283,15 +299,16 @@ function RunView({ run, onBack }: { run: Sent; onBack: () => void }) {
       }
       const runKit: BrandKit = { ...kit, visual: mergeStyle(kit.visual, style.current.read) };
       const picking = say({ id: `refs-${round}`, from: "step", text: "Picking reference ads from the library", done: false });
-      const format = formatById(run.format);
-      const made = beginRun(estimate.variants, { width: format.width, height: format.height });
+      const formats = shapes.map(formatById);
+      const format = formats[0];
+      const made = beginRun(estimate.variants, formats.map((item) => ({ width: item.width, height: item.height })));
       setIds(made);
       const brief = [run.prompt.trim() || "Ads for our product, in our brand.", extra ? `Change from the last round: ${extra}` : ""].filter(Boolean).join(" ");
       const archetypeNo = run.type ? Number(run.type) : undefined;
       const response = await fetch("/api/generate/stream", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ brief, kit: runKit, formatId: format.id, formatIds: [format.id], request: { goal: run.goal || undefined, archetypeNo } }),
+        body: JSON.stringify({ brief, kit: runKit, formatId: format.id, formatIds: formats.map((item) => item.id), request: { goal: run.goal || undefined, archetypeNo } }),
       });
       if (!response.ok) {
         const payload = (await response.json().catch(() => ({}))) as { error?: string };
@@ -455,7 +472,7 @@ function RunView({ run, onBack }: { run: Sent; onBack: () => void }) {
             ? cards.map((slot) => <GeneratedCard key={slot.id} slot={slot} />)
             : Array.from({ length: estimate.variants }, (_, index) => (
                 <div key={index} className="space-y-ws-5">
-                  <div className="w-full animate-pulse rounded-ws-container-md bg-ws-static-background" style={{ aspectRatio: ratio }} />
+                  <div className="w-full animate-pulse rounded-ws-container-md bg-ws-static-background" style={{ aspectRatio: ratioAt(index) }} />
                   <div className="h-ws-7 w-2/3 animate-pulse rounded-ws-control-sm bg-ws-static-background" />
                   <div className="h-ws-7 w-1/3 animate-pulse rounded-ws-control-sm bg-ws-static-background" />
                 </div>
@@ -601,11 +618,11 @@ export function HomeView({ admin, pending, clerk, profile }: { admin: boolean; p
                 ) : null}
 
                 {files.length ? (
-                  <div className="px-[10px] pt-[10px]">
-                    <div className="scroll-hide flex gap-[6px] overflow-x-auto">
+                  <div className="px-[16px] pt-[16px]">
+                    <div className="scroll-hide flex gap-[8px] overflow-x-auto">
                       {files.map((item) => <Thumb key={item.id} item={item} onRemove={() => remove(item.id)} />)}
                     </div>
-                    <div className="mt-[6px] flex items-center gap-ws-5 px-[2px] text-[11px] leading-[16px] font-medium text-[#6e6e6e]">
+                    <div className="mt-[8px] flex items-center gap-ws-7 text-[13px] leading-[18px] font-medium tracking-[-0.26px] text-[#6e6e6e]">
                       <span>{files.length} of {MAX_FILES} files</span>
                       <button type="button" className="underline-offset-4 outline-none hover:underline focus-visible:underline" onClick={clear}>
                         Remove all
@@ -613,9 +630,9 @@ export function HomeView({ admin, pending, clerk, profile }: { admin: boolean; p
                     </div>
                   </div>
                 ) : null}
-                {note ? <p className="px-[12px] pt-ws-3 typography-caption-md text-ws-static-subtle">{note}</p> : null}
+                {note ? <p className="px-[16px] pt-ws-3 typography-caption-md text-ws-static-subtle">{note}</p> : null}
 
-                <div className="p-[12px]">
+                <div className="px-[16px] pt-[14px] pb-[12px]">
                   <Textarea
                     ref={field}
                     aria-label="Describe the ads"

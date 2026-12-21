@@ -426,7 +426,8 @@ html[data-sidebar="open"] .side-account {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 0 14px 0 12px;
+  /* The 40 px toggle sits 6 px from the top and 6 px from the left. */
+  padding: 0 14px 0 6px;
   border-bottom: 1px solid #f0f0f0;
 }
 .mark-dot {
@@ -1536,6 +1537,11 @@ html:root {
   letter-spacing: -0.28px;
   color: #0f0f0f;
 }
+/* Composer pickers: a quiet grey hover and selection instead of the brand tint. */
+.home-menu [role="option"]:not([aria-disabled="true"]):is(:hover, :focus, [data-highlighted], [data-state="checked"]) {
+  background: rgb(0 0 0 / 0.05);
+  color: var(--color-ws-static-strong, currentColor);
+}
 .home-plus.home-plus svg {
   width: 20px;
   height: 20px;
@@ -1669,13 +1675,18 @@ html:root {
   box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.06), 0 1px 2px rgb(0 0 0 / 0.06);
 }
 /* Sidebar tooltips (Figma 160:1547): small dark label, no arrow. */
+/* One tooltip look everywhere (sidebar, top bar, composer, filters): no arrow, 14 px label. */
+[data-slot="tooltip-arrow"] {
+  display: none;
+}
+[data-slot="tooltip-content"][data-slot="tooltip-content"],
 .side-tip.side-tip {
   padding: 6px 10px;
   border-radius: 8px;
   background: #121217;
   box-shadow: 0 4px 12px rgb(0 0 0 / 0.12);
 }
-.side-tip [data-slot="tooltip-label"] {
+[data-slot="tooltip-content"] [data-slot="tooltip-label"] {
   color: #fff;
   font-size: 14px;
   line-height: 17px;
