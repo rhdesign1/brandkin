@@ -2,7 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import { VariantVote } from "@/components/variant-vote";
-import { archetypeHtml } from "@/lib/generate/templates";
+import { AdFace } from "@/components/ad-face";
+import { archetypeHtml, fontFace, primaryButton } from "@/lib/generate/templates";
 import { logSignal } from "@/lib/generate/signals";
 import { storedKit } from "@/lib/generate/stored-kit";
 import { AD_FORMATS, type GeneratedVariant } from "@/lib/generate/types";
@@ -22,6 +23,7 @@ export function VariantEditor({ id, busy, onMore }: { id: string; busy: boolean;
     logSignal({ generationId: current.generationId, variantId: current.logId, kind: "opened" });
   }, [id]);
   if (!variant) return null;
+  const kit = storedKit();
   function patch(next: Partial<GeneratedVariant>) {
     updateVariant(id, next);
   }
@@ -53,10 +55,21 @@ export function VariantEditor({ id, busy, onMore }: { id: string; busy: boolean;
           </div>
         </div>
         <div className="grid gap-3 md:grid-cols-[240px_1fr]">
-          <div className="rounded-xl p-3" style={{ background: variant.colors.bg, color: variant.colors.fg }}>
-            <p className="font-serif text-2xl leading-none">{variant.headline}</p>
-            <p className="mt-2 text-xs">{variant.body}</p>
-            <span className="mt-3 inline-block rounded-full px-2 py-1 text-[11px]" style={{ background: variant.colors.accent, color: variant.colors.bg }}>{variant.cta}</span>
+          <div className="relative self-start overflow-hidden rounded-xl" style={{ aspectRatio: `${variant.format.width} / ${variant.format.height}`, containerType: "size" }}>
+            <AdFace
+              layout={variant.layout ?? "stack"}
+              headline={variant.headline}
+              body={variant.body}
+              cta={variant.cta}
+              colors={variant.colors}
+              logo={kit?.logo.primary ?? kit?.logo.icon ?? null}
+              image={variant.imageUrl}
+              brand={kit?.name || ""}
+              display={fontFace(kit, "display")}
+              text={fontFace(kit, "text")}
+              button={primaryButton(kit)}
+              ratio={variant.format.width / variant.format.height}
+            />
           </div>
           <div className="space-y-2 text-sm">
             <input aria-label="Headline" value={variant.headline} onChange={(event) => patch({ headline: event.target.value })} className={field} />

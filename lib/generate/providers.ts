@@ -112,7 +112,11 @@ async function* geminiDeltas(system: string, user: string): AsyncGenerator<strin
     headers: { "content-type": "application/json", "x-goog-api-key": key },
     body: geminiBody(system, user, { json: false, maxOutputTokens: 2048 }, process.env),
   });
-  if (!response.ok || !response.body) return;
+  if (!response.ok || !response.body) {
+    if (response.status === 402 || response.status === 429) geminiPausedUntil = Date.now() + GEMINI_PAUSE_MS;
+    console.error(`[gemini] ${model} stream answered ${response.status}: ${(await response.text().catch(() => "")).slice(0, 200)}`);
+    return;
+  }
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
@@ -232,7 +236,10 @@ async function* anthropicDeltas(system: string, user: string): AsyncGenerator<st
       messages: [{ role: "user", content: user }],
     }),
   });
-  if (!response.ok || !response.body) return;
+  if (!response.ok || !response.body) {
+    console.error(`[anthropic] ${model} stream answered ${response.status}: ${(await response.text().catch(() => "")).slice(0, 200)}`);
+    return;
+  }
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";

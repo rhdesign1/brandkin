@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import type { BuildPhase } from "@/lib/generate/build";
 import type { BuildEvent } from "@/lib/generate/run";
+import type { AdLayout } from "@/lib/generate/layouts";
 import type { GeneratedVariant } from "@/lib/generate/types";
 
 export type CanvasSlot = {
@@ -19,6 +20,7 @@ export type CanvasSlot = {
   logoUrl?: string | null;
   imageUrl?: string | null;
   imagePending?: boolean;
+  layout?: AdLayout;
   variant?: GeneratedVariant;
 };
 
@@ -151,6 +153,7 @@ export function applyBuild(id: string, event: BuildEvent) {
     if (slot.id !== id) return slot;
     const next: CanvasSlot = { ...slot, phase: event.phase, status: event.status };
     if (event.colors) next.colors = event.colors;
+    if (event.layout) next.layout = event.layout;
     if (event.headline != null) next.headline = event.headline;
     if (event.body != null) next.body = event.body;
     if (event.cta != null) next.cta = event.cta;

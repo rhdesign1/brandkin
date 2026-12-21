@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { BorderBeam } from "border-beam";
 import { motion, useReducedMotion } from "motion/react";
+import { usePathname, useRouter } from "next/navigation";
 import { OnboardingKit } from "@/components/onboarding-kit";
 import { VariantEditor } from "@/components/variant-editor";
 import type { Reference } from "@/components/references";
@@ -226,6 +227,8 @@ const TYPES = Object.entries(ARCHETYPE_FULL).map(([no, label]) => ({ no: Number(
  */
 export function GeneratePrompt() {
   const reduce = useReducedMotion();
+  const router = useRouter();
+  const pathname = usePathname();
   const items = useChatItems();
   const editing = useEditingId();
   const onboarding = useOnboardingOpen();
@@ -433,6 +436,9 @@ export function GeneratePrompt() {
     const format = formatById(formatIds[0] ?? "meta-1-1");
     const ids = beginRun(4, { width: format.width, height: format.height });
     setRunIds(ids);
+    // Generated ads never go into the Library grid: a run started from the Library or Radar opens the Generated view.
+    // The run writes to the shared canvas store, so it keeps building there.
+    if (pathname !== "/generated") router.push("/generated");
     // The new cards open the first row of the grid; bring it into view if the person had scrolled down.
     requestAnimationFrame(() => document.querySelector("[data-build]")?.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" }));
     const seen = ["", "", "", ""];

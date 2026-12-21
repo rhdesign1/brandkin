@@ -3,8 +3,9 @@
 import { motion, useReducedMotion } from "motion/react";
 import { VariantVote } from "@/components/variant-vote";
 import { phaseAtLeast, type BuildPhase } from "@/lib/generate/build";
-import { fontFace, primaryButton, safeTracking } from "@/lib/generate/templates";
-import { fontStack, useBrandFonts } from "@/lib/brand-fonts";
+import { AdFace } from "@/components/ad-face";
+import { fontFace, primaryButton } from "@/lib/generate/templates";
+import { useBrandFonts } from "@/lib/brand-fonts";
 import type { BrandKit } from "@/lib/generate/types";
 import { storedKit } from "@/lib/generate/stored-kit";
 import type { CanvasSlot } from "@/lib/generate/canvas-store";
@@ -45,6 +46,7 @@ export function GeneratedCard({ slot, onOpen }: { slot: CanvasSlot; onOpen?: () 
   const cta = slot.cta || slot.variant?.cta || "";
   const logo = slot.logoUrl ?? null;
   const image = slot.imageUrl || slot.variant?.imageUrl || null;
+  const layout = slot.variant?.layout ?? slot.layout ?? "stack";
   const kit = storedKit();
   const display = fontFace(kit, "display");
   const textFont = fontFace(kit, "text");
@@ -73,7 +75,7 @@ export function GeneratedCard({ slot, onOpen }: { slot: CanvasSlot; onOpen?: () 
       data-archetype={done ? slot.variant?.archetypeNo : undefined}
       onClick={done ? onOpen : undefined}
       className={`relative w-full overflow-hidden rounded-xl text-left ${done ? "" : "gen-building"}`}
-      style={{ aspectRatio: `${slot.width} / ${slot.height}`, color: colors.fg, background: "#f3f2f0" }}
+      style={{ aspectRatio: `${slot.width} / ${slot.height}`, color: colors.fg, background: "#f3f2f0", containerType: "size" }}
     >
       <motion.div className="absolute inset-0" initial={false} animate={{ opacity: done ? 1 : 0 }} transition={fade} style={{ background: colors.bg }} />
       <motion.div
@@ -90,22 +92,22 @@ export function GeneratedCard({ slot, onOpen }: { slot: CanvasSlot; onOpen?: () 
             <span className="mt-auto h-6 w-24 rounded-full bg-current opacity-20" />
           </motion.div>
         ) : null}
-        <motion.div className="relative flex h-full flex-col p-4" initial={false} animate={show("review") && !reduce ? { scale: [1.015, 1] } : { scale: 1 }} transition={{ duration: reduce ? 0 : 0.35 }}>
-          {show("logo") && logo ? (
-            <motion.img src={logo} alt="" className="mb-3 h-6 w-auto max-w-[40%] object-contain object-left" initial={reduce ? false : { opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={fade} />
-          ) : <span className="h-6" />}
-          {show("headline") ? (
-            <motion.span className={`font-serif leading-none ${image ? "text-xl" : "text-2xl"}`} style={{ fontFamily: fontStack(display?.family), fontWeight: display?.weight, letterSpacing: safeTracking(display) }} initial={reduce ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={fade}>{headline}</motion.span>
-          ) : null}
-          {show("copy") ? (
-            <motion.span className={`mt-3 text-xs leading-snug ${image ? "line-clamp-2" : "line-clamp-4"}`} style={{ fontFamily: fontStack(textFont?.family), fontWeight: textFont?.weight }} initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 0.8 }} transition={fade}>{body}</motion.span>
-          ) : null}
-          {show("visual") && image ? (
-            <motion.img src={image} alt="" className="mt-3 min-h-0 w-full flex-1 rounded-md object-cover" initial={reduce ? false : { opacity: 0, scale: 1.04 }} animate={{ opacity: 1, scale: 1 }} transition={reduce ? { duration: 0 } : { duration: 0.9, ease: "easeOut" }} />
-          ) : null}
-          {show("copy") && cta ? (
-            <motion.span className={`${show("visual") && image ? "mt-3" : "mt-auto"} inline-flex w-fit px-2.5 py-1 text-[11px]`} style={{ background: button.treatment === "fill" ? (button.fill || colors.accent) : "transparent", color: button.text || colors.bg, borderRadius: button.shape === "pill" ? 999 : button.radiusPx, border: button.treatment === "outline" ? `1px solid ${button.border || button.text}` : undefined, fontFamily: fontStack(textFont?.family) }} initial={reduce ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={fade}>{cta}{button.hasIcon ? " →" : ""}</motion.span>
-          ) : null}
+        <motion.div className="absolute inset-0" initial={false} animate={show("review") && !reduce ? { scale: [1.015, 1] } : { scale: 1 }} transition={{ duration: reduce ? 0 : 0.35 }}>
+          <AdFace
+            layout={layout}
+            headline={headline}
+            body={body}
+            cta={cta}
+            colors={colors}
+            logo={show("logo") ? logo : null}
+            image={show("visual") ? image : null}
+            brand={kit?.name || ""}
+            display={display}
+            text={textFont}
+            button={button}
+            ratio={slot.width / slot.height}
+            showCopy={show("headline")}
+          />
         </motion.div>
       </motion.div>
       <motion.div
@@ -130,7 +132,7 @@ export function GeneratedCard({ slot, onOpen }: { slot: CanvasSlot; onOpen?: () 
         </span>
       </motion.div>
       {done ? (
-        <span className="absolute top-2 left-2 z-10 rounded-full bg-white/95 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-neutral-950 uppercase">Generated</span>
+        <span className="absolute top-2 right-2 z-10 rounded-full bg-white/95 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-neutral-950 uppercase">Generated</span>
       ) : (
         <span role="status" title={slot.status} className="absolute top-3 left-3 z-10">
           <DotMatrix />

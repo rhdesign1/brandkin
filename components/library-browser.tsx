@@ -13,12 +13,14 @@ import { Creative } from "@/components/creative";
 import { GeneratedCard } from "@/components/generated-card";
 import { GhostCard } from "@/components/ghost-card";
 import { attachReference, endAdDrag, startAdDrag } from "@/components/generate-prompt";
-import { clearCanvas, setEditing, useCanvasSlots } from "@/lib/generate/canvas-store";
+import { clearCanvas, setEditing, useCanvasSlots, type CanvasSlot } from "@/lib/generate/canvas-store";
 import { appendAds, cardHeadline, creativeRatio } from "@/lib/feed";
 import { readShortlist, toggleShortlist, useShortlisted } from "@/lib/shortlist";
 import { emptyAd } from "@/lib/validate";
 import { href, serialize } from "@/lib/filters";
 import type { Ad, Filters, LibraryAd } from "@/lib/types";
+
+const NO_SLOTS: CanvasSlot[] = [];
 
 const GHOST_RATIOS = [1, 4 / 5, 1.91];
 const SaveIcon = hi(Bookmark01Icon);
@@ -202,7 +204,9 @@ export function LibraryBrowser({
   const ratioOf = useCallback((ad: LibraryAd) => ratios[ad.id] ?? creativeRatio(ad), [ratios]);
   const [ads, setAds] = useState(initialAds);
   const [dropped, setDropped] = useState<string[]>([]);
-  const slots = useCanvasSlots();
+  // Generated ads live on Home and in the Generated view, never in the Library grid.
+  const canvasSlots = useCanvasSlots();
+  const slots = onlyGenerated ? canvasSlots : NO_SLOTS;
   const visibleAds = useMemo(() => {
     if (!onlySaved || dropped.length === 0) return ads;
     const gone = new Set(dropped);

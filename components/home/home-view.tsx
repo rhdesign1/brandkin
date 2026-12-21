@@ -317,6 +317,7 @@ function RunView({ run, onBack }: { run: Sent; onBack: () => void }) {
       let building: string | null = null;
       let picked = false;
       const ready = new Set<number>();
+      const placeholder = new Set<number>();
       await readLines(response, (raw) => {
         const event = JSON.parse(raw) as StreamEvent;
         if (event.error) throw new Error(event.error);
@@ -333,10 +334,13 @@ function RunView({ run, onBack }: { run: Sent; onBack: () => void }) {
           building = say({ from: "step", done: false, text: `Building ${made.length} ads` });
         }
         if (event.phase === "done") ready.add(event.index);
+        if (event.phase === "done" && event.variant?.providers.copy === "mock") placeholder.add(event.index);
         say({ id: building, from: "step", done: false, text: ready.size ? `${ready.size} of ${made.length} ads ready` : `Building ${made.length} ads · ${event.status}` });
       });
       if (building) say({ id: building, from: "step", done: true, text: ready.size ? `${ready.size} of ${made.length} ads ready` : "The ads did not finish." });
-      say({ from: "adkin", text: ready.size ? "Here they are. Reply to change something, and I will make a new round." : "Nothing came back this time. Send it again in a moment." });
+      // Say it when no copy model answered: these cards then carry lines from the brand kit, not words written for this prompt.
+      const copyMissing = ready.size > 0 && placeholder.size === ready.size;
+      say({ from: "adkin", text: !ready.size ? "Nothing came back this time. Send it again in a moment." : copyMissing ? "The copy model did not answer, so these use lines from your brand kit. The layouts are real; send it again once the model is back." : "Here they are. Reply to change something, and I will make a new round." });
       if (ready.size) notify({ text: `${ready.size} ${ready.size === 1 ? "ad is" : "ads are"} ready`, detail: run.prompt.slice(0, 60) || undefined, href: "/generated" });
     } catch (caught) {
       say({ from: "adkin", text: caught instanceof Error ? caught.message : "Could not generate." });

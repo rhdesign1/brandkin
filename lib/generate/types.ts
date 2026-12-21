@@ -1,3 +1,4 @@
+import type { AdLayout } from "@/lib/generate/layouts";
 export type Platform = "Meta" | "LinkedIn";
 
 export type AdFormat = {
@@ -442,6 +443,8 @@ export type GeneratedVariant = AdCopy & {
   logId?: string;
   /** The library ad whose structure this variant follows. */
   basedOn?: VariantReference | null;
+  /** How the card is laid out. Older variants have none and show as "stack". */
+  layout?: AdLayout;
 };
 
 export type VariantReference = { id: string; company: string; thumb: string };
