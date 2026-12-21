@@ -527,12 +527,12 @@ function RadarFilters({
             {formats.size ? <span className="typography-number-xs text-ws-static-subtle">{formats.size}</span> : null}
             <FilterChevron />
           </Accordion.Trigger>
-          <Accordion.Content>
-            <Checkbox.Group aria-label="Format" className="flex w-full flex-col items-stretch gap-ws-3 py-ws-4">
+          <Accordion.Content className="facet-content">
+            <Checkbox.Group aria-label="Format" className="-mx-[6px] flex flex-col items-stretch gap-ws-3 py-ws-4">
               {present.length ? present.map((item) => {
                 const Icon = FORMAT_ICON[FORMAT_ICON_OF[item.id]];
                 return (
-                  <ListItem key={item.id} shouldDisplayCheckmark={false} className="w-full justify-start px-ws-2">
+                  <ListItem key={item.id} shouldDisplayCheckmark={false} className="w-full justify-start px-ws-5">
                     <Checkbox size="sm" checked={formats.has(item.id)} onCheckedChange={() => onFormat(item.id)}>
                       <Checkbox.Label className="flex items-center gap-ws-5">
                         {Icon ? <Icon className="size-ws-9" /> : null}
@@ -556,10 +556,10 @@ function RadarFilters({
               {run.size ? <span className="typography-number-xs text-ws-static-subtle">{run.size}</span> : null}
               <FilterChevron />
             </Accordion.Trigger>
-            <Accordion.Content>
-              <Checkbox.Group aria-label="Run" className="flex w-full flex-col items-stretch gap-ws-3 py-ws-4">
+            <Accordion.Content className="facet-content">
+              <Checkbox.Group aria-label="Run" className="-mx-[6px] flex flex-col items-stretch gap-ws-3 py-ws-4">
                 {RUN_FILTERS.map((item) => (
-                  <ListItem key={item.id} shouldDisplayCheckmark={false} className="w-full justify-start px-ws-2">
+                  <ListItem key={item.id} shouldDisplayCheckmark={false} className="w-full justify-start px-ws-5">
                     <Checkbox size="sm" checked={run.has(item.id)} onCheckedChange={() => onRun(item.id)}>
                       <Checkbox.Label>{item.label}</Checkbox.Label>
                     </Checkbox>

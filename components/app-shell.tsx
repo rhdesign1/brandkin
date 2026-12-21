@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import type { IconSvgElement } from "@hugeicons/react";
 import { AiMagicIcon, Bookmark01Icon, Home01Icon, InboxIcon, LibraryIcon, Notification01Icon, Radar01Icon, Search01Icon, SidebarLeftIcon } from "@hugeicons/core-free-icons";
 import { Breadcrumbs, DropdownMenu, IconButton, Tooltip } from "@wideset/react";
+import { BookmarkSolid, HomeSolid, SolidIcon, InboxSolid, LibrarySolid, MagicSolid, RadarSolid } from "@/components/side-icons";
 import { Hi, hi } from "@/components/hugeicon";
 import { AccountMenu, ClerkAccount, SignInControl, type AccountProfile } from "@/components/account-menu";
 import { ProductMark } from "@/components/product-mark";
@@ -117,11 +118,11 @@ function useSidebarOpen(): boolean {
   );
 }
 
-function SideLink({ href, label, icon, active, open, fill = false, badge }: { href: string; label: string; icon: IconSvgElement; active: boolean; open: boolean; fill?: boolean; badge?: number | null }) {
+function SideLink({ href, label, icon, activeIcon, active, open, badge }: { href: string; label: string; icon: IconSvgElement; activeIcon: IconSvgElement; active: boolean; open: boolean; badge?: number | null }) {
   const link = (
     <Link href={href} aria-label={badge ? `${label}, ${badge}` : label} aria-current={active ? "page" : undefined} data-on={active || undefined} className="side-link">
-      <span className="side-icon" data-fill={fill && active ? "" : undefined}>
-        <Hi icon={icon} size={20} />
+      <span className="side-icon">
+        {active ? <SolidIcon icon={activeIcon} /> : <Hi icon={icon} size={20} />}
         {badge && !open ? <span className="side-dot" aria-hidden /> : null}
       </span>
       <span className="side-label">{label}</span>
@@ -267,12 +268,12 @@ export function AppShell({
         <Logo />
         <nav className="side-nav">
           <SideSearch open={open} />
-          <SideLink href="/home" label="Home" icon={Home01Icon} fill active={active === "home"} open={open} />
-          <SideLink href="/" label="Library" icon={LibraryIcon} active={active === "library"} open={open} />
-          <SideLink href="/saved" label="Bookmarks" icon={Bookmark01Icon} active={active === "saved"} open={open} />
-          <SideLink href="/radar" label="Radar" icon={Radar01Icon} active={active === "radar"} open={open} />
-          {showGenerated ? <SideLink href="/generated" label="Generated" icon={AiMagicIcon} active={active === "generated"} open={open} badge={generated || null} /> : null}
-          {admin ? <SideLink href="/inbox" label="Inbox" icon={InboxIcon} active={active === "inbox"} open={open} badge={pending} /> : null}
+          <SideLink href="/home" label="Home" icon={Home01Icon} activeIcon={HomeSolid} active={active === "home"} open={open} />
+          <SideLink href="/" label="Library" icon={LibraryIcon} activeIcon={LibrarySolid} active={active === "library"} open={open} />
+          <SideLink href="/saved" label="Bookmarks" icon={Bookmark01Icon} activeIcon={BookmarkSolid} active={active === "saved"} open={open} />
+          <SideLink href="/radar" label="Radar" icon={Radar01Icon} activeIcon={RadarSolid} active={active === "radar"} open={open} />
+          {showGenerated ? <SideLink href="/generated" label="Generated" icon={AiMagicIcon} activeIcon={MagicSolid} active={active === "generated"} open={open} badge={generated || null} /> : null}
+          {admin ? <SideLink href="/inbox" label="Inbox" icon={InboxIcon} activeIcon={InboxSolid} active={active === "inbox"} open={open} badge={pending} /> : null}
         </nav>
         <div className="side-foot">
           <ProfileControl wide={open} admin={admin} clerk={clerk} profile={profile} brandName={current.name === "New brand" ? null : current.name} />

@@ -282,8 +282,8 @@ html[data-sidebar="open"] .side-foot {
   background: rgb(0 0 0 / 0.03);
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.04);
   color: var(--ws-static-text-faint);
-  font-size: 12px;
-  line-height: 15px;
+  font-size: 14px;
+  line-height: 17px;
   font-weight: 500;
   letter-spacing: -0.28px;
   cursor: pointer;
@@ -296,7 +296,8 @@ html[data-sidebar="open"] .side-search {
   width: 100%;
   height: 40px;
   justify-content: flex-start;
-  padding-left: 8px;
+  gap: 14px;
+  padding-left: 10px;
   margin-bottom: 12px;
 }
 .side-search:hover {
@@ -336,9 +337,6 @@ html[data-sidebar="open"] .side-link {
   width: 40px;
   height: 40px;
   flex: none;
-}
-.side-icon[data-fill] svg path {
-  fill: currentColor;
 }
 .side-dot {
   position: absolute;
@@ -1522,18 +1520,25 @@ html:root {
   color: rgb(15 15 15 / 0.4);
 }
 .home-plus.home-plus {
+  width: 40px;
+  height: 40px;
   border-radius: 999px;
   box-shadow: 0 1px 1px rgb(0 0 0 / 0.03);
 }
 .home-chip.home-chip {
   gap: 4px;
-  padding-left: 8px !important;
-  padding-right: 8px !important;
-  font-size: 12px;
+  height: 32px;
+  padding-left: 12px !important;
+  padding-right: 10px !important;
+  font-size: 13px;
   line-height: 20px;
   font-weight: 500;
   letter-spacing: -0.28px;
   color: #0f0f0f;
+}
+.home-plus.home-plus svg {
+  width: 20px;
+  height: 20px;
 }
 .home-chip.home-chip > svg {
   width: 12px !important;
@@ -1542,15 +1547,16 @@ html:root {
   padding: 0 !important;
   margin-inline-start: 4px !important;
 }
-.home-chip.home-chip:hover {
-  background: rgb(0 0 0 / 0.04);
+.home-chip.home-chip:hover,
+.home-chip.home-chip[data-state="open"] {
+  background: rgb(0 0 0 / 0.05);
   border-color: transparent;
 }
 .home-send {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 40px;
+  height: 40px;
   flex: none;
   border-radius: 999px;
   background: #0f0f0f;
@@ -1664,21 +1670,30 @@ html:root {
 }
 /* Sidebar tooltips (Figma 160:1547): small dark label, no arrow. */
 .side-tip.side-tip {
-  padding: 5px 8px;
-  border-radius: 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
   background: #121217;
   box-shadow: 0 4px 12px rgb(0 0 0 / 0.12);
 }
 .side-tip [data-slot="tooltip-label"] {
   color: #fff;
-  font-size: 12px;
-  line-height: 15px;
+  font-size: 14px;
+  line-height: 17px;
   font-weight: 500;
-  letter-spacing: -0.24px;
+  letter-spacing: -0.28px;
 }
 /* Library search: outlined only, no fill shadow. */
 .lib-search [data-slot="text-input"] {
   box-shadow: none;
   border-color: rgb(0 0 0 / 0.1);
   background: #fff;
+}
+/* Filter rows reach 6px past the column so their hover has room around the checkbox, while the
+   checkbox stays in line with the section icon. The accordion clips, so it gets that room too. */
+.facet-content[data-slot="accordion-content"] {
+  margin-inline: -6px;
+  padding-inline: 6px;
+}
+[data-slot="accordion-item"]:has(> .facet-content) {
+  overflow: visible;
 }

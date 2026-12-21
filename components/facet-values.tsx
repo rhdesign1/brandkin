@@ -43,7 +43,7 @@ function Row({ facet, row }: { facet: string; row: FacetRow }) {
   const counted = results?.result.counts[facet]?.find((item) => item.value === row.code)?.n;
   const count = untagged ? (results?.result.untagged[facet] ?? row.count) : (counted ?? row.count);
   return (
-    <ListItem shouldDisplayCheckmark={false} title={row.title} className="w-full justify-start px-ws-2">
+    <ListItem shouldDisplayCheckmark={false} title={row.title} className="w-full justify-start px-ws-5">
       <Checkbox
         size="sm"
         checked={checked}
@@ -88,7 +88,7 @@ export function FacetValueList({
   const rest = ranked.filter((row) => !pinnedCodes.has(row.code));
 
   return (
-    <div className="flex w-full flex-col items-stretch">
+    <div className="-mx-[6px] flex flex-col items-stretch">
       {pinned.map((row) => <Row key={row.code} facet={facet} row={row} />)}
       <div className={`grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none ${expanded ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
         <div className="overflow-hidden">
@@ -97,7 +97,7 @@ export function FacetValueList({
         </div>
       </div>
       {rest.length ? (
-        <Button type="button" preset="ghost" variant="secondary" size="sm" className="self-start px-ws-0" aria-expanded={expanded} onClick={() => setExpanded((current) => !current)}>
+        <Button type="button" preset="ghost" variant="secondary" size="sm" className="self-start px-ws-5" aria-expanded={expanded} onClick={() => setExpanded((current) => !current)}>
           {expanded ? "Show less" : "Show all"}
         </Button>
       ) : null}
@@ -132,7 +132,7 @@ export function FacetAccordion({ groups }: { groups: FacetGroup[] }) {
               {selectedCount ? <span className="typography-number-xs text-ws-static-subtle">{selectedCount}</span> : null}
               <FilterChevron />
             </Accordion.Trigger>
-            <Accordion.Content>
+            <Accordion.Content className="facet-content">
               <Checkbox.Group aria-label={group.label} className="gap-ws-3 py-ws-4 flex w-full flex-col items-stretch">
                 {selectedCount ? (
                   selection ? (

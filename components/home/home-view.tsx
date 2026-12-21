@@ -168,7 +168,7 @@ function CostHint({ images, videos }: { images: number; videos: number }) {
   return (
     <Tooltip size="sm" delayDuration={200}>
       <Tooltip.Trigger asChild>
-        <button type="button" className="flex items-center gap-ws-3 rounded-ws-control-sm px-ws-3 text-[12px] leading-[20px] font-medium text-[#6e6e6e] outline-none focus-visible:underline">
+        <button type="button" className="flex items-center gap-ws-3 rounded-ws-control-sm px-ws-3 text-[13px] leading-[20px] font-medium tracking-[-0.26px] text-[#6e6e6e] outline-none focus-visible:underline">
           <span>About {formatCost(estimate.total)} for {estimate.variants} ads</span>
           <Hi icon={InformationCircleIcon} size={14} />
         </button>
