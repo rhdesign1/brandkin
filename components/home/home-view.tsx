@@ -107,7 +107,7 @@ function ChipSelect({ label, options, value, onChange }: { label: string; option
             <Select.Option value={all.value} textValue={all.label}>
               <ListItem.Label>{all.label}</ListItem.Label>
             </Select.Option>
-            <Divider className="my-ws-3" />
+            <Divider weight="thin" emphasis="subtle" className="my-ws-3" />
           </>
         ) : null}
         {rest.map((item) => (
@@ -153,9 +153,9 @@ function Thumb({ item, onRemove, size = "md" }: { item: Attachment; onRemove?: (
 
 /** Three ad cards fanned out (Figma 106:4321): what Home makes, in place of an icon. */
 function AdStack() {
-  function Card({ className }: { className: string }) {
+  function Card({ className, side }: { className: string; side: "left" | "right" | "front" }) {
     return (
-      <div className={`home-stack-card absolute ${className}`}>
+      <div data-side={side} className={`home-stack-card absolute ${className}`}>
         <div className="relative size-full rounded-[8px] bg-black/[0.03]">
           <span className="absolute top-[36px] right-[6px] flex flex-col gap-[4px]">
             <span className="size-[8px] rounded-full bg-black/[0.16]" />
@@ -170,10 +170,10 @@ function AdStack() {
     );
   }
   return (
-    <div aria-hidden className="relative h-[104px] w-[104px]">
-      <Card className="top-[16px] left-[2px] h-[80px] w-[55px] -rotate-[8deg] p-[3px] opacity-60" />
-      <Card className="top-[10px] right-[2px] h-[80px] w-[55px] rotate-[8deg] p-[3px] opacity-60" />
-      <Card className="top-0 left-[16px] h-[104px] w-[72px] p-[4px]" />
+    <div aria-hidden className="home-stack relative h-[104px] w-[104px]">
+      <Card side="left" className="top-[16px] left-[2px] h-[80px] w-[55px] p-[3px] opacity-60" />
+      <Card side="right" className="top-[10px] right-[2px] h-[80px] w-[55px] p-[3px] opacity-60" />
+      <Card side="front" className="top-0 left-[16px] h-[104px] w-[72px] p-[4px]" />
     </div>
   );
 }

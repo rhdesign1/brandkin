@@ -1537,6 +1537,18 @@ html:root {
   letter-spacing: -0.28px;
   color: #0f0f0f;
 }
+/* Home's ad stack fans out a little on hover. */
+.home-stack-card {
+  transition: rotate 320ms cubic-bezier(0.34, 1.4, 0.64, 1), translate 320ms cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+.home-stack-card[data-side="left"] { rotate: -8deg; }
+.home-stack-card[data-side="right"] { rotate: 8deg; }
+.home-stack:hover .home-stack-card[data-side="left"] { rotate: -13deg; translate: -8px 2px; }
+.home-stack:hover .home-stack-card[data-side="right"] { rotate: 13deg; translate: 8px 2px; }
+.home-stack:hover .home-stack-card[data-side="front"] { translate: 0 -3px; }
+@media (prefers-reduced-motion: reduce) {
+  .home-stack-card { transition: none; }
+}
 /* Composer pickers: a quiet grey hover and selection instead of the brand tint. */
 .home-menu [role="option"]:not([aria-disabled="true"]):is(:hover, :focus, [data-highlighted], [data-state="checked"]) {
   background: rgb(0 0 0 / 0.05);
