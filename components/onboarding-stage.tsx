@@ -358,8 +358,8 @@ export function OrbitDrawing({ competitors, logo }: { competitors: Competitor[];
 export function ScanDrawing() {
   return (
     <Stage>
-      <Art src="/onboarding/scan-site.webp" left={100} top={190} width={520} height={436} />
-      <Art src="/onboarding/scan-beam.webp" left={100} top={190} width={520} height={436} className="onboarding-scan" />
+      <Art src="/onboarding/scan-site.webp" left={100} top={150} width={520} height={516} />
+      <Art src="/onboarding/scan-beam.webp" left={100} top={150} width={520} height={516} className="onboarding-scan" />
     </Stage>
   );
 }

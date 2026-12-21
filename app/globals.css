@@ -1006,8 +1006,8 @@ html[data-sidebar="open"] .side-account {
 /* Figma 04: the scanner sweeps the page top to bottom and back, beam centred on the browser. */
 .onboarding-scan { animation: onboarding-scan 2.8s ease-in-out infinite alternate; }
 @keyframes onboarding-scan {
-  from { translate: 0 -96px; }
-  to { translate: 0 100px; }
+  from { translate: 0 -136px; }
+  to { translate: 0 140px; }
 }
 /* Figma 13: your brand as a white disc inside a blue glass halo. */
 .onboarding-halo {
