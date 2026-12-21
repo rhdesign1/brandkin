@@ -365,3 +365,27 @@ export async function readDocumentJson(system: string, user: string, bytes: Buff
   if (!response.ok) return null;
   return geminiAnswer((await response.json()) as GeminiPayload);
 }
+
+export type InlineImage = { mime: string; data: string };
+
+/** Look at a few images with Gemini and return its JSON answer. Null when Gemini is not configured or the call fails. */
+export async function readImagesJson(system: string, user: string, images: InlineImage[]): Promise<string | null> {
+  const key = process.env.GEMINI_API_KEY?.trim();
+  if (!key || !images.length) return null;
+  const model = process.env.GEMINI_MODEL?.trim() || GEMINI_COPY_MODEL;
+  const parts = [...images.map((image) => ({ inline_data: { mime_type: image.mime, data: image.data } })), { text: user }];
+  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-goog-api-key": key },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: system }] },
+      contents: [{ role: "user", parts }],
+      generationConfig: { maxOutputTokens: 1024, responseMimeType: "application/json", thinkingConfig: { thinkingLevel: "LOW", includeThoughts: false } },
+    }),
+  }).catch(() => null);
+  if (!response?.ok) {
+    if (response) console.error(`[gemini] style read answered ${response.status}`);
+    return null;
+  }
+  return geminiAnswer((await response.json()) as GeminiPayload);
+}

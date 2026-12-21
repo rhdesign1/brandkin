@@ -23,6 +23,7 @@ import {
 } from "@/lib/generate/canvas-store";
 import type { BuildEvent } from "@/lib/generate/run";
 import { readFollowUp } from "@/lib/generate/intent";
+import { readLines } from "@/lib/generate/read-lines";
 import { GOALS } from "@/lib/generate/references";
 import { Cancel01Icon, ImageAdd01Icon } from "@hugeicons/core-free-icons";
 import { Button, Chip, IconButton, ListItem, Select, TextInput, Textarea } from "@/components/ws";
@@ -125,20 +126,6 @@ function readKit(): BrandKit | null {
   return storedKit();
 }
 
-async function readLines(response: Response, onLine: (line: string) => void) {
-  if (!response.body) return;
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
-  while (true) {
-    const step = await reader.read();
-    if (step.done) break;
-    buffer += decoder.decode(step.value, { stream: true });
-    const lines = buffer.split("\n");
-    buffer = lines.pop() || "";
-    for (const line of lines) if (line.trim()) onLine(line);
-  }
-}
 
 
 type RunOptions = {

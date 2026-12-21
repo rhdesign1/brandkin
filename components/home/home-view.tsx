@@ -6,8 +6,10 @@ import {
   ArrowLeft01Icon,
   ArrowUp02Icon,
   Cancel01Icon,
+  CheckmarkCircle02Icon,
   InformationCircleIcon,
   LibraryIcon,
+  Loading03Icon,
   PlayIcon,
   Radar01Icon,
   SparklesIcon,
@@ -20,6 +22,15 @@ import type { AccountProfile } from "@/components/account-menu";
 import { estimateRun, formatCost } from "@/lib/generate/estimate";
 import { GOALS } from "@/lib/generate/references";
 import { ARCHETYPE_FULL } from "@/lib/taxonomy";
+import { GeneratedCard } from "@/components/generated-card";
+import { RefThumb } from "@/components/ref-thumb";
+import { applyBuild, beginRun, useCanvasSlots, type CanvasSlot } from "@/lib/generate/canvas-store";
+import type { InlineImage } from "@/lib/generate/providers";
+import { readLines } from "@/lib/generate/read-lines";
+import type { BuildEvent } from "@/lib/generate/run";
+import { storedKit } from "@/lib/generate/stored-kit";
+import { mergeStyle, STYLE_IMAGE_EDGE, STYLE_IMAGE_LIMIT } from "@/lib/generate/style-read";
+import { formatById, type BrandKit, type VisualStyle } from "@/lib/generate/types";
 
 const SendIcon = hi(ArrowUp02Icon);
 const RemoveIcon = hi(Cancel01Icon);
@@ -166,7 +177,55 @@ function CostHint({ images, videos }: { images: number; videos: number }) {
 }
 
 type Sent = { prompt: string; files: Attachment[]; type: string; goal: string; format: string };
-type ChatLine = { from: "you" | "adkin"; text: string };
+type Source = { id: string; company: string; thumb: string };
+type ChatLine =
+  | { id: string; from: "you" | "adkin"; text: string }
+  | { id: string; from: "step"; text: string; done: boolean }
+  | { id: string; from: "sources"; refs: Source[] }
+  | { id: string; from: "kit" };
+
+/** A chat line before it has an id; distributes over the union so each kind keeps its own fields. */
+type Said = ChatLine extends infer Line ? (Line extends ChatLine ? Omit<Line, "id"> & { id?: string } : never) : never;
+
+type StreamEvent = BuildEvent & { error?: string; references?: Source[] };
+
+/** Shrink an upload to a small JPEG for the style read; the original never leaves the browser. */
+async function shrink(file: File): Promise<InlineImage | null> {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, STYLE_IMAGE_EDGE / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const data = canvas.toDataURL("image/jpeg", 0.8).split(",")[1];
+    return data ? { mime: "image/jpeg", data } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A few uploads spread across the set, so one campaign does not decide the whole style. */
+function spread<T>(items: T[], count: number): T[] {
+  if (items.length <= count) return items;
+  return Array.from({ length: count }, (_, index) => items[Math.floor((index * items.length) / count)]);
+}
+
+async function readUploadStyle(files: Attachment[]): Promise<Pick<VisualStyle, "kind" | "notes"> | null> {
+  const images = (await Promise.all(spread(files.filter((item) => item.kind === "image"), STYLE_IMAGE_LIMIT).map((item) => shrink(item.file)))).filter(
+    (item): item is InlineImage => item !== null,
+  );
+  if (!images.length) return null;
+  const response = await fetch("/api/generate/style", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ images }),
+  }).catch(() => null);
+  if (!response?.ok) return null;
+  const payload = (await response.json().catch(() => ({}))) as { style?: Pick<VisualStyle, "kind" | "notes"> | null };
+  return payload.style ?? null;
+}
 
 function RunView({ run, onBack }: { run: Sent; onBack: () => void }) {
   const images = run.files.filter((item) => item.kind === "image").length;
@@ -174,20 +233,110 @@ function RunView({ run, onBack }: { run: Sent; onBack: () => void }) {
   const estimate = estimateRun({ images, videos });
   const ratio = FORMAT_RATIO[run.format] ?? "1 / 1";
   const tags = [labelOf(TYPE_OPTIONS, run.type), labelOf(GOAL_OPTIONS, run.goal), labelOf(FORMAT_OPTIONS, run.format)].filter(Boolean);
-  const [lines, setLines] = useState<ChatLine[]>([
-    {
-      from: "adkin",
-      text: `Four ads in your brand, about ${formatCost(estimate.total)}. Generating from Home is not connected yet, so these cards stay empty for now.`,
-    },
-  ]);
+  const [lines, setLines] = useState<ChatLine[]>([]);
   const [reply, setReply] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [ids, setIds] = useState<string[]>([]);
+  const slots = useCanvasSlots();
+  const started = useRef(false);
+  // The style is read once per run; a follow-up reuses it instead of paying for the same read again.
+  const style = useRef<{ read: Pick<VisualStyle, "kind" | "notes"> | null } | null>(null);
+  const counter = useRef(0);
+  const list = useRef<HTMLDivElement>(null);
+
+  function say(line: Said) {
+    const id = line.id ?? `l-${counter.current++}`;
+    setLines((current) => (current.some((item) => item.id === id) ? current.map((item) => (item.id === id ? ({ ...line, id } as ChatLine) : item)) : [...current, { ...line, id } as ChatLine]));
+    return id;
+  }
+
+  useEffect(() => {
+    list.current?.scrollTo({ top: list.current.scrollHeight, behavior: "smooth" });
+  }, [lines]);
+
+  async function generate(extra: string | null) {
+    const kit = storedKit();
+    if (!kit) {
+      say({ from: "kit" });
+      return;
+    }
+    setBusy(true);
+    const round = counter.current++;
+    try {
+      if (!style.current) {
+        if (images) {
+          const step = say({ from: "step", text: `Reading the style of your ${images === 1 ? "ad" : `${images} ads`}`, done: false });
+          const read = await readUploadStyle(run.files);
+          style.current = { read };
+          say({ id: step, from: "step", done: true, text: read ? `Style of your ads: ${read.notes}` : "Your ads could not be read, so the style comes from your website." });
+        } else {
+          style.current = { read: null };
+          say({ from: "step", done: true, text: "Style from your website and brand kit." });
+        }
+      }
+      const runKit: BrandKit = { ...kit, visual: mergeStyle(kit.visual, style.current.read) };
+      const picking = say({ id: `refs-${round}`, from: "step", text: "Picking reference ads from the library", done: false });
+      const format = formatById(run.format);
+      const made = beginRun(estimate.variants, { width: format.width, height: format.height });
+      setIds(made);
+      const brief = [run.prompt.trim() || "Ads for our product, in our brand.", extra ? `Change from the last round: ${extra}` : ""].filter(Boolean).join(" ");
+      const archetypeNo = run.type ? Number(run.type) : undefined;
+      const response = await fetch("/api/generate/stream", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ brief, kit: runKit, formatId: format.id, formatIds: [format.id], request: { goal: run.goal || undefined, archetypeNo } }),
+      });
+      if (!response.ok) {
+        const payload = (await response.json().catch(() => ({}))) as { error?: string };
+        throw new Error(payload.error || "Could not generate.");
+      }
+      let building: string | null = null;
+      let picked = false;
+      const ready = new Set<number>();
+      await readLines(response, (raw) => {
+        const event = JSON.parse(raw) as StreamEvent;
+        if (event.error) throw new Error(event.error);
+        if (event.references?.length) {
+          picked = true;
+          say({ id: picking, from: "step", done: true, text: `Picked ${event.references.length} proven ads from the library to build on` });
+          say({ from: "sources", refs: event.references });
+          return;
+        }
+        if (!event.phase || !made[event.index]) return;
+        applyBuild(made[event.index], event);
+        if (!building) {
+          if (!picked) say({ id: picking, from: "step", done: true, text: "Picked the closest ads from the library to build on" });
+          building = say({ from: "step", done: false, text: `Building ${made.length} ads` });
+        }
+        if (event.phase === "done") ready.add(event.index);
+        say({ id: building, from: "step", done: false, text: ready.size ? `${ready.size} of ${made.length} ads ready` : `Building ${made.length} ads · ${event.status}` });
+      });
+      if (building) say({ id: building, from: "step", done: true, text: ready.size ? `${ready.size} of ${made.length} ads ready` : "The ads did not finish." });
+      say({ from: "adkin", text: ready.size ? "Here they are. Reply to change something, and I will make a new round." : "Nothing came back this time. Send it again in a moment." });
+    } catch (caught) {
+      say({ from: "adkin", text: caught instanceof Error ? caught.message : "Could not generate." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Sending from Home is the go-ahead: style, references and generation all run without another question.
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    void generate(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function send() {
     const text = reply.trim();
-    if (!text) return;
-    setLines((current) => [...current, { from: "you", text }]);
+    if (!text || busy) return;
+    say({ from: "you", text });
     setReply("");
+    void generate(text);
   }
+
+  const cards = ids.map((id) => slots.find((slot) => slot.id === id)).filter((slot): slot is CanvasSlot => Boolean(slot));
 
   return (
     <div className="flex min-h-0 flex-1">
@@ -198,7 +347,7 @@ function RunView({ run, onBack }: { run: Sent; onBack: () => void }) {
             New prompt
           </Button>
         </div>
-        <div className="min-h-0 flex-1 space-y-ws-9 overflow-auto px-ws-9 py-ws-9">
+        <div ref={list} className="min-h-0 flex-1 space-y-ws-9 overflow-auto px-ws-9 py-ws-9">
           <div className="ml-auto max-w-full space-y-ws-5 rounded-ws-container-md bg-ws-static-background p-ws-7">
             {run.prompt ? <p className="typography-body-md whitespace-pre-wrap text-ws-static-strong">{run.prompt}</p> : null}
             {run.files.length ? (
@@ -218,15 +367,56 @@ function RunView({ run, onBack }: { run: Sent; onBack: () => void }) {
             ) : null}
             {tags.length ? <p className="typography-caption-md text-ws-static-subtle">{tags.join(" · ")}</p> : null}
           </div>
-          {lines.map((line, index) =>
-            line.from === "adkin" ? (
-              <p key={index} className="typography-body-md text-ws-static-base">{line.text}</p>
+          <p className="typography-body-md text-ws-static-base">
+            {estimate.variants} ads in your brand, about {formatCost(estimate.total)}.
+          </p>
+          {lines.map((line) => {
+            if (line.from === "step") {
+              return (
+                <p key={line.id} className="flex items-start gap-ws-5 typography-body-md text-ws-static-subtle">
+                  <span className={`mt-ws-1 shrink-0 ${line.done ? "text-ws-static-strong" : "animate-pulse"}`}>
+                    <Hi icon={line.done ? CheckmarkCircle02Icon : Loading03Icon} size={16} />
+                  </span>
+                  <span className={line.done ? "text-ws-static-base" : undefined}>{line.text}</span>
+                </p>
+              );
+            }
+            if (line.from === "sources") {
+              return (
+                <div key={line.id} className="flex flex-wrap gap-ws-3 pl-ws-12">
+                  {line.refs.map((ref) => (
+                    <Tooltip key={ref.id} size="sm" delayDuration={200}>
+                      <Tooltip.Trigger asChild>
+                        <Link href={`/ads/${encodeURIComponent(ref.id)}`} className="block overflow-hidden rounded-ws-container-sm border border-ws-static-subtle outline-none focus-visible:border-ws-static-strong">
+                          <RefThumb src={ref.thumb} company={ref.company} className="size-ws-16 object-cover" />
+                        </Link>
+                      </Tooltip.Trigger>
+                      <Tooltip.Content side="top">
+                        <Tooltip.Label>{ref.company}</Tooltip.Label>
+                      </Tooltip.Content>
+                    </Tooltip>
+                  ))}
+                </div>
+              );
+            }
+            if (line.from === "kit") {
+              return (
+                <div key={line.id} className="space-y-ws-5">
+                  <p className="typography-body-md text-ws-static-base">I need your brand first: your website, logo and colours. It takes a minute, then send this again.</p>
+                  <Button asChild size="sm" preset="border" variant="secondary">
+                    <Link href="/onboarding">Set up your brand</Link>
+                  </Button>
+                </div>
+              );
+            }
+            return line.from === "adkin" ? (
+              <p key={line.id} className="typography-body-md text-ws-static-base">{line.text}</p>
             ) : (
-              <p key={index} className="ml-auto w-fit max-w-full rounded-ws-container-md bg-ws-static-background p-ws-7 typography-body-md whitespace-pre-wrap text-ws-static-strong">
+              <p key={line.id} className="ml-auto w-fit max-w-full rounded-ws-container-md bg-ws-static-background p-ws-7 typography-body-md whitespace-pre-wrap text-ws-static-strong">
                 {line.text}
               </p>
-            ),
-          )}
+            );
+          })}
         </div>
         <div className="p-ws-7">
           <div className="flex items-end gap-ws-3 rounded-ws-container-md border border-ws-static-base bg-ws-static-container p-ws-3">
@@ -236,7 +426,7 @@ function RunView({ run, onBack }: { run: Sent; onBack: () => void }) {
               rows={1}
               resize="none"
               size="md"
-              placeholder="Reply, or say make it bolder"
+              placeholder={busy ? "Working on it…" : "Reply, or say make it bolder"}
               className="composer-bare min-h-0 flex-1"
               contentClassName="px-ws-3"
               onChange={(event) => setReply(event.target.value)}
@@ -247,19 +437,21 @@ function RunView({ run, onBack }: { run: Sent; onBack: () => void }) {
                 }
               }}
             />
-            <IconButton type="button" icon={SendIcon} aria-label="Send" size="sm" preset="filled" variant="primary" className="rounded-ws-control-full" disabled={!reply.trim()} onClick={send} />
+            <IconButton type="button" icon={SendIcon} aria-label="Send" size="sm" preset="filled" variant="primary" className="rounded-ws-control-full" disabled={!reply.trim() || busy} onClick={send} />
           </div>
         </div>
       </section>
-      <section aria-label="Ads" aria-busy="true" className="min-w-0 flex-1 overflow-auto p-ws-12">
+      <section aria-label="Ads" aria-busy={busy} className="min-w-0 flex-1 overflow-auto p-ws-12">
         <div className="mx-auto grid max-w-2xl grid-cols-2 gap-ws-9">
-          {Array.from({ length: estimate.variants }, (_, index) => (
-            <div key={index} className="space-y-ws-5">
-              <div className="w-full animate-pulse rounded-ws-container-md bg-ws-static-background" style={{ aspectRatio: ratio }} />
-              <div className="h-ws-7 w-2/3 animate-pulse rounded-ws-control-sm bg-ws-static-background" />
-              <div className="h-ws-7 w-1/3 animate-pulse rounded-ws-control-sm bg-ws-static-background" />
-            </div>
-          ))}
+          {cards.length
+            ? cards.map((slot) => <GeneratedCard key={slot.id} slot={slot} />)
+            : Array.from({ length: estimate.variants }, (_, index) => (
+                <div key={index} className="space-y-ws-5">
+                  <div className="w-full animate-pulse rounded-ws-container-md bg-ws-static-background" style={{ aspectRatio: ratio }} />
+                  <div className="h-ws-7 w-2/3 animate-pulse rounded-ws-control-sm bg-ws-static-background" />
+                  <div className="h-ws-7 w-1/3 animate-pulse rounded-ws-control-sm bg-ws-static-background" />
+                </div>
+              ))}
         </div>
       </section>
     </div>
