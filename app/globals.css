@@ -221,13 +221,14 @@ h1, h2 {
   padding: 8px 8px 8px 0;
 }
 /*
- * Sidebar: 52px of icons, or 204px with labels (Figma 106:4285 and 111:75).
+ * Sidebar: 60px of icons, or 204px with labels (Figma 106:4285 and 111:75).
+ * Icons are 24px in a 40px box, so each one has room to breathe.
  * The state sits on <html data-sidebar="open">, set before paint, so a reload does not jump.
  */
 .app-side {
   position: relative;
   z-index: 30;
-  width: 52px;
+  width: 60px;
   flex: none;
   align-self: stretch;
   min-height: 0;
@@ -249,10 +250,10 @@ html:not([data-sidebar="open"]) .side-label {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 32px;
+  height: 40px;
   flex: none;
-  padding: 0 4px;
-  border-radius: 8px;
+  padding: 0 8px;
+  border-radius: 10px;
 }
 html[data-sidebar="open"] .side-logo {
   padding: 0 8px;
@@ -273,11 +274,11 @@ html[data-sidebar="open"] .side-foot {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  width: 32px;
-  height: 32px;
+  width: 40px;
+  height: 40px;
   flex: none;
-  margin-bottom: 13px;
-  border-radius: 8px;
+  margin-bottom: 12px;
+  border-radius: 10px;
   background: rgb(0 0 0 / 0.03);
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.04);
   color: var(--ws-static-text-faint);
@@ -293,9 +294,9 @@ html[data-sidebar="open"] .side-foot {
 }
 html[data-sidebar="open"] .side-search {
   width: 100%;
-  height: 34px;
+  height: 40px;
   justify-content: flex-start;
-  padding-left: 9px;
+  padding-left: 8px;
   margin-bottom: 12px;
 }
 .side-search:hover {
@@ -304,11 +305,11 @@ html[data-sidebar="open"] .side-search {
 .side-link {
   display: flex;
   align-items: center;
-  gap: 6px;
-  width: 32px;
-  height: 32px;
+  gap: 4px;
+  width: 40px;
+  height: 40px;
   flex: none;
-  border-radius: 8px;
+  border-radius: 10px;
   color: #767676;
   font-size: 14px;
   line-height: 17px;
@@ -332,8 +333,8 @@ html[data-sidebar="open"] .side-link {
   position: relative;
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 40px;
+  height: 40px;
   flex: none;
 }
 .side-icon[data-fill] svg path {
@@ -341,8 +342,8 @@ html[data-sidebar="open"] .side-link {
 }
 .side-dot {
   position: absolute;
-  top: 5px;
-  right: 5px;
+  top: 6px;
+  right: 6px;
   width: 6px;
   height: 6px;
   border-radius: 999px;
@@ -360,23 +361,23 @@ html[data-sidebar="open"] .side-link {
   display: flex;
   align-items: center;
   gap: 8px;
-  width: 32px;
+  width: 40px;
   min-width: 0;
-  padding: 2px;
-  border-radius: 8px;
+  padding: 4px;
+  border-radius: 10px;
   cursor: pointer;
   transition: background 120ms ease;
 }
 html[data-sidebar="open"] .side-account {
   width: 100%;
-  padding: 2px 4px 2px 2px;
+  padding: 4px 6px 4px 4px;
 }
 .side-account:hover {
   background: rgb(0 0 0 / 0.05);
 }
 .side-avatar.side-avatar {
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   border-radius: 8px;
   overflow: hidden;
   box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.08);
@@ -1510,9 +1511,9 @@ html:root {
   position: absolute;
   left: 50%;
   top: -56px;
-  width: 730px;
+  width: 1000px;
   height: 284px;
-  margin-left: -310px;
+  margin-left: -460px;
   border-radius: 50%;
   background: linear-gradient(90deg, #c5dded 4%, #6bbbfd 45%, #1979ff);
   opacity: 0.12;
@@ -1522,9 +1523,9 @@ html:root {
 .home-glow::after {
   content: "";
   position: absolute;
-  left: 37px;
+  left: 60px;
   top: 259px;
-  width: 452px;
+  width: 620px;
   height: 164px;
   border-radius: 50%;
   background: linear-gradient(90deg, #c5dded 4%, #7e6bfd 45%, #bf00e5);
@@ -1552,9 +1553,10 @@ html:root {
   padding: 8px;
   border-radius: 12px;
   text-align: left;
-  font-size: 12px;
-  line-height: 1.4;
+  font-size: 14px;
+  line-height: 20px;
   font-weight: 500;
+  letter-spacing: -0.28px;
   color: #3b3b3b;
   cursor: pointer;
   transition: background 120ms ease;
@@ -1570,16 +1572,51 @@ html:root {
 .gen-bar {
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px -6px rgb(0 0 0 / 0.12);
 }
-/* Sort in the top bar: a quiet track, a white pill for the choice, grey for the rest. */
-.sort-subtle.sort-subtle {
+/* Every switcher (Wideset SegmentedControl) in the Figma 168:1549 style: a 4% black track,
+   the picked option a white chip with a hairline and a soft shadow, the rest muted. */
+[data-slot="segmented-control"][data-slot="segmented-control"] {
+  height: 32px;
+  padding: 2px;
+  gap: 0;
+  border-radius: 10px;
   background: rgb(0 0 0 / 0.04);
   box-shadow: none;
 }
-.sort-subtle [data-slot="segmented-control-item"][data-state="unchecked"] {
-  color: #737373;
+[data-slot="segmented-control-item"][data-slot="segmented-control-item"] {
+  height: 28px;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: -0.28px;
 }
-.sort-subtle [data-slot="segmented-control-item"][data-state="unchecked"]:hover {
+[data-slot="segmented-control-item"][data-state="unchecked"] {
+  color: #737378;
+}
+[data-slot="segmented-control-item"][data-state="unchecked"]:hover {
   color: #0f0f0f;
+  background: transparent;
+}
+[data-slot="segmented-control-item"][data-state="checked"][data-state="checked"] {
+  color: #0f0f0f;
+  background: #fff;
+  box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.06), 0 1px 2px rgb(0 0 0 / 0.06);
+}
+/* Sidebar tooltips (Figma 160:1547): small dark label, no arrow. */
+.side-tip.side-tip {
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: #121217;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.12);
+}
+.side-tip [data-slot="tooltip-label"] {
+  color: #fff;
+  font-size: 12px;
+  line-height: 15px;
+  font-weight: 500;
+  letter-spacing: -0.24px;
 }
 /* Library search: outlined only, no fill shadow. */
 .lib-search [data-slot="text-input"] {

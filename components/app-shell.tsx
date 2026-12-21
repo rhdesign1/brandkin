@@ -121,7 +121,7 @@ function SideLink({ href, label, icon, active, open, fill = false, badge }: { hr
   const link = (
     <Link href={href} aria-label={badge ? `${label}, ${badge}` : label} aria-current={active ? "page" : undefined} data-on={active || undefined} className="side-link">
       <span className="side-icon" data-fill={fill && active ? "" : undefined}>
-        <Hi icon={icon} size={16} />
+        <Hi icon={icon} size={24} />
         {badge && !open ? <span className="side-dot" aria-hidden /> : null}
       </span>
       <span className="side-label">{label}</span>
@@ -130,9 +130,9 @@ function SideLink({ href, label, icon, active, open, fill = false, badge }: { hr
   );
   if (open) return link;
   return (
-    <Tooltip size="sm" delayDuration={300}>
+    <Tooltip size="sm" arrow={false} delayDuration={300}>
       <Tooltip.Trigger asChild>{link}</Tooltip.Trigger>
-      <Tooltip.Content side="right" sideOffset={10}>
+      <Tooltip.Content side="right" sideOffset={8} className="side-tip">
         <Tooltip.Label>{label}</Tooltip.Label>
       </Tooltip.Content>
     </Tooltip>
@@ -153,15 +153,15 @@ function SideSearch({ open }: { open: boolean }) {
         else router.push("/#search");
       }}
     >
-      <Hi icon={Search01Icon} size={16} className="shrink-0 text-ws-static-faint" />
+      <Hi icon={Search01Icon} size={24} className="shrink-0 text-ws-static-faint" />
       <span className="side-label">Search</span>
     </button>
   );
   if (open) return button;
   return (
-    <Tooltip size="sm" delayDuration={300}>
+    <Tooltip size="sm" arrow={false} delayDuration={300}>
       <Tooltip.Trigger asChild>{button}</Tooltip.Trigger>
-      <Tooltip.Content side="right" sideOffset={10}>
+      <Tooltip.Content side="right" sideOffset={8} className="side-tip">
         <Tooltip.Label>Search</Tooltip.Label>
       </Tooltip.Content>
     </Tooltip>

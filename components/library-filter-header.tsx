@@ -25,7 +25,7 @@ export function LibrarySort({ value, hrefs }: { value: string; hrefs: Record<(ty
   const selection = useFilterSelection();
   const current = selection?.filters.sort ?? value;
   return (
-    <SegmentedControl aria-label="Sort" size="sm" className="sort-subtle" value={current} onValueChange={(next) => {
+    <SegmentedControl aria-label="Sort" size="sm" value={current} onValueChange={(next) => {
       if (selection) selection.patch({ sort: next as SortKey });
       else router.push(hrefs[next as (typeof SORTS)[number][0]]);
     }}>

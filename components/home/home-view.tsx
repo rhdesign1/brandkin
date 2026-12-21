@@ -563,7 +563,7 @@ export function HomeView({ admin, pending, clerk, profile }: { admin: boolean; p
         <RunView run={run} onBack={() => setRun(null)} />
       ) : (
         <div className="relative flex min-h-full flex-col items-center overflow-hidden px-ws-9 pt-[80px] pb-ws-14">
-          <div className="flex w-full max-w-[506px] flex-col items-center">
+          <div className="flex w-full max-w-[720px] flex-col items-center">
             <AdStack />
             <h1 className="font-heading mt-ws-9 text-center text-[40px] leading-[48px] font-medium tracking-[-0.8px] text-ws-static-strong">What ads should we make?</h1>
             <p className="mt-ws-7 text-center text-[14px] leading-[20px] font-medium tracking-[-0.28px] text-[#6e6e6e]">
@@ -640,7 +640,7 @@ export function HomeView({ admin, pending, clerk, profile }: { admin: boolean; p
                 <div className="flex items-center gap-ws-3 px-[16px] pb-[16px]">
                   <Tooltip size="sm" delayDuration={300}>
                     <Tooltip.Trigger asChild>
-                      <IconButton type="button" icon={AddIcon} aria-label="Add ads you like" size="md" preset="border" variant="secondary" className="home-plus" onClick={() => picker.current?.click()} />
+                      <IconButton type="button" icon={AddIcon} aria-label="Add ads you like" size="sm" preset="border" variant="secondary" className="home-plus" onClick={() => picker.current?.click()} />
                     </Tooltip.Trigger>
                     <Tooltip.Content side="bottom">
                       <Tooltip.Label>Add ads you like, up to {MAX_FILES}</Tooltip.Label>
