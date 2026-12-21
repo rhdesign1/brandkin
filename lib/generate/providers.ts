@@ -69,10 +69,13 @@ function geminiAnswer(payload: GeminiPayload): string | null {
   return trimmed || null;
 }
 
-function geminiBody(system: string, user: string, options: { json: boolean; maxOutputTokens: number }, env: NodeJS.ProcessEnv): string {
+/** Short ad lines need little thought; a caller can ask for less than the configured level to answer sooner. */
+export type ThinkingLevel = "LOW" | "MEDIUM" | "HIGH" | "XHIGH";
+
+function geminiBody(system: string, user: string, options: { json: boolean; maxOutputTokens: number; thinking?: ThinkingLevel }, env: NodeJS.ProcessEnv): string {
   const generationConfig: Record<string, unknown> = {
     maxOutputTokens: options.maxOutputTokens,
-    thinkingConfig: { thinkingLevel: geminiThinkingLevel(env), includeThoughts: false },
+    thinkingConfig: { thinkingLevel: options.thinking ?? geminiThinkingLevel(env), includeThoughts: false },
   };
   if (options.json) generationConfig.responseMimeType = "application/json";
   return JSON.stringify({
@@ -82,7 +85,7 @@ function geminiBody(system: string, user: string, options: { json: boolean; maxO
   });
 }
 
-async function geminiText(system: string, user: string, options: { json: boolean; maxOutputTokens: number; signal?: AbortSignal }): Promise<string | null> {
+async function geminiText(system: string, user: string, options: { json: boolean; maxOutputTokens: number; signal?: AbortSignal; thinking?: ThinkingLevel }): Promise<string | null> {
   const key = process.env.GEMINI_API_KEY?.trim();
   if (!key) return null;
   const model = process.env.GEMINI_MODEL?.trim() || GEMINI_COPY_MODEL;
@@ -103,14 +106,14 @@ async function geminiText(system: string, user: string, options: { json: boolean
   return answer;
 }
 
-async function* geminiDeltas(system: string, user: string): AsyncGenerator<string> {
+async function* geminiDeltas(system: string, user: string, thinking?: ThinkingLevel): AsyncGenerator<string> {
   const key = process.env.GEMINI_API_KEY?.trim();
   if (!key) return;
   const model = process.env.GEMINI_MODEL?.trim() || GEMINI_COPY_MODEL;
   const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`, {
     method: "POST",
     headers: { "content-type": "application/json", "x-goog-api-key": key },
-    body: geminiBody(system, user, { json: false, maxOutputTokens: 2048 }, process.env),
+    body: geminiBody(system, user, { json: false, maxOutputTokens: 2048, thinking }, process.env),
   });
   if (!response.ok || !response.body) {
     if (response.status === 402 || response.status === 429) geminiPausedUntil = Date.now() + GEMINI_PAUSE_MS;
@@ -148,7 +151,7 @@ async function* geminiDeltas(system: string, user: string): AsyncGenerator<strin
 export async function composeText(
   system: string,
   user: string,
-  options: { json?: boolean; maxOutputTokens?: number; timeoutMs?: number } = {},
+  options: { json?: boolean; maxOutputTokens?: number; timeoutMs?: number; thinking?: ThinkingLevel } = {},
 ): Promise<{ text: string | null; provider: ProviderStatus["copy"] }> {
   const json = options.json === true;
   const maxOutputTokens = options.maxOutputTokens ?? (json ? 8192 : 2048);
@@ -158,7 +161,7 @@ export async function composeText(
   if (process.env.GEMINI_API_KEY?.trim() && !geminiPaused()) {
     const started = Date.now();
     const budget = Math.max(5_000, deadline - started - (hasClaude ? 20_000 : 0));
-    const text = await geminiText(system, user, { json, maxOutputTokens, signal: AbortSignal.timeout(budget) }).catch((error) => { console.error("[gemini] call failed:", error); return null; });
+    const text = await geminiText(system, user, { json, maxOutputTokens, signal: AbortSignal.timeout(budget), thinking: options.thinking }).catch((error) => { console.error("[gemini] call failed:", error); return null; });
     if (text) return { text, provider: "gemini" };
     console.warn(`[gemini] no answer after ${Date.now() - started} ms${hasClaude ? ", trying Claude" : ""}`);
   }
@@ -171,10 +174,10 @@ export async function composeText(
   return { text: null, provider: "mock" };
 }
 
-export async function* composeDeltas(system: string, user: string): AsyncGenerator<string> {
+export async function* composeDeltas(system: string, user: string, options: { thinking?: ThinkingLevel } = {}): AsyncGenerator<string> {
   if (process.env.GEMINI_API_KEY?.trim() && !geminiPaused()) {
     let yielded = false;
-    for await (const text of geminiDeltas(system, user)) {
+    for await (const text of geminiDeltas(system, user, options.thinking)) {
       yielded = true;
       yield text;
     }

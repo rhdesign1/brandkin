@@ -167,8 +167,14 @@ function brandFacts(kit: BrandKit | null): string {
   return parts.join(" ");
 }
 
-export function referenceOf(ad: { id: string; company: string; storageKey: string | null }): VariantReference {
-  return { id: ad.id, company: ad.company, thumb: ad.storageKey ? `/api/media/preview/${encodeURIComponent(ad.storageKey)}?w=480` : "" };
+export function referenceOf(ad: { id: string; company: string; storageKey: string | null; href?: string; why?: string }): VariantReference {
+  return {
+    id: ad.id,
+    company: ad.company,
+    thumb: ad.storageKey ? `/api/media/preview/${encodeURIComponent(ad.storageKey)}?w=480` : "",
+    ...(ad.href ? { href: ad.href } : {}),
+    ...(ad.why ? { why: ad.why } : {}),
+  };
 }
 
 export type BuildEvent = {
@@ -210,6 +216,21 @@ function beat(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/** Yields from several streams as each produces, so one slow card never holds back the others. */
+export async function* mergeStreams<T>(streams: AsyncGenerator<T>[]): AsyncGenerator<T> {
+  const pull = (index: number) => streams[index].next().then((result) => ({ index, result }));
+  const pending = new Map(streams.map((_, index) => [index, pull(index)]));
+  while (pending.size) {
+    const { index, result } = await Promise.race(pending.values());
+    if (result.done) {
+      pending.delete(index);
+      continue;
+    }
+    pending.set(index, pull(index));
+    yield result.value;
+  }
+}
+
 async function* headlineStream(input: {
   user: string;
   fallback: string;
@@ -221,6 +242,7 @@ async function* headlineStream(input: {
     for await (const text of composeDeltas(
       `Write one B2B ad headline. Output only the headline, one line, no quotes. Do not copy another brand's name, wording, or imagery. Never repeat the person's request as the headline. ${input.rule}`,
       input.user,
+      { thinking: "LOW" },
     )) {
       const line = text.split("\n")[0]?.replace(/^["']|["']$/g, "").trim();
       if (!line) continue;
@@ -293,7 +315,9 @@ export async function* streamBuild(input: {
     yield { index, phase: "frame", status: phaseLabel("frame"), layout: plans[index].layout, width: formatAt(index).width, height: formatAt(index).height };
     await beat(110);
   }
-  for (let index = 0; index < count; index += 1) {
+  // The variants build side by side: one after another, four cards outlast the route's 60 seconds.
+  const one = async function* (index: number): AsyncGenerator<BuildEvent> {
+    await beat(index * 160);
     const { reference, archetypeNo, imagePrompt, layout } = plans[index];
     const copy = kitCopy(input.kit, index);
     const rule = layoutCopyRule(layout);
@@ -314,15 +338,21 @@ export async function* streamBuild(input: {
       : reference
         ? `${referenceBrief(reference)} Brief: ${input.brief}. ${brand} Direction: ${input.direction || "none"}.`
         : `Hook: ${input.hook.hook}. ${brand} Brief: ${input.brief}. Variation ${index + 1}. Direction: ${input.direction || "none"}.`;
-    for await (const line of headlineStream({ user: userPrompt, fallback: copy.headline, rule, onModel: () => { modelCopy = true; } })) {
-      headline = line;
+    try {
+      for await (const line of headlineStream({ user: userPrompt, fallback: copy.headline, rule, onModel: () => { modelCopy = true; } })) {
+        headline = line;
+        yield { index, phase: "headline", status: phaseLabel("headline"), headline };
+      }
+    } catch (error) {
+      console.error("[build] headline stream failed:", error);
+      if (!modelCopy) headline = copy.headline;
       yield { index, phase: "headline", status: phaseLabel("headline"), headline };
     }
     if (status.copy !== "mock") {
       const composed = await composeText(
         `Write the body and CTA for this B2B ad. JSON only: {"body":"","cta":""}. No hashtags. Do not copy another brand's name, wording, or imagery. CTA at most 3 words. ${rule}`,
         `Headline: ${headline}. ${userPrompt}`,
-        { json: true },
+        { json: true, thinking: "LOW", timeoutMs: Math.max(8_000, IMAGE_BUDGET_MS - (Date.now() - started)) },
       ).catch(() => null);
       const text = composed?.text ?? null;
       if (text) {
@@ -366,7 +396,8 @@ export async function* streamBuild(input: {
       basedOn: reference ? referenceOf(reference) : (input.basedOn ?? null),
     };
     yield { index, phase: "done", status: phaseLabel("done"), variant };
-  }
+  };
+  yield* mergeStreams(plans.map((_, index) => one(index)));
 }
 
 /** A second copy pass. Does not call an image model and does not spend a generation run. */

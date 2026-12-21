@@ -40,6 +40,10 @@ export type ReferenceAd = {
   funnelStage: string | null;
   headlineWords: number | null;
   usesNumber: boolean;
+  /** A competitor's ad opens in the Radar; library ads leave this out. Never sent to a model. */
+  href?: string;
+  /** Why a competitor's ad counts as a winner. Never sent to a model. */
+  why?: string;
 };
 
 const STOP = new Set(["the", "and", "for", "with", "our", "your", "you", "that", "this", "from", "into", "about", "ad", "ads", "make", "create", "want", "new", "a", "an", "to", "of", "in", "on", "is", "it", "we", "my"]);

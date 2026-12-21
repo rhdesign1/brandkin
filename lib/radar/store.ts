@@ -213,6 +213,16 @@ export async function listRadarAds(competitors: Pick<RadarCompetitor, "id" | "na
   return (data ?? []).map((row) => toRadarAd(row, names.get(row.competitor_id) ?? ""));
 }
 
+/** The same ads with the structure Remix read from each, where one was read. For picking winners to build on. */
+export async function listRadarAdsWithStructure(competitors: Pick<RadarCompetitor, "id" | "name">[]): Promise<(RadarAd & { structure: RadarStructure | null })[]> {
+  if (!competitors.length) return [];
+  const names = new Map(competitors.map((item) => [item.id, item.name]));
+  const { data } = await supabaseRest<AdRow[]>(
+    `radar_ads?competitor_id=in.${list(competitors.map((item) => item.id))}&select=${AD_COLUMNS}&order=first_seen_at.desc.nullslast,fetched_at.desc&limit=2000`,
+  );
+  return (data ?? []).map((row) => ({ ...toRadarAd(row, names.get(row.competitor_id) ?? ""), structure: row.structure ?? null }));
+}
+
 export async function radarAdById(id: string): Promise<{ ad: RadarAd; structure: RadarStructure | null } | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const { data } = await supabaseRest<AdRow[]>(`radar_ads?id=eq.${id}&select=${AD_COLUMNS}&limit=1`);

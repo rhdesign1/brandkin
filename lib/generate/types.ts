@@ -447,7 +447,15 @@ export type GeneratedVariant = AdCopy & {
   layout?: AdLayout;
 };
 
-export type VariantReference = { id: string; company: string; thumb: string };
+export type VariantReference = {
+  id: string;
+  company: string;
+  thumb: string;
+  /** Where "Based on" leads. Library ads open in the library; a competitor's ad opens in the Radar. */
+  href?: string;
+  /** Why a competitor's ad was picked, e.g. "Running 94 days, still active". */
+  why?: string;
+};
 
 export type ProviderStatus = {
   copy: "gemini" | "anthropic" | "mock";

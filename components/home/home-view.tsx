@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
 import Link from "next/link";
 import type { IconSvgElement } from "@hugeicons/react";
 import {
@@ -199,7 +199,7 @@ function CostHint({ images, videos }: { images: number; videos: number }) {
 }
 
 type Sent = { prompt: string; files: Attachment[]; type: string; goal: string; format: string };
-type Source = { id: string; company: string; thumb: string };
+type Source = { id: string; company: string; thumb: string; href?: string; why?: string };
 type ChatLine =
   | { id: string; from: "you" | "adkin"; text: string }
   | { id: string; from: "step"; text: string; done: boolean }
@@ -209,7 +209,7 @@ type ChatLine =
 /** A chat line before it has an id; distributes over the union so each kind keeps its own fields. */
 type Said = ChatLine extends infer Line ? (Line extends ChatLine ? Omit<Line, "id"> & { id?: string } : never) : never;
 
-type StreamEvent = BuildEvent & { error?: string; references?: Source[] };
+type StreamEvent = BuildEvent & { error?: string; references?: Source[]; scan?: { scanned: number; competitors: number; winners: number } };
 
 /** Shrink an upload to a small JPEG for the style read; the original never leaves the browser. */
 async function shrink(file: File): Promise<InlineImage | null> {
@@ -258,6 +258,17 @@ function RunView({ run, onBack }: { run: Sent; onBack: () => void }) {
   const tags = [labelOf(TYPE_OPTIONS, run.type), labelOf(GOAL_OPTIONS, run.goal), labelOf(FORMAT_OPTIONS, run.format)].filter(Boolean);
   const [lines, setLines] = useState<ChatLine[]>([]);
   const [reply, setReply] = useState("");
+  const replyField = useRef<HTMLTextAreaElement>(null);
+  // One line of reply sits in a pill; a second line turns it into a box.
+  const [replyTall, setReplyTall] = useState(false);
+  useLayoutEffect(() => {
+    const el = replyField.current;
+    if (!el) return;
+    const style = getComputedStyle(el);
+    const line = parseFloat(style.lineHeight) || 20;
+    const content = el.scrollHeight - (parseFloat(style.paddingTop) || 0) - (parseFloat(style.paddingBottom) || 0);
+    setReplyTall(content > line * 1.5);
+  }, [reply]);
   const [busy, setBusy] = useState(false);
   const [ids, setIds] = useState<string[]>([]);
   const slots = useCanvasSlots();
@@ -316,14 +327,27 @@ function RunView({ run, onBack }: { run: Sent; onBack: () => void }) {
       }
       let building: string | null = null;
       let picked = false;
+      let winnersPicked = 0;
       const ready = new Set<number>();
       const placeholder = new Set<number>();
       await readLines(response, (raw) => {
         const event = JSON.parse(raw) as StreamEvent;
         if (event.error) throw new Error(event.error);
+        if (event.scan) {
+          // The competitors' ads were scored before any reference was picked: say what was read, in real numbers.
+          const { scanned, competitors, winners } = event.scan;
+          say({ from: "step", done: true, text: `Scanned ${scanned} ${scanned === 1 ? "ad" : "ads"} from ${competitors} ${competitors === 1 ? "competitor" : "competitors"}, ranked by how long they run, reach and variants` });
+          winnersPicked = winners;
+          return;
+        }
         if (event.references?.length) {
           picked = true;
-          say({ id: picking, from: "step", done: true, text: `Picked ${event.references.length} proven ads from the library to build on` });
+          const total = event.references.length;
+          const fromLibrary = total - winnersPicked;
+          const text = winnersPicked
+            ? `Building on ${winnersPicked} competitor ${winnersPicked === 1 ? "ad that is" : "ads that are"} working${fromLibrary ? ` and ${fromLibrary} from the library` : ""}`
+            : `Picked ${total} proven ads from the library to build on`;
+          say({ id: picking, from: "step", done: true, text });
           say({ from: "sources", refs: event.references });
           return;
         }
@@ -416,12 +440,12 @@ function RunView({ run, onBack }: { run: Sent; onBack: () => void }) {
                   {line.refs.map((ref) => (
                     <Tooltip key={ref.id} size="sm" delayDuration={200}>
                       <Tooltip.Trigger asChild>
-                        <Link href={`/ads/${encodeURIComponent(ref.id)}`} className="block overflow-hidden rounded-ws-container-sm border border-ws-static-subtle outline-none focus-visible:border-ws-static-strong">
+                        <Link href={ref.href ?? `/ads/${encodeURIComponent(ref.id)}`} className="block overflow-hidden rounded-ws-container-sm border border-ws-static-subtle outline-none focus-visible:border-ws-static-strong">
                           <RefThumb src={ref.thumb} company={ref.company} className="size-ws-16 object-cover" />
                         </Link>
                       </Tooltip.Trigger>
                       <Tooltip.Content side="top">
-                        <Tooltip.Label>{ref.company}</Tooltip.Label>
+                        <Tooltip.Label>{ref.why ? `${ref.company} · ${ref.why}` : ref.company}</Tooltip.Label>
                       </Tooltip.Content>
                     </Tooltip>
                   ))}
@@ -448,8 +472,9 @@ function RunView({ run, onBack }: { run: Sent; onBack: () => void }) {
           })}
         </div>
         <div className="p-ws-7">
-          <div className="flex items-end gap-ws-3 rounded-ws-container-md border border-ws-static-base bg-ws-static-container p-ws-3">
+          <div className={`flex items-end gap-ws-3 border border-ws-static-base bg-ws-static-container p-ws-3 transition-[border-radius] duration-150 motion-reduce:transition-none ${replyTall ? "rounded-ws-container-md" : "rounded-ws-control-full pl-ws-5"}`}>
             <Textarea
+              ref={replyField}
               aria-label="Reply"
               value={reply}
               rows={1}

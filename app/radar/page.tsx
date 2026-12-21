@@ -21,11 +21,13 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Competition Radar · Adkin" };
 
 /** The radar reads only what is stored. Reading ads from LinkedIn happens when someone watches or refreshes a competitor. */
-export default async function RadarPage() {
+export default async function RadarPage({ searchParams }: { searchParams: Promise<{ ad?: string | string[] }> }) {
   const actor = await currentActor();
   if (!actor) redirect("/sign-in");
   const caps = capabilities(actor.plan);
   const open = filterPanelOpen((await cookies()).get(FILTER_PANEL_COOKIE)?.value);
+  const requested = (await searchParams).ad;
+  const initialOpen = typeof requested === "string" && requested ? requested : null;
 
   let competitors: RadarCompetitor[] = [];
   let ads: RadarAd[] = [];
@@ -67,6 +69,7 @@ export default async function RadarPage() {
           admin={caps.inbox}
           pending={pending}
           clerk={clerkConfigured()}
+          initialOpen={initialOpen}
         />
       </FilterPanelProvider>
       <OnboardingGate />

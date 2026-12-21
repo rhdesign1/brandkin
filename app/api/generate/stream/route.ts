@@ -2,6 +2,7 @@ import { generationActor } from "@/lib/generate/access";
 import { logVariant, startGeneration } from "@/lib/generate/log";
 import { takeRun } from "@/lib/generate/quota";
 import { goalById, pickReferences, type AdRequest } from "@/lib/generate/references";
+import { competitorReferences, type CompetitorScan } from "@/lib/generate/competitor-refs";
 import { referenceOf, streamBuild } from "@/lib/generate/run";
 import { getAd, loadAds } from "@/lib/store";
 import { ARCHETYPE_FULL } from "@/lib/taxonomy";
@@ -78,9 +79,14 @@ export async function POST(request: Request) {
   const kit = body.kit ?? null;
   const runId = Date.now().toString(36);
   const basedOnAd = structure ? await getAd(structure.adId).catch(() => null) : null;
+  // Free runs build on proven ads: first the competitors' ads that are working (up to three), then the library.
+  const scan: CompetitorScan | null = structure || body.direction
+    ? null
+    : await competitorReferences(actor.userId, 3).catch((error) => { console.error("[radar] winners failed:", error); return null; });
+  const fromRadar = scan?.references ?? [];
   const references = structure || body.direction
     ? []
-    : pickReferences((await loadAds()).ads, { brief, kit, format, request: adRequest, count: 4, seed: `${brief}:${runId}` });
+    : [...fromRadar, ...pickReferences((await loadAds()).ads, { brief, kit, format, request: adRequest, count: 4 - fromRadar.length, seed: `${brief}:${runId}` })];
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
     async start(controller) {
@@ -97,6 +103,7 @@ export async function POST(request: Request) {
           prompt: brief,
         });
         if (generationId) send({ generationId });
+        if (scan?.scanned) send({ scan: { scanned: scan.scanned, competitors: scan.competitors, winners: fromRadar.length } });
         if (references.length) send({ references: references.map(referenceOf) });
         for await (const event of streamBuild({
           brief: adRequest.goal ? `${brief} Goal: ${goalById(adRequest.goal)?.label}.` : brief,

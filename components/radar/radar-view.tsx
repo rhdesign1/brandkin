@@ -17,6 +17,7 @@ import { CompetitorPanel } from "@/components/radar/competitor-panel";
 import { RadarDetail } from "@/components/radar/radar-detail";
 import { companyKey, radarImage, runLabel } from "@/lib/radar/display";
 import { RADAR_FORMATS, type RadarAd, type RadarCompetitor, type RadarFormat, type RadarStructure, type RadarSuggestion } from "@/lib/radar/types";
+import { winnerScores } from "@/lib/radar/winners";
 import type { Plan } from "@/lib/plan";
 
 
@@ -87,6 +88,7 @@ export function RadarView({
   admin,
   pending,
   clerk,
+  initialOpen = null,
 }: {
   plan: Plan;
   limit: number;
@@ -102,6 +104,8 @@ export function RadarView({
   admin: boolean;
   pending: number | null;
   clerk: boolean;
+  /** An ad to open on arrival, from a generated card's "Based on" link. */
+  initialOpen?: string | null;
 }) {
   const router = useRouter();
   const panel = useFilterPanel();
@@ -112,8 +116,8 @@ export function RadarView({
   const [formats, setFormats] = useState<Set<RadarFormat>>(new Set());
   const [platform, setPlatform] = useState<"all" | "linkedin" | "meta">("all");
   const [run, setRun] = useState<Set<RunFilter>>(new Set());
-  const [sort, setSort] = useState<"newest" | "longest">("newest");
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [sort, setSort] = useState<"newest" | "working" | "longest">("newest");
+  const [openId, setOpenId] = useState<string | null>(initialOpen);
   const [managing, setManaging] = useState(false);
   const [remixing, setRemixing] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -200,6 +204,11 @@ export function RadarView({
   const shown = useMemo(() => {
     const kept = searched.filter((ad) => (!formats.size || formats.has(ad.format)) && passesRun(ad, run, now));
     if (sort === "longest") return [...kept].sort((a, b) => (b.runDays ?? -1) - (a.runDays ?? -1));
+    if (sort === "working") {
+      // How long it runs, whether it still runs, its reach and how many variants the competitor made of it.
+      const scores = winnerScores(kept, now);
+      return [...kept].sort((a, b) => (scores.get(b.id)?.score ?? -1) - (scores.get(a.id)?.score ?? -1));
+    }
     return kept;
   }, [searched, formats, run, sort, now]);
 
@@ -270,8 +279,9 @@ export function RadarView({
         actions={
           <>
             {ready && competitors.length ? (
-              <SegmentedControl aria-label="Sort" size="sm" value={sort} onValueChange={(value) => setSort(value === "longest" ? "longest" : "newest")}>
+              <SegmentedControl aria-label="Sort" size="sm" value={sort} onValueChange={(value) => setSort(value === "longest" || value === "working" ? value : "newest")}>
                 <SegmentedControl.Item value="newest">Newest</SegmentedControl.Item>
+                <SegmentedControl.Item value="working">Working</SegmentedControl.Item>
                 <SegmentedControl.Item value="longest">Longest running</SegmentedControl.Item>
               </SegmentedControl>
             ) : null}

@@ -1,6 +1,10 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { Cancel01Icon, Download04Icon, RefreshIcon, SparklesIcon } from "@hugeicons/core-free-icons";
+import { Button, DropdownMenu, FormField, IconButton, TextInput, Textarea } from "@wideset/react";
+import { hi } from "@/components/hugeicon";
+import { BrandMark } from "@/components/brand-mark";
 import { VariantVote } from "@/components/variant-vote";
 import { AdFace } from "@/components/ad-face";
 import { archetypeHtml, fontFace, primaryButton } from "@/lib/generate/templates";
@@ -9,9 +13,15 @@ import { storedKit } from "@/lib/generate/stored-kit";
 import { AD_FORMATS, type GeneratedVariant } from "@/lib/generate/types";
 import { setEditing, updateVariant, useCanvasSlots, variantById } from "@/lib/generate/canvas-store";
 
-const glass = "border border-white/20 bg-[rgba(18,18,18,0.95)] text-white shadow-[0_24px_70px_-16px_rgba(0,0,0,0.6)] backdrop-blur-md";
-const field = "h-9 w-full rounded-lg border border-white/25 bg-black/55 px-3 text-white outline-none";
+const CloseIcon = hi(Cancel01Icon);
+const MoreIcon = hi(SparklesIcon);
+const RewriteIcon = hi(RefreshIcon);
+const ExportIcon = hi(Download04Icon);
 
+const LAYOUT_NAMES: Record<string, string> = { photo: "Photo", split: "Split", stat: "Big number", quote: "Promise", type: "Type only", stack: "Classic" };
+const COLOR_NAMES = { bg: "Background", fg: "Text", accent: "Accent" } as const;
+
+/** The generated ad, laid out like a library ad's detail: the ad on the left, its copy and actions on the right. */
 export function VariantEditor({ id, busy, onMore }: { id: string; busy: boolean; onMore: (variant: GeneratedVariant) => void }) {
   useCanvasSlots();
   const variant = variantById(id);
@@ -22,8 +32,35 @@ export function VariantEditor({ id, busy, onMore }: { id: string; busy: boolean;
     origin.current = { headline: current.headline, body: current.body, cta: current.cta, colors: { ...current.colors } };
     logSignal({ generationId: current.generationId, variantId: current.logId, kind: "opened" });
   }, [id]);
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape" && !(event.target as HTMLElement | null)?.closest("[role=menu]")) {
+        event.preventDefault();
+        close();
+      }
+    }
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previous;
+      window.removeEventListener("keydown", onKey);
+    };
+    // close reads the store, so the listener needs no other dependency.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
   if (!variant) return null;
   const kit = storedKit();
+  const brand = kit?.name || "Your brand";
+  const ratio = variant.format.width / variant.format.height;
+  const cardHeight = "min(calc(100vh - 8rem), 46rem)";
+  const mediaWidth = `min(calc(${cardHeight} * ${ratio}), calc(100vw - var(--detail-panel) - 8rem))`;
+  const writer = variant.providers.copy === "gemini" ? "Gemini" : variant.providers.copy === "anthropic" ? "Claude" : "Brand kit";
+  const stats = [
+    { value: LAYOUT_NAMES[variant.layout ?? "stack"] ?? "Classic", label: "layout" },
+    { value: `${variant.format.platform} ${variant.format.label}`, label: "format" },
+    { value: writer, label: "copy by" },
+  ];
   function patch(next: Partial<GeneratedVariant>) {
     updateVariant(id, next);
   }
@@ -45,60 +82,139 @@ export function VariantEditor({ id, busy, onMore }: { id: string; busy: boolean;
     setEditing(null);
   }
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/55 p-4" role="dialog" aria-label="Edit variant">
-      <div className={`max-h-[86vh] w-[min(860px,calc(100vw-32px))] overflow-auto rounded-2xl p-4 ${glass}`}>
-        <div className="mb-3 flex items-center justify-between">
-          <p className="text-xs tracking-[0.14em] text-white/80 uppercase">Edit variant · {variant.providers.copy === "gemini" ? "Gemini" : variant.providers.copy === "anthropic" ? "Claude" : "Mock copy"}</p>
-          <div className="flex items-center gap-2">
-            <VariantVote generationId={variant.generationId} variantId={variant.logId} />
-            <button type="button" className="text-xs text-white/80 underline" onClick={close}>Close</button>
-          </div>
-        </div>
-        <div className="grid gap-3 md:grid-cols-[240px_1fr]">
-          <div className="relative self-start overflow-hidden rounded-xl" style={{ aspectRatio: `${variant.format.width} / ${variant.format.height}`, containerType: "size" }}>
-            <AdFace
-              layout={variant.layout ?? "stack"}
-              headline={variant.headline}
-              body={variant.body}
-              cta={variant.cta}
-              colors={variant.colors}
-              logo={kit?.logo.primary ?? kit?.logo.icon ?? null}
-              image={variant.imageUrl}
-              brand={kit?.name || ""}
-              display={fontFace(kit, "display")}
-              text={fontFace(kit, "text")}
-              button={primaryButton(kit)}
-              ratio={variant.format.width / variant.format.height}
-            />
-          </div>
-          <div className="space-y-2 text-sm">
-            <input aria-label="Headline" value={variant.headline} onChange={(event) => patch({ headline: event.target.value })} className={field} />
-            <textarea aria-label="Body" value={variant.body} onChange={(event) => patch({ body: event.target.value })} className={`${field} h-20 py-2`} />
-            <input aria-label="CTA" value={variant.cta} onChange={(event) => patch({ cta: event.target.value })} className={field} />
-            <div className="flex gap-3">
-              {(["bg", "fg", "accent"] as const).map((key) => (
-                <label key={key} className="flex items-center gap-1 text-[11px] text-white/75">
-                  {key}
-                  <input aria-label={`Color ${key}`} type="color" value={toHex(variant.colors[key])} onChange={(event) => patch({ colors: { ...variant.colors, [key]: event.target.value } })} className="h-7 w-8 bg-transparent" />
-                </label>
-              ))}
+    <div className="fixed inset-0 z-50">
+      <button type="button" aria-label="Close" className="absolute inset-0 bg-foreground/40 backdrop-blur-[6px]" onClick={close} />
+      <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-ws-14">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="variant-title"
+          className="pointer-events-auto relative flex overflow-hidden rounded-ws-container-xl bg-ws-static-container text-ws-static-strong shadow-xl"
+          style={{ height: cardHeight }}
+        >
+          <div className="grid shrink-0 place-items-center bg-ws-static-background" style={{ width: mediaWidth }}>
+            <div className="relative max-h-full w-full overflow-hidden" style={{ aspectRatio: ratio, containerType: "size" }}>
+              <AdFace
+                layout={variant.layout ?? "stack"}
+                headline={variant.headline}
+                body={variant.body}
+                cta={variant.cta}
+                colors={variant.colors}
+                logo={kit?.logo.primary ?? kit?.logo.icon ?? null}
+                image={variant.imageUrl}
+                brand={kit?.name || ""}
+                display={fontFace(kit, "display")}
+                text={fontFace(kit, "text")}
+                button={primaryButton(kit)}
+                ratio={ratio}
+              />
             </div>
-            <p className="text-xs text-white/70">{variant.critique}</p>
-            <div className="flex flex-wrap gap-2">
-              <button type="button" disabled={busy} className="h-9 rounded-full bg-white px-4 text-xs font-semibold text-neutral-950 disabled:opacity-50" onClick={() => {
-                const current = variantById(id) || variant;
-                const diff = diffNow();
-                if (diff) logSignal({ generationId: current.generationId, variantId: current.logId, kind: "edited", diff });
-                logSignal({ generationId: current.generationId, variantId: current.logId, kind: "more_like_this" });
-                onMore(current);
-              }}>More like this</button>
-              <button type="button" disabled={busy} className="h-8 rounded-full border border-white/20 bg-white/15 px-3 text-xs" onClick={() => void rewrite(id).then(() => {
-                const current = variantById(id);
-                if (!current || !origin.current) return;
-                origin.current = { headline: current.headline, body: current.body, cta: current.cta, colors: { ...current.colors } };
-              })}>Regenerate copy</button>
-              <button type="button" className="h-8 rounded-full border border-white/20 bg-white/15 px-3 text-xs" onClick={() => downloadHtml(variantById(id) || variant)}>Export HTML, all sizes</button>
-              <button type="button" className="h-8 rounded-full border border-white/20 bg-white/15 px-3 text-xs" onClick={() => downloadPng(variantById(id) || variant)}>Export PNG, all sizes</button>
+          </div>
+
+          <div className="flex w-(--detail-panel) shrink-0 flex-col">
+            <div className="flex min-h-0 flex-1 flex-col gap-ws-12 overflow-y-auto p-ws-14">
+              <div className="flex items-start gap-ws-7">
+                <div className="flex min-w-0 flex-1 items-center gap-ws-5 pt-ws-4">
+                  {kit?.logo.icon || kit?.logo.primary ? (
+                    <img src={kit.logo.icon || kit.logo.primary || ""} alt="" className="size-5 shrink-0 rounded-ws-control-full object-contain" />
+                  ) : (
+                    <BrandMark company={brand} />
+                  )}
+                  <p className="typography-body-md truncate">
+                    <span className="text-ws-static-strong">{brand}</span>
+                    <span className="text-ws-static-subtle"> · generated ad</span>
+                  </p>
+                </div>
+                <VariantVote generationId={variant.generationId} variantId={variant.logId} className="pt-ws-3" />
+                <IconButton icon={CloseIcon} aria-label="Close" size="sm" preset="border" variant="secondary" className="rounded-ws-control-full" onClick={close} />
+              </div>
+
+              <h2 id="variant-title" className="typography-title-sm text-ws-static-strong">Edit this ad</h2>
+
+              <dl className="grid grid-cols-3 gap-ws-9">
+                {stats.map((stat) => (
+                  <div key={stat.label} className="flex min-w-0 flex-col gap-ws-2">
+                    <dd className="typography-subtitle-md truncate text-ws-static-strong">{stat.value}</dd>
+                    <dt className="typography-body-sm order-last text-ws-static-subtle">{stat.label}</dt>
+                  </div>
+                ))}
+              </dl>
+
+              <div className="flex flex-col gap-ws-9">
+                <FormField label="Headline" htmlFor="variant-headline">
+                  <TextInput id="variant-headline" value={variant.headline} onChange={(event) => patch({ headline: event.target.value })} />
+                </FormField>
+                <FormField label="Body" htmlFor="variant-body">
+                  <Textarea id="variant-body" rows={4} value={variant.body} onChange={(event) => patch({ body: event.target.value })} />
+                </FormField>
+                <FormField label="Button" htmlFor="variant-cta">
+                  <TextInput id="variant-cta" value={variant.cta} onChange={(event) => patch({ cta: event.target.value })} />
+                </FormField>
+                <fieldset className="flex flex-col gap-ws-5">
+                  <legend className="typography-label-md mb-ws-5 text-ws-static-strong">Colours</legend>
+                  <div className="flex flex-wrap gap-ws-9">
+                    {(["bg", "fg", "accent"] as const).map((key) => (
+                      <label key={key} className="typography-body-md flex cursor-pointer items-center gap-ws-5 text-ws-static-base">
+                        <span className="relative size-7 overflow-hidden rounded-ws-control-full border border-ws-static-base" style={{ background: variant.colors[key] }}>
+                          <input
+                            aria-label={`${COLOR_NAMES[key]} colour`}
+                            type="color"
+                            value={toHex(variant.colors[key])}
+                            onChange={(event) => patch({ colors: { ...variant.colors, [key]: event.target.value } })}
+                            className="absolute inset-0 size-full cursor-pointer opacity-0"
+                          />
+                        </span>
+                        {COLOR_NAMES[key]}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-ws-5 border-t border-ws-static-subtle px-ws-14 py-ws-12">
+              <Button
+                type="button"
+                size="lg"
+                preset="filled"
+                variant="primary"
+                className="flex-1"
+                disabled={busy}
+                onClick={() => {
+                  const current = variantById(id) || variant;
+                  const diff = diffNow();
+                  if (diff) logSignal({ generationId: current.generationId, variantId: current.logId, kind: "edited", diff });
+                  logSignal({ generationId: current.generationId, variantId: current.logId, kind: "more_like_this" });
+                  onMore(current);
+                }}
+              >
+                <Button.Icon icon={MoreIcon} />
+                More like this
+              </Button>
+              <IconButton
+                icon={RewriteIcon}
+                aria-label="Rewrite the copy"
+                title="Rewrite the copy"
+                size="lg"
+                preset="border"
+                variant="secondary"
+                disabled={busy}
+                onClick={() => void rewrite(id).then(() => {
+                  const current = variantById(id);
+                  if (!current || !origin.current) return;
+                  origin.current = { headline: current.headline, body: current.body, cta: current.cta, colors: { ...current.colors } };
+                })}
+              />
+              <DropdownMenu>
+                <DropdownMenu.Trigger asChild>
+                  <IconButton icon={ExportIcon} aria-label="Export" title="Export" size="lg" preset="border" variant="secondary" />
+                </DropdownMenu.Trigger>
+                <DropdownMenu.Content side="top" align="end" sideOffset={8}>
+                  <DropdownMenu.Label>Export every size</DropdownMenu.Label>
+                  <DropdownMenu.Item onSelect={() => downloadPng(variantById(id) || variant)}>PNG images</DropdownMenu.Item>
+                  <DropdownMenu.Item onSelect={() => downloadHtml(variantById(id) || variant)}>HTML files</DropdownMenu.Item>
+                </DropdownMenu.Content>
+              </DropdownMenu>
             </div>
           </div>
         </div>

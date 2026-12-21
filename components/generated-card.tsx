@@ -131,25 +131,28 @@ export function GeneratedCard({ slot, onOpen }: { slot: CanvasSlot; onOpen?: () 
           <span className="gen-blob gen-blob-d" />
         </span>
       </motion.div>
-      {done ? (
-        <span className="absolute top-2 right-2 z-10 rounded-full bg-white/95 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-neutral-950 uppercase">Generated</span>
-      ) : (
+      {done ? null : (
         <span role="status" title={slot.status} className="absolute top-3 left-3 z-10">
           <DotMatrix />
           <span className="sr-only">{slot.status}</span>
         </span>
       )}
     </button>
-    {done ? <VariantVote generationId={slot.variant?.generationId} variantId={slot.variant?.logId} className="absolute right-2 bottom-2 z-10 opacity-0 transition-opacity group-hover/gen:opacity-100 focus-within:opacity-100 motion-reduce:transition-none" /> : null}
-    {done && slot.variant?.basedOn ? (
-      <a
-        data-based-on={slot.variant.basedOn.id}
-        href={`/?ad=${encodeURIComponent(slot.variant.basedOn.id)}`}
-        className="mt-ws-3 flex items-center gap-ws-3 typography-caption-sm text-ws-static-subtle opacity-0 transition-opacity group-hover/gen:opacity-100 focus-visible:opacity-100 motion-reduce:transition-none"
-      >
-        {slot.variant.basedOn.thumb ? <RefThumb src={slot.variant.basedOn.thumb} company={slot.variant.basedOn.company} className="size-5 rounded-ws-control-sm object-cover" /> : null}
-        <span className="truncate">Based on {slot.variant.basedOn.company}</span>
-      </a>
+    {done ? (
+      // The reference and the vote share one row under the card; both show on hover.
+      <div className="mt-ws-3 flex min-h-[32px] items-center justify-between gap-ws-5 opacity-0 transition-opacity group-hover/gen:opacity-100 focus-within:opacity-100 motion-reduce:transition-none">
+        {slot.variant?.basedOn ? (
+          <a
+            data-based-on={slot.variant.basedOn.id}
+            href={slot.variant.basedOn.href ?? `/?ad=${encodeURIComponent(slot.variant.basedOn.id)}`}
+            className="flex min-w-0 items-center gap-ws-3 typography-caption-sm text-ws-static-subtle"
+          >
+            {slot.variant.basedOn.thumb ? <RefThumb src={slot.variant.basedOn.thumb} company={slot.variant.basedOn.company} className="size-5 shrink-0 rounded-ws-control-sm object-cover" /> : null}
+            <span className="truncate">Based on {slot.variant.basedOn.company}</span>
+          </a>
+        ) : <span />}
+        <VariantVote generationId={slot.variant?.generationId} variantId={slot.variant?.logId} className="shrink-0" />
+      </div>
     ) : null}
     </motion.div>
   );
