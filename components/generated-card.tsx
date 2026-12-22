@@ -58,7 +58,6 @@ export function GeneratedCard({ slot, onOpen }: { slot: CanvasSlot; onOpen?: () 
   // Nothing of the ad shows until it is finished: the card stays a moving gradient, then the whole ad comes in at once.
   const blur = reduce || done ? 0 : 12;
   const haze = done ? 0 : 1;
-  const tint = show("ground") ? colors : null;
 
   return (
     <motion.div
@@ -118,8 +117,9 @@ export function GeneratedCard({ slot, onOpen }: { slot: CanvasSlot; onOpen?: () 
         animate={{ opacity: haze }}
         transition={reduce ? { duration: 0 } : { duration: done ? 1.1 : 0.6, ease: "easeOut" }}
         style={{
-          ["--haze-a" as string]: tint?.accent ?? "#7c5cff",
-          ["--haze-b" as string]: tint ? tint.bg : "#ff7ac6",
+          // The onboarding panel's colours, the same for every brand: light blue, violet, magenta.
+          ["--haze-a" as string]: "#7e6bfd",
+          ["--haze-b" as string]: "#c6deed",
           // Each card of a run flows out of step with the others.
           ["--gen-offset" as string]: `-${orderOf(slot.id) * 2.3}s`,
         }}

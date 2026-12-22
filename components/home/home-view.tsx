@@ -472,14 +472,14 @@ function RunView({ run, onBack }: { run: Sent; onBack: () => void }) {
           })}
         </div>
         <div className="p-ws-7">
-          <div className={`flex items-end gap-ws-3 border border-ws-static-base bg-ws-static-container p-ws-3 transition-[border-radius] duration-150 motion-reduce:transition-none ${replyTall ? "rounded-ws-container-md" : "rounded-ws-control-full pl-ws-5"}`}>
+          <div className={`flex gap-ws-3 border border-ws-static-base bg-ws-static-container p-ws-3 transition-[border-radius] duration-150 motion-reduce:transition-none ${replyTall ? "items-end rounded-ws-container-md" : "items-center rounded-ws-control-full pl-ws-5"}`}>
             <Textarea
               ref={replyField}
               aria-label="Reply"
               value={reply}
               rows={1}
               resize="none"
-              size="md"
+              size="sm"
               placeholder={busy ? "Working on it…" : "Reply, or say make it bolder"}
               className="composer-bare min-h-0 flex-1"
               contentClassName="px-ws-3"
