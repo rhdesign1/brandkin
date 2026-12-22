@@ -566,9 +566,7 @@ async function summarize(kit: BrandKit, notes: string, logoAlts: string[]): Prom
       customers: Array.from(new Set([...(parsed.customers ?? []).map(String), ...logoAlts])).slice(0, 12),
     });
     kit.summaryProvider = composed?.provider === "anthropic" ? "anthropic" : "gemini";
-    kit.notes.push(composed?.provider === "anthropic"
-      ? "The business profile was summarized by Claude from the crawled pages."
-      : "The business profile was summarized by Gemini from the crawled pages.");
+    kit.notes.push(`The business profile was summarized by ${composed?.provider === "anthropic" ? "Claude" : composed?.provider === "openai" ? "Astra" : "Gemini"} from the crawled pages.`);
   } catch {
     kit.business.customers = logoAlts.slice(0, 12);
   }

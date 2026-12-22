@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
-import { composeText, copyBackend, geminiThinkingLevel, providerStatus } from "./providers";
+import { adCopyBackend, composeText, copyBackend, geminiThinkingLevel, openaiAnswer, providerStatus } from "./providers";
 
 const saved = {
   GEMINI_API_KEY: process.env.GEMINI_API_KEY,
   GEMINI_MODEL: process.env.GEMINI_MODEL,
   GEMINI_THINKING_LEVEL: process.env.GEMINI_THINKING_LEVEL,
   ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY,
+  OPENAI_API_KEY: process.env.OPENAI_API_KEY,
+  OPENAI_MODEL: process.env.OPENAI_MODEL,
   HIGGSFIELD_API_KEY: process.env.HIGGSFIELD_API_KEY,
   HIGGSFIELD_KEY_ID: process.env.HIGGSFIELD_KEY_ID,
   HIGGSFIELD_KEY_SECRET: process.env.HIGGSFIELD_KEY_SECRET,
@@ -26,6 +28,8 @@ async function main() {
 try {
   delete process.env.GEMINI_API_KEY;
   delete process.env.ANTHROPIC_API_KEY;
+  delete process.env.OPENAI_API_KEY;
+  delete process.env.OPENAI_MODEL;
   delete process.env.HIGGSFIELD_API_KEY;
   delete process.env.HIGGSFIELD_KEY_ID;
   delete process.env.HIGGSFIELD_KEY_SECRET;
@@ -88,6 +92,54 @@ try {
   assert.equal(calls, 2);
   assert.equal(fallback.provider, "anthropic");
   assert.equal(fallback.text, "claude answer");
+
+  // Astra: ad copy goes to it first; reading stays with Gemini.
+  assert.equal(openaiAnswer({ output: [{ type: "reasoning" }, { type: "message", content: [{ type: "output_text", text: " Hello " }] }] }), "Hello");
+  assert.equal(openaiAnswer({ output_text: "direct" }), "direct");
+  assert.equal(openaiAnswer({ output: [] }), null);
+  process.env.OPENAI_API_KEY = "openai-test-key";
+  assert.equal(copyBackend(), "gemini");
+  assert.equal(adCopyBackend(), "openai");
+  assert.equal(providerStatus().copy, "openai");
+  const seen: string[] = [];
+  let openaiBody = "";
+  let openaiAuth = "";
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    seen.push(url);
+    if (url === "https://api.openai.com/v1/responses") {
+      openaiBody = String(init?.body || "");
+      openaiAuth = new Headers(init?.headers).get("authorization") || "";
+      return new Response(JSON.stringify({ status: "completed", output: [{ type: "message", content: [{ type: "output_text", text: "{\"body\":\"b\",\"cta\":\"Go\"}" }] }] }), { status: 200 });
+    }
+    return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "gemini read" }] } }] }), { status: 200 });
+  }) as typeof fetch;
+  const copy = await composeText("system", "user", { json: true, task: "copy", thinking: "LOW" });
+  assert.equal(copy.provider, "openai");
+  assert.equal(copy.text, "{\"body\":\"b\",\"cta\":\"Go\"}");
+  assert.equal(openaiAuth, "Bearer openai-test-key");
+  const request = JSON.parse(openaiBody) as { model: string; instructions: string; input: string; reasoning: { effort: string }; max_output_tokens: number };
+  assert.equal(request.model, "gpt-6.3-astra");
+  assert.equal(request.instructions, "system");
+  assert.equal(request.input, "user");
+  assert.equal(request.reasoning.effort, "low");
+  assert.ok(request.max_output_tokens >= 4096);
+  const read = await composeText("system", "user", { json: true });
+  assert.equal(read.provider, "gemini");
+  assert.equal(seen.filter((url) => url.includes("openai")).length, 1);
+
+  // An empty balance pauses Astra, and copy falls back to Gemini.
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.includes("openai")) return new Response("{\"error\":{\"code\":\"insufficient_quota\"}}", { status: 429 });
+    return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "gemini copy" }] } }] }), { status: 200 });
+  }) as typeof fetch;
+  const errors = console.error;
+  console.error = () => {};
+  const paused = await composeText("system", "user", { task: "copy" });
+  console.error = errors;
+  assert.equal(paused.provider, "gemini");
+  assert.equal(paused.text, "gemini copy");
 } finally {
   restore();
 }

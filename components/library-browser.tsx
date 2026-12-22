@@ -130,7 +130,7 @@ const AdCard = memo(function AdCard({
           onClick={(event) => {
             event.preventDefault();
             event.stopPropagation();
-            attachReference(ad);
+            attachReference(ad, { run: true });
           }}
         >
           <Button.Icon icon={RemixIcon} />

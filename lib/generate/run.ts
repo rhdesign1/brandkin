@@ -42,7 +42,7 @@ export async function suggestHooks(brief: string, kit: BrandKit | null): Promise
   const composed = await composeText(
     "You write B2B ad hooks. Return JSON only: {\"ideas\":[{\"hook\":\"\",\"archetypeNo\":1}]}. archetypeNo is 1, 3, 4, 7, or 10. No markdown.",
     `Brand: ${kit?.name ?? "unknown"}. Voice: ${kit?.voice ?? ""}. Brief: ${brief}`,
-    { json: true },
+    { json: true, task: "copy", thinking: "LOW" },
   ).catch(() => null);
   const text = composed?.text ?? null;
   if (!text) return { ideas: fallback, provider: "mock" };
@@ -94,7 +94,7 @@ export async function* eachVariant(input: {
       const composed = await composeText(
         "Write one B2B ad. JSON only: {\"headline\":\"\",\"body\":\"\",\"cta\":\"\"}. Headline is the hook. No hashtags.",
         `Hook: ${input.hook.hook}. Brand: ${input.kit?.name}. Brief: ${input.brief}. Direction: ${input.direction || "none"}. Variation ${index + 1}.`,
-        { json: true },
+        { json: true, task: "copy", thinking: "LOW" },
       ).catch(() => null);
       const text = composed?.text ?? null;
       if (text) {
@@ -322,6 +322,8 @@ export async function* streamBuild(input: {
     const copy = kitCopy(input.kit, index);
     const rule = layoutCopyRule(layout);
     let modelCopy = false;
+    // Which model wrote the card, for its label: the one that answered for the body, else the first in line.
+    let writer = status.copy;
     if (input.direction === "bolder") {
       copy.body = "Say the outcome in fewer words, and make the claim harder to ignore.";
       copy.cta = "Start now";
@@ -352,9 +354,10 @@ export async function* streamBuild(input: {
       const composed = await composeText(
         `Write the body and CTA for this B2B ad. JSON only: {"body":"","cta":""}. No hashtags. Do not copy another brand's name, wording, or imagery. CTA at most 3 words. ${rule}`,
         `Headline: ${headline}. ${userPrompt}`,
-        { json: true, thinking: "LOW", timeoutMs: Math.max(8_000, IMAGE_BUDGET_MS - (Date.now() - started)) },
+        { json: true, task: "copy", thinking: "LOW", timeoutMs: Math.max(8_000, IMAGE_BUDGET_MS - (Date.now() - started)) },
       ).catch(() => null);
       const text = composed?.text ?? null;
+      if (composed && composed.provider !== "mock") writer = composed.provider;
       if (text) {
         try {
           const parsed = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as { body?: string; cta?: string };
@@ -392,7 +395,7 @@ export async function* streamBuild(input: {
       imagePrompt,
       imageUrl: image.url,
       layout,
-      providers: { copy: modelCopy ? status.copy : "mock", image: image.url ? image.provider : "mock", critic: "mock" },
+      providers: { copy: modelCopy ? writer : "mock", image: image.url ? image.provider : "mock", critic: "mock" },
       basedOn: reference ? referenceOf(reference) : (input.basedOn ?? null),
     };
     yield { index, phase: "done", status: phaseLabel("done"), variant };
@@ -405,7 +408,7 @@ export async function rewriteCopy(current: { headline: string; body: string; cta
   const composed = await composeText(
     "Rewrite this B2B ad. JSON only: {\"headline\":\"\",\"body\":\"\",\"cta\":\"\"}. Keep the same offer. No hashtags.",
     `Headline: ${current.headline}. Body: ${current.body}. CTA: ${current.cta}. Brand: ${kit?.name ?? ""}`,
-    { json: true },
+    { json: true, task: "copy", thinking: "LOW" },
   ).catch(() => null);
   const text = composed?.text ?? null;
   if (text) {
@@ -426,6 +429,7 @@ export async function clarify(brief: string, kit: BrandKit | null): Promise<{ qu
   const composed = await composeText(
     "Ask one short clarifying question before writing ads. One sentence. No preamble.",
     `Brand: ${kit?.name ?? "unknown"}. Brief: ${brief}`,
+    { task: "copy", thinking: "LOW" },
   ).catch(() => null);
   if (composed?.text?.trim()) return { question: composed.text.trim().slice(0, 280), provider: composed.provider };
   return { question: "Who is this for, and what should they do next?", provider: "mock" };

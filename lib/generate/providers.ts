@@ -24,17 +24,37 @@ export function geminiPaused(now = Date.now()): boolean {
   return now < geminiPausedUntil;
 }
 
-/** Neon is the composer. Claude is only used when Gemini is unset and an Anthropic key is present. */
+/** OpenAI's Astra writes the ad copy when its key is set: headlines, bodies and buttons. */
+export const OPENAI_COPY_MODEL = "gpt-6.3-astra";
+
+/** OpenAI said the key is out of credit or over its rate limit: skip it for a while, like Gemini. */
+let openaiPausedUntil = 0;
+function openaiReady(now = Date.now()): boolean {
+  return Boolean(process.env.OPENAI_API_KEY?.trim()) && now >= openaiPausedUntil;
+}
+
+/**
+ * Who reads and summarizes (brand kits, competitors, ad structure): Gemini first, with its long context and low price,
+ * then Claude, then Astra.
+ */
 export function copyBackend(env: NodeJS.ProcessEnv = process.env): ProviderStatus["copy"] {
   if (env.GEMINI_API_KEY?.trim()) return "gemini";
   if (env.ANTHROPIC_API_KEY?.trim()) return "anthropic";
+  if (env.OPENAI_API_KEY?.trim()) return "openai";
   return "mock";
+}
+
+/** Who writes the ad copy: Astra first, then the reading backend. */
+export function adCopyBackend(env: NodeJS.ProcessEnv = process.env): ProviderStatus["copy"] {
+  if (env.OPENAI_API_KEY?.trim()) return "openai";
+  return copyBackend(env);
 }
 
 export function copyModelId(env: NodeJS.ProcessEnv = process.env): string {
   const backend = copyBackend(env);
   if (backend === "gemini") return env.GEMINI_MODEL?.trim() || GEMINI_COPY_MODEL;
   if (backend === "anthropic") return env.ANTHROPIC_MODEL?.trim() || "claude-sonnet-4-5";
+  if (backend === "openai") return env.OPENAI_MODEL?.trim() || OPENAI_COPY_MODEL;
   return "mock";
 }
 
@@ -45,7 +65,7 @@ export function geminiThinkingLevel(env: NodeJS.ProcessEnv = process.env): strin
 }
 
 export function providerStatus(env: NodeJS.ProcessEnv = process.env): ProviderStatus {
-  const copy = copyBackend(env);
+  const copy = adCopyBackend(env);
   const higgsfield = Boolean(higgsfieldCredentials(env));
   const gemini = Boolean(env.GEMINI_API_KEY?.trim());
   const missing: string[] = [];
@@ -151,13 +171,29 @@ async function* geminiDeltas(system: string, user: string, thinking?: ThinkingLe
 export async function composeText(
   system: string,
   user: string,
-  options: { json?: boolean; maxOutputTokens?: number; timeoutMs?: number; thinking?: ThinkingLevel } = {},
+  options: {
+    json?: boolean;
+    maxOutputTokens?: number;
+    timeoutMs?: number;
+    thinking?: ThinkingLevel;
+    /** "copy" is ad copy a person reads, which Astra writes first; "read" (the default) is summarizing and labelling. */
+    task?: "copy" | "read";
+  } = {},
 ): Promise<{ text: string | null; provider: ProviderStatus["copy"] }> {
   const json = options.json === true;
   const maxOutputTokens = options.maxOutputTokens ?? (json ? 8192 : 2048);
   // Answer before the route's 60 second limit, and leave Claude time to answer when Gemini is slow.
   const deadline = Date.now() + (options.timeoutMs ?? 50_000);
   const hasClaude = Boolean(process.env.ANTHROPIC_API_KEY?.trim());
+  const hasGemini = Boolean(process.env.GEMINI_API_KEY?.trim()) && !geminiPaused();
+  if (options.task === "copy" && openaiReady()) {
+    const started = Date.now();
+    // Keep time for Gemini or Claude to answer if Astra does not.
+    const budget = Math.max(5_000, deadline - started - (hasGemini || hasClaude ? 15_000 : 0));
+    const text = await openaiText(system, user, { maxOutputTokens, thinking: options.thinking, signal: AbortSignal.timeout(budget) }).catch((error) => { console.error("[openai] call failed:", error); return null; });
+    if (text) return { text, provider: "openai" };
+    console.warn(`[openai] no answer after ${Date.now() - started} ms`);
+  }
   if (process.env.GEMINI_API_KEY?.trim() && !geminiPaused()) {
     const started = Date.now();
     const budget = Math.max(5_000, deadline - started - (hasClaude ? 20_000 : 0));
@@ -171,10 +207,23 @@ export async function composeText(
     console.log(`[anthropic] ${text ? "answered" : "no answer"} in ${Date.now() - started} ms`);
     if (text) return { text, provider: "anthropic" };
   }
+  if (options.task !== "copy" && openaiReady()) {
+    const text = await openaiText(system, user, { maxOutputTokens, thinking: options.thinking, signal: AbortSignal.timeout(Math.max(5_000, deadline - Date.now())) }).catch((error) => { console.error("[openai] call failed:", error); return null; });
+    if (text) return { text, provider: "openai" };
+  }
   return { text: null, provider: "mock" };
 }
 
+/** Live text for a headline as it is written: Astra, then Gemini, then Claude. */
 export async function* composeDeltas(system: string, user: string, options: { thinking?: ThinkingLevel } = {}): AsyncGenerator<string> {
+  if (openaiReady()) {
+    let yielded = false;
+    for await (const text of openaiDeltas(system, user, options.thinking)) {
+      yielded = true;
+      yield text;
+    }
+    if (yielded) return;
+  }
   if (process.env.GEMINI_API_KEY?.trim() && !geminiPaused()) {
     let yielded = false;
     for await (const text of geminiDeltas(system, user, options.thinking)) {
@@ -262,6 +311,115 @@ async function* anthropicDeltas(system: string, user: string): AsyncGenerator<st
         if (payload.delta?.text) {
           text += payload.delta.text;
           yield text.replace(/\s+/g, " ").trim();
+        }
+      } catch {
+        // Ignore a partial SSE line.
+      }
+    }
+  }
+}
+
+/** Astra's reasoning effort. It has no "none"; short copy uses low. */
+const OPENAI_EFFORT: Record<ThinkingLevel, string> = { LOW: "low", MEDIUM: "medium", HIGH: "high", XHIGH: "xhigh" };
+
+function openaiRequest(system: string, user: string, options: { maxOutputTokens: number; thinking?: ThinkingLevel; stream?: boolean }): string {
+  return JSON.stringify({
+    model: process.env.OPENAI_MODEL?.trim() || OPENAI_COPY_MODEL,
+    instructions: system,
+    input: user,
+    reasoning: { effort: OPENAI_EFFORT[options.thinking ?? "MEDIUM"] },
+    // The limit counts reasoning tokens too, so even a one-line headline gets room to think.
+    max_output_tokens: Math.max(4096, options.maxOutputTokens),
+    ...(options.stream ? { stream: true } : {}),
+  });
+}
+
+function openaiHeaders(key: string): Record<string, string> {
+  return { Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
+}
+
+async function openaiFailed(response: Response, label: string): Promise<void> {
+  // A bad key, a model the project cannot use, the rate limit or an empty balance: stop asking for a while.
+  if ([401, 402, 403, 404, 429].includes(response.status)) openaiPausedUntil = Date.now() + GEMINI_PAUSE_MS;
+  console.error(`[openai] ${label} answered ${response.status}: ${(await response.text().catch(() => "")).slice(0, 300)}`);
+}
+
+type OpenAIPayload = {
+  status?: string;
+  incomplete_details?: { reason?: string };
+  output_text?: string;
+  output?: { type?: string; content?: { type?: string; text?: string }[] }[];
+};
+
+/** The answer's text: the message items' output_text parts, skipping reasoning items. */
+export function openaiAnswer(payload: OpenAIPayload): string | null {
+  const direct = typeof payload.output_text === "string" ? payload.output_text : "";
+  const text = direct || (payload.output ?? [])
+    .filter((item) => item.type === "message")
+    .flatMap((item) => item.content ?? [])
+    .filter((part) => part.type === "output_text" && part.text)
+    .map((part) => part.text)
+    .join("");
+  return text.trim() || null;
+}
+
+async function openaiText(system: string, user: string, options: { maxOutputTokens: number; thinking?: ThinkingLevel; signal?: AbortSignal }): Promise<string | null> {
+  const key = process.env.OPENAI_API_KEY?.trim();
+  if (!key) return null;
+  const started = Date.now();
+  const response = await fetch("https://api.openai.com/v1/responses", {
+    method: "POST",
+    headers: openaiHeaders(key),
+    body: openaiRequest(system, user, options),
+    signal: options.signal,
+  });
+  if (!response.ok) {
+    await openaiFailed(response, "text");
+    return null;
+  }
+  const payload = (await response.json()) as OpenAIPayload;
+  const answer = openaiAnswer(payload);
+  if (!answer) console.error(`[openai] returned no text (status: ${payload.status ?? "none"}, ${payload.incomplete_details?.reason ?? ""})`);
+  else console.log(`[openai] answered in ${Date.now() - started} ms`);
+  return answer;
+}
+
+/** Streamed text from the Responses API: each response.output_text.delta adds to the line. */
+async function* openaiDeltas(system: string, user: string, thinking?: ThinkingLevel): AsyncGenerator<string> {
+  const key = process.env.OPENAI_API_KEY?.trim();
+  if (!key) return;
+  const response = await fetch("https://api.openai.com/v1/responses", {
+    method: "POST",
+    headers: openaiHeaders(key),
+    body: openaiRequest(system, user, { maxOutputTokens: 2048, thinking, stream: true }),
+    signal: AbortSignal.timeout(30_000),
+  }).catch((error) => { console.error("[openai] stream failed:", error); return null; });
+  if (!response) return;
+  if (!response.ok || !response.body) {
+    await openaiFailed(response, "stream");
+    return;
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let text = "";
+  while (true) {
+    const step = await reader.read();
+    if (step.done) break;
+    buffer += decoder.decode(step.value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() || "";
+    for (const line of lines) {
+      if (!line.startsWith("data:")) continue;
+      const data = line.slice(5).trim();
+      if (!data || data === "[DONE]") continue;
+      try {
+        const event = JSON.parse(data) as { type?: string; delta?: string; message?: string; error?: { message?: string } };
+        if (event.type === "response.output_text.delta" && typeof event.delta === "string") {
+          text += event.delta;
+          yield text.replace(/\s+/g, " ").trim();
+        } else if (event.type === "error" || event.type === "response.failed") {
+          console.error(`[openai] stream error: ${event.message ?? event.error?.message ?? event.type}`);
         }
       } catch {
         // Ignore a partial SSE line.

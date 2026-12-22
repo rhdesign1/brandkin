@@ -55,7 +55,7 @@ export function VariantEditor({ id, busy, onMore }: { id: string; busy: boolean;
   const ratio = variant.format.width / variant.format.height;
   const cardHeight = "min(calc(100vh - 8rem), 46rem)";
   const mediaWidth = `min(calc(${cardHeight} * ${ratio}), calc(100vw - var(--detail-panel) - 8rem))`;
-  const writer = variant.providers.copy === "gemini" ? "Gemini" : variant.providers.copy === "anthropic" ? "Claude" : "Brand kit";
+  const writer = variant.providers.copy === "openai" ? "Astra" : variant.providers.copy === "gemini" ? "Gemini" : variant.providers.copy === "anthropic" ? "Claude" : "Brand kit";
   const stats = [
     { value: LAYOUT_NAMES[variant.layout ?? "stack"] ?? "Classic", label: "layout" },
     { value: `${variant.format.platform} ${variant.format.label}`, label: "format" },

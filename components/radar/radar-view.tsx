@@ -251,7 +251,7 @@ export function RadarView({
         layout: data.structure.layout,
         visualElements: null,
         visualDescription: data.structure.visualDescription,
-      });
+      }, { run: true });
       return true;
     } finally {
       setRemixing(null);

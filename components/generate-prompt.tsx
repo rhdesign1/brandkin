@@ -107,8 +107,11 @@ export function endAdDrag() {
   window.dispatchEvent(new CustomEvent(AD_DRAG_EVENT, { detail: false }));
 }
 
-/** Put a library ad into the composer as the reference. Nothing is generated until the person sends. */
-export function attachReference(ad: SimilarSource) {
+/**
+ * Use a library or radar ad as the reference. With `run`, Remix starts the four variants at once and opens the
+ * Generated view; without it (a drag into the composer) the ad waits in the composer until the person sends.
+ */
+export function attachReference(ad: SimilarSource, options: { run?: boolean } = {}) {
   const detail: SimilarRequest = {
     id: ad.id,
     company: ad.company,
@@ -120,7 +123,7 @@ export function attachReference(ad: SimilarSource) {
     visualElements: ad.visualElements,
     visualDescription: ad.visualDescription,
   };
-  window.dispatchEvent(new CustomEvent("brandkin-similar", { detail }));
+  window.dispatchEvent(new CustomEvent("brandkin-similar", { detail: { ...detail, run: options.run === true } }));
 }
 
 function readKit(): BrandKit | null {
@@ -237,6 +240,9 @@ export function GeneratePrompt() {
   const [focused, setFocused] = useState(false);
   const height = 480;
   const [busy, setBusy] = useState(false);
+  // The event listeners below outlive renders, so they read the run state from here.
+  const busyRef = useRef(false);
+  busyRef.current = busy;
   // One format, or Meta + LinkedIn alternating. Starts from the platforms chosen in Settings.
   const [formatChoice, setFormatChoice] = useState("meta-1-1");
   const formatIds = formatChoice === ALL ? ALL_IDS : [formatChoice];
@@ -392,10 +398,16 @@ export function GeneratePrompt() {
       void generate({ hook: detail.hook, direction: detail.direction, note: detail.note });
     }
     function onSimilar(event: Event) {
-      const detail = (event as CustomEvent<SimilarRequest>).detail;
+      const { run, ...detail } = (event as CustomEvent<SimilarRequest & { run?: boolean }>).detail ?? {};
       if (!detail?.id) return;
-      setReference(detail);
-      referenceRef.current = detail;
+      if (run && !busyRef.current) {
+        // Straight to the Generated view: the composer stays a pill and never opens for a Remix.
+        setDismissed(true);
+        void runSimilar(detail as SimilarRequest);
+        return;
+      }
+      setReference(detail as SimilarRequest);
+      referenceRef.current = detail as SimilarRequest;
       setResting(false);
       setDismissed(false);
       requestAnimationFrame(() => field.current?.focus());

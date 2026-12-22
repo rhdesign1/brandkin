@@ -321,7 +321,7 @@ export function AdModal({
                         variant="primary"
                         className="flex-1"
                         onClick={() => {
-                          attachReference(ad);
+                          attachReference(ad, { run: true });
                           onClose();
                         }}
                       >
