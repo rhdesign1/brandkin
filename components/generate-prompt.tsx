@@ -227,6 +227,28 @@ const TYPES = Object.entries(ARCHETYPE_FULL).map(([no, label]) => ({ no: Number(
  * Bottom composer. Dark glass with the gradient edge. It grows into a box when the page scrolls
  * or someone starts using it, holds one library ad as the reference, and opens into the chat.
  */
+/** The ad panel's box on screen, so the bar centres on the ads and not on the whole window with the sidebar. */
+function usePanelBox(): { left: number; width: number } | null {
+  const [panel, setPanel] = useState<{ left: number; width: number } | null>(null);
+  useEffect(() => {
+    const main = document.querySelector<HTMLElement>(".app-main");
+    if (!main) return;
+    const measure = () => {
+      const rect = main.getBoundingClientRect();
+      setPanel((current) => current && current.left === rect.left && current.width === rect.width ? current : { left: rect.left, width: rect.width });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(main);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, []);
+  return panel;
+}
+
 export function GeneratePrompt() {
   const reduce = useReducedMotion();
   const router = useRouter();
@@ -805,13 +827,14 @@ export function GeneratePrompt() {
   const width = statusPill ? STATUS_W : grown ? BOX_W : PILL_W;
   const boxHeight = showThread ? height : grown ? BOX_H : PILL_H;
   const radius = grown ? OPEN_RADIUS : PILL_RADIUS;
+  const panel = usePanelBox();
 
   return (
     <>
       <motion.div
         aria-hidden
         className="pointer-events-none fixed inset-x-0 bottom-0 z-20 h-[60vh]"
-        style={{ background: "linear-gradient(to top, var(--ws-static-fill-background) 18%, color-mix(in srgb, var(--ws-static-fill-background) 72%, transparent) 52%, transparent)" }}
+        style={{ ...(panel ? { left: panel.left, right: "auto", width: panel.width } : {}), background: "linear-gradient(to top, var(--ws-static-fill-background) 18%, color-mix(in srgb, var(--ws-static-fill-background) 72%, transparent) 52%, transparent)" }}
         initial={false}
         animate={{ opacity: faded ? 1 : 0 }}
         transition={reduce ? { duration: 0 } : { duration: 0.25 }}
@@ -840,11 +863,15 @@ export function GeneratePrompt() {
           }
         }}
         onPointerLeave={() => setHovered(false)}
-        className="gen-bar fixed inset-x-0 bottom-5 z-30 mx-auto"
+        className={panel ? "gen-bar fixed bottom-5 z-30" : "gen-bar fixed inset-x-0 bottom-5 z-30 mx-auto"}
         initial={false}
         animate={{ height: boxHeight, width, borderRadius: radius }}
         transition={reduce ? { duration: 0 } : spring}
-        style={{ maxWidth: "calc(100vw - 24px)", ["--prompt-r" as string]: `${radius}px` }}
+        style={{
+          ...(panel ? { left: panel.left + panel.width / 2, x: "-50%" } : {}),
+          maxWidth: panel ? panel.width - 24 : "calc(100vw - 24px)",
+          ["--prompt-r" as string]: `${radius}px`,
+        }}
       >
         {/* Dark glass, no moving edge: the status line says when ads are building. */}
         <div className="dark h-full w-full overflow-hidden border border-white/15 bg-[rgba(18,18,18,0.9)] text-ws-static-strong backdrop-blur-md" style={{ borderRadius: "var(--prompt-r)" }}>

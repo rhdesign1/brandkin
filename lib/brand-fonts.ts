@@ -12,7 +12,18 @@ export function fontStack(family: string | null | undefined): string | undefined
   const name = (family || "").replace(/["']/g, "").trim();
   if (!name) return undefined;
   const generic = SERIF.test(name) && !/sans/i.test(name) ? "ui-serif, Georgia, serif" : "ui-sans-serif, system-ui, sans-serif";
-  return `"${name}", ${generic}`;
+  const google = googleFamily(name);
+  return google !== name ? `"${name}", "${google}", ${generic}` : `"${name}", ${generic}`;
+}
+
+/**
+ * The name Google Fonts knows a site's family by. Framer and others name their copies "Inter Display", "Inter Variable"
+ * or "… Placeholder"; Google has one Inter with an optical-size axis.
+ */
+export function googleFamily(family: string): string {
+  const base = family.replace(/\s+(variable|placeholder)\b.*$/i, "").trim();
+  if (/^inter( display| tight)?$/i.test(base)) return /tight/i.test(base) ? "Inter Tight" : "Inter";
+  return base;
 }
 
 const tried = new Map<string, Promise<void>>();
@@ -30,7 +41,8 @@ function addStylesheet(href: string) {
  * Loads each brand font the site named but did not link, from Google Fonts when it is there.
  * A family Google does not have answers 400, and then only the fallback in fontStack shows.
  */
-function loadFromGoogle(family: string, weights: number[]) {
+function loadFromGoogle(site: string, weights: number[]) {
+  const family = googleFamily(site);
   const key = `${family}|${weights.join(",")}`;
   if (tried.has(key)) return;
   const name = encodeURIComponent(family).replace(/%20/g, "+");
