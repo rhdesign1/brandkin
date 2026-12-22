@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
-import { BorderBeam } from "border-beam";
 import { motion, useReducedMotion } from "motion/react";
 import { usePathname, useRouter } from "next/navigation";
 import { OnboardingKit } from "@/components/onboarding-kit";
@@ -847,33 +846,13 @@ export function GeneratePrompt() {
         transition={reduce ? { duration: 0 } : spring}
         style={{ maxWidth: "calc(100vw - 24px)", ["--prompt-r" as string]: `${radius}px` }}
       >
-        <BorderBeam
-          size="md"
-          colorVariant="colorful"
-          theme="light"
-          strength={1}
-          brightness={1.2}
-          saturation={1.2}
-          glowSize={1}
-          active={busy}
-          borderRadius={radius}
-          className="h-full w-full"
-          css={`
-            [data-beam="{id}"],
-            [data-beam="{id}"]::before,
-            [data-beam="{id}"]::after,
-            [data-beam="{id}"] [data-beam-bloom] {
-              border-radius: var(--prompt-r) !important;
-            }
-          `}
-        >
-          <div className="h-full w-full overflow-hidden border border-black/[0.08] bg-ws-static-container text-ws-static-strong" style={{ borderRadius: "var(--prompt-r)" }}>
-            <div className="flex h-full flex-col">
-              {showThread ? thread : null}
-              {statusPill ?? composer}
-            </div>
+        {/* Dark glass, no moving edge: the status line says when ads are building. */}
+        <div className="dark h-full w-full overflow-hidden border border-white/15 bg-[rgba(18,18,18,0.9)] text-ws-static-strong backdrop-blur-md" style={{ borderRadius: "var(--prompt-r)" }}>
+          <div className="flex h-full flex-col">
+            {showThread ? thread : null}
+            {statusPill ?? composer}
           </div>
-        </BorderBeam>
+        </div>
       </motion.div>
       <OnboardingKit open={onboarding} savedKit={savedKit} onClose={() => {
         if (!readKit()) localStorage.setItem("brandkin.onboarding.status", "skipped");
