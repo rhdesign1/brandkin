@@ -174,6 +174,52 @@ export function OnboardingKit({
     }
   }
 
+  const [rereading, setRereading] = useState<string | null>(null);
+
+  /** Reads the saved brand's site again for its type and customer quotes; what the person set stays. */
+  async function reread() {
+    if (!kit || rereading) return;
+    setRereading("Opening the homepage");
+    setError(null);
+    try {
+      const response = await fetch("/api/generate/kit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh: true, kit }),
+      });
+      if (!response.ok || !response.body) {
+        const payload = await response.json().catch(() => ({})) as { error?: string };
+        throw new Error(payload.error || "The site could not be read.");
+      }
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let ready: BrandKit | null = null;
+      while (true) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        buffer += decoder.decode(chunk.value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
+        for (const line of lines) {
+          if (!line.trim()) continue;
+          const event = JSON.parse(line) as { stage?: string; error?: string; kit?: BrandKit };
+          if (event.stage) setRereading(event.stage);
+          if (event.error) throw new Error(event.error);
+          if (event.kit) ready = event.kit;
+        }
+      }
+      const next = coerceBrandKit(ready);
+      if (!next) throw new Error("The site did not return a brand kit.");
+      if (!preview) localStorage.setItem("brandkin.kit", JSON.stringify(next));
+      setKit(next);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "The site could not be read.");
+    } finally {
+      setRereading(null);
+    }
+  }
+
   function save() {
     if (!kit) return;
     const next = { ...kit, figmaUrl: figma.trim() || kit.figmaUrl, business: { ...kit.business, confirmedAt: new Date().toISOString() } };
@@ -285,7 +331,16 @@ export function OnboardingKit({
     return (
       <AppShell
         crumb={<Crumb items={["Brand kit"]} />}
-        actions={<Button type="button" preset="border" variant="secondary" size="sm" onClick={onClose}>Browse the library</Button>}
+        actions={(
+          <div className="flex items-center gap-ws-5">
+            {kit?.website ? (
+              <Button type="button" preset="ghost" variant="secondary" size="sm" disabled={Boolean(rereading)} onClick={() => void reread()}>
+                {rereading ? `${rereading}…` : "Read website again"}
+              </Button>
+            ) : null}
+            <Button type="button" preset="border" variant="secondary" size="sm" onClick={onClose}>Browse the library</Button>
+          </div>
+        )}
         clerk={clerk}
         admin={admin}
         profile={profile}
@@ -533,6 +588,7 @@ function DoneStep({ kit, onStart, onReview }: { kit: BrandKit; onStart: () => vo
           ...answerRows(kit.business),
           ["Brand files", [files ? `${files} ${files === 1 ? "file" : "files"}` : "", rules ? `${rules} ${rules === 1 ? "rule" : "rules"}` : ""].filter(Boolean).join(", ") || "None"],
           ["Competitors", confirmed ? String(confirmed) : "None"],
+          ["Customer quotes", kit.quotes?.length ? `${kit.quotes.length} from the website` : "None"],
         ]} />
       </div>
       <Button type="button" size="lg" className="mt-[28px] w-full rounded-ws-control-full" onClick={onStart}>Start making ads</Button>

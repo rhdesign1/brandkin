@@ -162,7 +162,31 @@ export type BrandKit = {
   source: "extracted" | "figma" | "scraped" | "mock";
   notes: string[];
   business: BusinessProfile;
+  /** Customer quotes printed on the brand's own site, word for word, with who said them. Older kits have none. */
+  quotes?: KitQuote[];
 };
+
+export type KitQuote = { text: string; name: string; role: string; company: string };
+
+/** A quote is used only as the site printed it: text kept whole, at most four, each with a person or a company. */
+export function asQuotes(value: unknown): KitQuote[] {
+  if (!Array.isArray(value)) return [];
+  const clean = (item: unknown, max: number) => (typeof item === "string" ? item.replace(/\s+/g, " ").trim().slice(0, max) : "");
+  return value
+    .map((item) => {
+      const raw = (item ?? {}) as Partial<KitQuote>;
+      const text = clean(raw.text, 400).replace(/^[“"„']+|[”"“']+$/g, "").trim();
+      return { text, name: clean(raw.name, 80), role: clean(raw.role, 80), company: clean(raw.company, 80) };
+    })
+    .filter((item) => item.text.length >= 20 && (item.name || item.company))
+    .slice(0, 4);
+}
+
+/** "Name, Role, Company", leaving out what is missing or repeated. */
+export function quoteByline(quote: KitQuote): string {
+  const parts = [quote.name, quote.role, quote.company].filter(Boolean);
+  return parts.filter((part, index) => parts.findIndex((other) => other.toLowerCase() === part.toLowerCase()) === index).join(", ");
+}
 
 export function emptyBusiness(): BusinessProfile {
   return {
@@ -410,6 +434,7 @@ export function coerceBrandKit(value: unknown): BrandKit | null {
     source,
     notes: stringList(raw.notes, 8),
     business: coerceBusiness(raw.business),
+    quotes: asQuotes(raw.quotes),
   };
 }
 
@@ -445,6 +470,8 @@ export type GeneratedVariant = AdCopy & {
   basedOn?: VariantReference | null;
   /** How the card is laid out. Older variants have none and show as "stack". */
   layout?: AdLayout;
+  /** Who said the quote, when a quote card prints a customer's words from the brand's site. */
+  quoteBy?: string;
 };
 
 export type VariantReference = {

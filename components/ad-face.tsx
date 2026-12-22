@@ -26,6 +26,8 @@ export type AdFaceProps = {
   button: KitButton;
   /** Width over height of the ad. */
   ratio: number;
+  /** "Name, Role, Company" under a customer's quote; without it the quote card signs with the logo. */
+  quoteBy?: string;
   /** Show the copy and the button; false while the card is still building. */
   showCopy?: boolean;
 };
@@ -147,16 +149,22 @@ function Face(props: AdFaceProps) {
   }
 
   if (layout === "quote") {
+    // A customer's words run longer than a brand's promise, so long quotes set smaller.
+    const size = headline.length > 150 ? 5.4 : headline.length > 100 ? 6.4 : 7.6;
     return (
       <div className="absolute inset-0 flex flex-col" style={{ background: colors.bg, color: colors.fg, padding: "calc(7.5 * var(--ad-u))" }}>
         <span aria-hidden style={{ fontFamily: "Georgia, 'Times New Roman', serif", fontWeight: 700, fontSize: "calc(30 * var(--ad-u))", lineHeight: 0.8, color: colors.accent, height: "calc(14 * var(--ad-u))" }}>“</span>
         {showCopy ? (
           <>
-            <span className="my-auto" style={{ ...headFont, fontWeight: Math.min(weight, 500), fontSize: "calc(7.6 * var(--ad-u))", lineHeight: 1.12 }}>{headline}</span>
+            <span className="my-auto" style={{ ...headFont, fontWeight: Math.min(weight, 500), fontSize: `calc(${size} * var(--ad-u))`, lineHeight: 1.14 }}>{headline}</span>
             <div className="flex items-center justify-between" style={{ gap: "calc(4 * var(--ad-u))" }}>
-              <span className="flex items-center" style={{ gap: "calc(2.4 * var(--ad-u))" }}>
-                <span style={{ width: "calc(6 * var(--ad-u))", height: "1px", background: "currentColor", opacity: 0.5 }} />
-                <Logo size={4.4} />
+              <span className="flex min-w-0 items-center" style={{ gap: "calc(2.4 * var(--ad-u))" }}>
+                <span className="shrink-0" style={{ width: "calc(6 * var(--ad-u))", height: "1px", background: "currentColor", opacity: 0.5 }} />
+                {props.quoteBy ? (
+                  <span className="line-clamp-2" style={{ ...bodyFont, fontSize: "calc(3.2 * var(--ad-u))", lineHeight: 1.3, fontWeight: 500 }}>{props.quoteBy}</span>
+                ) : (
+                  <Logo size={4.4} />
+                )}
               </span>
               <Cta />
             </div>

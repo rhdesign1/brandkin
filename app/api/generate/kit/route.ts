@@ -50,8 +50,9 @@ export async function GET() {
 export async function POST(request: Request) {
   const actor = await signedInActor();
   if ("error" in actor) return NextResponse.json({ error: actor.error }, { status: actor.status });
-  const body = (await request.json().catch(() => ({}))) as { website?: string; figmaUrl?: string | null; kit?: BrandKit; preview?: boolean };
+  const body = (await request.json().catch(() => ({}))) as { website?: string; figmaUrl?: string | null; kit?: BrandKit; preview?: boolean; refresh?: boolean };
   const persist = shouldPersistBrandKit(body.preview);
+  if (body.refresh) return refreshKit(actor.userId, asKit(body.kit), persist);
   const edited = asKit(body.kit);
   if (edited) {
     edited.brandId = actor.userId === "local" ? edited.brandId || "local" : actor.userId;
@@ -87,6 +88,40 @@ export async function POST(request: Request) {
             if (persist) await saveBrandKit(actor.userId, event.kit).catch(() => undefined);
           }
           send(event);
+        }
+      } catch (error) {
+        send({ error: error instanceof Error ? error.message : "Could not read the site." });
+      } finally {
+        controller.close();
+      }
+    },
+  });
+  return new Response(stream, { headers: { "content-type": "application/x-ndjson", "cache-control": "no-store" } });
+}
+
+/**
+ * Reads the brand's site again and takes from it what a crawl reads better than a person types: the type and the
+ * customer quotes, and proof when the kit has none. Everything the person set or answered stays as it is.
+ */
+function refreshKit(userId: string, base: BrandKit | null, persist: boolean): Response {
+  if (!base?.website) return NextResponse.json({ error: "The brand kit has no website to read." }, { status: 400 });
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream({
+    async start(controller) {
+      const send = (value: unknown) => controller.enqueue(encoder.encode(`${JSON.stringify(value)}\n`));
+      try {
+        for await (const event of extractBrandKit(base.website, base.figmaUrl)) {
+          if ("stage" in event || "error" in event) send(event);
+          if (!("kit" in event)) continue;
+          const fresh = event.kit;
+          const merged: BrandKit = {
+            ...base,
+            fonts: fresh.fonts.length ? fresh.fonts : base.fonts,
+            quotes: fresh.quotes ?? [],
+            proof: base.proof.length ? base.proof : fresh.proof,
+          };
+          if (persist) await saveBrandKit(userId, merged).catch(() => undefined);
+          send({ kit: merged });
         }
       } catch (error) {
         send({ error: error instanceof Error ? error.message : "Could not read the site." });

@@ -3,7 +3,7 @@ import { NOT_A_BUTTON, assignButtons, assignColors, assignFonts, guessVisual } f
 import { classifyPalette } from "@/lib/generate/intent";
 import { composeText } from "@/lib/generate/providers";
 import { mockKit, publicSiteUrl } from "@/lib/generate/scrape";
-import { blankKitFields, coerceBusiness, type BrandKit, type KitButton, type KitColor, type KitFont, type KitLogo, type VisualStyle } from "@/lib/generate/types";
+import { asQuotes, blankKitFields, coerceBusiness, type BrandKit, type KitQuote, type KitButton, type KitColor, type KitFont, type KitLogo, type VisualStyle } from "@/lib/generate/types";
 
 export type KitFound = {
   name?: string;
@@ -47,6 +47,8 @@ type PageFacts = {
   links: string[];
   /** Alt text of logo images outside the header and footer: usually the "trusted by" strip. */
   customerLogos: string[];
+  /** Text blocks that look like customer quotes, with the name and role printed around them. */
+  quoteBlocks: string[];
 };
 
 const CHROME = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
@@ -320,6 +322,36 @@ async function readPage(page: import("playwright").Page): Promise<PageFacts> {
     function textOf(node) { return (node.textContent || "").replace(/\\s+/g, " ").trim(); }
     const headings = Array.from(document.querySelectorAll("h1, h2, p, div")).map((node) => ({ text: textOf(node), size: Number.parseFloat(getComputedStyle(node).fontSize) || 0, kids: node.querySelectorAll("h1, h2, p").length })).filter((item) => item.kids === 0 && item.size >= 32 && item.text.length > 12 && item.text.length < 140).sort((a, b) => b.size - a.size).slice(0, 4).map((item) => item.text).concat(Array.from(document.querySelectorAll("h1, h2")).map(textOf).filter((item) => item.length > 8 && item.length < 160)).slice(0, 8);
     const paragraphs = Array.from(document.querySelectorAll("main p, header p, section p, p")).map(textOf).filter((item) => item.length > 40 && item.length < 280).slice(0, 6);
+    // Testimonials: a blockquote, a block named like a quote or review, or a line that opens with a quote mark.
+    // The block around it is kept too, since that is where the person's name and role are printed.
+    const quoteBlocks = (() => {
+      const seen = new Set();
+      const out = [];
+      const marked = Array.from(document.querySelectorAll("blockquote, q, [class*='testimonial' i], [class*='quote' i], [class*='review' i], p, h3, h4, div"))
+        .filter((node) => {
+          if (node.closest("header, nav, footer")) return false;
+          const text = textOf(node);
+          if (text.length < 40 || text.length > 600) return false;
+          if (node.matches("blockquote, q, [class*='testimonial' i], [class*='quote' i], [class*='review' i]")) return true;
+          return node.children.length === 0 && /^[“"„«]/.test(text);
+        });
+      for (const node of marked) {
+        let block = node;
+        const own = textOf(node).length;
+        for (let step = 0; step < 3 && block.parentElement; step += 1) {
+          const up = textOf(block.parentElement).length;
+          if (up > Math.max(700, own * 2.5)) break;
+          block = block.parentElement;
+        }
+        // innerText keeps the break between the quote, the name and the role, which textContent runs together.
+        const text = String(block.innerText || "").replace(/\\s+/g, " ").trim() || textOf(block);
+        if (text.length > 700 || seen.has(text)) continue;
+        seen.add(text);
+        out.push(text);
+        if (out.length >= 10) break;
+      }
+      return out;
+    })();
     const ctas = Array.from(new Set(Array.from(document.querySelectorAll("button, a")).filter((node) => { const text = textOf(node); const weight = Number.parseFloat(getComputedStyle(node).fontWeight) || 400; return text.length > 2 && text.length < 36 && (node.tagName === "BUTTON" || weight >= 600 || /button|btn|cta/i.test(String(node.className))); }).map(textOf))).slice(0, 8);
     // The brand's own mark: the image in the link home at the top left wins over customer logos in a nav or menu.
     function isHome(link) {
@@ -498,6 +530,7 @@ async function readPage(page: import("playwright").Page): Promise<PageFacts> {
       ogImage: abs(og ? og.getAttribute("content") : null),
       links: Array.from(document.querySelectorAll("a[href]")).map((node) => node.href),
       customerLogos: Array.from(new Set(Array.from(document.querySelectorAll("main img, section img")).filter((img) => !img.closest("header, nav, footer")).map((img) => (img.getAttribute("alt") || "").replace(/\\s*(logo|logotype|icon)\\s*$/i, "").trim()).filter((alt) => alt.length > 1 && alt.length < 40 && !/^(image|photo|picture|screenshot|avatar|hero)/i.test(alt)))).slice(0, 24),
+      quoteBlocks,
     };
   `) as () => PageFacts);
 }
@@ -524,8 +557,10 @@ const PROFILE_PROMPT = [
   '"products":[{"name":"","detail":"one line","price":"as written on the site, or empty"}],',
   '"buyers":[{"name":"segment, e.g. Heads of marketing at SaaS scale-ups","detail":"why they buy","share":"rough percent of buyers as a number, or null"}],',
   '"positioning":"how they place themselves against the alternatives","problem":"the problem they solve","edge":"what they claim only they do",',
-  '"claims":["promises they make"],"proof":["numbers, awards, ratings, named results, exactly as written"],"customers":["customer company names shown on the site"]}',
-  "At most 8 products, 4 buyer segments, 5 claims, 5 proof lines and 12 customers.",
+  '"claims":["promises they make"],"proof":["numbers, awards, ratings, named results, exactly as written"],"customers":["customer company names shown on the site"],',
+  '"quotes":[{"text":"a customer quote, copied character for character","name":"who said it","role":"their job title","company":"their company"}]}',
+  "At most 8 products, 4 buyer segments, 5 claims, 5 proof lines, 12 customers and 4 quotes.",
+  "Quotes come only from the \"Customer quotes on the pages\" lines, from a named customer, never the company praising itself. Copy the words exactly; leave quotes empty if there are none.",
 ].join("\n");
 
 type ProfileAnswer = {
@@ -534,9 +569,25 @@ type ProfileAnswer = {
   buyers?: { name?: string; detail?: string; share?: number | string | null }[];
   positioning?: string; problem?: string; edge?: string;
   claims?: string[]; proof?: string[]; customers?: string[];
+  quotes?: { text?: string; name?: string; role?: string; company?: string }[];
 };
 
-async function summarize(kit: BrandKit, notes: string, logoAlts: string[]): Promise<void> {
+/** Letters and digits only, so a quote can be checked against the page whatever the quote marks and spacing. */
+function bare(text: string): string {
+  return text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+}
+
+/** The model's quotes, kept only where the words stand on the crawled page as written. */
+export function verifiedQuotes(answer: ProfileAnswer["quotes"], blocks: string[]): KitQuote[] {
+  const page = bare(blocks.join(" "));
+  if (!page) return [];
+  return asQuotes(answer).filter((quote) => {
+    const words = bare(quote.text);
+    return words.length >= 16 && page.includes(words);
+  });
+}
+
+async function summarize(kit: BrandKit, notes: string, logoAlts: string[], quoteBlocks: string[] = []): Promise<void> {
   const composed = await composeText(PROFILE_PROMPT, notes, { json: true, maxOutputTokens: 8192 }).catch(() => null);
   const text = composed?.text ?? null;
   if (!text || composed?.provider === "mock") {
@@ -550,6 +601,7 @@ async function summarize(kit: BrandKit, notes: string, logoAlts: string[]): Prom
     if (parsed.category) kit.category = parsed.category.slice(0, 120);
     if (parsed.claims?.length) kit.claims = parsed.claims.map(String).slice(0, 5);
     if (parsed.proof?.length) kit.proof = parsed.proof.map(String).slice(0, 5);
+    kit.quotes = verifiedQuotes(parsed.quotes, quoteBlocks);
     const share = (value: unknown) => {
       const number = typeof value === "number" ? value : Number.parseFloat(String(value ?? ""));
       return Number.isFinite(number) && number > 0 ? number : null;
@@ -730,6 +782,7 @@ export async function* extractBrandKit(website: string, figmaUrl: string | null)
       ],
     };
     const logoAlts = Array.from(new Set([...home.customerLogos, ...extraPages.flatMap((item) => item.facts.customerLogos)])).filter((alt) => alt.toLowerCase() !== kit.name.toLowerCase()).slice(0, 16);
+    const quoteBlocks = Array.from(new Set([...home.quoteBlocks, ...extraPages.flatMap((item) => item.facts.quoteBlocks)])).slice(0, 12);
     const corpus = [
       `Title: ${home.title}`,
       `Description: ${home.description}`,
@@ -738,10 +791,11 @@ export async function* extractBrandKit(website: string, figmaUrl: string | null)
       `CTAs: ${ctas.join(" | ")}`,
       `Prices and plans: ${extraPages.filter((item) => /pricing/i.test(item.url)).flatMap((item) => [...item.facts.headings, ...item.facts.paragraphs]).slice(0, 10).join(" | ")}`,
       `Customer logos on the page: ${logoAlts.join(", ")}`,
+      `Customer quotes on the pages: ${quoteBlocks.map((item) => `[${item}]`).join(" ")}`,
       `Other pages read: ${extraPages.map((item) => item.url).join(", ")}`,
     ].join("\n");
     yield { stage: "Working out what you sell and to whom" };
-    await summarize(kit, corpus, logoAlts);
+    await summarize(kit, corpus, logoAlts, quoteBlocks);
     if (home.headings.length === 0 && home.colors.length < 3) {
       kit.notes.unshift("The site returned almost no page content. It may be parked, blocked, or still loading.");
     }

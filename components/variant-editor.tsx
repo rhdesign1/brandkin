@@ -18,7 +18,7 @@ const MoreIcon = hi(SparklesIcon);
 const RewriteIcon = hi(RefreshIcon);
 const ExportIcon = hi(Download04Icon);
 
-const LAYOUT_NAMES: Record<string, string> = { photo: "Photo", split: "Split", stat: "Big number", quote: "Promise", type: "Type only", stack: "Classic" };
+const LAYOUT_NAMES: Record<string, string> = { photo: "Photo", split: "Split", stat: "Big number", quote: "Quote", type: "Type only", stack: "Classic" };
 const COLOR_NAMES = { bg: "Background", fg: "Text", accent: "Accent" } as const;
 
 /** The generated ad, laid out like a library ad's detail: the ad on the left, its copy and actions on the right. */
@@ -107,6 +107,7 @@ export function VariantEditor({ id, busy, onMore }: { id: string; busy: boolean;
                 text={fontFace(kit, "text")}
                 button={primaryButton(kit)}
                 ratio={ratio}
+                quoteBy={variant.quoteBy}
               />
             </div>
           </div>
@@ -142,7 +143,10 @@ export function VariantEditor({ id, busy, onMore }: { id: string; busy: boolean;
 
               <div className="flex flex-col gap-ws-9">
                 <FormField label="Headline" htmlFor="variant-headline">
-                  <TextInput id="variant-headline" value={variant.headline} onChange={(event) => patch({ headline: event.target.value })} />
+                  <TextInput id="variant-headline" value={variant.headline} onChange={(event) => patch(variant.quoteBy
+                    // A customer's words changed are no longer theirs: the card then signs with the logo.
+                    ? { headline: event.target.value, quoteBy: undefined }
+                    : { headline: event.target.value })} />
                 </FormField>
                 <FormField label="Body" htmlFor="variant-body">
                   <Textarea id="variant-body" rows={4} value={variant.body} onChange={(event) => patch({ body: event.target.value })} />

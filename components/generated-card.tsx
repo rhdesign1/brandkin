@@ -105,6 +105,7 @@ export function GeneratedCard({ slot, onOpen }: { slot: CanvasSlot; onOpen?: () 
             text={textFont}
             button={button}
             ratio={slot.width / slot.height}
+            quoteBy={slot.variant?.quoteBy}
             showCopy={show("headline")}
           />
         </motion.div>

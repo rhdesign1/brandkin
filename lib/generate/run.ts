@@ -5,7 +5,7 @@ import { referenceBrief, type ReferenceAd } from "@/lib/generate/references";
 import type { AdStructure } from "@/lib/generate/structure";
 import { layoutCopyRule, layoutFor, layoutHasImage, layoutImageBrief, NO_TEXT_RULE, planLayouts, type AdLayout } from "@/lib/generate/layouts";
 import { palette } from "@/lib/generate/templates";
-import type { AdFormat, BrandKit, GeneratedVariant, HookIdea, VariantReference } from "@/lib/generate/types";
+import { quoteByline, type AdFormat, type BrandKit, type GeneratedVariant, type HookIdea, type KitQuote, type VariantReference } from "@/lib/generate/types";
 import { ARCHETYPE_FULL } from "@/lib/taxonomy";
 
 const ARCHETYPES = [1, 4, 3, 10, 7];
@@ -194,6 +194,15 @@ export type BuildEvent = {
   variant?: GeneratedVariant;
 };
 
+/** The customer quote a quote card prints: the shorter ones first, since they read at a glance; each card of a run takes the next. */
+export function pickQuote(kit: BrandKit | null, index: number): KitQuote | null {
+  const quotes = [...(kit?.quotes ?? [])].sort((a, b) => a.text.length - b.text.length);
+  if (!quotes.length) return null;
+  const short = quotes.filter((item) => item.text.length <= 220);
+  const pool = short.length ? short : quotes.slice(0, 1);
+  return pool[index % pool.length];
+}
+
 /** Copy when no copy model answers: lines the brand itself wrote, never the person's prompt. */
 function kitCopy(kit: BrandKit | null, index: number): { headline: string; body: string; cta: string } {
   const name = kit?.name || "The product";
@@ -334,13 +343,19 @@ export async function* streamBuild(input: {
     yield { index, phase: "blocks", status: phaseLabel("blocks") };
     await beat(220);
     let headline = copy.headline;
+    // A quote card prints a real customer's words from the brand's site, as written, and names who said them.
+    const quote = layout === "quote" ? pickQuote(input.kit, index) : null;
+    const quoteBy = quote ? quoteByline(quote) : undefined;
     const brand = brandFacts(input.kit);
     const userPrompt = input.structure
       ? `${input.brief} Variation ${index + 1} of ${count}. ${brand}`
       : reference
         ? `${referenceBrief(reference)} Brief: ${input.brief}. ${brand} Direction: ${input.direction || "none"}.`
         : `Hook: ${input.hook.hook}. ${brand} Brief: ${input.brief}. Variation ${index + 1}. Direction: ${input.direction || "none"}.`;
-    try {
+    if (quote) {
+      headline = quote.text;
+      yield { index, phase: "headline", status: phaseLabel("headline"), headline };
+    } else try {
       for await (const line of headlineStream({ user: userPrompt, fallback: copy.headline, rule, onModel: () => { modelCopy = true; } })) {
         headline = line;
         yield { index, phase: "headline", status: phaseLabel("headline"), headline };
@@ -352,7 +367,7 @@ export async function* streamBuild(input: {
     }
     if (status.copy !== "mock") {
       const composed = await composeText(
-        `Write the body and CTA for this B2B ad. JSON only: {"body":"","cta":""}. No hashtags. Do not copy another brand's name, wording, or imagery. CTA at most 3 words. ${rule}`,
+        `Write the body and CTA for this B2B ad. JSON only: {"body":"","cta":""}. No hashtags. Do not copy another brand's name, wording, or imagery. CTA at most 3 words. ${quote ? `The headline is a quote from ${quoteBy}, a customer, printed as said. The body is one short sentence in the brand's voice on what the brand does; do not repeat the quote.` : rule}`,
         `Headline: ${headline}. ${userPrompt}`,
         { json: true, task: "copy", thinking: "LOW", timeoutMs: Math.max(8_000, IMAGE_BUDGET_MS - (Date.now() - started)) },
       ).catch(() => null);
@@ -395,6 +410,7 @@ export async function* streamBuild(input: {
       imagePrompt,
       imageUrl: image.url,
       layout,
+      ...(quoteBy ? { quoteBy } : {}),
       providers: { copy: modelCopy ? writer : "mock", image: image.url ? image.provider : "mock", critic: "mock" },
       basedOn: reference ? referenceOf(reference) : (input.basedOn ?? null),
     };
