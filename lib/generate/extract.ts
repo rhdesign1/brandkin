@@ -572,6 +572,27 @@ type ProfileAnswer = {
   quotes?: { text?: string; name?: string; role?: string; company?: string }[];
 };
 
+/**
+ * The brand's name from the page title. Titles run "What we do | Keywords | Name" as often as "Name – What we do", so the
+ * part that the domain spells wins; failing that, a short part over a long descriptive one.
+ */
+export function brandName(title: string, hostname: string): string {
+  const host = hostname.replace(/^www\./, "").split(".")[0]?.toLowerCase().replace(/[^a-z0-9]/g, "") || "";
+  const parts = (title || "").split(/\s+[|–—·•:-]\s+/).map((part) => part.replace(/&amp;/g, "&").trim()).filter(Boolean);
+  if (!parts.length) return hostname.replace(/^www\./, "");
+  const spelled = parts.find((part) => {
+    const word = part.toLowerCase().replace(/[^a-z0-9]/g, "");
+    return word.length >= 2 && word.length <= 24 && (host.startsWith(word) || word.startsWith(host));
+  });
+  if (spelled) return spelled.slice(0, 80);
+  const words = (part: string) => part.split(/\s+/).length;
+  if (words(parts[0]) > 3) {
+    const short = parts.find((part) => words(part) <= 3);
+    if (short) return short.slice(0, 80);
+  }
+  return parts[0].slice(0, 80);
+}
+
 /** Letters and digits only, so a quote can be checked against the page whatever the quote marks and spacing. */
 function bare(text: string): string {
   return text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
@@ -672,7 +693,7 @@ export async function* extractBrandKit(website: string, figmaUrl: string | null)
     }
     yield { stage: "Reading color, type, and the logo" };
     const home = await readPage(page);
-    const earlyName = (home.title || url.hostname).replace(/\s+[|–—-].*$/, "").trim().slice(0, 80) || url.hostname;
+    const earlyName = brandName(home.title, url.hostname);
     const earlyLogo: KitLogo = {
       primary: home.logoSvg ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(home.logoSvg)}` : home.logoUrl,
       light: home.design.logoLight,
@@ -744,7 +765,7 @@ export async function* extractBrandKit(website: string, figmaUrl: string | null)
         },
       },
     };
-    const name = (home.title || url.hostname).replace(/\s+[|–—-].*$/, "").trim().slice(0, 80) || url.hostname;
+    const name = earlyName;
     const tagline = home.headings[0] || home.description.slice(0, 180);
     const fonts = assignFonts(home.design.display, home.design.text, [...home.fontLinks, ...extraPages.flatMap((item) => item.facts.fontLinks)]);
     const buttons = assignButtons(home.design.buttonFills);

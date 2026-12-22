@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { googleFamily } from "@/lib/brand-fonts";
-import { verifiedQuotes } from "@/lib/generate/extract";
+import { brandName, verifiedQuotes } from "@/lib/generate/extract";
 import { pickQuote } from "@/lib/generate/run";
 import { asQuotes, coerceBrandKit, quoteByline } from "@/lib/generate/types";
 
@@ -41,5 +41,12 @@ assert.equal(pickQuote(null, 0), null);
 assert.equal(googleFamily("Inter Display"), "Inter");
 assert.equal(googleFamily("Inter Variable Variable Regular"), "Inter");
 assert.equal(googleFamily("Space Grotesk"), "Space Grotesk");
+
+// The brand's name comes from the part of the title the domain spells, not the first descriptive part.
+assert.equal(brandName("AI Customer Service Platform | WhatsApp, Phone &amp; Email | Cue", "www.cuedesk.com"), "Cue");
+assert.equal(brandName("Linear – Plan and build products", "linear.app"), "Linear");
+assert.equal(brandName("Acme", "acme.com"), "Acme");
+assert.equal(brandName("The calendar for busy teams | Zync", "getzync.io"), "Zync");
+assert.equal(brandName("", "www.example.com"), "example.com");
 
 console.log("quotes ok");

@@ -101,7 +101,8 @@ export async function POST(request: Request) {
 
 /**
  * Reads the brand's site again and takes from it what a crawl reads better than a person types: the type and the
- * customer quotes, and proof when the kit has none. Everything the person set or answered stays as it is.
+ * customer quotes, and the logo, proof and a name an older crawl got wrong when the kit lacks them. Everything the
+ * person set or answered stays as it is.
  */
 function refreshKit(userId: string, base: BrandKit | null, persist: boolean): Response {
   if (!base?.website) return NextResponse.json({ error: "The brand kit has no website to read." }, { status: 400 });
@@ -114,8 +115,13 @@ function refreshKit(userId: string, base: BrandKit | null, persist: boolean): Re
           if ("stage" in event || "error" in event) send(event);
           if (!("kit" in event)) continue;
           const fresh = event.kit;
+          const noLogo = !base.logo?.primary && !base.logo?.icon;
+          // An older crawl took the first part of the page title ("AI Customer Service Platform") as the name.
+          const titleName = base.name.split(/\s+/).length > 3 && fresh.name && fresh.name !== base.name;
           const merged: BrandKit = {
             ...base,
+            ...(titleName ? { name: fresh.name } : {}),
+            ...(noLogo ? { logo: fresh.logo } : {}),
             fonts: fresh.fonts.length ? fresh.fonts : base.fonts,
             quotes: fresh.quotes ?? [],
             proof: base.proof.length ? base.proof : fresh.proof,

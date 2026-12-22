@@ -2,7 +2,7 @@
 
 import type { CSSProperties } from "react";
 import { fontStack } from "@/lib/brand-fonts";
-import { luminance } from "@/lib/generate/kit-shape";
+import { contrast, luminance } from "@/lib/generate/kit-shape";
 import type { AdLayout } from "@/lib/generate/layouts";
 import { safeTracking } from "@/lib/generate/templates";
 import type { KitButton, KitFont } from "@/lib/generate/types";
@@ -49,10 +49,12 @@ function Face(props: AdFaceProps) {
   const bodyFont: CSSProperties = { fontFamily: fontStack(text?.family) };
   const weight = display?.weight ?? 600;
 
-  function Cta({ bg, fg }: { bg?: string; fg?: string }) {
+  function Cta({ bg, fg, on = colors.bg }: { bg?: string; fg?: string; on?: string }) {
     if (!showCopy || !cta) return null;
-    const fill = bg ?? (button.treatment === "fill" ? (button.fill || colors.accent) : "transparent");
-    const label = fg ?? (button.text || readableOn(fill === "transparent" ? colors.bg : fill));
+    let fill = bg ?? (button.treatment === "fill" ? (button.fill || colors.accent) : "transparent");
+    // A button the colour of the card it sits on disappears: it takes the card's text colour instead.
+    if (fill !== "transparent" && button.treatment !== "outline" && contrast(fill, on) < 1.6) fill = readableOn(on);
+    const label = fg && fill === bg ? fg : (button.text && fill === (button.fill || colors.accent) ? button.text : readableOn(fill === "transparent" ? on : fill));
     return (
       <span
         className="inline-flex w-fit items-center whitespace-nowrap"
@@ -87,7 +89,7 @@ function Face(props: AdFaceProps) {
           {showCopy ? (
             <div className="mt-auto flex flex-col" style={{ gap: "calc(3.4 * var(--ad-u))" }}>
               <span style={{ ...headFont, fontWeight: Math.max(weight, 600), fontSize: "calc(9.4 * var(--ad-u))", lineHeight: 1 }}>{headline}</span>
-              <Cta bg="#ffffff" fg="#111216" />
+              <Cta bg="#ffffff" fg="#111216" on="#111216" />
             </div>
           ) : null}
         </div>
@@ -122,6 +124,8 @@ function Face(props: AdFaceProps) {
     // The figure goes on the brand's darker surface when there is one, so a stat card stands apart from the light ones.
     const bg = luminance(colors.bg) > 0.55 ? colors.fg : colors.bg;
     const fg = readableOn(bg);
+    // The figure is the card: when the accent is as dark or light as the ground, it is set in the text colour.
+    const accent = contrast(colors.accent, bg) >= 2.5 ? colors.accent : fg;
     const parts = splitFigure(headline);
     return (
       <div className="absolute inset-0 flex flex-col" style={{ background: bg, color: fg, padding: "calc(7 * var(--ad-u))" }}>
@@ -131,7 +135,7 @@ function Face(props: AdFaceProps) {
             <div className="my-auto flex flex-col" style={{ gap: "calc(2 * var(--ad-u))" }}>
               {parts ? (
                 <>
-                  <span style={{ ...headFont, fontWeight: 800, fontSize: "calc(27 * var(--ad-u))", lineHeight: 0.88, letterSpacing: "-0.04em", color: colors.accent }}>{parts.figure}</span>
+                  <span style={{ ...headFont, fontWeight: 800, fontSize: "calc(27 * var(--ad-u))", lineHeight: 0.88, letterSpacing: "-0.04em", color: accent }}>{parts.figure}</span>
                   <span style={{ ...headFont, fontWeight: Math.max(weight, 500), fontSize: "calc(6.4 * var(--ad-u))", lineHeight: 1.08 }}>{parts.rest}</span>
                 </>
               ) : (
@@ -140,7 +144,7 @@ function Face(props: AdFaceProps) {
             </div>
             <div className="flex items-end justify-between" style={{ gap: "calc(4 * var(--ad-u))" }}>
               <span className="line-clamp-2" style={{ ...bodyFont, fontSize: "calc(3.2 * var(--ad-u))", lineHeight: 1.35, opacity: 0.7 }}>{body}</span>
-              <Cta bg={colors.accent} fg={readableOn(colors.accent)} />
+              <Cta bg={accent} fg={readableOn(accent)} on={bg} />
             </div>
           </>
         ) : null}
@@ -192,7 +196,7 @@ function Face(props: AdFaceProps) {
             </span>
             <div className="flex items-end justify-between" style={{ gap: "calc(4 * var(--ad-u))" }}>
               <span className="line-clamp-2" style={{ ...bodyFont, fontSize: "calc(3.3 * var(--ad-u))", lineHeight: 1.35, opacity: 0.85 }}>{body}</span>
-              <Cta bg={fg} fg={bg} />
+              <Cta bg={fg} fg={bg} on={bg} />
             </div>
           </>
         ) : null}
