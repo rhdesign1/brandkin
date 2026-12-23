@@ -33,20 +33,91 @@ type ChatItem =
 
 const slotsKey = "brandkin.canvas";
 const chatKey = "brandkin.chat";
+/** The set this tab is working on, and every set kept for the Recents list in the sidebar. */
+const sessionKey = "adkin.session";
+const recentsKey = "adkin.recents";
+const MAX_RECENTS = 12;
+
+export type RecentSet = { id: string; title: string; at: number; slots: CanvasSlot[]; chat: ChatItem[] };
 
 let slots: CanvasSlot[] = [];
 let chat: ChatItem[] = [];
 let editing: string | null = null;
 let onboarding = false;
+let session: string | null = null;
+let recents: RecentSet[] = [];
+let recentsRead = false;
+let saveTimer: ReturnType<typeof setTimeout> | null = null;
 const listeners = new Set<() => void>();
+const emptyRecents: RecentSet[] = [];
 const emptySlots: CanvasSlot[] = [];
 const emptyChat: ChatItem[] = [];
 
+function readRecents(): RecentSet[] {
+  if (recentsRead || typeof window === "undefined") return recents;
+  recentsRead = true;
+  try {
+    const saved = JSON.parse(localStorage.getItem(recentsKey) || "[]") as RecentSet[];
+    recents = Array.isArray(saved) ? saved.filter((item) => item && typeof item.id === "string" && Array.isArray(item.slots)) : [];
+  } catch {
+    recents = [];
+  }
+  return recents;
+}
+
+/** Large inline pictures would fill the browser's storage; a kept set falls back to the card without them. */
+function lighten(item: RecentSet): RecentSet {
+  const drop = (url: string | null | undefined) => (url && url.startsWith("data:") && url.length > 60_000 ? null : url ?? null);
+  return {
+    ...item,
+    slots: item.slots.map((slot) => ({
+      ...slot,
+      imageUrl: drop(slot.imageUrl),
+      variant: slot.variant ? { ...slot.variant, imageUrl: drop(slot.variant.imageUrl) } : slot.variant,
+    })),
+  };
+}
+
+function writeRecents() {
+  let list = recents.map(lighten);
+  while (list.length) {
+    try {
+      localStorage.setItem(recentsKey, JSON.stringify(list));
+      return;
+    } catch {
+      // Full storage: forget the oldest set and try again.
+      list = list.slice(0, -1);
+    }
+  }
+}
+
+/** Keeps the current set in Recents once it holds a finished ad. */
+function keepSession() {
+  if (!session) return;
+  const ready = slots.filter((slot) => slot.state === "ready");
+  if (!ready.length) return;
+  readRecents();
+  const known = recents.find((item) => item.id === session);
+  const next: RecentSet = { id: session, title: known?.title || titleFrom(chat), at: Date.now(), slots: ready, chat };
+  recents = [next, ...recents.filter((item) => item.id !== session)].slice(0, MAX_RECENTS);
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(writeRecents, 400);
+}
+
+function titleFrom(items: ChatItem[]): string {
+  const said = items.find((item) => item.role === "user");
+  return said && "text" in said && said.text.trim() ? said.text.trim() : "Ads in your brand";
+}
+
 function emit() {
+  if (typeof window !== "undefined") {
+    sessionStorage.setItem(slotsKey, JSON.stringify(slots.filter((slot) => slot.state === "ready")));
+    sessionStorage.setItem(chatKey, JSON.stringify(chat));
+    if (session) sessionStorage.setItem(sessionKey, session);
+    else sessionStorage.removeItem(sessionKey);
+    keepSession();
+  }
   for (const listener of listeners) listener();
-  if (typeof window === "undefined") return;
-  sessionStorage.setItem(slotsKey, JSON.stringify(slots.filter((slot) => slot.state === "ready")));
-  sessionStorage.setItem(chatKey, JSON.stringify(chat));
 }
 
 function subscribe(listener: () => void) {
@@ -70,6 +141,58 @@ export function onboardingOpen(): boolean {
   return onboarding;
 }
 
+export function recentSets(): RecentSet[] {
+  return readRecents();
+}
+
+export function currentSession(): string | null {
+  return session;
+}
+
+export function useRecents(): RecentSet[] {
+  return useSyncExternalStore(subscribe, recentSets, () => emptyRecents);
+}
+
+export function useCurrentSession(): string | null {
+  return useSyncExternalStore(subscribe, currentSession, () => null);
+}
+
+/** Starts a new set and lists it in Recents. A fresh set also empties the canvas and the thread. */
+export function startSession(title: string, fresh = true) {
+  session = `set-${Date.now().toString(36)}`;
+  if (fresh) {
+    slots = slots.filter((slot) => slot.state === "building");
+    chat = [];
+  }
+  readRecents();
+  const clean = title.trim().replace(/\s+/g, " ");
+  recents = [{ id: session, title: clean || "Ads in your brand", at: Date.now(), slots: [], chat: [] }, ...recents].slice(0, MAX_RECENTS);
+  emit();
+}
+
+/** Opens a kept set on the canvas; later runs add to it. */
+export function openSession(id: string): boolean {
+  const found = readRecents().find((item) => item.id === id);
+  if (!found) return false;
+  session = id;
+  slots = found.slots.map((slot) => ({ ...slot, state: "ready" as const, phase: "done" as const, status: "Reviewing" }));
+  chat = found.chat ?? [];
+  emit();
+  return true;
+}
+
+export function removeSession(id: string) {
+  readRecents();
+  recents = recents.filter((item) => item.id !== id);
+  writeRecents();
+  if (session === id) {
+    session = null;
+    slots = slots.filter((slot) => slot.state === "building");
+    chat = [];
+  }
+  emit();
+}
+
 export function useCanvasSlots(): CanvasSlot[] {
   return useSyncExternalStore(subscribe, canvasSlots, () => emptySlots);
 }
@@ -88,6 +211,11 @@ export function useOnboardingOpen(): boolean {
 
 export function hydrateStudio() {
   if (typeof window === "undefined") return;
+  const wanted = new URLSearchParams(window.location.search).get("s");
+  const kept = sessionStorage.getItem(sessionKey);
+  // A link to a kept set (a reload, or Recents opened in a new tab) shows that set.
+  if (wanted && wanted !== kept && openSession(wanted)) return;
+  session = kept;
   try {
     const savedSlots = JSON.parse(sessionStorage.getItem(slotsKey) || "[]") as CanvasSlot[];
     slots = Array.isArray(savedSlots)
@@ -129,7 +257,9 @@ export function pushChat(item: ChatItem) {
 type Size = { width: number; height: number };
 
 /** One size for every card, or one per card (cycled) when a run makes several formats. */
-export function beginRun(count = 4, size: Size | Size[] = { width: 1080, height: 1350 }): string[] {
+export function beginRun(count = 4, size: Size | Size[] = { width: 1080, height: 1350 }, title?: string): string[] {
+  // A run with no set open starts one with the thread so far.
+  if (!session) startSession(title ?? titleFrom(chat), false);
   const sizes = Array.isArray(size) ? size : [size];
   const run = Date.now().toString(36);
   const pending = Array.from({ length: count }, (_, index) => ({
@@ -176,8 +306,11 @@ export function updateVariant(id: string, patch: Partial<GeneratedVariant>) {
   emit();
 }
 
+/** Empties the canvas and ends the set; it stays in Recents. */
 export function clearCanvas() {
   slots = [];
+  chat = [];
+  session = null;
   emit();
 }
 

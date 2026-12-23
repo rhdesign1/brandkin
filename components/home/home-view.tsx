@@ -27,7 +27,7 @@ import { GOALS } from "@/lib/generate/references";
 import { ARCHETYPE_FULL } from "@/lib/taxonomy";
 import { GeneratedCard } from "@/components/generated-card";
 import { RefThumb } from "@/components/ref-thumb";
-import { applyBuild, beginRun, useCanvasSlots, type CanvasSlot } from "@/lib/generate/canvas-store";
+import { applyBuild, beginRun, currentSession, startSession, useCanvasSlots, type CanvasSlot } from "@/lib/generate/canvas-store";
 import { notify } from "@/lib/notifications";
 import type { InlineImage } from "@/lib/generate/providers";
 import { readLines } from "@/lib/generate/read-lines";
@@ -312,6 +312,8 @@ function RunView({ run, onBack }: { run: Sent; onBack: () => void }) {
       const picking = say({ id: `refs-${round}`, from: "step", text: "Picking reference ads from the library", done: false });
       const formats = shapes.map(formatById);
       const format = formats[0];
+      // A new brief is a new set in Recents; a change to the last round adds to the same set.
+      if (!extra) startSession(run.prompt.trim() || "Ads in your brand");
       const made = beginRun(estimate.variants, formats.map((item) => ({ width: item.width, height: item.height })));
       setIds(made);
       const brief = [run.prompt.trim() || "Ads for our product, in our brand.", extra ? `Change from the last round: ${extra}` : ""].filter(Boolean).join(" ");
@@ -365,7 +367,8 @@ function RunView({ run, onBack }: { run: Sent; onBack: () => void }) {
       // Say it when no copy model answered: these cards then carry lines from the brand kit, not words written for this prompt.
       const copyMissing = ready.size > 0 && placeholder.size === ready.size;
       say({ from: "adkin", text: !ready.size ? "Nothing came back this time. Send it again in a moment." : copyMissing ? "The copy model did not answer, so these use lines from your brand kit. The layouts are real; send it again once the model is back." : "Here they are. Reply to change something, and I will make a new round." });
-      if (ready.size) notify({ text: `${ready.size} ${ready.size === 1 ? "ad is" : "ads are"} ready`, detail: run.prompt.slice(0, 60) || undefined, href: "/generated" });
+      const set = currentSession();
+      if (ready.size) notify({ text: `${ready.size} ${ready.size === 1 ? "ad is" : "ads are"} ready`, detail: run.prompt.slice(0, 80) || undefined, href: set ? `/generated?s=${set}` : "/generated", set: set ?? undefined });
     } catch (caught) {
       say({ from: "adkin", text: caught instanceof Error ? caught.message : "Could not generate." });
     } finally {

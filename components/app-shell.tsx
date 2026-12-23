@@ -2,9 +2,9 @@
 
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import type { IconSvgElement } from "@hugeicons/react";
-import { AiMagicIcon, Bookmark01Icon, Home01Icon, InboxIcon, LibraryIcon, Notification01Icon, Radar01Icon, Search01Icon, SidebarLeftIcon } from "@hugeicons/core-free-icons";
+import { AiMagicIcon, Bookmark01Icon, FingerPrintIcon, Home01Icon, InboxIcon, LibraryIcon, Notification01Icon, Radar01Icon, Search01Icon, SidebarLeftIcon } from "@hugeicons/core-free-icons";
 import { Breadcrumbs, DropdownMenu, IconButton, Tooltip } from "@wideset/react";
 import { BookmarkSolid, HomeSolid, SolidIcon, InboxSolid, LibrarySolid, MagicSolid, RadarSolid } from "@/components/side-icons";
 import { Hi, hi } from "@/components/hugeicon";
@@ -12,7 +12,8 @@ import { AccountMenu, ClerkAccount, SignInControl, type AccountProfile } from "@
 import { ProductMark } from "@/components/product-mark";
 import type { BrandKit } from "@/lib/generate/types";
 import { syncSaved } from "@/lib/shortlist";
-import { useCanvasSlots } from "@/lib/generate/canvas-store";
+import { currentSession, openSession, useCanvasSlots, useCurrentSession, useRecents } from "@/lib/generate/canvas-store";
+import { SetThumb } from "@/components/set-thumb";
 import { markAllRead, useNotices } from "@/lib/notifications";
 
 export type SetupStep = { label: string; state: "done" | "on" | "idle" };
@@ -122,7 +123,7 @@ function SideLink({ href, label, icon, activeIcon, active, open, badge }: { href
   const link = (
     <Link href={href} aria-label={badge ? `${label}, ${badge}` : label} aria-current={active ? "page" : undefined} data-on={active || undefined} className="side-link">
       <span className="side-icon">
-        {active ? <SolidIcon icon={activeIcon} /> : <Hi icon={icon} size={20} />}
+        {active && activeIcon !== icon ? <SolidIcon icon={activeIcon} /> : <Hi icon={icon} size={20} />}
         {badge && !open ? <span className="side-dot" aria-hidden /> : null}
       </span>
       <span className="side-label">{label}</span>
@@ -137,6 +138,35 @@ function SideLink({ href, label, icon, activeIcon, active, open, badge }: { href
         <Tooltip.Label>{label}</Tooltip.Label>
       </Tooltip.Content>
     </Tooltip>
+  );
+}
+
+/** The sets of ads made lately, newest first, so a set can be opened again after leaving it. */
+function SideRecents() {
+  const recents = useRecents();
+  const current = useCurrentSession();
+  const pathname = usePathname();
+  if (!recents.length) return null;
+  return (
+    <nav className="side-recents" aria-label="Recents">
+      <div className="side-recents-title">Recents</div>
+      {recents.map((item) => {
+        const on = pathname === "/generated" && item.id === current;
+        return (
+          <Link
+            key={item.id}
+            href={`/generated?s=${item.id}`}
+            title={item.title}
+            aria-current={on ? "page" : undefined}
+            data-on={on || undefined}
+            className="side-recent"
+            onClick={() => { if (item.id !== current) openSession(item.id); }}
+          >
+            {item.title}
+          </Link>
+        );
+      })}
+    </nav>
   );
 }
 
@@ -201,10 +231,11 @@ function timeAgo(at: number): string {
   return new Date(at).toLocaleDateString();
 }
 
-/** The bell: finished generations and other things that happened while you were elsewhere. */
+/** The bell: finished sets of ads, each with its ads drawn small, newest first. */
 function Notifications() {
   const router = useRouter();
   const notices = useNotices();
+  const recents = useRecents();
   const unread = notices.filter((item) => !item.read).length;
   return (
     <DropdownMenu onOpenChange={(next) => { if (!next) markAllRead(); }}>
@@ -214,21 +245,106 @@ function Notifications() {
           {unread ? <span className="bell-dot" aria-hidden /> : null}
         </span>
       </DropdownMenu.Trigger>
-      <DropdownMenu.Content align="end" className="w-[320px]">
-        <DropdownMenu.Label>Notifications</DropdownMenu.Label>
-        {notices.length ? notices.slice(0, 8).map((item) => (
-          <DropdownMenu.Item key={item.id} onSelect={() => { if (item.href) router.push(item.href); }} className="items-start">
-            <span className="flex min-w-0 flex-col gap-ws-1">
-              <span className={`typography-label-md ${item.read ? "text-ws-static-base" : "text-ws-static-strong"}`}>{item.text}</span>
-              <span className="typography-caption-md text-ws-static-subtle">{item.detail ? `${item.detail} · ` : ""}{timeAgo(item.at)}</span>
-            </span>
-          </DropdownMenu.Item>
-        )) : (
-          <p className="px-ws-7 pt-ws-3 pb-ws-7 typography-body-sm text-ws-static-subtle">Nothing new. When a generation is done, it shows up here.</p>
+      <DropdownMenu.Content align="end" className="notice-menu w-[380px]">
+        <div className="flex items-center justify-between px-ws-7 pt-ws-5 pb-ws-3">
+          <span className="typography-label-md text-ws-static-strong">Notifications</span>
+          {unread ? <span className="typography-caption-md text-ws-static-subtle">{unread} new</span> : null}
+        </div>
+        {notices.length ? (
+          <div className="notice-list">
+            {notices.slice(0, 8).map((item) => {
+              const set = item.set ? recents.find((entry) => entry.id === item.set) : undefined;
+              const ads = set?.slots.filter((slot) => slot.variant) ?? [];
+              return (
+                <DropdownMenu.Item
+                  key={item.id}
+                  className="notice-item"
+                  onSelect={() => {
+                    if (set && set.id !== currentSession()) openSession(set.id);
+                    if (item.href) router.push(item.href);
+                  }}
+                >
+                  <span className="notice-lead">
+                    {ads[0] ? <SetThumb slot={ads[0]} size={36} /> : <span className="notice-icon"><Hi icon={AiMagicIcon} size={18} /></span>}
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col gap-ws-1">
+                    <span className="flex items-center gap-ws-4">
+                      <span className="typography-label-md text-ws-static-strong">{item.text}</span>
+                      {item.read ? null : <span className="notice-dot" aria-label="New" />}
+                    </span>
+                    {item.detail ? <span className="typography-body-sm line-clamp-2 text-ws-static-base">{item.detail}</span> : null}
+                    <span className="typography-caption-md text-ws-static-subtle">{timeAgo(item.at)}</span>
+                    {ads.length > 1 ? (
+                      <span className="mt-ws-3 flex items-end gap-ws-3">
+                        {ads.slice(0, 4).map((slot) => <SetThumb key={slot.id} slot={slot} size={56} />)}
+                        {ads.length > 4 ? <span className="typography-caption-md pb-ws-1 text-ws-static-subtle">+{ads.length - 4}</span> : null}
+                      </span>
+                    ) : null}
+                  </span>
+                </DropdownMenu.Item>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="px-ws-7 pt-ws-3 pb-ws-7 typography-body-sm text-ws-static-subtle">Nothing new. When a set of ads is done, it shows up here.</p>
         )}
       </DropdownMenu.Content>
     </DropdownMenu>
   );
+}
+
+/**
+ * Loading screens and a few pages render the shell before they know the plan, so the shell keeps
+ * the last admin state and inbox count it was told for this tab. Without it the Inbox link would
+ * vanish and come back on every move between sections.
+ */
+const SHELL_KEY = "adkin.shell";
+let shellMemory: { admin: boolean; pending: number | null } | null = null;
+
+function rememberedShell(): { admin: boolean; pending: number | null } {
+  if (shellMemory) return shellMemory;
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(SHELL_KEY) || "null") as { admin?: unknown; pending?: unknown } | null;
+    shellMemory = { admin: saved?.admin === true, pending: typeof saved?.pending === "number" ? saved.pending : null };
+  } catch {
+    shellMemory = { admin: false, pending: null };
+  }
+  return shellMemory;
+}
+
+const shellListeners = new Set<() => void>();
+const SERVER_SHELL = { admin: false, pending: null };
+
+function useShellState(admin: boolean | undefined, pending: number | null | undefined) {
+  // Read before paint on a move between pages, so the link never drops out for a frame.
+  const memory = useSyncExternalStore(
+    (listener) => {
+      shellListeners.add(listener);
+      return () => { shellListeners.delete(listener); };
+    },
+    rememberedShell,
+    () => SERVER_SHELL,
+  );
+  useEffect(() => {
+    if (admin === undefined && pending === undefined) return;
+    const before = rememberedShell();
+    const next = {
+      admin: admin ?? before.admin,
+      pending: admin === false ? null : pending ?? before.pending,
+    };
+    if (next.admin === before.admin && next.pending === before.pending) return;
+    shellMemory = next;
+    try {
+      sessionStorage.setItem(SHELL_KEY, JSON.stringify(next));
+    } catch {
+      // Blocked storage only brings the flicker back.
+    }
+    shellListeners.forEach((listener) => listener());
+  }, [admin, pending]);
+  return {
+    admin: admin ?? memory.admin,
+    pending: pending ?? (admin === false ? null : memory.pending),
+  };
 }
 
 export function AppShell({
@@ -237,13 +353,13 @@ export function AppShell({
   actions,
   brand,
   children,
-  admin = false,
-  pending = null,
+  admin: adminProp,
+  pending: pendingProp,
   clerk = false,
   scroll = true,
   profile = undefined,
 }: {
-  active?: "home" | "library" | "inbox" | "account" | "saved" | "generated" | "radar";
+  active?: "home" | "library" | "inbox" | "account" | "saved" | "generated" | "radar" | "brand";
   crumb: ReactNode;
   actions?: ReactNode;
   /** Kept for callers from the old setup sidebar; the shell no longer shows steps. */
@@ -257,6 +373,7 @@ export function AppShell({
   scroll?: boolean;
   profile?: AccountProfile | null;
 }) {
+  const { admin, pending } = useShellState(adminProp, pendingProp);
   const open = useSidebarOpen();
   const current = useBrand(brand);
   useEffect(() => { syncSaved(); }, []);
@@ -275,7 +392,9 @@ export function AppShell({
           {showGenerated ? <SideLink href="/generated" label="Generated" icon={AiMagicIcon} activeIcon={MagicSolid} active={active === "generated"} open={open} badge={generated || null} /> : null}
           {admin ? <SideLink href="/inbox" label="Inbox" icon={InboxIcon} activeIcon={InboxSolid} active={active === "inbox"} open={open} badge={pending} /> : null}
         </nav>
+        <SideRecents />
         <div className="side-foot">
+          <SideLink href="/brand" label="Brand" icon={FingerPrintIcon} activeIcon={FingerPrintIcon} active={active === "brand"} open={open} />
           <ProfileControl wide={open} admin={admin} clerk={clerk} profile={profile} brandName={current.name === "New brand" ? null : current.name} />
         </div>
       </aside>

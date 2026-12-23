@@ -330,7 +330,8 @@ export function OnboardingKit({
   if (surface === "account") {
     return (
       <AppShell
-        crumb={<Crumb items={["Brand kit"]} />}
+        active="brand"
+        crumb={<Crumb items={["Brand"]} />}
         actions={(
           <div className="flex items-center gap-ws-5">
             {kit?.website ? (

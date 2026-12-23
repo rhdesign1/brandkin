@@ -6,7 +6,8 @@ import { useSyncExternalStore } from "react";
  * What the bell in the top bar shows: things that finished while you were doing something else,
  * like a generation run. Kept per browser, newest first, at most twenty.
  */
-export type Notice = { id: string; text: string; detail?: string; href?: string; at: number; read: boolean };
+/** `set` names the set of ads in Recents the notice is about, so the bell can show its ads. */
+export type Notice = { id: string; text: string; detail?: string; href?: string; set?: string; at: number; read: boolean };
 
 const KEY = "adkin.notifications";
 const LIMIT = 20;

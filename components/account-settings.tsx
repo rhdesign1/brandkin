@@ -179,7 +179,7 @@ function BrandKitSection({ stored }: { stored: BrandKit | null }) {
                 {kit.website ? <p className="typography-body-md text-ws-static-subtle truncate">{kit.website.replace(/^https?:\/\//, "")}</p> : null}
               </div>
             </div>
-            <Button asChild size="sm" preset="border" variant="secondary"><Link href="/account/brand-kit">Edit brand kit</Link></Button>
+            <Button asChild size="sm" preset="border" variant="secondary"><Link href="/brand">Edit brand kit</Link></Button>
           </div>
           {kit.colors.length ? (
             <div className="gap-ws-3 flex flex-col">

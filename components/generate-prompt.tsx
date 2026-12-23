@@ -16,6 +16,8 @@ import {
   setEditing,
   setOnboarding,
   chatItems,
+  currentSession,
+  recentSets,
   useCanvasSlots,
   useChatItems,
   useEditingId,
@@ -30,6 +32,7 @@ import { Button, Chip, IconButton, ListItem, Select, TextInput, Textarea } from 
 import { Hi, hi } from "@/components/hugeicon";
 import { readTightness, type AdStructure } from "@/lib/generate/structure";
 import { panelCredit } from "@/lib/generate/types";
+import { notify } from "@/lib/notifications";
 import type { BrandKit, GeneratedVariant, HookIdea, ProviderStatus } from "@/lib/generate/types";
 import { formatById, type Platform } from "@/lib/generate/types";
 import { storedKit } from "@/lib/generate/stored-kit";
@@ -535,6 +538,13 @@ export function GeneratePrompt() {
       setPeek(false);
       const made = ids.filter((id) => canvasSlots().some((slot) => slot.id === id && slot.state === "ready")).length;
       setDoneNote(made ? `${made} ${made === 1 ? "ad" : "ads"} ready in the grid` : "Nothing came back. Open the chat to see why.");
+      const set = currentSession();
+      if (made) notify({
+        text: `${made} ${made === 1 ? "ad is" : "ads are"} ready`,
+        detail: recentSets().find((item) => item.id === set)?.title.slice(0, 80),
+        href: set ? `/generated?s=${set}` : "/generated",
+        set: set ?? undefined,
+      });
     }
   }
 

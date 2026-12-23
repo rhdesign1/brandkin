@@ -22,7 +22,7 @@ export default async function OnboardingPage({
   if (preview && actor.plan !== "admin") redirect("/");
   if (!preview) {
     const kit = await loadBrandKit(actor.userId).catch(() => null);
-    if (kit) redirect("/account/brand-kit");
+    if (kit) redirect("/brand");
   }
   return <OnboardingJourney preview={preview} clerk={clerkConfigured()} admin={actor.plan === "admin"} />;
 }
