@@ -93,17 +93,19 @@ function writeRecents() {
   }
 }
 
-/** Keeps the current set in Recents once it holds a finished ad. */
+/** Keeps the current set in Recents once it holds a finished ad. It moves up only when it gains one, never because it was opened. */
 function keepSession() {
   if (!session) return;
   const ready = slots.filter((slot) => slot.state === "ready");
   if (!ready.length) return;
   readRecents();
   const known = recents.find((item) => item.id === session);
-  const next: RecentSet = { ...known, id: session, title: known?.title || titleFrom(chat), at: Date.now(), slots: ready, chat };
+  const had = new Set(known?.slots.map((slot) => slot.id));
+  const at = known && ready.every((slot) => had.has(slot.id)) ? known.at : Date.now();
+  const next: RecentSet = { ...known, id: session, title: known?.title || titleFrom(chat), at, slots: ready, chat };
   const runs = runsOf(ready);
   // A set brought back from the log goes once the same run is kept here with its thread.
-  recents = [next, ...recents.filter((item) => item.id !== session && !(item.id.startsWith("run-") && [...runsOf(item.slots)].every((id) => runs.has(id))))].slice(0, MAX_RECENTS);
+  recents = [next, ...recents.filter((item) => item.id !== session && !(item.id.startsWith("run-") && [...runsOf(item.slots)].every((id) => runs.has(id))))].sort((a, b) => b.at - a.at).slice(0, MAX_RECENTS);
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(writeRecents, 400);
 }
@@ -159,15 +161,19 @@ export function addHistory(sets: HistorySet[]) {
         variant,
       })),
     }));
-  // Sets already here learn when they began, so a notice that names no set can find them too.
+  // Sets already here learn when they began, so a notice that names no set can find them too, and take
+  // the time of their last run, which opening them used to overwrite.
   const began = new Map(sets.map((item) => [item.generationId, item.at]));
   let dated = false;
   const kept = recents.map((item) => {
-    if (item.startedAt) return item;
-    const times = [...runsOf(item.slots)].flatMap((id) => began.get(id) ?? []);
+    const runs = [...runsOf(item.slots)];
+    const times = runs.flatMap((id) => began.get(id) ?? []);
     if (!times.length) return item;
+    const startedAt = item.startedAt ?? Math.min(...times);
+    const at = times.length === runs.length ? Math.max(...times) : item.at;
+    if (startedAt === item.startedAt && at === item.at) return item;
     dated = true;
-    return { ...item, startedAt: Math.min(...times) };
+    return { ...item, startedAt, at };
   });
   if (!added.length && !dated) return;
   recents = [...kept, ...added].sort((a, b) => b.at - a.at).slice(0, MAX_RECENTS);
