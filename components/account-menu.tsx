@@ -34,12 +34,15 @@ export function AccountMenu({
   admin,
   profile,
   brandName,
+  pending = null,
   onSignOut,
 }: {
   wide: boolean;
   admin: boolean;
   profile: AccountProfile;
   brandName: string | null;
+  /** Candidates waiting in the inbox, shown next to its item for admins. */
+  pending?: number | null;
   onSignOut: () => void;
 }) {
   const router = useRouter();
@@ -69,12 +72,14 @@ export function AccountMenu({
           ) : null}
         </DropdownMenu.Label>
         <DropdownMenu.Separator />
-        <DropdownMenu.Label>Brand kit</DropdownMenu.Label>
-        {brandName ? (
-          <DropdownMenu.Item onSelect={() => router.push("/brand")}>{brandName}</DropdownMenu.Item>
-        ) : (
-          <DropdownMenu.Item onSelect={() => router.push("/onboarding")}>Add a brand kit</DropdownMenu.Item>
-        )}
+        {admin ? (
+          <DropdownMenu.Item onSelect={() => router.push("/inbox")}>
+            <span className="flex w-full items-center justify-between gap-ws-7">
+              <span>Inbox</span>
+              {pending ? <span className="typography-caption-md tabular-nums text-ws-static-subtle">{pending}</span> : null}
+            </span>
+          </DropdownMenu.Item>
+        ) : null}
         <DropdownMenu.Item onSelect={() => router.push("/account")}>Settings</DropdownMenu.Item>
         <DropdownMenu.Separator />
         <DropdownMenu.Item variant="danger" onSelect={onSignOut}>Sign out</DropdownMenu.Item>
@@ -87,10 +92,12 @@ export function ClerkAccount({
   wide,
   admin,
   brandName,
+  pending = null,
 }: {
   wide: boolean;
   admin: boolean;
   brandName: string | null;
+  pending?: number | null;
 }) {
   const { isLoaded, isSignedIn, user } = useUser();
   const { signOut } = useClerk();
@@ -103,6 +110,7 @@ export function ClerkAccount({
       wide={wide}
       admin={admin}
       brandName={brandName}
+      pending={pending}
       profile={{ name, email, imageUrl: user.imageUrl }}
       onSignOut={() => void signOut({ redirectUrl: "/sign-in" })}
     />

@@ -4,9 +4,9 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { IconSvgElement } from "@hugeicons/react";
-import { AiMagicIcon, Bookmark01Icon, FingerPrintIcon, Home01Icon, InboxIcon, LibraryIcon, Notification01Icon, Radar01Icon, Search01Icon, SidebarLeftIcon } from "@hugeicons/core-free-icons";
+import { AiMagicIcon, Bookmark01Icon, FingerPrintIcon, Home01Icon, LibraryIcon, Notification01Icon, Radar01Icon, Search01Icon, SidebarLeftIcon } from "@hugeicons/core-free-icons";
 import { Breadcrumbs, DropdownMenu, IconButton, Tooltip } from "@wideset/react";
-import { BookmarkSolid, HomeSolid, SolidIcon, InboxSolid, LibrarySolid, MagicSolid, RadarSolid } from "@/components/side-icons";
+import { BookmarkSolid, HomeSolid, SolidIcon, LibrarySolid, MagicSolid, RadarSolid } from "@/components/side-icons";
 import { Hi, hi } from "@/components/hugeicon";
 import { AccountMenu, ClerkAccount, SignInControl, type AccountProfile } from "@/components/account-menu";
 import { ProductMark } from "@/components/product-mark";
@@ -76,15 +76,17 @@ function ProfileControl({
   clerk,
   profile,
   brandName,
+  pending,
 }: {
   wide: boolean;
   admin: boolean;
   clerk: boolean;
   profile?: AccountProfile | null;
   brandName: string | null;
+  pending: number | null;
 }) {
-  if (profile) return <AccountMenu wide={wide} admin={admin} profile={profile} brandName={brandName} onSignOut={() => undefined} />;
-  if (clerk) return <ClerkAccount wide={wide} admin={admin} brandName={brandName} />;
+  if (profile) return <AccountMenu wide={wide} admin={admin} profile={profile} brandName={brandName} pending={pending} onSignOut={() => undefined} />;
+  if (clerk) return <ClerkAccount wide={wide} admin={admin} brandName={brandName} pending={pending} />;
   return <SignInControl wide={wide} />;
 }
 
@@ -390,12 +392,11 @@ export function AppShell({
           <SideLink href="/saved" label="Bookmarks" icon={Bookmark01Icon} activeIcon={BookmarkSolid} active={active === "saved"} open={open} />
           <SideLink href="/radar" label="Radar" icon={Radar01Icon} activeIcon={RadarSolid} active={active === "radar"} open={open} />
           {showGenerated ? <SideLink href="/generated" label="Generated" icon={AiMagicIcon} activeIcon={MagicSolid} active={active === "generated"} open={open} badge={generated || null} /> : null}
-          {admin ? <SideLink href="/inbox" label="Inbox" icon={InboxIcon} activeIcon={InboxSolid} active={active === "inbox"} open={open} badge={pending} /> : null}
         </nav>
         <SideRecents />
         <div className="side-foot">
           <SideLink href="/brand" label="Brand" icon={FingerPrintIcon} activeIcon={FingerPrintIcon} active={active === "brand"} open={open} />
-          <ProfileControl wide={open} admin={admin} clerk={clerk} profile={profile} brandName={current.name === "New brand" ? null : current.name} />
+          <ProfileControl wide={open} admin={admin} clerk={clerk} profile={profile} brandName={current.name === "New brand" ? null : current.name} pending={pending} />
         </div>
       </aside>
       <div className="app-main">
