@@ -5,7 +5,7 @@ import { referenceBrief, type ReferenceAd } from "@/lib/generate/references";
 import type { AdStructure } from "@/lib/generate/structure";
 import { layoutCopyRule, layoutFor, layoutHasImage, layoutImageBrief, NO_TEXT_RULE, planLayouts, type AdLayout } from "@/lib/generate/layouts";
 import { palette } from "@/lib/generate/templates";
-import { quoteByline, type AdFormat, type BrandKit, type GeneratedVariant, type HookIdea, type KitQuote, type VariantReference } from "@/lib/generate/types";
+import { quoteByline, type AdColors, type AdFormat, type BrandKit, type GeneratedVariant, type HookIdea, type KitQuote, type VariantReference } from "@/lib/generate/types";
 import { ARCHETYPE_FULL } from "@/lib/taxonomy";
 
 const ARCHETYPES = [1, 4, 3, 10, 7];
@@ -185,7 +185,7 @@ export type BuildEvent = {
   headline?: string;
   body?: string;
   cta?: string;
-  colors?: { bg: string; fg: string; accent: string };
+  colors?: AdColors;
   logoUrl?: string | null;
   imageUrl?: string | null;
   imagePending?: boolean;
@@ -337,7 +337,7 @@ export async function* streamBuild(input: {
       copy.body = "Say the outcome in fewer words, and make the claim harder to ignore.";
       copy.cta = "Start now";
     }
-    const colors = palette(input.kit, index);
+    const colors = palette(input.kit, index, layout);
     yield { index, phase: "ground", status: phaseLabel("ground"), colors };
     await beat(240);
     yield { index, phase: "blocks", status: phaseLabel("blocks") };

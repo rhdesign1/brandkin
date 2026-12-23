@@ -1,19 +1,42 @@
-import type { AdCopy, AdFormat, BrandKit, KitButton, KitFont } from "@/lib/generate/types";
-import { luminance } from "@/lib/generate/kit-shape";
+import { adLogo } from "@/lib/generate/ad-logo";
+import { contrast, isChromatic, luminance } from "@/lib/generate/kit-shape";
+import type { AdLayout } from "@/lib/generate/layouts";
+import { brandGradients, madeUpColors, safeGradient } from "@/lib/generate/paint";
+import type { AdColors, AdCopy, AdFormat, BrandKit, KitButton, KitFont } from "@/lib/generate/types";
 
 export function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
 }
 
-export function palette(kit: BrandKit | null, index: number): { bg: string; fg: string; accent: string } {
-  const backgrounds = kit?.colors.filter((item) => item.role === "background") ?? [];
+/**
+ * The colors of one ad, taken from the kit the way the brand's site uses them. A site that paints with gradients gets its own
+ * gradient on the ads set on a full color, and its light page on the rest; a site in solid colors gets solid colors only.
+ */
+export function palette(kit: BrandKit | null, index: number, layout?: AdLayout): AdColors {
+  const known = kit && !madeUpColors(kit.colors) ? kit.colors : [];
+  const backgrounds = known.filter((item) => item.role === "background");
   const light = backgrounds.find((item) => item.surface === "light") ?? backgrounds[0];
   const dark = backgrounds.find((item) => item.surface === "dark");
-  const surface = index % 2 === 1 && dark ? dark : light;
-  const accent = kit?.colors.find((item) => item.usage === "cta") ?? kit?.colors.find((item) => item.role === "accent");
+  const gradients = brandGradients(kit);
+  const onDark = gradients.length ? false : layout === "stat" || (index % 2 === 1 && layout !== "type");
+  const surface = onDark && dark ? dark : light;
+  const cta = known.find((item) => item.usage === "cta") ?? known.find((item) => item.role === "accent");
+  // A type ad is set on the accent. A brand whose buttons are black or white shows its color there instead.
+  const hue = layout === "type" && cta && !isChromatic(cta.hex) ? known.find((item) => item.role === "accent" && isChromatic(item.hex)) : undefined;
   const bg = surface?.hex ?? "#f4efe6";
-  const fg = surface?.textOn ?? (luminance(bg) > 0.6 ? "#1c2430" : "#f7f4ee");
-  return { bg, fg, accent: accent?.hex ?? "#e4572e" };
+  // The site's own text color, unless it is the grey of its body copy: a headline needs the strong one.
+  const own = surface?.textOn && contrast(bg, surface.textOn) >= 9 ? surface.textOn : null;
+  const fg = own ?? (known.length ? (luminance(bg) > 0.55 ? "#111111" : "#ffffff") : "#1c2430");
+  const accent = (hue ?? cta)?.hex ?? (known.length ? fg : "#e4572e");
+  const ground = layout === "stat" ? gradients[1] ?? gradients[0] : gradients[0];
+  return { bg, fg, accent, ...(ground ? { ground: ground.css, groundBase: ground.base, groundText: ground.text } : {}) };
+}
+
+/** Ads made before the brand's site was read were painted in made-up colors. They take the brand's real ones once those are known. */
+export function drawnColors(colors: AdColors | null | undefined, kit: BrandKit | null, layout: AdLayout): AdColors {
+  const real = kit && kit.colors.length > 0 && !madeUpColors(kit.colors);
+  if (!colors) return palette(kit, 0, layout);
+  return real && madeUpColors([{ hex: colors.bg }, { hex: colors.accent }]) ? palette(kit, 0, layout) : colors;
 }
 
 export function fontFace(kit: BrandKit | null, role: "display" | "text"): KitFont | null {
@@ -67,23 +90,27 @@ export function archetypeHtml(input: {
   archetypeNo: number;
   copy: AdCopy;
   format: AdFormat;
-  colors: { bg: string; fg: string; accent: string };
+  colors: AdColors;
   imageUrl: string | null;
+  layout?: AdLayout;
   kit?: BrandKit | null;
 }): string {
   const { copy, format, colors, imageUrl, kit } = input;
   const display = fontFace(kit ?? null, "display");
   const text = fontFace(kit ?? null, "text");
   const button = primaryButton(kit ?? null);
-  const logo = kit?.logo.primary || kit?.logo.icon;
-  const fill = button.treatment === "fill" ? (button.fill || colors.accent) : "transparent";
-  const label = button.text || colors.bg;
+  const gradient = input.layout === "type" || input.layout === "stat" ? safeGradient(colors.ground) : null;
+  const ink = gradient ? colors.groundText ?? "#ffffff" : colors.fg;
+  const logo = adLogo(kit?.logo, luminance(ink) > 0.55);
+  // On a gradient the button is the ink color, as the brand's own site does it: the accent would sink into the ground.
+  const fill = gradient ? ink : button.treatment === "fill" ? (button.fill || colors.accent) : "transparent";
+  const label = gradient ? (contrast(colors.accent, ink) >= 3 ? colors.accent : "#111111") : button.text || colors.bg;
   const radius = button.shape === "pill" ? 999 : button.radiusPx;
   const border = button.treatment === "outline" ? `1.5px solid ${button.border || label}` : "0";
   const transform = button.casing === "upper" ? "uppercase" : "none";
   const arrow = button.hasIcon ? " →" : "";
   // The visual is its own block between the copy and the button, not a wash behind the text that nobody could see.
-  const bg = `background:${colors.bg};`;
+  const bg = `background:${gradient ? `${gradient}, ${colors.groundBase ?? colors.accent}` : colors.bg};`;
   const fontLinks = [display?.cssUrl, text?.cssUrl].filter((item, index, list): item is string => Boolean(item) && list.indexOf(item) === index);
   return `<!doctype html>
 <html>
@@ -93,7 +120,7 @@ export function archetypeHtml(input: {
 ${fontLinks.map((href) => `<link rel="stylesheet" href="${escapeHtml(href)}" />`).join("\n")}
 <style>
   html, body { margin: 0; }
-  .ad { width: ${format.width}px; height: ${format.height}px; ${bg} color: ${colors.fg}; font-family: ${fontStack(text, "Arial, sans-serif")}; box-sizing: border-box; padding: 8%; display: flex; flex-direction: column; }
+  .ad { width: ${format.width}px; height: ${format.height}px; ${bg} color: ${ink}; font-family: ${fontStack(text, "Arial, sans-serif")}; box-sizing: border-box; padding: 8%; display: flex; flex-direction: column; }
   .logo { height: ${Math.round(format.width / 28)}px; width: auto; max-width: 42%; object-fit: contain; margin-bottom: 4%; ${logoPlacement(input.archetypeNo)} }
   h1 { font-family: ${fontStack(display, "Georgia, serif")}; font-weight: ${display?.weight ?? 500}; font-size: ${display?.sizePx ? Math.round(display.sizePx * (format.width / 1280)) : Math.round(format.width / 14)}px; letter-spacing: ${safeTracking(display) ?? "normal"}; line-height: 0.95; margin: 0; }
   p { font-weight: ${text?.weight ?? 400}; font-size: ${text?.sizePx ? Math.round(text.sizePx * (format.width / 1280)) : Math.round(format.width / 32)}px; letter-spacing: ${safeTracking(text) ?? "normal"}; line-height: 1.35; max-width: 34em; }
@@ -103,7 +130,7 @@ ${fontLinks.map((href) => `<link rel="stylesheet" href="${escapeHtml(href)}" />`
 </head>
 <body>
   <article class="ad">
-    ${logo ? `<img class="logo" alt="" src="${escapeHtml(logo)}" />` : ""}
+    ${logo ? `<img class="logo" alt="" src="${escapeHtml(logo.src)}"${logo.chip ? ' style="background:#fff;padding:1%;border-radius:8px"' : ""} />` : ""}
     <h1>${escapeHtml(copy.headline)}</h1>
     <p>${escapeHtml(copy.body)}</p>
     ${imageUrl ? `<div class="visual" style="background-image:url('${escapeHtml(imageUrl)}')"></div>` : ""}

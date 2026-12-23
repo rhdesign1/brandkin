@@ -2,10 +2,12 @@
 
 import type { CSSProperties } from "react";
 import { fontStack } from "@/lib/brand-fonts";
+import { adLogo } from "@/lib/generate/ad-logo";
 import { contrast, luminance } from "@/lib/generate/kit-shape";
 import type { AdLayout } from "@/lib/generate/layouts";
+import { safeGradient } from "@/lib/generate/paint";
 import { safeTracking } from "@/lib/generate/templates";
-import type { KitButton, KitFont } from "@/lib/generate/types";
+import type { AdColors, KitButton, KitFont, KitLogo } from "@/lib/generate/types";
 
 /*
  * The face of one generated ad, laid out by its layout. Sizes are in container units (cqmin), so the same ad reads the same
@@ -17,8 +19,9 @@ export type AdFaceProps = {
   headline: string;
   body: string;
   cta: string;
-  colors: { bg: string; fg: string; accent: string };
-  logo: string | null;
+  colors: AdColors;
+  /** The brand's logo. Without one the ad prints the brand's name. */
+  logo: KitLogo | null;
   image: string | null;
   brand: string;
   display: KitFont | null;
@@ -26,7 +29,7 @@ export type AdFaceProps = {
   button: KitButton;
   /** Width over height of the ad. */
   ratio: number;
-  /** "Name, Role, Company" under a customer's quote; without it the quote card signs with the logo. */
+  /** "Name, Role, Company" under a customer's quote. The logo then moves to the top; without a name it signs the quote. */
   quoteBy?: string;
   /** Show the copy and the button; false while the card is still building. */
   showCopy?: boolean;
@@ -48,6 +51,12 @@ function Face(props: AdFaceProps) {
   const headFont: CSSProperties = { fontFamily: fontStack(display?.family), letterSpacing: safeTracking(display) };
   const bodyFont: CSSProperties = { fontFamily: fontStack(text?.family) };
   const weight = display?.weight ?? 600;
+  const gradient = safeGradient(colors.ground);
+  // The brand's full color: its gradient where its site paints with gradients, else one solid color.
+  const full = gradient
+    ? { css: `${gradient}, ${colors.groundBase ?? colors.accent}`, base: colors.groundBase ?? colors.accent, ink: colors.groundText ?? readableOn(colors.groundBase ?? colors.accent) }
+    : { css: colors.accent, base: colors.accent, ink: readableOn(colors.accent) };
+  const lightInk = (ink: string) => luminance(ink) > 0.55;
 
   function Cta({ bg, fg, on = colors.bg }: { bg?: string; fg?: string; on?: string }) {
     if (!showCopy || !cta) return null;
@@ -74,22 +83,25 @@ function Face(props: AdFaceProps) {
     );
   }
 
-  function Logo({ invert, size = 5.2 }: { invert?: boolean; size?: number }) {
-    if (logo) return <img src={logo} alt="" className="w-auto max-w-[42%] object-contain object-left" style={{ height: `calc(${size} * var(--ad-u))`, filter: invert ? "brightness(0) invert(1)" : undefined }} />;
+  function Logo({ onDark = lightInk(colors.fg), size = 5.2, right }: { onDark?: boolean; size?: number; right?: boolean }) {
+    const mark = adLogo(logo, onDark);
+    // One box for every logo: a long wordmark fills its width, a compact mark its height, so both read as the same size.
+    if (mark?.chip) return <img src={mark.src} alt={brand} className="shrink-0 self-start object-contain" style={{ height: `calc(${size * 1.5} * var(--ad-u))`, maxWidth: "42%", background: "#ffffff", padding: "calc(1.2 * var(--ad-u)) calc(1.8 * var(--ad-u))", borderRadius: "calc(1.4 * var(--ad-u))" }} />;
+    if (mark) return <img src={mark.src} alt={brand} className={`shrink-0 object-contain ${right ? "object-right" : "object-left"}`} style={{ height: `calc(${size * 1.35} * var(--ad-u))`, width: `calc(${size * 5} * var(--ad-u))` }} />;
     return <span style={{ ...bodyFont, fontSize: "calc(3.6 * var(--ad-u))", fontWeight: 600 }}>{brand}</span>;
   }
 
   if (layout === "photo") {
     return (
-      <div className="absolute inset-0 overflow-hidden" style={{ background: image ? "#111" : `radial-gradient(120% 90% at 20% 10%, ${colors.accent}, ${colors.bg})` }}>
+      <div className="absolute inset-0 overflow-hidden" style={{ background: image ? "#111" : full.css }}>
         {image ? <img src={image} alt="" className="absolute inset-0 size-full object-cover" /> : null}
-        <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(0,0,0,0.28) 0%, rgba(0,0,0,0) 30%, rgba(0,0,0,0) 45%, rgba(0,0,0,0.72) 100%)" }} />
-        <div className="relative flex h-full flex-col text-white" style={{ padding: "calc(6 * var(--ad-u))" }}>
-          <Logo invert />
+        {image ? <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(0,0,0,0.28) 0%, rgba(0,0,0,0) 30%, rgba(0,0,0,0) 45%, rgba(0,0,0,0.72) 100%)" }} /> : null}
+        <div className="relative flex h-full flex-col" style={{ padding: "calc(6 * var(--ad-u))", color: image ? "#ffffff" : full.ink }}>
+          <Logo onDark={image ? true : lightInk(full.ink)} />
           {showCopy ? (
             <div className="mt-auto flex flex-col" style={{ gap: "calc(3.4 * var(--ad-u))" }}>
               <span style={{ ...headFont, fontWeight: Math.max(weight, 600), fontSize: "calc(9.4 * var(--ad-u))", lineHeight: 1 }}>{headline}</span>
-              <Cta bg="#ffffff" fg="#111216" on="#111216" />
+              {image ? <Cta bg="#ffffff" fg="#111216" on="#111216" /> : <Cta bg={full.ink} fg={readableOn(full.ink)} on={full.base} />}
             </div>
           ) : null}
         </div>
@@ -104,7 +116,7 @@ function Face(props: AdFaceProps) {
         <div className="relative min-h-0 min-w-0 shrink-0 overflow-hidden" style={wide ? { width: "50%" } : { height: "52%" }}>
           {image
             ? <img src={image} alt="" className="absolute inset-0 size-full object-cover" />
-            : <div className="absolute inset-0" style={{ background: `linear-gradient(135deg, ${colors.accent}, ${colors.bg})` }} />}
+            : <div className="absolute inset-0" style={{ background: full.css }} />}
         </div>
         <div className="flex min-h-0 flex-1 flex-col" style={{ padding: "calc(5.5 * var(--ad-u))", gap: "calc(2.8 * var(--ad-u))" }}>
           <Logo size={4.4} />
@@ -121,15 +133,15 @@ function Face(props: AdFaceProps) {
   }
 
   if (layout === "stat") {
-    // The figure goes on the brand's darker surface when there is one, so a stat card stands apart from the light ones.
-    const bg = luminance(colors.bg) > 0.55 ? colors.fg : colors.bg;
-    const fg = readableOn(bg);
+    // The figure goes on the brand's gradient or its darker surface, so a stat card stands apart from the light ones.
+    const bg = gradient ? full.base : luminance(colors.bg) > 0.55 ? colors.fg : colors.bg;
+    const fg = gradient ? full.ink : readableOn(bg);
     // The figure is the card: when the accent is as dark or light as the ground, it is set in the text colour.
-    const accent = contrast(colors.accent, bg) >= 2.5 ? colors.accent : fg;
+    const accent = !gradient && contrast(colors.accent, bg) >= 2.5 ? colors.accent : fg;
     const parts = splitFigure(headline);
     return (
-      <div className="absolute inset-0 flex flex-col" style={{ background: bg, color: fg, padding: "calc(7 * var(--ad-u))" }}>
-        <Logo invert={fg === "#ffffff" && Boolean(logo)} />
+      <div className="absolute inset-0 flex flex-col" style={{ background: gradient ? full.css : bg, color: fg, padding: "calc(7 * var(--ad-u))" }}>
+        <Logo onDark={lightInk(fg)} />
         {showCopy ? (
           <>
             <div className="my-auto flex flex-col" style={{ gap: "calc(2 * var(--ad-u))" }}>
@@ -157,6 +169,7 @@ function Face(props: AdFaceProps) {
     const size = headline.length > 150 ? 5.4 : headline.length > 100 ? 6.4 : 7.6;
     return (
       <div className="absolute inset-0 flex flex-col" style={{ background: colors.bg, color: colors.fg, padding: "calc(7.5 * var(--ad-u))" }}>
+        {props.quoteBy ? <span className="absolute" style={{ top: "calc(7.5 * var(--ad-u))", right: "calc(7.5 * var(--ad-u))" }}><Logo size={4.4} right /></span> : null}
         <span aria-hidden style={{ fontFamily: "Georgia, 'Times New Roman', serif", fontWeight: 700, fontSize: "calc(30 * var(--ad-u))", lineHeight: 0.8, color: colors.accent, height: "calc(14 * var(--ad-u))" }}>“</span>
         {showCopy ? (
           <>
@@ -179,20 +192,20 @@ function Face(props: AdFaceProps) {
   }
 
   if (layout === "type") {
-    // Set on the brand's accent: the loudest card of a round. One closing word takes the other colour.
-    const bg = colors.accent;
-    const fg = readableOn(bg);
+    // Set on the brand's full colour: the loudest card of a round. One closing word takes the other colour where it reads.
+    const bg = full.base;
+    const fg = full.ink;
     const loud = weight >= 600;
     const words = headline.trim().split(/\s+/);
     const tail = words.length > 2 ? words.slice(-1).join(" ") : "";
     const lead = tail ? words.slice(0, -1).join(" ") : headline;
     return (
-      <div className="absolute inset-0 flex flex-col" style={{ background: bg, color: fg, padding: "calc(7 * var(--ad-u))" }}>
-        <Logo invert={fg === "#ffffff" && Boolean(logo)} />
+      <div className="absolute inset-0 flex flex-col" style={{ background: full.css, color: fg, padding: "calc(7 * var(--ad-u))" }}>
+        <Logo onDark={lightInk(fg)} />
         {showCopy ? (
           <>
             <span className="my-auto" style={{ ...headFont, fontWeight: loud ? 800 : Math.max(weight, 500), fontSize: loud ? "calc(12 * var(--ad-u))" : "calc(13 * var(--ad-u))", lineHeight: 0.94, letterSpacing: loud ? "-0.03em" : "-0.02em", textTransform: loud ? "uppercase" : undefined }}>
-              {lead}{tail ? " " : ""}{tail ? <span style={{ color: colors.bg }}>{tail}</span> : null}
+              {lead}{tail ? " " : ""}{tail ? <span style={{ color: contrast(colors.bg, bg) >= 3 ? colors.bg : fg }}>{tail}</span> : null}
             </span>
             <div className="flex items-end justify-between" style={{ gap: "calc(4 * var(--ad-u))" }}>
               <span className="line-clamp-2" style={{ ...bodyFont, fontSize: "calc(3.3 * var(--ad-u))", lineHeight: 1.35, opacity: 0.85 }}>{body}</span>

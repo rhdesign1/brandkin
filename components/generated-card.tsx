@@ -4,10 +4,11 @@ import { motion, useReducedMotion } from "motion/react";
 import { VariantVote } from "@/components/variant-vote";
 import { phaseAtLeast, type BuildPhase } from "@/lib/generate/build";
 import { AdFace } from "@/components/ad-face";
-import { fontFace, primaryButton } from "@/lib/generate/templates";
+import { cardLogo } from "@/lib/generate/ad-logo";
+import { drawnColors, fontFace, primaryButton } from "@/lib/generate/templates";
 import { useBrandFonts } from "@/lib/brand-fonts";
 import type { BrandKit } from "@/lib/generate/types";
-import { storedKit } from "@/lib/generate/stored-kit";
+import { useStoredKit } from "@/components/use-brand-kit";
 import type { CanvasSlot } from "@/lib/generate/canvas-store";
 import { RefThumb } from "@/components/ref-thumb";
 
@@ -40,14 +41,13 @@ function orderOf(id: string): number {
 export function GeneratedCard({ slot, onOpen }: { slot: CanvasSlot; onOpen?: () => void }) {
   const reduce = useReducedMotion();
   const phase = slot.phase || "frame";
-  const colors = slot.colors || slot.variant?.colors || { bg: "#f4efe6", fg: "#1c2430", accent: "#e4572e" };
   const headline = slot.headline || slot.variant?.headline || "";
   const body = slot.body || slot.variant?.body || "";
   const cta = slot.cta || slot.variant?.cta || "";
-  const logo = slot.logoUrl ?? null;
   const image = slot.imageUrl || slot.variant?.imageUrl || null;
   const layout = slot.variant?.layout ?? slot.layout ?? "stack";
-  const kit = storedKit();
+  const kit = useStoredKit();
+  const colors = drawnColors(slot.colors || slot.variant?.colors, kit, layout);
   const display = fontFace(kit, "display");
   const textFont = fontFace(kit, "text");
   useBrandFonts([display, textFont].filter((font) => font !== null));
@@ -98,7 +98,7 @@ export function GeneratedCard({ slot, onOpen }: { slot: CanvasSlot; onOpen?: () 
             body={body}
             cta={cta}
             colors={colors}
-            logo={show("logo") ? logo : null}
+            logo={show("logo") ? cardLogo(kit, slot.logoUrl) : null}
             image={show("visual") ? image : null}
             brand={kit?.name || ""}
             display={display}
@@ -110,6 +110,8 @@ export function GeneratedCard({ slot, onOpen }: { slot: CanvasSlot; onOpen?: () 
           />
         </motion.div>
       </motion.div>
+      {/* A white ad on the white page still shows where it ends. */}
+      <span aria-hidden className="pointer-events-none absolute inset-0 rounded-xl border border-ws-static-subtle" />
       <motion.div
         aria-hidden
         className="gen-haze pointer-events-none absolute inset-0"

@@ -2,6 +2,9 @@ import sharp from "sharp";
 import { NOT_A_BUTTON, assignButtons, assignColors, assignFonts, guessVisual } from "@/lib/generate/kit-shape";
 import { classifyPalette } from "@/lib/generate/intent";
 import { composeText } from "@/lib/generate/providers";
+import { withLogoVersions } from "@/lib/generate/logo-versions";
+import type { SiteLook } from "@/lib/generate/look";
+import { readPaint, type RawPaint } from "@/lib/generate/paint";
 import { mockKit, publicSiteUrl } from "@/lib/generate/scrape";
 import { asQuotes, blankKitFields, coerceBusiness, type BrandKit, type KitQuote, type KitButton, type KitColor, type KitFont, type KitLogo, type VisualStyle } from "@/lib/generate/types";
 
@@ -40,6 +43,8 @@ type PageFacts = {
     logoLight: string | null;
     logoDark: string | null;
   };
+  /** Large colored areas and buttons, each with its gradient or solid color. */
+  paints: RawPaint[];
   logoUrl: string | null;
   logoSvg: string | null;
   icons: string[];
@@ -277,13 +282,40 @@ async function readPage(page: import("playwright").Page): Promise<PageFacts> {
       const letters = ownText(node);
       if (letters) weigh(hexOf(style.color), letters * (Number.parseFloat(style.fontSize) || 16) / 200);
     }
+    // How the site paints its large areas and its buttons: a gradient, or one solid color.
+    function solidUnder(node) {
+      for (let current = node; current && current.nodeType === 1; current = current.parentElement) {
+        const hex = hexOf(getComputedStyle(current).backgroundColor);
+        if (hex) return hex;
+      }
+      return "#ffffff";
+    }
+    const paints = [];
+    for (let index = 0; index < scanLimit && paints.length < 120; index += 1) {
+      const node = everything[index];
+      if (node instanceof SVGElement || /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|IFRAME|IMG|VIDEO|PICTURE|SOURCE|CANVAS)$/i.test(node.tagName)) continue;
+      const style = getComputedStyle(node);
+      const image = /gradient\\(/.test(style.backgroundImage) && !/text/.test(style.webkitBackgroundClip || style.backgroundClip || "") ? style.backgroundImage : null;
+      const own = hexOf(style.backgroundColor);
+      if (!image && !own) continue;
+      const rect = node.getBoundingClientRect();
+      const left = Math.max(0, rect.left);
+      const top = Math.max(0, rect.top + window.scrollY);
+      const seen = { x: Math.round(left), y: Math.round(top), w: Math.round(Math.min(window.innerWidth, rect.right) - left), h: Math.round(rect.bottom + window.scrollY - top) };
+      const zone = seen.w >= window.innerWidth * 0.4 && seen.h >= 200;
+      const label = zone ? "" : (node.textContent || "").trim();
+      const button = !zone && seen.w >= 56 && seen.h >= 24 && seen.h <= 90 && label.length > 1 && label.length <= 32 && !!node.closest("a, button, [role='button']");
+      if (!zone && !button) continue;
+      if (Number.parseFloat(style.opacity) < 0.3 || inConsent(node) || !shown(node, rect)) continue;
+      paints.push({ image: image && image.length <= 1600 ? image : null, base: own || solidUnder(node.parentElement), width: Math.round(rect.width), height: Math.round(rect.height), seen, kind: zone ? "zone" : "button" });
+    }
     // Design tokens: custom properties named brand, accent, primary, cta or link, resolved on the root.
     const tokenNames = new Set();
     let ruleBudget = 20000;
     function collectTokens(list) {
       for (const rule of Array.from(list)) {
         if (ruleBudget-- <= 0) return;
-        if (rule.style) for (const name of Array.from(rule.style)) if (name.startsWith("--") && /brand|accent|primary|cta|link/i.test(name) && !/hover|active|pressed|focus|disabled|tint|subtle|overlay|shadow|visited/i.test(name)) tokenNames.add(name);
+        if (rule.style) for (const name of Array.from(rule.style)) if (name && name.startsWith("--") && /brand|accent|primary|cta|link/i.test(name) && !/hover|active|pressed|focus|disabled|tint|subtle|overlay|shadow|visited/i.test(name)) tokenNames.add(name);
         if (rule.cssRules) collectTokens(rule.cssRules);
       }
     }
@@ -513,6 +545,7 @@ async function readPage(page: import("playwright").Page): Promise<PageFacts> {
       fontLinks,
       colors: Array.from(colors.entries()).map(([hex, count]) => ({ hex, count: Math.round(count * 10) / 10, uses: uses.get(hex) || 0 })).filter((item) => item.count >= 1).sort((a, b) => b.count - a.count).slice(0, 40),
       tokens: tokens.slice(0, 80),
+      paints,
       design: {
         surfaces: [surface(document.body, "body"), surface(document.querySelector("header") || document.querySelector("nav"), "header")].concat(heroSurfaces(), Array.from(document.querySelectorAll("section")).filter((node) => shown(node)).slice(0, 6).map((node) => surface(node, "section")), blockSurfaces()).filter(Boolean),
         fills,
@@ -778,12 +811,13 @@ export async function* extractBrandKit(website: string, figmaUrl: string | null)
       colors,
       fonts,
       buttons,
-      logo: {
+      logo: await withLogoVersions({
         primary: primaryLogo,
         light: home.design.logoLight,
         dark: home.design.logoDark,
         icon: home.icons[0] || null,
-      },
+      }),
+      paint: readPaint(home.paints),
       visual: {
         kind: guessVisual(headings),
         notes: "Style reference from the homepage and product area. The ad visual is generated from this, not pasted in.",
@@ -825,6 +859,32 @@ export async function* extractBrandKit(website: string, figmaUrl: string | null)
       kit.notes.push("Voice is a line from the site. A model summary needs GEMINI_API_KEY.");
     }
     yield { kit };
+  } finally {
+    await browser.close().catch(() => undefined);
+  }
+}
+
+/** Only the look of the homepage: its colors, how it paints them, its buttons and logo. Quick, and asks no model. */
+export async function readSiteLook(website: string, logo: KitLogo | null): Promise<SiteLook | null> {
+  const url = publicSiteUrl(website);
+  if (!url) return null;
+  const browser = await launchBrowser();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, userAgent: CHROME });
+    await page.goto(url.toString(), { waitUntil: "domcontentloaded", timeout: 25000 });
+    await settle(page, 9000);
+    await dismissCookies(page);
+    const text = await page.evaluate(() => document.body?.innerText.slice(0, 4000) ?? "").catch(() => "");
+    if (blockedPage(await page.title().catch(() => ""), text, page.url(), url.hostname)) return null;
+    const home = await readPage(page);
+    // The logo the kit already has stays; it only gets its versions for dark and light grounds.
+    const own: KitLogo = logo?.primary || logo?.icon ? logo : {
+      primary: home.logoSvg ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(home.logoSvg)}` : home.logoUrl,
+      light: null,
+      dark: null,
+      icon: home.icons[0] || null,
+    };
+    return { colors: colorsOf(home), buttons: assignButtons(home.design.buttonFills), logo: await withLogoVersions(own), paint: readPaint(home.paints) };
   } finally {
     await browser.close().catch(() => undefined);
   }

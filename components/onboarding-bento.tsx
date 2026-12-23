@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { Button, Card, Chip, FormField, IconButton, InlineAlert, LinkButton, TextInput, Textarea, Tile } from "@wideset/react";
 import { Add01Icon, Cancel01Icon, Delete02Icon, PencilEdit02Icon, Tick02Icon, Upload04Icon, UserIcon } from "@hugeicons/core-free-icons";
+import { logoFromFile } from "@/components/logo-upload";
 import { Hi, hi } from "@/components/hugeicon";
 import { Footer, Heading, ListEditor, TextBlock, type ReadingState } from "@/components/onboarding-business";
 import { PanelFrame } from "@/components/panel-frame";
@@ -472,9 +473,7 @@ function BrandEditor({ kit, onChange }: EditorProps) {
           const file = event.target.files?.[0];
           event.target.value = "";
           if (!file) return;
-          const reader = new FileReader();
-          reader.onload = () => { if (typeof reader.result === "string") onChange({ ...kit, logo: { ...(kit.logo || emptyLogo()), primary: reader.result } }); };
-          reader.readAsDataURL(file);
+          void logoFromFile(file, kit.logo || emptyLogo()).then((logo) => onChange({ ...kit, logo }), () => undefined);
         }} />
       </div>
       <FormField label="Name" htmlFor="brand-name">

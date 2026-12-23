@@ -1,4 +1,5 @@
 import { isAdLayout, layoutFor, planLayouts } from "@/lib/generate/layouts";
+import { safeGradient } from "@/lib/generate/paint";
 import { AD_FORMATS, formatById, type GeneratedVariant } from "@/lib/generate/types";
 
 /** A run as the generation log keeps it. */
@@ -40,6 +41,7 @@ export function historySets(rows: HistoryRow[]): HistorySet[] {
     const variants = saved.map((item, index): GeneratedVariant => {
       const output = item.output ?? {};
       const colors = (output.colors ?? {}) as Partial<GeneratedVariant["colors"]>;
+      const ground = safeGradient(colors.ground);
       const formatId = text(output.formatId);
       return {
         id: item.id,
@@ -54,7 +56,12 @@ export function historySets(rows: HistoryRow[]): HistorySet[] {
         headline: item.headline ?? "",
         body: item.body ?? "",
         cta: item.cta ?? "",
-        colors: { bg: text(colors.bg) || "#ffffff", fg: text(colors.fg) || "#111111", accent: text(colors.accent) || "#111111" },
+        colors: {
+          bg: text(colors.bg) || "#ffffff",
+          fg: text(colors.fg) || "#111111",
+          accent: text(colors.accent) || "#111111",
+          ...(ground ? { ground, groundBase: text(colors.groundBase) || undefined, groundText: text(colors.groundText) || undefined } : {}),
+        },
         imagePrompt: text(output.imagePrompt),
         imageUrl: text(output.imageUrl) || null,
         providers: { copy: "", image: "", critic: "", ...(output.providers as Partial<GeneratedVariant["providers"]> | undefined) },

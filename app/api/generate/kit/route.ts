@@ -1,7 +1,10 @@
 import { after, NextResponse } from "next/server";
 import { signedInActor } from "@/lib/generate/access";
-import { extractBrandKit } from "@/lib/generate/extract";
+import { extractBrandKit, readSiteLook } from "@/lib/generate/extract";
 import { kitFromFigma } from "@/lib/generate/figma";
+import { needsLook, withLook } from "@/lib/generate/look";
+import { withLogoVersions } from "@/lib/generate/logo-versions";
+import { asPaint } from "@/lib/generate/paint";
 import { mockKit } from "@/lib/generate/scrape";
 import { shouldPersistBrandKit } from "@/lib/onboarding-path";
 import { loadBrandKit, saveBrandKit } from "@/lib/generate/store";
@@ -37,6 +40,7 @@ function asKit(value: unknown): BrandKit | null {
     proof: (kit.proof ?? []).map(String).slice(0, 6),
     pages: (kit.pages ?? []).map(String).slice(0, 4),
     business: coerceBusiness(kit.business),
+    paint: asPaint(kit.paint),
   };
 }
 
@@ -50,8 +54,9 @@ export async function GET() {
 export async function POST(request: Request) {
   const actor = await signedInActor();
   if ("error" in actor) return NextResponse.json({ error: actor.error }, { status: actor.status });
-  const body = (await request.json().catch(() => ({}))) as { website?: string; figmaUrl?: string | null; kit?: BrandKit; preview?: boolean; refresh?: boolean };
+  const body = (await request.json().catch(() => ({}))) as { website?: string; figmaUrl?: string | null; kit?: BrandKit; preview?: boolean; refresh?: boolean; look?: boolean; logo?: string | null };
   const persist = shouldPersistBrandKit(body.preview);
+  if (body.look) return lookAtSite(actor.userId, body.website?.trim() || "", typeof body.logo === "string" ? body.logo : null, persist);
   if (body.refresh) return refreshKit(actor.userId, asKit(body.kit), persist);
   const edited = asKit(body.kit);
   if (edited) {
@@ -100,9 +105,23 @@ export async function POST(request: Request) {
 }
 
 /**
+ * Only the look of the brand's site, asked for by the pages themselves for kits from before Adkin read it. It goes into the
+ * saved kit here, read again after the crawl, so nothing the person changed meanwhile is lost.
+ */
+async function lookAtSite(userId: string, website: string, logo: string | null, persist: boolean): Promise<Response> {
+  const before = await loadBrandKit(userId).catch(() => null);
+  const own = before ? before.logo.primary ?? before.logo.icon : logo;
+  const look = await readSiteLook(before?.website || website, own ? { primary: own, light: null, dark: null, icon: null } : null).catch(() => null);
+  if (!look) return NextResponse.json({ error: "The site could not be read." }, { status: 422 });
+  const kit = await loadBrandKit(userId).catch(() => null);
+  if (persist && kit && needsLook(kit)) await saveBrandKit(userId, withLook(kit, look)).catch(() => undefined);
+  return NextResponse.json({ look });
+}
+
+/**
  * Reads the brand's site again and takes from it what a crawl reads better than a person types: the type and the
- * customer quotes, and the logo, proof and a name an older crawl got wrong when the kit lacks them. Everything the
- * person set or answered stays as it is.
+ * customer quotes, how the site paints, and the logo, colors, proof and a name an older crawl got wrong when the kit
+ * lacks them. Everything the person set or answered stays as it is.
  */
 function refreshKit(userId: string, base: BrandKit | null, persist: boolean): Response {
   if (!base?.website) return NextResponse.json({ error: "The brand kit has no website to read." }, { status: 400 });
@@ -115,13 +134,14 @@ function refreshKit(userId: string, base: BrandKit | null, persist: boolean): Re
           if ("stage" in event || "error" in event) send(event);
           if (!("kit" in event)) continue;
           const fresh = event.kit;
-          const noLogo = !base.logo?.primary && !base.logo?.icon;
+          const own = base.logo?.primary ?? base.logo?.icon ?? null;
+          // The kit's own logo keeps its place and gets its versions for dark and light grounds.
+          const logo = own && own !== fresh.logo.primary ? await withLogoVersions({ ...base.logo, primary: own }) : fresh.logo;
           // An older crawl took the first part of the page title ("AI Customer Service Platform") as the name.
           const titleName = base.name.split(/\s+/).length > 3 && fresh.name && fresh.name !== base.name;
           const merged: BrandKit = {
-            ...base,
+            ...withLook(base, { colors: fresh.colors, buttons: fresh.buttons, logo, paint: fresh.paint ?? { style: "solid", gradients: [] } }),
             ...(titleName ? { name: fresh.name } : {}),
-            ...(noLogo ? { logo: fresh.logo } : {}),
             fonts: fresh.fonts.length ? fresh.fonts : base.fonts,
             quotes: fresh.quotes ?? [],
             proof: base.proof.length ? base.proof : fresh.proof,

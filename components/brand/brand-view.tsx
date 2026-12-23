@@ -13,6 +13,7 @@ import { ProfileTab } from "@/components/brand/profile-tab";
 import { StrengthCard } from "@/components/brand/strength-card";
 import { VoiceTab } from "@/components/brand/voice-tab";
 import { BrandFonts } from "@/components/onboarding-bento";
+import { useBrandLook } from "@/components/use-brand-kit";
 import { asBrandTab, brandStrength, type BrandPanel, type BrandTab, type StrengthItem } from "@/lib/brand-strength";
 import { keepKit } from "@/lib/generate/stored-kit";
 import { coerceBrandKit, type BrandKit } from "@/lib/generate/types";
@@ -129,6 +130,7 @@ async function rereadSite(kit: BrandKit, onStage: (stage: string) => void): Prom
 
 export function BrandView({ initial, initialTab, clerk, admin, profile }: { initial: BrandKit; initialTab: BrandTab; clerk: boolean; admin: boolean; profile?: AccountProfile | null }) {
   const { kit, latest, update, replace, flush, failed } = useSavedKit(initial);
+  useBrandLook(kit, update);
   const [tab, setTab] = useState<BrandTab>(initialTab);
   const [panel, setPanel] = useState<BrandPanel | null>(null);
   const [field, setField] = useState<string | null>(null);

@@ -7,7 +7,8 @@ import { hi } from "@/components/hugeicon";
 import { BrandMark } from "@/components/brand-mark";
 import { VariantVote } from "@/components/variant-vote";
 import { AdFace } from "@/components/ad-face";
-import { archetypeHtml, fontFace, primaryButton } from "@/lib/generate/templates";
+import { cardLogo } from "@/lib/generate/ad-logo";
+import { archetypeHtml, drawnColors, fontFace, primaryButton } from "@/lib/generate/templates";
 import { logSignal } from "@/lib/generate/signals";
 import { storedKit } from "@/lib/generate/stored-kit";
 import { AD_FORMATS, type GeneratedVariant } from "@/lib/generate/types";
@@ -52,6 +53,8 @@ export function VariantEditor({ id, busy, onMore }: { id: string; busy: boolean;
   if (!variant) return null;
   const kit = storedKit();
   const brand = kit?.name || "Your brand";
+  const layout = variant.layout ?? "stack";
+  const colors = drawnColors(variant.colors, kit, layout);
   const ratio = variant.format.width / variant.format.height;
   const cardHeight = "min(calc(100vh - 8rem), 46rem)";
   const mediaWidth = `min(calc(${cardHeight} * ${ratio}), calc(100vw - var(--detail-panel) - 8rem))`;
@@ -95,12 +98,12 @@ export function VariantEditor({ id, busy, onMore }: { id: string; busy: boolean;
           <div className="grid shrink-0 place-items-center bg-ws-static-background" style={{ width: mediaWidth }}>
             <div className="relative max-h-full w-full overflow-hidden" style={{ aspectRatio: ratio, containerType: "size" }}>
               <AdFace
-                layout={variant.layout ?? "stack"}
+                layout={layout}
                 headline={variant.headline}
                 body={variant.body}
                 cta={variant.cta}
-                colors={variant.colors}
-                logo={kit?.logo.primary ?? kit?.logo.icon ?? null}
+                colors={colors}
+                logo={cardLogo(kit)}
                 image={variant.imageUrl}
                 brand={kit?.name || ""}
                 display={fontFace(kit, "display")}
@@ -159,12 +162,13 @@ export function VariantEditor({ id, busy, onMore }: { id: string; busy: boolean;
                   <div className="flex flex-wrap gap-ws-9">
                     {(["bg", "fg", "accent"] as const).map((key) => (
                       <label key={key} className="typography-body-md flex cursor-pointer items-center gap-ws-5 text-ws-static-base">
-                        <span className="relative size-7 overflow-hidden rounded-ws-control-full border border-ws-static-base" style={{ background: variant.colors[key] }}>
+                        <span className="relative size-7 overflow-hidden rounded-ws-control-full border border-ws-static-base" style={{ background: colors[key] }}>
                           <input
                             aria-label={`${COLOR_NAMES[key]} colour`}
                             type="color"
-                            value={toHex(variant.colors[key])}
-                            onChange={(event) => patch({ colors: { ...variant.colors, [key]: event.target.value } })}
+                            value={toHex(colors[key])}
+                            // A color picked by hand replaces the brand's gradient.
+                            onChange={(event) => patch({ colors: { bg: colors.bg, fg: colors.fg, accent: colors.accent, [key]: event.target.value } })}
                             className="absolute inset-0 size-full cursor-pointer opacity-0"
                           />
                         </span>
@@ -255,7 +259,9 @@ async function rewrite(id: string) {
 function downloadHtml(variant: GeneratedVariant) {
   logSignal({ generationId: variant.generationId, variantId: variant.logId, kind: "exported" });
   for (const format of AD_FORMATS) {
-    const html = archetypeHtml({ archetypeNo: variant.archetypeNo, copy: variant, format, colors: variant.colors, imageUrl: variant.imageUrl, kit: storedKit() });
+    const kit = storedKit();
+    const layout = variant.layout ?? "stack";
+    const html = archetypeHtml({ archetypeNo: variant.archetypeNo, copy: variant, format, layout, colors: drawnColors(variant.colors, kit, layout), imageUrl: variant.imageUrl, kit });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(new Blob([html], { type: "text/html" }));
     link.download = `${variant.id}-${format.id}.html`;

@@ -5,7 +5,7 @@ import type { BuildPhase } from "@/lib/generate/build";
 import type { BuildEvent } from "@/lib/generate/run";
 import type { AdLayout } from "@/lib/generate/layouts";
 import type { HistorySet } from "@/lib/generate/history";
-import type { GeneratedVariant } from "@/lib/generate/types";
+import type { AdColors, GeneratedVariant } from "@/lib/generate/types";
 
 export type CanvasSlot = {
   id: string;
@@ -17,7 +17,7 @@ export type CanvasSlot = {
   cta: string;
   width: number;
   height: number;
-  colors?: { bg: string; fg: string; accent: string };
+  colors?: AdColors;
   logoUrl?: string | null;
   imageUrl?: string | null;
   imagePending?: boolean;

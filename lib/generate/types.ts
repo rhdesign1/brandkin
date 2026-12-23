@@ -1,4 +1,6 @@
 import type { AdLayout } from "@/lib/generate/layouts";
+import { asPaint } from "@/lib/generate/paint";
+
 export type Platform = "Meta" | "LinkedIn";
 
 export type AdFormat = {
@@ -54,10 +56,30 @@ export type KitButton = {
 
 export type KitLogo = {
   primary: string | null;
+  /** The logo for dark, colored and photo grounds: white, with the letters cut out when the mark is a filled shape. */
   light: string | null;
+  /** The logo for light grounds, when the primary one is white. */
   dark: string | null;
   icon: string | null;
+  /** Marks the picture `light` and `dark` were made from. When it is no longer the logo, they are out of date. */
+  madeFrom?: string | null;
 };
+
+/** A gradient from the brand's site, sized in percent so it fits an ad. */
+export type KitGradient = {
+  /** The gradient layers, drawn over `base`. */
+  css: string;
+  base: string;
+  /** The colors one sees in it. */
+  colors: string[];
+  text: string;
+};
+
+/** How the brand's site paints its colored areas and buttons. Missing until the site has been looked at. */
+export type KitPaint = { style: "gradient" | "solid"; gradients: KitGradient[] };
+
+/** An ad's colors. `ground` is a gradient from the brand's site for the ads set on a full color. */
+export type AdColors = { bg: string; fg: string; accent: string; ground?: string; groundBase?: string; groundText?: string };
 
 export type VisualStyle = {
   kind: "product-ui" | "photography" | "illustration" | "3d" | "mixed";
@@ -164,6 +186,7 @@ export type BrandKit = {
   business: BusinessProfile;
   /** Customer quotes printed on the brand's own site, word for word, with who said them. Older kits have none. */
   quotes?: KitQuote[];
+  paint?: KitPaint;
 };
 
 export type KitQuote = { text: string; name: string; role: string; company: string };
@@ -399,6 +422,7 @@ function asLogo(value: unknown, logoUrl: string | null): KitLogo {
     light: picture(logo.light),
     dark: picture(logo.dark),
     icon: picture(logo.icon),
+    ...(picture(logo.madeFrom) ? { madeFrom: picture(logo.madeFrom) } : {}),
   };
 }
 
@@ -409,6 +433,7 @@ export function coerceBrandKit(value: unknown): BrandKit | null {
   const name = typeof raw.name === "string" ? raw.name.trim() : "";
   if (!name) return null;
   const blank = blankKitFields();
+  const paint = asPaint(raw.paint);
   const source = raw.source === "extracted" || raw.source === "figma" || raw.source === "scraped" || raw.source === "mock" ? raw.source : "mock";
   return {
     ...blank,
@@ -435,6 +460,7 @@ export function coerceBrandKit(value: unknown): BrandKit | null {
     notes: stringList(raw.notes, 8),
     business: coerceBusiness(raw.business),
     quotes: asQuotes(raw.quotes),
+    ...(paint ? { paint } : {}),
   };
 }
 
@@ -460,7 +486,7 @@ export type GeneratedVariant = AdCopy & {
   score: number;
   critique: string;
   format: AdFormat;
-  colors: { bg: string; fg: string; accent: string };
+  colors: AdColors;
   imagePrompt: string;
   imageUrl: string | null;
   providers: { copy: string; image: string; critic: string };

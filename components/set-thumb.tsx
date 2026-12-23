@@ -2,18 +2,20 @@
 
 import { AdFace } from "@/components/ad-face";
 import { useBrandFonts } from "@/lib/brand-fonts";
-import { fontFace, primaryButton } from "@/lib/generate/templates";
-import { storedKit } from "@/lib/generate/stored-kit";
+import { cardLogo } from "@/lib/generate/ad-logo";
+import { drawnColors, fontFace, primaryButton } from "@/lib/generate/templates";
+import { useStoredKit } from "@/components/use-brand-kit";
 import type { CanvasSlot } from "@/lib/generate/canvas-store";
 
 /** A finished ad drawn small and still, for lists such as the notifications. */
 export function SetThumb({ slot, size }: { slot: CanvasSlot; size: number }) {
-  const kit = storedKit();
+  const kit = useStoredKit();
   const display = fontFace(kit, "display");
   const text = fontFace(kit, "text");
   useBrandFonts([display, text].filter((font) => font !== null));
   const variant = slot.variant;
-  const colors = slot.colors || variant?.colors || { bg: "#f4efe6", fg: "#1c2430", accent: "#e4572e" };
+  const layout = variant?.layout ?? slot.layout ?? "stack";
+  const colors = drawnColors(slot.colors || variant?.colors, kit, layout);
   const ratio = slot.width / slot.height || 1;
   const width = ratio >= 1 ? size : Math.round(size * ratio);
   const height = ratio >= 1 ? Math.round(size / ratio) : size;
@@ -30,12 +32,12 @@ export function SetThumb({ slot, size }: { slot: CanvasSlot; size: number }) {
         style={{ width: width / scale, height: height / scale, transform: `scale(${scale})`, color: colors.fg, containerType: "size" }}
       >
       <AdFace
-        layout={variant?.layout ?? slot.layout ?? "stack"}
+        layout={layout}
         headline={variant?.headline || slot.headline}
         body={variant?.body || slot.body}
         cta={variant?.cta || slot.cta}
         colors={colors}
-        logo={slot.logoUrl ?? null}
+        logo={cardLogo(kit, slot.logoUrl)}
         image={slot.imageUrl || variant?.imageUrl || null}
         brand={kit?.name || ""}
         display={display}

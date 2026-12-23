@@ -10,6 +10,7 @@ import { BookmarkSolid, HomeSolid, SolidIcon, LibrarySolid, MagicSolid, RadarSol
 import { Hi, hi } from "@/components/hugeicon";
 import { AccountMenu, ClerkAccount, SignInControl, type AccountProfile } from "@/components/account-menu";
 import { BrandNudge, useBrandStrength } from "@/components/brand/brand-nudge";
+import { changeStoredKit, useBrandLook, useStoredKit } from "@/components/use-brand-kit";
 import { ProductMark } from "@/components/product-mark";
 import type { BrandKit } from "@/lib/generate/types";
 import { syncSaved } from "@/lib/shortlist";
@@ -398,6 +399,9 @@ export function AppShell({
   const open = useSidebarOpen();
   const current = useBrand(brand);
   useEffect(() => { syncSaved(); void restoreSets(); }, []);
+  const savedKit = useStoredKit();
+  // The brand page holds its own copy while it is edited and looks for itself.
+  useBrandLook(kit === undefined ? savedKit : null, changeStoredKit);
   const generated = useGeneratedCount();
   const showGenerated = generated > 0 || active === "generated";
   return (

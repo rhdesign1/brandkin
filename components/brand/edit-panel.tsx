@@ -3,6 +3,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { Accordion, Button, FormField, IconButton, MultiSelect, Select, TextInput, Textarea, Tile } from "@wideset/react";
 import { Add01Icon, Delete02Icon, Image01Icon, Tick02Icon, Upload01Icon } from "@hugeicons/core-free-icons";
+import { logoFromFile } from "@/components/logo-upload";
 import { FILTER_TRIGGER, FilterChevron } from "@/components/filter-column-icons";
 import { Hi, hi } from "@/components/hugeicon";
 import { ButtonsEditor, ColorsEditor, Logo, TypeEditor, VisualEditor, isHex, setBusiness, type EditorProps } from "@/components/onboarding-bento";
@@ -303,9 +304,7 @@ function LogoField({ kit, onChange }: EditorProps) {
           const picked = event.target.files?.[0];
           event.target.value = "";
           if (!picked) return;
-          const reader = new FileReader();
-          reader.onload = () => { if (typeof reader.result === "string") onChange({ ...kit, logo: { ...(kit.logo || emptyLogo()), primary: reader.result } }); };
-          reader.readAsDataURL(picked);
+          void logoFromFile(picked, kit.logo || emptyLogo()).then((logo) => onChange({ ...kit, logo }), () => undefined);
         }} />
       </div>
     </FormField>
