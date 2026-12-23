@@ -14,12 +14,13 @@ function remember(open: boolean) {
   document.cookie = `${FILTER_PANEL_COOKIE}=${open ? "1" : "0"}; Path=/; Max-Age=31536000; SameSite=Lax`;
 }
 
-export function FilterPanelProvider({ children, initialOpen = true }: { children: ReactNode; initialOpen?: boolean }) {
+/** `persist` keeps the open state for the next visit; pages that start with the filters hidden leave it off. */
+export function FilterPanelProvider({ children, initialOpen = true, persist = true }: { children: ReactNode; initialOpen?: boolean; persist?: boolean }) {
   const [open, setOpen] = useState(initialOpen);
   const toggle = () => {
     setOpen((value) => {
       const next = !value;
-      remember(next);
+      if (persist) remember(next);
       return next;
     });
   };
