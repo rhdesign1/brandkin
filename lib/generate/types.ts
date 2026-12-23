@@ -516,14 +516,3 @@ export type ProviderStatus = {
   critic: "openai" | "gemini" | "anthropic" | "mock";
   missing: string[];
 };
-
-/** Header credit for one composer panel. The brand kit and the attachment step are not model calls. */
-export function panelCredit(stage: string, providers: { copy: string; image: string }): string {
-  const copy = providers.copy === "openai" ? "Astra" : providers.copy === "gemini" ? "Gemini" : providers.copy === "anthropic" ? "Claude" : "Mock copy";
-  if (stage === "hooks") return copy;
-  if (stage === "results" || stage === "editor") {
-    const image = providers.image === "higgsfield" ? "Higgsfield image" : providers.image === "gemini" ? "Gemini image" : "Mock visual";
-    return `${image} · ${copy}`;
-  }
-  return "";
-}

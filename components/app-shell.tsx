@@ -4,20 +4,20 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { IconSvgElement } from "@hugeicons/react";
-import { AiMagicIcon, ArrowRight01Icon, Bookmark01Icon, FingerPrintIcon, Home01Icon, LibraryIcon, Notification01Icon, Radar01Icon, Search01Icon, SidebarLeftIcon } from "@hugeicons/core-free-icons";
-import { Breadcrumbs, DropdownMenu, IconButton, Tooltip } from "@wideset/react";
+import { AiMagicIcon, ArrowRight01Icon, Bookmark01Icon, FingerPrintIcon, Home01Icon, LibraryIcon, Radar01Icon, Search01Icon, SidebarLeftIcon } from "@hugeicons/core-free-icons";
+import { Breadcrumbs, IconButton, Tooltip } from "@wideset/react";
 import { BookmarkSolid, HomeSolid, SolidIcon, LibrarySolid, MagicSolid, RadarSolid } from "@/components/side-icons";
 import { Hi, hi } from "@/components/hugeicon";
 import { AccountMenu, ClerkAccount, SignInControl, type AccountProfile } from "@/components/account-menu";
 import { BrandNudge, useBrandStrength } from "@/components/brand/brand-nudge";
 import { changeStoredKit, useBrandLook, useStoredKit } from "@/components/use-brand-kit";
+import { AskButton, AskColumn } from "@/components/ask/ask-button";
+import { StudioHost } from "@/components/ask/studio-host";
 import { ProductMark } from "@/components/product-mark";
 import type { BrandKit } from "@/lib/generate/types";
 import { syncSaved } from "@/lib/shortlist";
+import { openChatOf } from "@/lib/ask/store";
 import { currentSession, openSession, restoreSets, useCanvasSlots, useCurrentSession, useRecents } from "@/lib/generate/canvas-store";
-import { SetStack } from "@/components/set-thumb";
-import { setForNotice } from "@/lib/generate/history";
-import { markAllRead, useNotices } from "@/lib/notifications";
 
 export type SetupStep = { label: string; state: "done" | "on" | "idle" };
 export type ShellBrand = { name: string; detail: string; mark?: string };
@@ -56,7 +56,6 @@ function countLabel(count: number, compact: boolean): string {
 }
 
 const ToggleSlot = hi(SidebarLeftIcon);
-const BellSlot = hi(Notification01Icon);
 
 /** Ads generated this session: live slots from the canvas, or what the session kept on a page without the composer. */
 function useGeneratedCount(): number {
@@ -181,7 +180,7 @@ function SideRecents() {
             aria-current={on ? "page" : undefined}
             data-on={on || undefined}
             className="side-recent"
-            onClick={() => { if (item.id !== current) openSession(item.id); }}
+            onClick={() => { openSession(item.id); openChatOf(item.id); }}
           >
             {item.title}
           </Link>
@@ -245,70 +244,6 @@ function SidebarToggle({ open }: { open: boolean }) {
         <Tooltip.Label>{label} · ⌘B</Tooltip.Label>
       </Tooltip.Content>
     </Tooltip>
-  );
-}
-
-function timeAgo(at: number): string {
-  const minutes = Math.round((Date.now() - at) / 60000);
-  if (minutes < 1) return "Just now";
-  if (minutes < 60) return `${minutes} min ago`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} h ago`;
-  return new Date(at).toLocaleDateString();
-}
-
-/** The bell: finished sets of ads, each with its ads drawn small, newest first. */
-function Notifications() {
-  const router = useRouter();
-  const notices = useNotices();
-  const recents = useRecents();
-  const unread = notices.filter((item) => !item.read).length;
-  return (
-    <DropdownMenu onOpenChange={(next) => { if (!next) markAllRead(); }}>
-      <DropdownMenu.Trigger asChild>
-        <span className="relative inline-flex">
-          <IconButton type="button" icon={BellSlot} aria-label={unread ? `Notifications, ${unread} new` : "Notifications"} preset="ghost" variant="secondary" size="md" className="app-bar-icon text-ws-static-subtle" />
-          {unread ? <span className="bell-dot" aria-hidden /> : null}
-        </span>
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Content align="end" className="notice-menu w-[380px]">
-        <div className="flex items-center justify-between px-ws-7 pt-ws-5 pb-ws-3">
-          <span className="typography-label-md text-ws-static-strong">Notifications</span>
-          {unread ? <span className="typography-caption-md text-ws-static-subtle">{unread} new</span> : null}
-        </div>
-        {notices.length ? (
-          <div className="notice-list">
-            {notices.slice(0, 8).map((item) => {
-              const set = setForNotice(item, recents);
-              const ads = set?.slots.filter((slot) => slot.variant) ?? [];
-              return (
-                <DropdownMenu.Item
-                  key={item.id}
-                  className="notice-item"
-                  onSelect={() => {
-                    if (set && set.id !== currentSession()) openSession(set.id);
-                    if (set) router.push(`/generated?s=${set.id}`);
-                    else if (item.href) router.push(item.href);
-                  }}
-                >
-                  {ads.length ? <span className="notice-lead"><SetStack slots={ads} size={40} /></span> : null}
-                  <span className="flex min-w-0 flex-1 flex-col gap-ws-1">
-                    <span className="flex items-center gap-ws-4">
-                      <span className="typography-label-md text-ws-static-strong">{item.text}</span>
-                      {item.read ? null : <span className="notice-dot" aria-label="New" />}
-                    </span>
-                    {item.detail ? <span className="typography-body-sm line-clamp-2 text-ws-static-base">{item.detail}</span> : null}
-                    <span className="typography-caption-md text-ws-static-subtle">{timeAgo(item.at)}</span>
-                  </span>
-                </DropdownMenu.Item>
-              );
-            })}
-          </div>
-        ) : (
-          <p className="px-ws-7 pt-ws-3 pb-ws-7 typography-body-sm text-ws-static-subtle">Nothing new. When a set of ads is done, it shows up here.</p>
-        )}
-      </DropdownMenu.Content>
-    </DropdownMenu>
   );
 }
 
@@ -423,15 +358,19 @@ export function AppShell({
         </div>
       </aside>
       <div className="app-main">
+        <div className="app-page">
         <div className="app-bar">
           <SidebarToggle open={open} />
           <div className={`flex min-w-0 items-center ${actions ? "max-sm:max-w-[45%] max-sm:shrink-0" : ""}`}>{crumb}</div>
           <div className="flex-1" />
           <div className="scroll-hide flex items-center gap-ws-5 whitespace-nowrap max-sm:min-w-0 max-sm:overflow-x-auto max-sm:[&>*]:shrink-0">{actions}</div>
-          <Notifications />
+          <AskButton />
         </div>
         <div className={scroll ? "min-h-0 flex-1 overflow-auto" : "flex min-h-0 flex-1 overflow-hidden"}>{children}</div>
+        </div>
+        <AskColumn />
       </div>
+      <StudioHost />
     </div>
   );
 }

@@ -34,6 +34,33 @@ function orderOf(id: string): number {
   return Number.isFinite(last) && last > 0 ? last - 1 : 0;
 }
 
+/** The soft, slowly turning colors over an ad that is being made. They lift when it is done. Each ad of a run turns out of step with the others. */
+export function GenHaze({ shown, order, still }: { shown: boolean; order: number; still: boolean }) {
+  return (
+    <motion.span
+      aria-hidden
+      className="gen-haze pointer-events-none absolute inset-0"
+      data-still={still ? "" : undefined}
+      initial={false}
+      animate={{ opacity: shown ? 1 : 0 }}
+      transition={still ? { duration: 0 } : { duration: shown ? 0.6 : 1.1, ease: "easeOut" }}
+      style={{
+        // The onboarding panel's colours, the same for every brand: light blue, violet, magenta.
+        ["--haze-a" as string]: "#7e6bfd",
+        ["--haze-b" as string]: "#c6deed",
+        ["--gen-offset" as string]: `-${order * 2.3}s`,
+      }}
+    >
+      <span className="gen-swirl">
+        <span className="gen-blob gen-blob-a" />
+        <span className="gen-blob gen-blob-b" />
+        <span className="gen-blob gen-blob-c" />
+        <span className="gen-blob gen-blob-d" />
+      </span>
+    </motion.span>
+  );
+}
+
 /*
  * While a card builds it sits in a soft, slowly drifting colour haze (the brand's colours plus the composer's glow),
  * with a light sweep across it. The ad develops inside: every phase sharpens it a little, and the haze lifts when it is done.
@@ -57,7 +84,6 @@ export function GeneratedCard({ slot, onOpen }: { slot: CanvasSlot; onOpen?: () 
   const fade = reduce ? { duration: 0 } : { duration: 0.45, ease: "easeOut" as const };
   // Nothing of the ad shows until it is finished: the card stays a moving gradient, then the whole ad comes in at once.
   const blur = reduce || done ? 0 : 12;
-  const haze = done ? 0 : 1;
 
   return (
     <motion.div
@@ -112,28 +138,7 @@ export function GeneratedCard({ slot, onOpen }: { slot: CanvasSlot; onOpen?: () 
       </motion.div>
       {/* A white ad on the white page still shows where it ends. */}
       <span aria-hidden className="pointer-events-none absolute inset-0 rounded-xl border border-ws-static-subtle" />
-      <motion.div
-        aria-hidden
-        className="gen-haze pointer-events-none absolute inset-0"
-        data-still={reduce ? "" : undefined}
-        initial={false}
-        animate={{ opacity: haze }}
-        transition={reduce ? { duration: 0 } : { duration: done ? 1.1 : 0.6, ease: "easeOut" }}
-        style={{
-          // The onboarding panel's colours, the same for every brand: light blue, violet, magenta.
-          ["--haze-a" as string]: "#7e6bfd",
-          ["--haze-b" as string]: "#c6deed",
-          // Each card of a run flows out of step with the others.
-          ["--gen-offset" as string]: `-${orderOf(slot.id) * 2.3}s`,
-        }}
-      >
-        <span className="gen-swirl">
-          <span className="gen-blob gen-blob-a" />
-          <span className="gen-blob gen-blob-b" />
-          <span className="gen-blob gen-blob-c" />
-          <span className="gen-blob gen-blob-d" />
-        </span>
-      </motion.div>
+      <GenHaze shown={!done} order={orderOf(slot.id)} still={reduce ?? false} />
       {done ? null : (
         <span role="status" title={slot.status} className="absolute top-3 left-3 z-10">
           <DotMatrix />

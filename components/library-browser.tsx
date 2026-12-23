@@ -12,13 +12,16 @@ import { BrandMark } from "@/components/brand-mark";
 import { Creative } from "@/components/creative";
 import { GeneratedCard } from "@/components/generated-card";
 import { GhostCard } from "@/components/ghost-card";
-import { attachReference, endAdDrag, startAdDrag } from "@/components/generate-prompt";
+import { startAdDrag } from "@/lib/ad-drag";
+import { remix } from "@/lib/ask/runs";
+import { openAsk } from "@/lib/ask/store";
 import { clearCanvas, setEditing, useCanvasSlots, type CanvasSlot } from "@/lib/generate/canvas-store";
 import { appendAds, cardHeadline, creativeRatio } from "@/lib/feed";
 import { readShortlist, toggleShortlist, useShortlisted } from "@/lib/shortlist";
 import { emptyAd } from "@/lib/validate";
 import { href, serialize } from "@/lib/filters";
 import type { Ad, Filters, LibraryAd } from "@/lib/types";
+import { onOpenAd } from "@/lib/open-ad";
 
 const NO_SLOTS: CanvasSlot[] = [];
 
@@ -101,7 +104,6 @@ const AdCard = memo(function AdCard({
       onDragStart={(event) => {
         if (allowSimilar || allowGenerate) startAdDrag(event, ad);
       }}
-      onDragEnd={endAdDrag}
       onPointerEnter={() => preloadMedia(ad)}
       onPointerDown={() => preloadMedia(ad)}
       onClick={(event) => {
@@ -130,7 +132,7 @@ const AdCard = memo(function AdCard({
           onClick={(event) => {
             event.preventDefault();
             event.stopPropagation();
-            attachReference(ad, { run: true });
+            remix(ad);
           }}
         >
           <Button.Icon icon={RemixIcon} />
@@ -330,6 +332,16 @@ export function LibraryBrowser({
     }
   }, [filters, path]);
 
+  // A link from Ask Adkin: an ad on this page opens in place, any other arrives as a new `focus`.
+  useEffect(() => onOpenAd((id) => {
+    const ad = adsRef.current.find((item) => item.id === id) ?? (focus?.id === id ? focus : null);
+    if (ad) openNow(ad);
+    return Boolean(ad);
+  }), [focus, openNow]);
+  useEffect(() => {
+    if (focus && new URLSearchParams(window.location.search).get("ad") === focus.id) setOpened(focus);
+  }, [focus]);
+
   const closeNow = useCallback(() => {
     setOpened(null);
     if (pushed.current) {
@@ -480,7 +492,8 @@ export function LibraryBrowser({
           <EmptyState
             title="No generated ads yet"
             art="generated"
-            description="Pick a type and a goal in the prompt below and press Generate. New ads land here."
+            description="Ask Adkin to make some, or press Remix on an ad in the library. New ads land here."
+            action={<Button type="button" size="sm" preset="border" variant="secondary" onClick={openAsk}>Ask Adkin</Button>}
           />
         ) : onlySaved && !narrowed ? (
           <EmptyState

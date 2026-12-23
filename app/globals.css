@@ -379,56 +379,6 @@ html[data-sidebar="open"] .side-link {
   background: #0f0f0f;
   box-shadow: 0 0 0 1.5px #f5f5f5;
 }
-/* The bell's list: one row per finished set, its first ad on the left and the rest below. */
-.notice-list {
-  display: flex;
-  flex-direction: column;
-  max-height: min(560px, 70vh);
-  overflow-y: auto;
-  padding-bottom: 4px;
-}
-.notice-item {
-  align-items: flex-start !important;
-  gap: 12px !important;
-  height: auto !important;
-  padding-top: 10px !important;
-  padding-bottom: 10px !important;
-}
-.notice-lead {
-  width: 68px;
-  flex: none;
-  padding-top: 2px;
-}
-/* A set of ads as a stack: the first on top, the others showing from behind it. */
-.set-stack {
-  position: relative;
-  display: block;
-}
-.set-stack-card {
-  position: absolute;
-  top: 0;
-  display: flex;
-  border-radius: 5px;
-  box-shadow: 0 0 0 1.5px #fff, 0 1px 3px rgb(0 0 0 / 0.16);
-}
-.set-stack-rest {
-  position: absolute;
-  right: 0;
-  bottom: -4px;
-  z-index: 10;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: #0f0f0f;
-  color: #fff;
-  box-shadow: 0 0 0 1.5px #fff;
-}
-.notice-dot {
-  width: 6px;
-  height: 6px;
-  flex: none;
-  border-radius: 999px;
-  background: #e5484d;
-}
 /* Recents: the sets of ads made lately, under the main links. Only in the open sidebar. */
 .side-recents {
   display: none;
@@ -596,17 +546,6 @@ html[data-sidebar="open"] .side-account {
   overflow: hidden;
   box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.08);
 }
-.bell-dot {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: #eb4236;
-  box-shadow: 0 0 0 1.5px #fff;
-  pointer-events: none;
-}
 .scroll-hide {
   scrollbar-width: none;
 }
@@ -622,8 +561,16 @@ html[data-sidebar="open"] .side-account {
   border-radius: 16px;
   box-shadow: 0 0 0 1px #ebebeb, 0 1px 3px #0a0a0a0d;
   display: flex;
-  flex-direction: column;
   overflow: hidden;
+  position: relative;
+}
+/* The page, which gives way when the chat opens beside it. */
+.app-page {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
   position: relative;
 }
 .app-bar {
@@ -632,8 +579,8 @@ html[data-sidebar="open"] .side-account {
   display: flex;
   align-items: center;
   gap: 4px;
-  /* The 40 px toggle sits 6 px from the top and 6 px from the left; the bell mirrors it on the right. */
-  padding: 0 6px;
+  /* The 40 px toggle sits 6 px from the top and 6 px from the left; the Ask Adkin button is 10 px from the right. */
+  padding: 0 10px 0 6px;
   border-bottom: 1px solid #f0f0f0;
 }
 .mark-dot {
@@ -970,7 +917,7 @@ html[data-sidebar="open"] .side-account {
   --ws-dynamic-text-on-primary-default: var(--ws-colors-dark-neutral-1100);
   --ws-dynamic-text-on-primary-hover: var(--ws-colors-dark-neutral-1100);
   --ws-dynamic-text-on-primary-pressed: var(--ws-colors-dark-neutral-1100);
-  /* The generate bar and its menus: white primary buttons, no lift. */
+  /* On a dark surface: white primary buttons, no lift. */
   --ws-static-stroke-subtle: rgb(255 255 255 / 0.08);
   --ws-control-line: rgb(255 255 255 / 0.16);
   --ws-control-hover: rgb(255 255 255 / 0.06);
@@ -980,7 +927,7 @@ html[data-sidebar="open"] .side-account {
   --ws-control-lift-strong: 0 0 0 0 transparent;
 }
 
-/* Composer fields sit straight on the glass: no frame, fill or focus ring in any state. */
+/* Composer fields sit straight in their box: no frame, fill or focus ring in any state. */
 .composer-bare,
 .composer-bare:hover,
 .composer-bare:active,
@@ -988,36 +935,6 @@ html[data-sidebar="open"] .side-account {
   border-color: transparent !important;
   background-color: transparent !important;
   box-shadow: none !important;
-}
-
-/* Composer dropdowns: text only, no container. Brighten on hover; the chevron stays faintly visible so they read as menus. */
-.composer-select,
-.composer-select:hover,
-.composer-select:active,
-.composer-select:focus-visible {
-  border-color: transparent !important;
-  background-color: transparent !important;
-  box-shadow: none !important;
-}
-/* Keyboard focus still shows, as an underline instead of a box. */
-.composer-select:focus-visible > div {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-.composer-select {
-  opacity: 0.72;
-  transition: opacity 0.15s ease;
-}
-.composer-select:hover,
-.composer-select[data-state="open"],
-.composer-select:focus-visible {
-  opacity: 1;
-}
-.composer-select > svg {
-  opacity: 1 !important;
-  /* Sit right after the text, not at the far edge. */
-  margin-inline-start: 0.125rem !important;
-  padding-inline: 0 !important;
 }
 
 /* Generated cards while they build: a fluid gradient that keeps turning and flowing, with a dot-matrix loader (after Paper). */
@@ -1093,20 +1010,6 @@ html[data-sidebar="open"] .side-account {
 @media (prefers-reduced-motion: reduce) {
   .gen-swirl, .gen-blob, .gen-matrix-dot { animation: none; }
   .gen-matrix-dot { opacity: 0.6; }
-}
-
-/* The composer's status line while ads build: a soft light running through the words. */
-.status-shimmer {
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.5) 35%, #fff 50%, rgba(255, 255, 255, 0.5) 65%, rgba(255, 255, 255, 0.5) 100%);
-  background-size: 250% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: status-shimmer 2.2s linear infinite;
-}
-@keyframes status-shimmer { from { background-position: 100% 0; } to { background-position: -150% 0; } }
-@media (prefers-reduced-motion: reduce) {
-  .status-shimmer { animation: none; color: #fff; }
 }
 
 /* Onboarding: each step lands with a small overshoot, from below going forward and from above going back. */
@@ -1733,7 +1636,7 @@ html:root {
 }
 
 /* Wideset's own small arrows and crosses are filled shapes, 1 px thick at 12 px: a hair of outline makes them match. */
-:where(.composer-select, .home-chip) > svg.remixicon path,
+:where(.home-chip) > svg.remixicon path,
 [data-slot="tag"] svg.remixicon path {
   vector-effect: non-scaling-stroke;
   stroke: currentColor;
@@ -2431,10 +2334,6 @@ html:root {
   box-shadow: 0 var(--spacing-ws-1) var(--spacing-ws-3) color-mix(in srgb, var(--text-color-ws-static-strong) 5%, transparent);
 }
 
-/* Library (Figma 168:83): the floating generate pill, white with a soft shadow. */
-.gen-bar {
-  box-shadow: 0 18px 48px -12px rgb(0 0 0 / 0.5);
-}
 /* Every switcher (Wideset SegmentedControl) in the Figma 168:1549 style: a 4% black track,
    the picked option a white chip with a hairline and a soft shadow, the rest muted. */
 [data-slot="segmented-control"][data-slot="segmented-control"] {
@@ -2500,4 +2399,303 @@ html:root {
 }
 [data-slot="accordion-item"]:has(> .facet-content) {
   overflow: visible;
+}
+
+/* ── Ask Adkin (Figma 276:315) ── A 360 px column beside the page, inside the same white sheet. */
+.ask-open {
+  flex: none;
+  margin-left: 4px;
+}
+.ask {
+  flex: none;
+  width: 360px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid #f0f0f0;
+  background: #fff;
+}
+.ask-bar {
+  height: 52px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 12px 0 16px;
+  border-bottom: 1px solid #f0f0f0;
+}
+.ask-icon.ask-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  color: var(--ws-muted);
+}
+.ask-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 16px;
+  scrollbar-width: thin;
+}
+.ask-new > :first-child {
+  margin-top: auto;
+}
+.ask-tip.ask-tip {
+  width: 100%;
+  height: 36px;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: var(--ws-soft);
+  color: var(--ws-ink);
+}
+.ask-tip.ask-tip:hover {
+  background: #f5f5f5;
+}
+.ask-you {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+.ask-bubble {
+  max-width: 88%;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #f5f5f5;
+  color: var(--ws-ink);
+  font-size: 13px;
+  line-height: 20px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ask-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ask-text {
+  display: grid;
+  gap: 8px;
+  color: var(--ws-ink);
+  font-size: 13px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+p.ask-text {
+  color: var(--ws-muted);
+}
+.ask-list {
+  display: grid;
+  gap: 6px;
+  padding-left: 16px;
+  list-style: disc;
+}
+.ask-list > li::marker {
+  color: var(--ws-quiet);
+}
+.ask-ad {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--ws-soft);
+  font-size: 13px;
+  line-height: 18px;
+  outline-offset: 2px;
+}
+.ask-ad:hover {
+  background: #f5f5f5;
+}
+.ask-thumb {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: 6px;
+  background: #f0f0f0;
+  object-fit: cover;
+}
+.ask-act.ask-act {
+  position: relative;
+  width: 16px;
+  height: 20px;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ws-muted);
+}
+/* A 16 px mark with a target of 30 × 28. */
+.ask-act.ask-act::after {
+  content: "";
+  position: absolute;
+  inset: -4px -7px;
+}
+.ask-act.ask-act:is(:hover, [aria-pressed="true"]) {
+  color: var(--ws-ink);
+}
+.ask-act.ask-act[aria-pressed="true"] svg path {
+  fill: currentColor;
+  fill-opacity: 0.16;
+}
+.ask-wait {
+  color: var(--ws-muted);
+  font-size: 13px;
+  line-height: 20px;
+  animation: ask-breathe 1.6s ease-in-out infinite;
+}
+@keyframes ask-breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ask-wait,
+  .ask-open[data-busy] svg {
+    animation: none;
+  }
+}
+.ask-compose {
+  flex: none;
+  padding: 0 12px 12px;
+}
+.ask-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 8px 8px 6px;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 0 0 1px #e5e5e5, 0 2px 6px rgb(0 0 0 / 0.03);
+}
+.ask-box:focus-within {
+  box-shadow: 0 0 0 1px #c9c9c9, 0 2px 6px rgb(0 0 0 / 0.03);
+}
+.ask-box[data-over] {
+  box-shadow: 0 0 0 1.5px var(--ws-ink);
+}
+.ask-field textarea {
+  display: block;
+  min-height: 20px;
+  max-height: 160px;
+  padding: 0 6px;
+  overflow-y: auto;
+  field-sizing: content;
+  font-size: 13px;
+  line-height: 20px;
+}
+.ask-send.ask-send {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+}
+.ask-setup.ask-setup {
+  height: 28px;
+  gap: 6px;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: var(--ws-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+.ask-remix.ask-remix {
+  height: 28px;
+  gap: 6px;
+  padding: 0 10px 0 8px;
+  border-radius: 6px;
+}
+/* The ads of one run, always two in a row, so four make a square. */
+.ask-run {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 400px;
+  align-items: start;
+  gap: 8px;
+}
+.ask-made.ask-made {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: auto;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #f3f7fd;
+  opacity: 1;
+  white-space: normal;
+}
+/* A white ad on the white chat still shows where it ends. */
+.ask-made.ask-made::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08);
+  pointer-events: none;
+}
+.ask-made.ask-made:not(:disabled):hover::after {
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.24);
+}
+.ask-made .gen-blob {
+  filter: blur(22px);
+}
+.ask-ref {
+  width: 32px;
+  height: 32px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #f0f0f0;
+  outline-offset: 2px;
+}
+.ask-open[data-busy] svg {
+  animation: ask-breathe 1.6s ease-in-out infinite;
+}
+.ask-attached {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-left: 6px;
+}
+.ask-attached > li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  height: 28px;
+  padding: 0 8px 0 4px;
+  border-radius: 6px;
+  background: #f5f5f5;
+  color: var(--ws-ink);
+  font-size: 13px;
+  line-height: 18px;
+}
+.ask-pick {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  max-height: 232px;
+}
+.ask-pick > * {
+  aspect-ratio: 1;
+  width: 100%;
+  height: auto;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #f0f0f0;
+}
+/* No room for both: the chat covers the page. */
+@media (max-width: 959px) {
+  .ask {
+    position: absolute;
+    inset: 0;
+    z-index: 40;
+    width: auto;
+    border-left: 0;
+  }
 }

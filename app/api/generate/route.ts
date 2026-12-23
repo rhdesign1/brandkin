@@ -11,7 +11,7 @@ export async function POST(request: Request) {
   const actor = await generationActor();
   if ("error" in actor) return NextResponse.json({ error: actor.error }, { status: actor.status });
   const quota = takeRun(actor.userId, actor.plan);
-  if (!quota.ok) return NextResponse.json({ error: `Daily generation quota is used (${quota.used}/${quota.limit}).`, quota }, { status: 429 });
+  if (!quota.ok) return NextResponse.json({ error: `You have used all ${quota.limit} runs for today. You can make more ads tomorrow.`, quota }, { status: 429 });
   const body = (await request.json().catch(() => ({}))) as {
     brief?: string;
     kit?: BrandKit | null;

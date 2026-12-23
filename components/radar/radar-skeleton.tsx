@@ -23,7 +23,7 @@ export function RadarSkeleton({ clerk = false, showFilters = true }: { clerk?: b
               ))}
             </div>
           </FilterColumn>
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-ws-9 overflow-auto px-ws-9 pt-ws-9 pb-ws-28">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-ws-9 overflow-auto px-ws-9 pt-ws-9 pb-ws-14">
             <div aria-hidden className="h-ws-forms-md w-full animate-pulse rounded-ws-control-md bg-ws-static-background motion-reduce:animate-none" />
             <GhostMasonry />
           </div>

@@ -23,7 +23,7 @@ const LAYOUT_NAMES: Record<string, string> = { photo: "Photo", split: "Split", s
 const COLOR_NAMES = { bg: "Background", fg: "Text", accent: "Accent" } as const;
 
 /** The generated ad, laid out like a library ad's detail: the ad on the left, its copy and actions on the right. */
-export function VariantEditor({ id, busy, onMore }: { id: string; busy: boolean; onMore: (variant: GeneratedVariant) => void }) {
+export function VariantEditor({ id, onMore }: { id: string; onMore: (variant: GeneratedVariant) => void }) {
   useCanvasSlots();
   const variant = variantById(id);
   const origin = useRef<{ headline: string; body: string; cta: string; colors: GeneratedVariant["colors"] } | null>(null);
@@ -187,7 +187,6 @@ export function VariantEditor({ id, busy, onMore }: { id: string; busy: boolean;
                 preset="filled"
                 variant="primary"
                 className="flex-1"
-                disabled={busy}
                 onClick={() => {
                   const current = variantById(id) || variant;
                   const diff = diffNow();
@@ -206,7 +205,6 @@ export function VariantEditor({ id, busy, onMore }: { id: string; busy: boolean;
                 size="md"
                 preset="border"
                 variant="secondary"
-                disabled={busy}
                 onClick={() => void rewrite(id).then(() => {
                   const current = variantById(id);
                   if (!current || !origin.current) return;

@@ -8,7 +8,7 @@ import { hi } from "@/components/hugeicon";
 import { BrandMark } from "@/components/brand-mark";
 import { ClassificationEditor } from "@/components/classification-editor";
 import { Poster } from "@/components/poster";
-import { attachReference } from "@/components/generate-prompt";
+import { remix } from "@/lib/ask/runs";
 import { creativeRatio } from "@/lib/feed";
 import { toggleShortlist, useShortlisted } from "@/lib/shortlist";
 import { archetypeLabel, ARCHETYPE_FULL, ARCHETYPE_NOTE, valueLabel, valueTitle } from "@/lib/taxonomy";
@@ -320,8 +320,8 @@ export function AdModal({
                         variant="primary"
                         className="flex-1"
                         onClick={() => {
-                          attachReference(ad, { run: true });
                           onClose();
+                          remix(ad);
                         }}
                       >
                         <Button.Icon icon={SimilarIcon} />

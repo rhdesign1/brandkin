@@ -28,7 +28,7 @@ export default async function SavedPage({
   const open = filterPanelOpen((await cookies()).get(FILTER_PANEL_COOKIE)?.value);
   const caps = capabilities(actor.plan);
   return (
-    <Suspense fallback={<LibrarySkeleton admin={actor.plan === "admin"} clerk={clerkConfigured()} showFilters={caps.filters && open} generate={caps.generate} />}>
+    <Suspense fallback={<LibrarySkeleton admin={actor.plan === "admin"} clerk={clerkConfigured()} showFilters={caps.filters && open} />}>
       <SavedRoute plan={actor.plan} userId={actor.userId} params={params} />
     </Suspense>
   );

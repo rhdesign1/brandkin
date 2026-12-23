@@ -53,6 +53,14 @@ function asReference(ad: RadarAd, structure: RadarStructure): ReferenceAd {
   };
 }
 
+/** The structure of competitors' ads the person picked. Only ads of competitors they watch come back. */
+export async function pickedRadarReferences(userId: string, ids: string[]): Promise<ReferenceAd[]> {
+  if (!ids.length) return [];
+  const wanted = new Set(ids);
+  const ads = (await listRadarAdsWithStructure(await listWatched(userId))).filter((ad) => wanted.has(ad.id));
+  return Promise.all(ads.map(async (ad) => ({ ...asReference(ad, await structureOf(ad)), href: `/radar?ad=${encodeURIComponent(ad.id)}` })));
+}
+
 /** Up to `count` winners from the competitors this person watches. Empty when they watch none or none qualify. */
 export async function competitorReferences(userId: string, count: number): Promise<CompetitorScan> {
   const competitors = await listWatched(userId);

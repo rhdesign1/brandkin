@@ -72,15 +72,3 @@ export function historySets(rows: HistoryRow[]): HistorySet[] {
     return [{ generationId: row.id, title: historyTitle(row.brief, Boolean(row.reference_ad_id)), at: Date.parse(row.created_at) || 0, variants }];
   });
 }
-
-/**
- * The set a notice is about when the notice does not name one that is still kept: the run that started
- * most recently before it, at most a quarter of an hour earlier.
- */
-export function setForNotice<T extends { id: string; at: number; startedAt?: number }>(notice: { set?: string; at: number }, sets: T[]): T | undefined {
-  const named = notice.set ? sets.find((item) => item.id === notice.set) : undefined;
-  if (named) return named;
-  return sets
-    .filter((item) => item.startedAt !== undefined && item.startedAt <= notice.at && notice.at - item.startedAt < 15 * 60_000)
-    .sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0))[0];
-}

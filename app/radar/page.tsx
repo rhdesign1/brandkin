@@ -2,7 +2,6 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { RadarView } from "@/components/radar/radar-view";
 import { FilterPanelProvider } from "@/components/filter-panel";
-import { GeneratePrompt } from "@/components/generate-prompt";
 import { OnboardingGate } from "@/components/onboarding-gate";
 import { currentActor } from "@/lib/actor";
 import { clerkConfigured } from "@/lib/auth";
@@ -73,7 +72,6 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
         />
       </FilterPanelProvider>
       <OnboardingGate />
-      {caps.generate ? <GeneratePrompt /> : null}
     </>
   );
 }

@@ -10,7 +10,7 @@ import { BrandMark } from "@/components/brand-mark";
 import { EmptyState } from "@/components/empty-state";
 import { FilterColumn, useFilterPanel } from "@/components/filter-panel";
 import { FACET_ICON, FILTER_TRIGGER, FilterChevron, FORMAT_ICON, SearchIcon } from "@/components/filter-column-icons";
-import { attachReference } from "@/components/generate-prompt";
+import { remix as remixAd } from "@/lib/ask/runs";
 import { hi } from "@/components/hugeicon";
 import { storedKit } from "@/lib/generate/stored-kit";
 import { CompetitorPanel } from "@/components/radar/competitor-panel";
@@ -19,6 +19,7 @@ import { companyKey, radarImage, runLabel } from "@/lib/radar/display";
 import { RADAR_FORMATS, type RadarAd, type RadarCompetitor, type RadarFormat, type RadarStructure, type RadarSuggestion } from "@/lib/radar/types";
 import { winnerScores } from "@/lib/radar/winners";
 import type { Plan } from "@/lib/plan";
+import { onOpenAd } from "@/lib/open-ad";
 
 
 const RemixIcon = hi(RepeatIcon);
@@ -226,6 +227,21 @@ export function RadarView({
   const hasRunData = scoped.some((ad) => ad.runDays != null || ad.isActive != null || ad.firstSeen);
   const filtered = formats.size + run.size + (platform === "all" ? 0 : 1);
 
+  // A link from Ask Adkin: the ad opens in place, past any filter that hides it.
+  useEffect(() => onOpenAd((id) => {
+    const ad = id.startsWith("radar-") ? ads.find((item) => item.id === id.slice(6)) : undefined;
+    if (!ad) return false;
+    if (!shown.includes(ad)) {
+      setTab("all");
+      setQuery("");
+      setFormats(new Set());
+      setPlatform("all");
+      setRun(new Set());
+    }
+    setOpenId(ad.id);
+    return true;
+  }), [ads, shown]);
+
   const openIndex = openId ? shown.findIndex((ad) => ad.id === openId) : -1;
   const openAd = openIndex >= 0 ? shown[openIndex] : null;
 
@@ -240,8 +256,8 @@ export function RadarView({
         setNotice(data.error || "Could not read this ad's structure. Try again.");
         return false;
       }
-      // Only the structure goes to the generator. The thumbnail stays in the composer as a reminder of which ad it was.
-      attachReference({
+      // Only the structure goes to the generator. The picture stays in the chat as a reminder of which ad it was.
+      remixAd({
         id: `radar-${ad.id}`,
         company: ad.company,
         storageKey: ad.storageKey,
@@ -251,7 +267,7 @@ export function RadarView({
         layout: data.structure.layout,
         visualElements: null,
         visualDescription: data.structure.visualDescription,
-      }, { run: true });
+      });
       return true;
     } finally {
       setRemixing(null);
@@ -310,7 +326,7 @@ export function RadarView({
               onClear={filtered ? () => { setFormats(new Set()); setRun(new Set()); setPlatform("all"); } : undefined}
             />
           </FilterColumn> : null}
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-ws-9 overflow-auto px-ws-9 pt-ws-9 pb-ws-28">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-ws-9 overflow-auto px-ws-9 pt-ws-9 pb-ws-14">
             {!ready ? (
               <EmptyState
                 title="The radar is not set up yet"

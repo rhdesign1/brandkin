@@ -2,7 +2,6 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { AppShell, Crumb, GeneratedCrumb, LibraryCrumb } from "@/components/app-shell";
 import { Creative } from "@/components/creative";
-import { GeneratePrompt } from "@/components/generate-prompt";
 import { OnboardingGate } from "@/components/onboarding-gate";
 import { LibraryBrowser } from "@/components/library-browser";
 import { Hotkeys } from "@/components/hotkeys";
@@ -241,7 +240,7 @@ export async function LibraryView({
         ) : null}
       >
         <h1 className="sr-only">{title}</h1>
-        <div className={caps.filters ? "flex min-h-0 min-w-0 flex-1" : "flex min-h-full flex-1 flex-col px-ws-9 pt-ws-9 pb-ws-28"}>
+        <div className={caps.filters ? "flex min-h-0 min-w-0 flex-1" : "flex min-h-full flex-1 flex-col px-ws-9 pt-ws-9 pb-ws-14"}>
           {tools ? (
             <FilterColumn>
               <LibraryFilterHeader
@@ -255,7 +254,7 @@ export async function LibraryView({
               <FacetSidebar filters={filters} result={result} path={path} keys={["industry_code", "archetype", "hook_type", "format", "color_tags"]} />
             </FilterColumn>
           ) : null}
-          <div className={caps.filters ? "flex min-h-0 min-w-0 flex-1 flex-col overflow-auto px-ws-9 pt-ws-9 pb-ws-28" : "flex min-h-full flex-1 flex-col"}>
+          <div className={caps.filters ? "flex min-h-0 min-w-0 flex-1 flex-col overflow-auto px-ws-9 pt-ws-9 pb-ws-14" : "flex min-h-full flex-1 flex-col"}>
           {tools ? <div className="mb-ws-9"><LibrarySearchBar q={filters.q} hidden={hidden} /></div> : null}
           {active === "generated" ? null : caps.filters ? <LivePinned /> : (
             <ActiveFilterBar
@@ -315,7 +314,6 @@ export async function LibraryView({
         </LibraryQuery>
       ) : shell}
       <OnboardingGate />
-      {caps.generate ? <GeneratePrompt /> : null}
     </>
   );
 }

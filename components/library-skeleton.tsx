@@ -4,7 +4,6 @@ import { Accordion } from "@wideset/react";
 import { FACET_ICON, FILTER_TRIGGER, FilterChevron } from "@/components/filter-column-icons";
 import { AppShell, Crumb, GeneratedCrumb, LibraryCrumb } from "@/components/app-shell";
 import { FilterColumn, FilterPanelProvider } from "@/components/filter-panel";
-import { GeneratePrompt } from "@/components/generate-prompt";
 import { GhostMasonry } from "@/components/ghost-card";
 import { LibraryFilterHeader, LibrarySearchBar, LibrarySort } from "@/components/library-filter-header";
 import { defaultFilters, href } from "@/lib/filters";
@@ -39,13 +38,11 @@ export function LibrarySkeleton({
   admin = false,
   clerk = false,
   showFilters = true,
-  generate = false,
   active = "library",
 }: {
   admin?: boolean;
   clerk?: boolean;
   showFilters?: boolean;
-  generate?: boolean;
   active?: "library" | "saved" | "generated";
 }) {
   const filters = defaultFilters();
@@ -71,7 +68,7 @@ export function LibrarySkeleton({
           ) : null}
         >
           <h1 className="sr-only">{active === "saved" ? "Bookmarks" : active === "generated" ? "Generated" : "Library"}</h1>
-          <div className={showFilters ? "flex min-h-0 min-w-0 flex-1" : "px-ws-9 pt-ws-9 pb-ws-28"}>
+          <div className={showFilters ? "flex min-h-0 min-w-0 flex-1" : "px-ws-9 pt-ws-9 pb-ws-14"}>
             {showFilters ? (
               <FilterColumn>
                 <LibraryFilterHeader
@@ -98,14 +95,13 @@ export function LibrarySkeleton({
                 </Accordion>
               </FilterColumn>
             ) : null}
-            <div className={showFilters ? "min-h-0 min-w-0 flex-1 overflow-auto px-ws-9 pt-ws-9 pb-ws-28" : undefined}>
+            <div className={showFilters ? "min-h-0 min-w-0 flex-1 overflow-auto px-ws-9 pt-ws-9 pb-ws-14" : undefined}>
               {active === "generated" ? null : <div className="mb-ws-9"><LibrarySearchBar q="" hidden={[]} /></div>}
               <GhostMasonry />
             </div>
           </div>
         </AppShell>
       </FilterPanelProvider>
-      {generate ? <GeneratePrompt /> : null}
     </>
   );
 }
