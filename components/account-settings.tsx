@@ -1,12 +1,16 @@
 "use client";
 
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useClerk, useUser } from "@clerk/nextjs";
-import { Avatar, Button, FormField, ProgressBar, Select, StatusBadge, Switch, ToastProvider, useToast } from "@wideset/react";
-import { AlertCircleIcon, Linkedin01Icon, LockPasswordIcon, MetaIcon } from "@hugeicons/core-free-icons";
-import { Hi } from "@/components/hugeicon";
+import { Avatar, Button, ProgressBar, Select, Switch, Table, ToastProvider, useToast } from "@wideset/react";
+import { PencilEdit02Icon } from "@hugeicons/core-free-icons";
 import { AppShell, Crumb } from "@/components/app-shell";
+import { BrandCard, EditButton, FactTable, SoftTable } from "@/components/brand/parts";
+import { hi } from "@/components/hugeicon";
+import { Logo, hostOf } from "@/components/onboarding-bento";
+import { useStoredKit } from "@/components/use-brand-kit";
+import { askLimit } from "@/lib/ask/types";
 import { FALLBACK_DEFAULTS, readDefaults, writeDefaults, type GenerationDefaults } from "@/lib/generate/defaults";
 import { GOALS } from "@/lib/generate/references";
 import { coerceBrandKit, type BrandKit, type Platform } from "@/lib/generate/types";
@@ -14,214 +18,107 @@ import { ARCHETYPE_FULL } from "@/lib/taxonomy";
 import type { Plan } from "@/lib/plan";
 
 /*
- * Settings, built the way Wideset's Account settings and Billing blocks are:
- * one calm column of sections, each a title and a line on the left with its controls on the right,
- * split by lines rather than boxed. Generation defaults apply the moment they change.
+ * Settings, built from the same parts as Brand: hairline tables in cards, and the plan in the grey
+ * panel beside them. What new ads start with applies the moment it changes.
  */
 
-const COLUMN = "px-[28px] max-sm:px-ws-9 mx-auto w-full max-w-[80rem]";
+const EditIcon = hi(PencilEdit02Icon);
 const ANY = "any";
-const NEAR_LIMIT = 0.9;
 
 const PLAN_COPY: Record<Plan, { name: string; line: string }> = {
-  trial: { name: "Trial", line: "Browse the library. Filters, search and generating ads come with Pro." },
-  pro: { name: "Pro", line: "The full library with filters and search, Create similar, and generating ads in your brand." },
+  trial: { name: "Trial", line: "Browse the library and ask Adkin. Filters, search and making ads come with Pro." },
+  pro: { name: "Pro", line: "The full library with filters and search, Remix, and ads made in your brand." },
   admin: { name: "Admin", line: "Everything in Pro, plus the inbox for adding and tagging ads." },
 };
 
-// TODO(custom): settings section (title and one line beside its controls); no SettingsSection in Wideset.
-function SettingsSection({ title, description, children }: { title: string; description: ReactNode; children: ReactNode }) {
-  const titleId = useId();
+export type Account = { name: string; email: string; image: string; methods: string[] };
+
+/** Who is signed in, and how. Changes happen in the sign-in service's own window. */
+export function AccountCard({ account, userId, onEdit, onSignOut }: { account: Account | null; userId?: string; onEdit?: () => void; onSignOut?: () => void }) {
   return (
-    <section
-      aria-labelledby={titleId}
-      className="gap-x-ws-16 gap-y-ws-9 border-ws-static-subtle pt-ws-14 first:pt-ws-0 grid grid-cols-1 justify-between border-t first:border-t-0 lg:grid-cols-[20rem_minmax(0,40rem)]"
+    <BrandCard
+      title="Account"
+      detail="Who you are and how you sign in."
+      action={onEdit ? <>
+        <Button type="button" size="sm" preset="ghost" variant="secondary" onClick={onSignOut}>Sign out</Button>
+        <EditButton label="Edit account" onClick={onEdit} />
+      </> : null}
     >
-      <div className="gap-ws-3 flex flex-col">
-        <h2 id={titleId} className="typography-label-strong-md text-ws-static-strong">{title}</h2>
-        <p className="typography-body-md text-ws-static-subtle">{description}</p>
-      </div>
-      <div className="gap-ws-11 flex min-w-0 flex-col">{children}</div>
-    </section>
+      <FactTable
+        label="Account"
+        values="Your account"
+        rows={[
+          { label: "Name", hint: "Add your name.", value: account?.name ? <span className="soft-line"><Avatar size="sm" shape="round" src={account.image} alt="" initials={account.name.slice(0, 2).toUpperCase()} />{account.name}</span> : null },
+          { label: "Email", hint: "Add an email.", value: account?.email || null },
+          { label: "Sign-in", hint: "Not set up on this copy of Adkin.", value: account?.methods.join(", ") || null },
+          ...(userId ? [{ label: "User ID", hint: "", value: userId }] : []),
+        ]}
+      />
+    </BrandCard>
   );
 }
 
-// TODO(custom): setting row (name and one line beside an action); no component in Wideset.
-function SettingRow({ label, description, icon, children }: { label: ReactNode; description: ReactNode; icon?: ReactNode; children?: ReactNode }) {
-  return (
-    <div className="gap-ws-9 flex items-center justify-between">
-      <div className="gap-ws-7 flex min-w-0 items-center">
-        {icon ? <span aria-hidden className="text-ws-static-base shrink-0">{icon}</span> : null}
-        <div className="gap-ws-3 flex min-w-0 flex-col">
-          <p className="typography-label-sm text-ws-dynamic-secondary-default">{label}</p>
-          <p className="typography-label-sm text-ws-static-subtle">{description}</p>
-        </div>
-      </div>
-      {children ? <div className="gap-ws-5 flex shrink-0">{children}</div> : null}
-    </div>
-  );
-}
-
-/** A setting that applies the moment it flips: its icon, name and one line on the left, the switch on the right edge. */
-function SwitchRow({ label, description, icon, checked, disabled, onCheckedChange }: {
-  label: string;
-  description: string;
-  icon: ReactNode;
-  checked: boolean;
-  disabled?: boolean;
-  onCheckedChange: (checked: boolean) => void;
-}) {
-  return (
-    <div className="gap-ws-7 flex items-center">
-      <span aria-hidden className="text-ws-static-base shrink-0">{icon}</span>
-      <Switch
-        size="sm"
-        labelPosition="left"
-        wrapperClassName="w-full min-w-0 justify-between"
-        checked={checked}
-        disabled={disabled}
-        onCheckedChange={onCheckedChange}
-      >
-        <Switch.Label>{label}</Switch.Label>
-        <Switch.Description>{description}</Switch.Description>
-      </Switch>
-    </div>
-  );
-}
-
-// TODO(custom): usage meter (value / limit, bar, note), as in Wideset's Billing block.
-function UsageMeter({ label, used, limit, note }: { label: string; used: number; limit: number; note: string }) {
-  const near = limit > 0 && used / limit >= NEAR_LIMIT;
-  return (
-    <div className="gap-ws-5 flex min-w-0 flex-col">
-      <div className="gap-ws-3 flex flex-col">
-        <span className="typography-label-sm text-ws-static-subtle">{label}</span>
-        <p className="gap-ws-3 flex items-baseline tabular-nums">
-          <span className="typography-subtitle-sm text-ws-static-strong">{used}</span>
-          <span className="typography-body-md text-ws-static-subtle">/ {limit}</span>
-        </p>
-      </div>
-      <ProgressBar value={used} max={Math.max(1, limit)} aria-label={`${label}: ${used} of ${limit}`} />
-      <p className={`typography-caption-md gap-ws-3 flex items-center ${near ? "text-ws-semantic-notice" : "text-ws-static-subtle"}`}>
-        {near ? <Hi icon={AlertCircleIcon} size={14} className="shrink-0" /> : null}
-        {note}
-      </p>
-    </div>
-  );
-}
-
-function ProfileSection({ clerk }: { clerk: boolean }) {
-  return (
-    <SettingsSection title="Profile and sign-in" description="Your name, e-mail and photo, and how you sign in to Adkin.">
-      {clerk ? <ClerkProfile /> : <p className="typography-body-md text-ws-static-subtle">Sign-in is not set up on this copy of Adkin.</p>}
-    </SettingsSection>
-  );
-}
-
-function ClerkProfile() {
+function ClerkAccount({ userId }: { userId?: string }) {
   const { isLoaded, user } = useUser();
   const { openUserProfile, signOut } = useClerk();
-  if (!isLoaded || !user) return <p className="typography-body-md text-ws-static-subtle">Loading your profile…</p>;
-  const email = user.primaryEmailAddress?.emailAddress || "";
-  const name = user.fullName || email || "Your account";
+  if (!isLoaded || !user) return <div role="status" aria-label="Loading your account" className="min-h-[262px] rounded-ws-card border border-ws-line" />;
+  const methods = [...user.externalAccounts.map((item) => item.providerTitle()), ...(user.passwordEnabled ? ["Password"] : [])];
   return (
-    <>
-      <div className="gap-ws-9 flex items-center justify-between">
-        <div className="gap-ws-7 flex min-w-0 items-center">
-          <Avatar size="xl" shape="round" src={user.imageUrl} alt="" initials={name.slice(0, 2).toUpperCase()} />
-          <div className="gap-ws-2 flex min-w-0 flex-col">
-            <p className="typography-label-strong-md text-ws-static-strong truncate">{name}</p>
-            {email ? <p className="typography-body-md text-ws-static-subtle truncate">{email}</p> : null}
-          </div>
-        </div>
-        <Button type="button" size="sm" preset="border" variant="secondary" onClick={() => openUserProfile()}>Edit profile</Button>
-      </div>
-      <SettingRow
-        icon={<Hi icon={LockPasswordIcon} size={16} />}
-        label="Password and sign-in methods"
-        description="Change your password, connect Google, or end sessions on other devices."
-      >
-        <Button type="button" size="sm" preset="border" variant="secondary" onClick={() => openUserProfile()}>Manage</Button>
-      </SettingRow>
-      <SettingRow label="Sign out" description="Sign out of Adkin in this browser.">
-        <Button type="button" size="sm" preset="ghost" variant="secondary" onClick={() => void signOut({ redirectUrl: "/sign-in" })}>Sign out</Button>
-      </SettingRow>
-    </>
+    <AccountCard
+      account={{ name: user.fullName ?? "", email: user.primaryEmailAddress?.emailAddress ?? "", image: user.imageUrl, methods: methods.length ? methods : ["Code by email"] }}
+      userId={userId}
+      onEdit={() => openUserProfile()}
+      onSignOut={() => void signOut({ redirectUrl: "/sign-in" })}
+    />
   );
 }
 
-function readLocalKit(): BrandKit | null {
-  try {
-    return coerceBrandKit(JSON.parse(localStorage.getItem("brandkin.kit") || "null"));
-  } catch {
-    return null;
-  }
-}
-
-function BrandKitSection({ stored }: { stored: BrandKit | null }) {
-  const [kit, setKit] = useState<BrandKit | null>(() => coerceBrandKit(stored));
-  useEffect(() => {
-    if (!stored) setKit(readLocalKit());
-  }, [stored]);
+function BrandSection({ stored }: { stored: BrandKit | null }) {
+  const local = useStoredKit();
+  const kit = coerceBrandKit(stored) ?? local;
+  const host = kit ? hostOf(kit.website) : "";
+  const logo = kit?.logo.icon || kit?.logo.primary;
+  // On the brand's own page color, so a white logo still shows.
+  const page = kit?.colors.find((color) => color.role === "background")?.hex || "#ffffff";
+  const white = /^#(fff|ffffff)$/i.test(page);
   return (
-    <SettingsSection title="Brand kit" description="What Adkin knows about your brand. Every generated ad is written and coloured from it.">
-      {kit ? (
-        <>
-          <div className="gap-ws-9 flex items-center justify-between">
-            <div className="gap-ws-7 flex min-w-0 items-center">
-              {kit.logo.icon || kit.logo.primary ? (
-                <img src={kit.logo.icon || kit.logo.primary || ""} alt="" className="size-ws-16 rounded-ws-control-md bg-ws-static-background shrink-0 object-contain" />
-              ) : (
-                <span aria-hidden className="size-ws-16 rounded-ws-control-md bg-ws-static-background typography-label-strong-md text-ws-static-strong grid shrink-0 place-items-center">{kit.name.slice(0, 1)}</span>
-              )}
-              <div className="gap-ws-2 flex min-w-0 flex-col">
-                <p className="typography-label-strong-md text-ws-static-strong truncate">{kit.name}</p>
-                {kit.website ? <p className="typography-body-md text-ws-static-subtle truncate">{kit.website.replace(/^https?:\/\//, "")}</p> : null}
-              </div>
-            </div>
-            <Button asChild size="sm" preset="border" variant="secondary"><Link href="/brand">Edit brand kit</Link></Button>
-          </div>
-          {kit.colors.length ? (
-            <div className="gap-ws-3 flex flex-col">
-              <p className="typography-label-sm text-ws-static-subtle">Colours</p>
-              <ul className="gap-ws-5 flex flex-wrap">
-                {kit.colors.slice(0, 8).map((color) => (
-                  <li key={`${color.hex}-${color.role}`} title={`${color.role} ${color.hex}`} className="gap-ws-3 flex items-center">
-                    <span aria-hidden className="size-ws-9 ring-ws-static-base rounded-full ring-1" style={{ background: color.hex }} />
-                    <span className="typography-caption-md text-ws-static-base uppercase tabular-nums">{color.hex}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-          {kit.category || kit.audience || kit.voice ? (
-            <dl className="gap-x-ws-12 gap-y-ws-9 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]">
-              {kit.category ? <KeyValue label="Category">{kit.category}</KeyValue> : null}
-              {kit.audience ? <KeyValue label="Audience">{kit.audience}</KeyValue> : null}
-              {kit.voice ? <KeyValue label="Voice">{kit.voice}</KeyValue> : null}
-            </dl>
-          ) : null}
-        </>
-      ) : (
-        <SettingRow label="No brand kit yet" description="Paste your website and Adkin reads your colours, logo and voice from it.">
-          <Button asChild size="sm" preset="border" variant="secondary"><Link href="/onboarding">Add a brand kit</Link></Button>
-        </SettingRow>
-      )}
-    </SettingsSection>
+    <BrandCard
+      title="Brand"
+      detail="Every ad is written and drawn from it."
+      action={<Button asChild size="sm" preset="border" variant="secondary"><Link href={kit ? "/brand" : "/onboarding"} aria-label={kit ? "Edit brand" : undefined}>{kit ? <Button.Icon icon={EditIcon} /> : null}<span className="px-ws-2">{kit ? "Edit" : "Add your brand"}</span></Link></Button>}
+    >
+      <FactTable
+        label="Brand"
+        rows={[
+          { label: "Company", hint: "Paste your website and Adkin reads the rest from it.", value: kit ? (
+            <span className="soft-line">
+              {logo ? <Logo url={logo} name={kit.name} background={page} className={`h-[28px] w-fit shrink-0 [&_img]:max-h-5 [&_svg]:max-h-5 ${white ? "px-ws-0!" : "px-ws-5!"}`} /> : null}
+              <span>{kit.name}{host ? <span className="ml-ws-5 font-normal text-ws-hint max-sm:hidden">{host}</span> : null}</span>
+            </span>
+          ) : null },
+          { label: "Colors", hint: "The colors your ads use.", value: kit?.colors.length ? (
+            <ul className="flex flex-wrap gap-x-ws-9 gap-y-ws-5">
+              {kit.colors.slice(0, 8).map((color, index) => (
+                <li key={`${color.hex}-${index}`} className="flex items-center gap-ws-4">
+                  <span aria-hidden className="onboarding-swatch size-ws-9 shrink-0 rounded-ws-control-full" style={{ background: color.hex }} />
+                  {color.hex.toUpperCase()}
+                </li>
+              ))}
+            </ul>
+          ) : null },
+          { label: "Tone of voice", hint: "How your ads sound.", value: kit?.voice.trim() || null },
+        ]}
+      />
+    </BrandCard>
   );
 }
 
-// TODO(custom): key-value pair (label above value); no DescriptionList in Wideset.
-function KeyValue({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="gap-ws-3 flex min-w-0 flex-col">
-      <dt className="typography-label-sm text-ws-static-subtle">{label}</dt>
-      <dd className="typography-body-md text-ws-static-base">{children}</dd>
-    </div>
-  );
-}
+const PLATFORMS: { id: Platform; shape: string; where: string }[] = [
+  { id: "Meta", shape: "Square 1:1", where: "Facebook and Instagram" },
+  { id: "LinkedIn", shape: "Single image 1.2:1", where: "LinkedIn feed" },
+];
 
-function DefaultsSection() {
+function NewAdsSection() {
   const { showToast } = useToast();
   const [defaults, setDefaults] = useState<GenerationDefaults>(FALLBACK_DEFAULTS);
   useEffect(() => setDefaults(readDefaults()), []);
@@ -233,97 +130,82 @@ function DefaultsSection() {
   }
 
   function togglePlatform(platform: Platform, on: boolean) {
-    const platforms = on ? [...new Set([...defaults.platforms, platform])] : defaults.platforms.filter((item) => item !== platform);
-    if (!platforms.length) return;
-    update({ ...defaults, platforms: (["Meta", "LinkedIn"] as const).filter((item) => platforms.includes(item)) }, `${platform} ${on ? "on" : "off"} by default`);
+    const platforms = PLATFORMS.map((item) => item.id).filter((item) => (item === platform ? on : defaults.platforms.includes(item)));
+    if (platforms.length) update({ ...defaults, platforms }, `${platform} ${on ? "on" : "off"} for new ads`);
   }
 
-  const goalOptions = [{ value: ANY, label: "No default" }, ...GOALS.map((item) => ({ value: item.id, label: item.label }))];
-  const typeOptions = [{ value: ANY, label: "No default" }, ...Object.entries(ARCHETYPE_FULL).map(([no, label]) => ({ value: no, label }))];
-  const only = defaults.platforms.length === 1;
+  const pickers: { id: string; label: string; value: string; options: { value: string; label: string }[]; save: (value: string | null) => void }[] = [
+    { id: "goal", label: "Goal", value: defaults.goal ?? ANY, options: [{ value: ANY, label: "Any goal" }, ...GOALS.map((item) => ({ value: item.id, label: item.label }))], save: (goal) => update({ ...defaults, goal }, "Goal saved") },
+    { id: "type", label: "Ad type", value: defaults.archetypeNo == null ? ANY : String(defaults.archetypeNo), options: [{ value: ANY, label: "Any type" }, ...Object.entries(ARCHETYPE_FULL).map(([value, label]) => ({ value, label }))], save: (no) => update({ ...defaults, archetypeNo: no === null ? null : Number(no) }, "Ad type saved") },
+  ];
 
   return (
-    <SettingsSection title="Generating ads" description="What the prompt starts with. You can still change it for each ad. Saved in this browser.">
-      <div className="gap-ws-9 flex flex-col">
-        <SwitchRow
-          icon={<Hi icon={MetaIcon} size={16} />}
-          label="Meta"
-          description="Facebook and Instagram, square 1:1."
-          checked={defaults.platforms.includes("Meta")}
-          disabled={only && defaults.platforms.includes("Meta")}
-          onCheckedChange={(on) => togglePlatform("Meta", on)}
-        />
-        <SwitchRow
-          icon={<Hi icon={Linkedin01Icon} size={16} />}
-          label="LinkedIn"
-          description="Single image, 1.2:1. With both on, the prompt starts on All formats."
-          checked={defaults.platforms.includes("LinkedIn")}
-          disabled={only && defaults.platforms.includes("LinkedIn")}
-          onCheckedChange={(on) => togglePlatform("LinkedIn", on)}
-        />
-      </div>
-      <div className="gap-ws-9 grid grid-cols-1 sm:grid-cols-2">
-        <FormField label="Default goal" htmlFor="default-goal">
-          <Select
-            id="default-goal"
-            className="w-full"
-            options={goalOptions}
-            value={defaults.goal ?? ANY}
-            onValueChange={(value) => {
-              const goal = String(value) === ANY ? null : String(value);
-              update({ ...defaults, goal }, "Default goal saved");
-            }}
-          />
-        </FormField>
-        <FormField label="Default ad type" htmlFor="default-type">
-          <Select
-            id="default-type"
-            className="w-full"
-            options={typeOptions}
-            value={defaults.archetypeNo == null ? ANY : String(defaults.archetypeNo)}
-            onValueChange={(value) => {
-              const archetypeNo = String(value) === ANY ? null : Number(value);
-              update({ ...defaults, archetypeNo }, "Default ad type saved");
-            }}
-          />
-        </FormField>
-      </div>
-    </SettingsSection>
+    <BrandCard title="New ads" detail="What the chat starts with. You can change it for each run. Kept in this browser.">
+      <SoftTable label="New ads">
+        <Table.Head>
+          <Table.Row>
+            <Table.Header className="soft-key">Detail</Table.Header>
+            <Table.Header>What new ads start with</Table.Header>
+          </Table.Row>
+        </Table.Head>
+        <Table.Body>
+          {PLATFORMS.map(({ id, shape, where }) => {
+            const on = defaults.platforms.includes(id);
+            return (
+              <Table.Row key={id}>
+                <Table.Cell className="soft-muted">{id}</Table.Cell>
+                <Table.Cell>
+                  <span className="soft-line justify-between">
+                    <span>{shape}<span className="ml-ws-5 font-normal text-ws-hint max-sm:hidden">{where}</span></span>
+                    {/* One platform always stays on. */}
+                    <Switch size="sm" aria-label={`Make ads for ${id}`} checked={on} disabled={on && defaults.platforms.length === 1} onCheckedChange={(next) => togglePlatform(id, next)} />
+                  </span>
+                </Table.Cell>
+              </Table.Row>
+            );
+          })}
+          {pickers.map((item) => (
+            <Table.Row key={item.id}>
+              <Table.Cell className="soft-muted">{item.label}</Table.Cell>
+              <Table.Cell>
+                <div className="soft-line">
+                  <Select size="sm" className="w-full max-w-[280px]" aria-label={item.label} options={item.options} value={item.value} onValueChange={(value) => item.save(value === ANY ? null : String(value))} />
+                </div>
+              </Table.Cell>
+            </Table.Row>
+          ))}
+        </Table.Body>
+      </SoftTable>
+    </BrandCard>
   );
 }
 
-function PlanSection({ plan, usage, userId }: { plan: Plan; usage: { used: number; limit: number }; userId: string }) {
-  const copy = PLAN_COPY[plan];
+function PlanCard({ plan, usage }: { plan: Plan; usage: { used: number; limit: number } }) {
+  const { name, line } = PLAN_COPY[plan];
   const left = Math.max(0, usage.limit - usage.used);
   return (
-    <SettingsSection title="Plan and usage" description="Your plan, and how many generations you have left today.">
-      <div className="gap-ws-3 flex flex-col">
-        <div className="gap-ws-5 flex items-center">
-          <h3 className="typography-subtitle-xs text-ws-static-strong">{copy.name} plan</h3>
-          {plan === "admin" ? <StatusBadge size="sm" shape="rounded">Admin</StatusBadge> : null}
+    <div className="strength rounded-ws-card bg-ws-soft p-ws-9">
+      <h2 className="text-[14px] leading-[20px] font-medium text-ws-ink">{name} plan</h2>
+      <p className="mt-ws-3 text-[13px] leading-[18px] font-medium text-ws-muted">{line}</p>
+      {usage.limit ? (
+        <div className="mt-ws-8 border-t border-ws-line pt-ws-8">
+          <ProgressBar value={usage.used} max={usage.limit} aria-valuetext={`${usage.used} of ${usage.limit} runs used today`}>
+            <ProgressBar.Header>
+              <ProgressBar.Label>Runs today</ProgressBar.Label>
+              <span className="text-[14px] leading-[20px] font-medium text-ws-muted tabular-nums">{usage.used} of {usage.limit}</span>
+            </ProgressBar.Header>
+            <ProgressBar.Track />
+            <ProgressBar.Description>{left ? `${left} left, four ads each. New ones at midnight UTC.` : "None left. New ones at midnight UTC."}</ProgressBar.Description>
+          </ProgressBar>
         </div>
-        <p className="typography-body-md text-ws-static-base">{copy.line}</p>
-      </div>
-      {usage.limit > 0 ? (
-        <div className="max-w-[20rem]">
-          <UsageMeter
-            label="Generations today"
-            used={usage.used}
-            limit={usage.limit}
-            note={left ? `${left} left today. Resets at midnight UTC.` : "None left today. Resets at midnight UTC."}
-          />
-        </div>
-      ) : (
-        <p className="typography-body-md text-ws-static-subtle">Generating ads is not part of this plan.</p>
-      )}
-      {plan === "admin" ? (
-        <dl>
-          <KeyValue label="User id">
-            <span className="break-all font-mono">{userId}</span>
-          </KeyValue>
-        </dl>
       ) : null}
-    </SettingsSection>
+      <dl className="mt-ws-8 border-t border-ws-line pt-ws-5 text-[13px] leading-[18px] text-ws-muted">
+        <div className="flex min-h-[28px] items-center justify-between gap-ws-7">
+          <dt>Questions a day</dt>
+          <dd className="font-medium text-ws-ink tabular-nums">{askLimit(plan)}</dd>
+        </div>
+      </dl>
+    </div>
   );
 }
 
@@ -342,23 +224,21 @@ export function AccountSettings({
   usage: { used: number; limit: number };
   stored: BrandKit | null;
 }) {
+  const shownId = admin ? userId : undefined;
   return (
     <ToastProvider position="bottom-center">
       <AppShell active="account" admin={admin} clerk={clerk} crumb={<Crumb items={["Settings"]} />}>
-        <main className="min-h-0 flex-1 overflow-auto">
-          <div className={`${COLUMN} pt-ws-12 pb-ws-14 gap-ws-14 flex flex-col`}>
-            <header className="gap-ws-2 flex min-w-0 flex-col">
-              <h1 className="page-title">Settings</h1>
-              <p className="typography-body-md text-ws-static-subtle">Your profile, your brand, how Adkin starts each ad, and your plan. Only you see these.</p>
-            </header>
-            <div className="gap-ws-14 flex flex-col">
-              <ProfileSection clerk={clerk} />
-              <BrandKitSection stored={stored} />
-              {usage.limit > 0 ? <DefaultsSection /> : null}
-              <PlanSection plan={plan} usage={usage} userId={userId} />
+        <div className="page">
+          <header className="page-head"><h1 className="page-title">Settings</h1></header>
+          <div className="mt-ws-9 grid items-start gap-ws-9 lg:grid-cols-[minmax(0,1fr)_280px]">
+            <div className="grid min-w-0 gap-ws-9">
+              {clerk ? <ClerkAccount userId={shownId} /> : <AccountCard account={null} userId={shownId} />}
+              <BrandSection stored={stored} />
+              {usage.limit > 0 ? <NewAdsSection /> : null}
             </div>
+            <aside aria-label="Plan and usage"><PlanCard plan={plan} usage={usage} /></aside>
           </div>
-        </main>
+        </div>
       </AppShell>
     </ToastProvider>
   );

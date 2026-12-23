@@ -44,13 +44,13 @@ export function SoftTable({ label, children }: { label: string; children: ReactN
 export type FactRow = { label: string; hint: string; value: ReactNode | null };
 
 /** What is known on the left, what ads use on the right. A missing value says what to add instead. */
-export function FactTable({ label, rows }: { label: string; rows: FactRow[] }) {
+export function FactTable({ label, values = "What ads use", rows }: { label: string; values?: string; rows: FactRow[] }) {
   return (
     <SoftTable label={label}>
       <Table.Head>
         <Table.Row>
           <Table.Header className="soft-key">Detail</Table.Header>
-          <Table.Header>What ads use</Table.Header>
+          <Table.Header>{values}</Table.Header>
         </Table.Row>
       </Table.Head>
       <Table.Body>

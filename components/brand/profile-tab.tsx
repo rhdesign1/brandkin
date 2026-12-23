@@ -48,7 +48,7 @@ export function ProfileTab({ kit, onEdit }: { kit: BrandKit; onEdit: (panel: Bra
           rows={[
             { label: "Company", hint: "Your company name.", value: <>{kit.name}{host ? <a href={kit.website} target="_blank" rel="noreferrer" className="ml-ws-5 font-normal text-ws-hint hover:underline">{host}</a> : null}</> },
             // The logo sits on the brand's own page color, so a white one still shows.
-            { label: "Logo", hint: "Goes on every ad.", value: logo ? <Logo url={logo} name={kit.name} background={page} className={`h-[32px] w-fit [&_img]:max-h-6 [&_svg]:max-h-6 ${white ? "px-ws-0" : "px-ws-7"}`} /> : null },
+            { label: "Logo", hint: "Goes on every ad.", value: logo ? <Logo url={logo} name={kit.name} background={page} className={`h-[32px] w-fit [&_img]:max-h-6 [&_svg]:max-h-6 ${white ? "px-ws-0!" : "px-ws-7!"}`} /> : null },
             { label: "What you do", hint: "Say what you do in a sentence or two.", value: business.summary.trim() || null },
             { label: "Who buys", hint: "Add the people who sign off on the purchase.", value: names(business.buyers) },
             { label: "What you sell", hint: "Add what people buy from you.", value: names(business.products) },
