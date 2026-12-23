@@ -234,3 +234,49 @@ export const brandkinClerkLocalization = {
   formFieldInputPlaceholder__password: "Password",
   formFieldInputPlaceholder__signUpPassword: "At least 8 characters",
 };
+
+/*
+ * Sign-in only, for now: buttons with a little depth, a soft top light and a shadow under them,
+ * to see whether it suits Adkin before anything else changes.
+ */
+const plasticDark = {
+  backgroundColor: "#1b1b1d",
+  background: "linear-gradient(180deg, #3a3a3d 0%, #1b1b1d 52%, #111113 100%)",
+  backgroundImage: "linear-gradient(180deg, #3a3a3d 0%, #1b1b1d 52%, #111113 100%)",
+  boxShadow: "0 0 0 1px #0b0b0c, inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 -1px 0 rgba(0, 0, 0, 0.4), 0 1px 2px rgba(0, 0, 0, 0.18), 0 4px 10px -2px rgba(0, 0, 0, 0.22)",
+  transition: "box-shadow 160ms ease, transform 120ms ease, filter 160ms ease",
+  "&:hover": {
+    background: "linear-gradient(180deg, #46464a 0%, #232326 52%, #151517 100%)",
+    backgroundImage: "linear-gradient(180deg, #46464a 0%, #232326 52%, #151517 100%)",
+    backgroundColor: "#232326",
+  },
+  "&:active": {
+    transform: "translateY(0.5px)",
+    boxShadow: "0 0 0 1px #0b0b0c, inset 0 1px 2px rgba(0, 0, 0, 0.45), 0 1px 1px rgba(0, 0, 0, 0.12)",
+  },
+};
+
+const plasticLight = {
+  backgroundColor: "#ffffff",
+  background: "linear-gradient(180deg, #ffffff 0%, #fbfbfb 60%, #f4f4f5 100%)",
+  boxShadow: "0 0 0 1px rgba(15, 15, 15, 0.1), inset 0 1px 0 #ffffff, inset 0 -1px 0 rgba(15, 15, 15, 0.04), 0 1px 2px rgba(15, 15, 15, 0.06), 0 3px 8px -2px rgba(15, 15, 15, 0.08)",
+  transition: "box-shadow 160ms ease, transform 120ms ease",
+  "&:hover": {
+    background: "linear-gradient(180deg, #ffffff 0%, #f7f7f8 60%, #efeff0 100%)",
+    backgroundColor: "#f7f7f8",
+    boxShadow: "0 0 0 1px rgba(15, 15, 15, 0.14), inset 0 1px 0 #ffffff, 0 1px 2px rgba(15, 15, 15, 0.08), 0 4px 10px -2px rgba(15, 15, 15, 0.1)",
+  },
+  "&:active": {
+    transform: "translateY(0.5px)",
+    boxShadow: "0 0 0 1px rgba(15, 15, 15, 0.14), inset 0 1px 2px rgba(15, 15, 15, 0.08)",
+  },
+};
+
+export const signInClerkAppearance = {
+  ...brandkinClerkAppearance,
+  elements: {
+    ...brandkinClerkAppearance.elements,
+    socialButtonsBlockButton: { ...brandkinClerkAppearance.elements.socialButtonsBlockButton, ...plasticLight },
+    formButtonPrimary: { ...brandkinClerkAppearance.elements.formButtonPrimary, ...plasticDark, border: "none" },
+  },
+};

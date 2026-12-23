@@ -1791,3 +1791,23 @@ html:root {
 [data-slot="accordion-item"]:has(> .facet-content) {
   overflow: visible;
 }
+
+/* Sign-in only, for now: buttons with depth (see signInClerkAppearance for the Clerk form). */
+.plastic-buttons [data-slot="button"] {
+  transition: box-shadow 160ms ease, transform 120ms ease, background 160ms ease;
+}
+.plastic-buttons button[type="submit"][data-slot="button"] {
+  background: linear-gradient(180deg, #3a3a3d 0%, #1b1b1d 52%, #111113 100%);
+  box-shadow: 0 0 0 1px #0b0b0c, inset 0 1px 0 rgb(255 255 255 / 0.22), inset 0 -1px 0 rgb(0 0 0 / 0.4), 0 1px 2px rgb(0 0 0 / 0.18), 0 4px 10px -2px rgb(0 0 0 / 0.22);
+}
+.plastic-buttons button[type="submit"][data-slot="button"]:hover {
+  background: linear-gradient(180deg, #46464a 0%, #232326 52%, #151517 100%);
+}
+.plastic-buttons button[type="button"][data-slot="button"] {
+  background: linear-gradient(180deg, #ffffff 0%, #fbfbfb 60%, #f4f4f5 100%);
+  box-shadow: 0 0 0 1px rgb(15 15 15 / 0.1), inset 0 1px 0 #ffffff, 0 1px 2px rgb(15 15 15 / 0.06), 0 3px 8px -2px rgb(15 15 15 / 0.08);
+  border-color: transparent;
+}
+.plastic-buttons [data-slot="button"]:active {
+  transform: translateY(0.5px);
+}
