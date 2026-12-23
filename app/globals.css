@@ -1956,7 +1956,7 @@ html:root {
 }
 .panel-sections [data-slot="accordion-title"] {
   color: var(--ws-ink);
-  font-family: var(--font-display);
+  font-family: var(--font-ws-sans);
   font-size: 15px;
   line-height: 20px;
   font-weight: 500;

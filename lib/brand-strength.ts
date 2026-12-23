@@ -35,7 +35,7 @@ const some = (list: string[] | undefined) => Boolean(list?.some((item) => item.t
 export function brandStrength(kit: BrandKit): BrandStrength {
   const { business } = kit;
   const items: StrengthItem[] = [
-    { id: "logo", label: "Logo", ask: "Add logo", weight: 12, done: Boolean(kit.logo.primary || kit.logo.icon), tab: "profile", panel: "business" },
+    { id: "logo", label: "Logo", ask: "Add logo", weight: 12, done: Boolean(kit.logo.primary || kit.logo.icon), tab: "profile", panel: "look" },
     { id: "summary", label: "What you do", ask: "Say what you do", weight: 10, done: said(business.summary), tab: "profile", panel: "business" },
     { id: "buyers", label: "Who buys", ask: "Add who buys", weight: 10, done: business.buyers.some((item) => item.name.trim()), tab: "profile", panel: "business" },
     { id: "positioning", label: "Positioning", ask: "Add positioning", weight: 10, done: said(business.positioning), tab: "voice", panel: "message" },

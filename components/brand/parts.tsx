@@ -2,8 +2,11 @@
 
 import type { ReactNode } from "react";
 import { Button, Table } from "@wideset/react";
-import { PencilEdit02Icon } from "@hugeicons/core-free-icons";
-import { hi } from "@/components/hugeicon";
+import { Image01Icon, PencilEdit02Icon } from "@hugeicons/core-free-icons";
+import { Hi, hi } from "@/components/hugeicon";
+import { adLogo, logoKey } from "@/lib/generate/ad-logo";
+import { luminance } from "@/lib/generate/kit-shape";
+import type { BrandKit } from "@/lib/generate/types";
 
 const EditIcon = hi(PencilEdit02Icon);
 
@@ -13,7 +16,7 @@ export function BrandCard({ title, detail, action, children }: { title: string; 
     <section className="rounded-ws-card border border-ws-line p-ws-9">
       <div className="mb-ws-8 flex items-center justify-between gap-ws-9">
         <div className="min-w-0">
-          <h2 className="font-heading text-[18px] leading-[24px] font-medium text-ws-ink">{title}</h2>
+          <h2 className="text-[18px] leading-[24px] font-medium text-ws-ink">{title}</h2>
           <p className="text-[13px] leading-[18px] text-ws-muted">{detail}</p>
         </div>
         {action ? <div className="flex shrink-0 items-center gap-ws-5">{action}</div> : null}
@@ -30,6 +33,18 @@ export function EditButton({ label, onClick }: { label: string; onClick: () => v
       Edit
     </Button>
   );
+}
+
+/** The logo as it is, with nothing behind it: a white one shows in its dark version. An empty box stands where one is missing. */
+export function PlainLogo({ kit }: { kit: BrandKit }) {
+  const own = kit.logo.primary ?? kit.logo.icon;
+  const shown = adLogo(kit.logo, false);
+  if (!own || !shown) return <span className="grid size-ws-16 shrink-0 place-items-center rounded-ws-container-sm border border-dashed border-ws-static-base bg-ws-soft text-ws-quiet"><Hi icon={Image01Icon} size={16} /></span>;
+  // Until its dark version is made, a logo from a dark site may be white, so it keeps the site's color behind it.
+  const page = kit.colors.find((color) => color.role === "background")?.hex;
+  const plate = kit.logo.madeFrom !== logoKey(own) && page && luminance(page) < 0.4 ? page : null;
+  const picture = <img src={shown.src} alt={`${kit.name} logo`} className="h-[32px] w-auto max-w-[160px] object-contain object-left" />;
+  return plate ? <span className="rounded-ws-container-sm px-ws-7 py-ws-3" style={{ background: plate }}>{picture}</span> : picture;
 }
 
 export function Hint({ children }: { children: ReactNode }) {

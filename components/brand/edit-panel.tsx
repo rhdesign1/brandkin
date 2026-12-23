@@ -2,12 +2,13 @@
 
 import { useRef, useState, type ReactNode } from "react";
 import { Accordion, Button, FormField, IconButton, MultiSelect, Select, TextInput, Textarea, Tile } from "@wideset/react";
-import { Add01Icon, Delete02Icon, Image01Icon, Tick02Icon, Upload01Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, Delete02Icon, Tick02Icon, Upload01Icon } from "@hugeicons/core-free-icons";
 import { logoFromFile } from "@/components/logo-upload";
 import { FILTER_TRIGGER, FilterChevron } from "@/components/filter-column-icons";
 import { Hi, hi } from "@/components/hugeicon";
-import { ButtonsEditor, ColorsEditor, Logo, TypeEditor, VisualEditor, isHex, setBusiness, type EditorProps } from "@/components/onboarding-bento";
+import { ButtonsEditor, ColorsEditor, TypeEditor, VisualEditor, isHex, setBusiness, type EditorProps } from "@/components/onboarding-bento";
 import { GOAL_CHOICES, PLATFORM_CHOICES, SELLS_CHOICES } from "@/components/onboarding-business";
+import { PlainLogo } from "@/components/brand/parts";
 import { PanelFrame } from "@/components/panel-frame";
 import { applyEdits } from "@/lib/brand-edits";
 import type { BrandPanel } from "@/lib/brand-strength";
@@ -118,9 +119,10 @@ export function EditPanel({ panel, field, kit, onSave, onClose }: {
   );
 }
 
-function Sections({ items }: { items: { title: string; children: ReactNode }[] }) {
+/** Every section starts open but the ones a reader rarely changes. */
+function Sections({ items }: { items: { title: string; folded?: boolean; children: ReactNode }[] }) {
   return (
-    <Accordion type="multiple" defaultValue={items.map((item) => item.title)} className="panel-sections">
+    <Accordion type="multiple" defaultValue={items.filter((item) => !item.folded).map((item) => item.title)} className="panel-sections">
       {items.map((item) => (
         <Accordion.Item key={item.title} value={item.title}>
           <Accordion.Trigger className={FILTER_TRIGGER}><Accordion.Title>{item.title}</Accordion.Title><FilterChevron /></Accordion.Trigger>
@@ -197,7 +199,6 @@ function BusinessGroup({ kit, onChange, problems }: GroupProps) {
             <FormField label="Company name" htmlFor="edit-name" errorText={problems.name} data-field="name">
               <TextInput id="edit-name" variant={problems.name ? "danger" : "primary"} value={kit.name} onChange={(event) => onChange({ ...kit, name: event.target.value })} />
             </FormField>
-            <LogoField kit={kit} onChange={onChange} />
             <FormField label="What you do" htmlFor="edit-summary" data-field="summary">
               <Textarea id="edit-summary" rows={3} placeholder="One or two sentences." value={business.summary} onChange={(event) => set({ summary: event.target.value })} />
             </FormField>
@@ -286,28 +287,20 @@ function BusinessGroup({ kit, onChange, problems }: GroupProps) {
 
 function LogoField({ kit, onChange }: EditorProps) {
   const file = useRef<HTMLInputElement>(null);
-  const logo = kit.logo.primary || kit.logo.icon;
-  const page = kit.colors.find((color) => color.role === "background")?.hex || "#ffffff";
   return (
-    <FormField label="Logo" id="edit-logo" WrapperComponent="fieldset" data-field="logo">
-      <div role="group" aria-labelledby="edit-logo" className="flex items-center gap-ws-7">
-        {logo ? (
-          <span className="onboarding-swatch rounded-ws-container-sm"><Logo url={logo} name={kit.name} background={page} className="h-[40px] w-fit max-w-[160px] px-ws-6 [&_img]:max-h-6 [&_svg]:max-h-6" /></span>
-        ) : (
-          <span className="grid size-ws-16 shrink-0 place-items-center rounded-ws-container-sm border border-dashed border-ws-static-base bg-ws-soft text-ws-quiet"><Hi icon={Image01Icon} size={16} /></span>
-        )}
-        <Button type="button" size="sm" preset="border" variant="secondary" onClick={() => file.current?.click()}>
-          <Button.Icon icon={UploadIcon} />
-          {logo ? "Replace logo" : "Upload logo"}
-        </Button>
-        <input ref={file} type="file" accept="image/*,.svg" className="sr-only" tabIndex={-1} aria-label="Upload a logo" onChange={(event) => {
-          const picked = event.target.files?.[0];
-          event.target.value = "";
-          if (!picked) return;
-          void logoFromFile(picked, kit.logo || emptyLogo()).then((logo) => onChange({ ...kit, logo }), () => undefined);
-        }} />
-      </div>
-    </FormField>
+    <div className="flex items-center gap-ws-7" data-field="logo">
+      <PlainLogo kit={kit} />
+      <Button type="button" size="sm" preset="border" variant="secondary" onClick={() => file.current?.click()}>
+        <Button.Icon icon={UploadIcon} />
+        {kit.logo.primary || kit.logo.icon ? "Replace logo" : "Upload logo"}
+      </Button>
+      <input ref={file} type="file" accept="image/*,.svg" className="sr-only" tabIndex={-1} aria-label="Upload a logo" onChange={(event) => {
+        const picked = event.target.files?.[0];
+        event.target.value = "";
+        if (!picked) return;
+        void logoFromFile(picked, kit.logo || emptyLogo()).then((logo) => onChange({ ...kit, logo }), () => undefined);
+      }} />
+    </div>
   );
 }
 
@@ -315,10 +308,11 @@ function LookGroup({ kit, onChange }: GroupProps) {
   return (
     <Sections
       items={[
+        { title: "Logo", children: <LogoField kit={kit} onChange={onChange} /> },
         { title: "Colors", children: <div data-field="colors"><ColorsEditor kit={kit} onChange={onChange} /></div> },
         { title: "Fonts", children: <div data-field="fonts"><TypeEditor kit={kit} onChange={onChange} /></div> },
-        { title: "Buttons", children: <ButtonsEditor kit={kit} onChange={onChange} /> },
-        { title: "Images", children: <VisualEditor kit={kit} onChange={onChange} /> },
+        { title: "Buttons", folded: true, children: <ButtonsEditor kit={kit} onChange={onChange} /> },
+        { title: "Images", folded: true, children: <VisualEditor kit={kit} onChange={onChange} /> },
       ]}
     />
   );

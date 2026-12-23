@@ -1,8 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { BrandButton, Logo, USAGE_LABEL, VISUAL_KINDS, answerRows, buttonsOf, hostOf } from "@/components/onboarding-bento";
-import { BrandCard, EditButton, FactTable, Hint } from "@/components/brand/parts";
+import { BrandButton, USAGE_LABEL, answerRows, buttonsOf, hostOf } from "@/components/onboarding-bento";
+import { BrandCard, EditButton, FactTable, Hint, PlainLogo } from "@/components/brand/parts";
 import type { BrandPanel } from "@/lib/brand-strength";
 import { fontStack } from "@/lib/brand-fonts";
 import type { BrandKit } from "@/lib/generate/types";
@@ -30,15 +30,11 @@ function TwoLines({ top, bottom }: { top: string; bottom: string }) {
 /** Who the brand is, and how its ads look. */
 export function ProfileTab({ kit, onEdit }: { kit: BrandKit; onEdit: (panel: BrandPanel) => void }) {
   const { business } = kit;
-  const logo = kit.logo.primary || kit.logo.icon;
-  const page = kit.colors.find((color) => color.role === "background")?.hex || "#ffffff";
-  const white = /^#(fff|ffffff)$/i.test(page);
   const display = kit.fonts.find((font) => font.role === "display" && font.family) ?? kit.fonts.find((font) => font.family);
   const text = kit.fonts.find((font) => font.role === "text" && font.family) ?? display;
   const [primary, secondary] = buttonsOf(kit);
   const answers = Object.fromEntries(answerRows(business));
   const answer = (key: string) => (answers[key] === "Not set" ? null : answers[key]);
-  const image = VISUAL_KINDS.find((item) => item.value === kit.visual.kind);
   const host = hostOf(kit.website);
   return (
     <div className="grid gap-ws-9">
@@ -47,8 +43,6 @@ export function ProfileTab({ kit, onEdit }: { kit: BrandKit; onEdit: (panel: Bra
           label="Business"
           rows={[
             { label: "Company", hint: "Your company name.", value: <>{kit.name}{host ? <a href={kit.website} target="_blank" rel="noreferrer" className="ml-ws-5 font-normal text-ws-hint hover:underline">{host}</a> : null}</> },
-            // The logo sits on the brand's own page color, so a white one still shows.
-            { label: "Logo", hint: "Goes on every ad.", value: logo ? <Logo url={logo} name={kit.name} background={page} className={`h-[32px] w-fit [&_img]:max-h-6 [&_svg]:max-h-6 ${white ? "px-ws-0!" : "px-ws-7!"}`} /> : null },
             { label: "What you do", hint: "Say what you do in a sentence or two.", value: business.summary.trim() || null },
             { label: "Who buys", hint: "Add the people who sign off on the purchase.", value: names(business.buyers) },
             { label: "What you sell", hint: "Add what people buy from you.", value: names(business.products) },
@@ -60,6 +54,18 @@ export function ProfileTab({ kit, onEdit }: { kit: BrandKit; onEdit: (panel: Bra
       </BrandCard>
       <BrandCard title="Look" detail="Every ad is drawn with these." action={<EditButton label="Edit look" onClick={() => onEdit("look")} />}>
         <div className="grid gap-ws-5 sm:grid-cols-2">
+          <Tile title="Logo">
+            <div className="flex min-w-0 items-center gap-ws-7">
+              <PlainLogo kit={kit} />
+              {kit.logo.primary || kit.logo.icon ? null : <TwoLines top="No logo yet" bottom="Goes on every ad." />}
+            </div>
+          </Tile>
+          <Tile title="Buttons">
+            <div className="flex flex-wrap items-center gap-ws-5">
+              <BrandButton button={primary} label={kit.ctas[0] || "Get started"} font={text?.family || ""} />
+              <BrandButton button={secondary} label="Learn more" font={text?.family || ""} />
+            </div>
+          </Tile>
           <Tile title="Colors">
             {kit.colors.length ? (
               <ul className="flex flex-wrap gap-x-ws-11 gap-y-ws-7">
@@ -84,13 +90,6 @@ export function ProfileTab({ kit, onEdit }: { kit: BrandKit; onEdit: (panel: Bra
               </ul>
             ) : <span className="text-[13px] leading-[18px]"><Hint>Name the fonts you use.</Hint></span>}
           </Tile>
-          <Tile title="Buttons">
-            <div className="flex flex-wrap items-center gap-ws-5">
-              <BrandButton button={primary} label={kit.ctas[0] || "Get started"} font={text?.family || ""} />
-              <BrandButton button={secondary} label="Learn more" font={text?.family || ""} />
-            </div>
-          </Tile>
-          <Tile title="Images"><TwoLines top={image?.title ?? "Mixed"} bottom={kit.visual.notes.trim() || image?.description || ""} /></Tile>
         </div>
       </BrandCard>
     </div>
