@@ -2,13 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { useClerk, useUser } from "@clerk/nextjs";
-import { AppShell, Crumb } from "@/components/app-shell";
-import type { AccountProfile } from "@/components/account-menu";
 import { AccountPreview, AuthFrame, AuthSwitch } from "@/components/auth-screen";
 import { ProductMark } from "@/components/product-mark";
 import { Button, DropdownMenu, IconButton, InlineAlert, LinkButton, StatusBadge, TextInput } from "@wideset/react";
 import { brandSteps, continueAccount, nextBrandStep, previewSteps, previousBrandStep, switchAccount, type BrandStep } from "@/lib/onboarding-path";
-import { AboutStep, AssetsStep, CompetitorsStep, Heading, ProfilePanel, type ReadingState } from "@/components/onboarding-business";
+import { AboutStep, AssetsStep, CompetitorsStep, Heading, type ReadingState } from "@/components/onboarding-business";
 import { Confetti, FlowDots, FoldersDrawing, GoalsDrawing, OnboardingSplit, OrbitDrawing, PlatformsDrawing, ScanDrawing, SellsToDrawing } from "@/components/onboarding-stage";
 import { AnswerRows, BrandBento, answerRows, type Found } from "@/components/onboarding-bento";
 import { Alert02Icon, FigmaIcon, Globe02Icon, Loading03Icon, MoreHorizontalIcon, PencilEdit02Icon, Tick02Icon } from "@hugeicons/core-free-icons";
@@ -16,9 +14,6 @@ import { Hi, hi } from "@/components/hugeicon";
 import { coerceBrandKit, emptyBusiness, emptyLogo, type BrandKit, type BusinessProfile } from "@/lib/generate/types";
 
 type Step = "signup" | "signin" | "verify" | BrandStep;
-
-/** Steps whose right-hand board is the business profile rather than the visual kit. */
-const BUSINESS_STEPS: Step[] = ["about", "profile", "assets", "competitors"];
 
 function hostOf(url: string): string {
   return url.trim().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "");
@@ -43,9 +38,6 @@ export function OnboardingKit({
   savedKit = null,
   kitReady = true,
   clerk = false,
-  admin = false,
-  profile = undefined,
-  surface = "flow",
   onClose,
   onSaved,
 }: {
@@ -54,10 +46,6 @@ export function OnboardingKit({
   savedKit?: BrandKit | null;
   kitReady?: boolean;
   clerk?: boolean;
-  admin?: boolean;
-  profile?: AccountProfile | null;
-  /** First-time onboarding keeps the setup sidebar. A saved kit opens in the account area. */
-  surface?: "flow" | "account";
   onClose: () => void;
   onSaved: (kit: BrandKit) => void;
 }) {
@@ -174,52 +162,6 @@ export function OnboardingKit({
     }
   }
 
-  const [rereading, setRereading] = useState<string | null>(null);
-
-  /** Reads the saved brand's site again for its type and customer quotes; what the person set stays. */
-  async function reread() {
-    if (!kit || rereading) return;
-    setRereading("Opening the homepage");
-    setError(null);
-    try {
-      const response = await fetch("/api/generate/kit", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ refresh: true, kit }),
-      });
-      if (!response.ok || !response.body) {
-        const payload = await response.json().catch(() => ({})) as { error?: string };
-        throw new Error(payload.error || "The site could not be read.");
-      }
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      let ready: BrandKit | null = null;
-      while (true) {
-        const chunk = await reader.read();
-        if (chunk.done) break;
-        buffer += decoder.decode(chunk.value, { stream: true });
-        const lines = buffer.split("\n");
-        buffer = lines.pop() || "";
-        for (const line of lines) {
-          if (!line.trim()) continue;
-          const event = JSON.parse(line) as { stage?: string; error?: string; kit?: BrandKit };
-          if (event.stage) setRereading(event.stage);
-          if (event.error) throw new Error(event.error);
-          if (event.kit) ready = event.kit;
-        }
-      }
-      const next = coerceBrandKit(ready);
-      if (!next) throw new Error("The site did not return a brand kit.");
-      if (!preview) localStorage.setItem("brandkin.kit", JSON.stringify(next));
-      setKit(next);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "The site could not be read.");
-    } finally {
-      setRereading(null);
-    }
-  }
-
   function save() {
     if (!kit) return;
     const next = { ...kit, figmaUrl: figma.trim() || kit.figmaUrl, business: { ...kit.business, confirmedAt: new Date().toISOString() } };
@@ -318,53 +260,14 @@ export function OnboardingKit({
     <>
       {step === "source" ? <SourceStep website={website} figma={figma} showFigma={showFigma} busy={busy} onWebsite={setWebsite} onFigma={setFigma} onToggleFigma={() => setShowFigma(true)} onSubmit={() => void crawl()} /> : null}
       {step === "about" ? <AboutStep business={business} index={question} onChange={setBusinessAnswers} onIndex={setQuestion} onBack={goBack} onDone={() => setStep("profile")} /> : null}
-      {step === "profile" ? <BrandBento kit={kit} found={found} reading={reading} website={website} business={business} progress={surface === "flow" ? dots : undefined} onChange={setKit} onBack={() => { setQuestion(2); setStep("about"); }} onNext={() => setStep("assets")} onRetry={changeSite} /> : null}
+      {step === "profile" ? <BrandBento kit={kit} found={found} reading={reading} website={website} business={business} progress={dots} onChange={setKit} onBack={() => { setQuestion(2); setStep("about"); }} onNext={() => setStep("assets")} onRetry={changeSite} /> : null}
       {kit && step === "assets" ? <AssetsStep kit={kit} onChange={updateKit} onBack={goBack} onNext={() => setStep("competitors")} /> : null}
       {kit && step === "competitors" ? <CompetitorsStep kit={kit} onChange={updateKit} onBack={goBack} onNext={() => setStep("done")} /> : null}
       {kit && step === "done" ? <DoneStep kit={kit} onStart={save} onReview={() => setStep("profile")} /> : null}
     </>
   );
   const stepError = error && step !== "about" && step !== "profile" ? <InlineAlert status="error" className="mb-ws-12">{error}</InlineAlert> : null;
-  const mainWidth = step === "profile" ? "max-w-[1080px]" : step === "assets" ? "max-w-[880px]" : step === "about" ? "max-w-[720px]" : "max-w-[640px]";
   const showSite = step !== "source" && Boolean(website.trim() || kit);
-  if (surface === "account") {
-    return (
-      <AppShell
-        active="brand"
-        crumb={<Crumb items={["Brand"]} />}
-        actions={(
-          <div className="flex items-center gap-ws-5">
-            {kit?.website ? (
-              <Button type="button" preset="ghost" variant="secondary" size="sm" disabled={Boolean(rereading)} onClick={() => void reread()}>
-                {rereading ? `${rereading}…` : "Read website again"}
-              </Button>
-            ) : null}
-            <Button type="button" preset="border" variant="secondary" size="sm" onClick={onClose}>Browse the library</Button>
-          </div>
-        )}
-        clerk={clerk}
-        admin={admin}
-        profile={profile}
-      >
-        <div ref={topRef} />
-        {step === "profile" || step === "assets" ? (
-          <div className={`mx-auto w-full ${mainWidth} px-ws-12 pt-ws-14 pb-ws-14`}>
-            {stepError}
-            {stepContent}
-          </div>
-        ) : (
-          <div className="grid min-h-[calc(100vh-84px)] gap-10 px-8 pt-8 pb-8 lg:grid-cols-[minmax(0,1fr)_560px] lg:px-16">
-            <div className="max-w-[540px] pt-6">
-              {stepError}
-              {stepContent}
-            </div>
-            {BUSINESS_STEPS.includes(step) ? <ProfilePanel kit={kit} business={business} reading={reading} /> : <KitPanel kit={kit} found={found} website={website} />}
-          </div>
-        )}
-      </AppShell>
-    );
-  }
-
   return (
     <div className={`adkin-flow fixed inset-0 z-50 overflow-auto ${account ? "bg-ws-static-background" : "bg-ws-static-container"} text-ws-static-strong`} role="dialog" aria-label="Brand kit onboarding" data-onboarding-step={step}>
       {account ? (
@@ -444,63 +347,6 @@ function SignOutItem() {
 /** Position in the whole flow, account screens first. */
 function stepOrder(step: Step): number {
   return previewSteps.findIndex((item) => item.id === step);
-}
-
-function KitPanel({ kit, found, website }: { kit: BrandKit | null; found: Found; website: string }) {
-  const host = (kit?.website || website).replace(/^https?:\/\//, "").replace(/\/$/, "");
-  const waiting = !kit;
-  const colors = kit?.colors ?? found.colors ?? [];
-  const background = colors.find((color) => color.role === "background");
-  const accents = colors.filter((color) => color.role !== "background");
-  const page = background?.hex || "#08090a";
-  const text = background?.textOn || "#f7f8f8";
-  const cta = accents[0]?.hex || "#5e6ad2";
-  const secondary = accents[1]?.hex || "#8a8f98";
-  const link = accents[2]?.hex || text;
-  return (
-    <div className="flex h-full flex-col gap-3 rounded-2xl bg-[#f5f5f5] p-4">
-      <div className="flex items-center justify-between px-1">
-        <span className="text-[15px] font-medium">Brand kit</span>
-        <span className="inline-flex h-[22px] items-center rounded-full bg-white px-2 text-xs text-[#737373] shadow-[inset_0_0_0_1px_#e5e5e5]">{waiting ? "Waiting for a source" : host || kit?.name}</span>
-      </div>
-      {waiting ? (
-        <div className="grid min-h-[520px] flex-1 grid-cols-2 grid-rows-[150px_1fr_1fr] gap-3">
-          <div className="col-span-2 flex flex-col gap-3 rounded-xl bg-white p-3.5 shadow-[0_0_0_1px_#ececec,0_1px_2px_#0a0a0a08]">
-            <div className="flex justify-between text-[13.5px] font-medium"><span>Logo</span><span className="text-xs font-normal text-[#a3a3a3]">Waiting</span></div>
-            <div className="grid flex-1 place-items-center rounded-ws-control-lg text-xs text-[#a3a3a3] shadow-[inset_0_0_0_1px_#ececec]" style={{ background: "repeating-linear-gradient(135deg,#f3f3f3 0 1px,transparent 1px 7px),#fafafa" }}>Logo</div>
-          </div>
-          <div className="rounded-xl bg-white p-3.5 text-[13.5px] font-medium shadow-[0_0_0_1px_#ececec]">Colors<div className="mt-4 space-y-3 font-normal"><div className="text-xs text-[#a3a3a3]">Background</div><div className="text-xs text-[#a3a3a3]">Accent</div></div></div>
-          <div className="rounded-xl bg-white p-3.5 shadow-[0_0_0_1px_#ececec]"><div className="flex justify-between text-[13.5px] font-medium"><span>Fonts</span><span className="text-xs font-normal text-[#a3a3a3]">Display and text</span></div><div className="mt-6 text-[56px] leading-none tracking-[-0.03em] text-[#e0e0e0]">Aa</div></div>
-          <div className="rounded-xl bg-white p-3.5 shadow-[0_0_0_1px_#ececec]"><div className="text-[13.5px] font-medium">Buttons</div><div className="mt-8 flex justify-center gap-2"><span className="h-10 w-28 rounded-full border-[1.5px] border-dashed border-[#d9d9d9]" /><span className="h-10 w-20 rounded-ws-control-lg border-[1.5px] border-dashed border-[#e5e5e5]" /></div></div>
-          <div className="rounded-xl bg-white p-3.5 shadow-[0_0_0_1px_#ececec]"><div className="text-[13.5px] font-medium">Visual</div></div>
-        </div>
-      ) : (
-        <div className="grid min-h-[520px] flex-1 grid-cols-3 gap-3">
-          <div className="col-span-3 rounded-xl bg-white p-3.5 shadow-[0_0_0_1px_#ececec]">
-            <div className="mb-3 flex justify-between text-[13.5px] font-medium"><span>Logo</span><span className="text-xs font-normal text-[#a3a3a3]">{kit.logo?.primary || kit.logo?.icon ? "Confirmed" : "Waiting"}</span></div>
-            <div className="grid h-[84px] place-items-center rounded-ws-control-lg text-2xl font-semibold tracking-[-0.03em]" style={{ background: page, color: text }}>{kit.name || "Logo"}</div>
-          </div>
-          <div className={`col-span-3 rounded-xl bg-white p-3.5 shadow-[0_0_0_1px_#ececec]`}>
-            <div className="mb-3 flex justify-between text-[13.5px] font-medium"><span>Colors</span><span className="text-xs font-normal text-[#a3a3a3]">Set</span></div>
-            <div className="flex min-h-[220px] flex-col justify-between rounded-ws-control-lg p-7" style={{ background: page, color: text }}>
-              <div className="flex gap-1.5">{[page, cta, secondary, link].map((hex) => <i key={hex} className="size-[22px] rounded-md" style={{ background: hex, boxShadow: "inset 0 0 0 1px #ffffff26" }} />)}</div>
-              <div>
-                <p className="text-[34px] leading-[38px] font-medium tracking-[-0.03em]">Page text on<br />the background</p>
-                <p className="mt-2.5 text-sm" style={{ color: secondary }}>Secondary text in {secondary}</p>
-                <div className="mt-5 flex items-center gap-4">
-                  <span className="inline-flex h-[34px] items-center rounded-lg px-3.5 text-[13px] font-medium text-white" style={{ background: cta }}>CTA in {cta}</span>
-                  <span className="text-[13px] underline underline-offset-[3px]" style={{ color: link }}>Link in {link}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div className="flex h-12 items-center justify-between rounded-xl bg-white px-3.5 text-[13.5px] font-medium shadow-[0_0_0_1px_#ececec]">Fonts<span className="text-xs font-normal text-[#a3a3a3]">Set</span></div>
-          <div className="flex h-12 items-center justify-between rounded-xl bg-white px-3.5 text-[13.5px] font-medium shadow-[0_0_0_1px_#ececec]">Buttons<span className="text-xs font-normal text-[#a3a3a3]">Set</span></div>
-          <div className="flex h-12 items-center justify-between rounded-xl bg-white px-3.5 text-[13.5px] font-medium shadow-[0_0_0_1px_#ececec]">Visual<span className="text-xs font-normal text-[#a3a3a3]">Set</span></div>
-        </div>
-      )}
-    </div>
-  );
 }
 
 const DoneIcon = hi(Tick02Icon);

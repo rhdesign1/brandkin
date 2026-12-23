@@ -12,8 +12,9 @@ import { AccountMenu, ClerkAccount, SignInControl, type AccountProfile } from "@
 import { ProductMark } from "@/components/product-mark";
 import type { BrandKit } from "@/lib/generate/types";
 import { syncSaved } from "@/lib/shortlist";
-import { currentSession, openSession, useCanvasSlots, useCurrentSession, useRecents } from "@/lib/generate/canvas-store";
-import { SetThumb } from "@/components/set-thumb";
+import { currentSession, openSession, restoreSets, useCanvasSlots, useCurrentSession, useRecents } from "@/lib/generate/canvas-store";
+import { SetStack } from "@/components/set-thumb";
+import { setForNotice } from "@/lib/generate/history";
 import { markAllRead, useNotices } from "@/lib/notifications";
 
 export type SetupStep = { label: string; state: "done" | "on" | "idle" };
@@ -247,7 +248,7 @@ function Notifications() {
           {unread ? <span className="bell-dot" aria-hidden /> : null}
         </span>
       </DropdownMenu.Trigger>
-      <DropdownMenu.Content align="end" className="notice-menu w-[380px]">
+      <DropdownMenu.Content align="end" className="notice-menu w-[400px]">
         <div className="flex items-center justify-between px-ws-7 pt-ws-5 pb-ws-3">
           <span className="typography-label-md text-ws-static-strong">Notifications</span>
           {unread ? <span className="typography-caption-md text-ws-static-subtle">{unread} new</span> : null}
@@ -255,7 +256,7 @@ function Notifications() {
         {notices.length ? (
           <div className="notice-list">
             {notices.slice(0, 8).map((item) => {
-              const set = item.set ? recents.find((entry) => entry.id === item.set) : undefined;
+              const set = setForNotice(item, recents);
               const ads = set?.slots.filter((slot) => slot.variant) ?? [];
               return (
                 <DropdownMenu.Item
@@ -263,12 +264,11 @@ function Notifications() {
                   className="notice-item"
                   onSelect={() => {
                     if (set && set.id !== currentSession()) openSession(set.id);
-                    if (item.href) router.push(item.href);
+                    if (set) router.push(`/generated?s=${set.id}`);
+                    else if (item.href) router.push(item.href);
                   }}
                 >
-                  <span className="notice-lead">
-                    {ads[0] ? <SetThumb slot={ads[0]} size={36} /> : <span className="notice-icon"><Hi icon={AiMagicIcon} size={18} /></span>}
-                  </span>
+                  {ads.length ? <span className="notice-lead"><SetStack slots={ads} size={56} /></span> : null}
                   <span className="flex min-w-0 flex-1 flex-col gap-ws-1">
                     <span className="flex items-center gap-ws-4">
                       <span className="typography-label-md text-ws-static-strong">{item.text}</span>
@@ -276,12 +276,6 @@ function Notifications() {
                     </span>
                     {item.detail ? <span className="typography-body-sm line-clamp-2 text-ws-static-base">{item.detail}</span> : null}
                     <span className="typography-caption-md text-ws-static-subtle">{timeAgo(item.at)}</span>
-                    {ads.length > 1 ? (
-                      <span className="mt-ws-3 flex items-end gap-ws-3">
-                        {ads.slice(0, 4).map((slot) => <SetThumb key={slot.id} slot={slot} size={56} />)}
-                        {ads.length > 4 ? <span className="typography-caption-md pb-ws-1 text-ws-static-subtle">+{ads.length - 4}</span> : null}
-                      </span>
-                    ) : null}
                   </span>
                 </DropdownMenu.Item>
               );
@@ -378,7 +372,7 @@ export function AppShell({
   const { admin, pending } = useShellState(adminProp, pendingProp);
   const open = useSidebarOpen();
   const current = useBrand(brand);
-  useEffect(() => { syncSaved(); }, []);
+  useEffect(() => { syncSaved(); void restoreSets(); }, []);
   const generated = useGeneratedCount();
   const showGenerated = generated > 0 || active === "generated";
   return (

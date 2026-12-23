@@ -1,6 +1,6 @@
 import { clerkConfigured } from "@/lib/auth";
 import { AccountPreview, AuthFrame, AuthSwitch } from "@/components/auth-screen";
-import { signInClerkAppearance } from "@/lib/clerk-appearance";
+import { brandkinClerkAppearance } from "@/lib/clerk-appearance";
 
 export default async function SignInPage() {
   if (!clerkConfigured()) {
@@ -16,12 +16,14 @@ export default async function SignInPage() {
   const { SignIn } = await import("@clerk/nextjs");
   return (
     <AuthFrame aside={<AuthSwitch prompt="New to Adkin?" label="Create an account" href="/sign-up" />}>
-      <SignIn
-        appearance={signInClerkAppearance}
-        fallbackRedirectUrl="/"
-        signUpUrl="/sign-up"
-        forceRedirectUrl="/"
-      />
+      <div className="plastic-buttons">
+        <SignIn
+          appearance={brandkinClerkAppearance}
+          fallbackRedirectUrl="/"
+          signUpUrl="/sign-up"
+          forceRedirectUrl="/"
+        />
+      </div>
     </AuthFrame>
   );
 }

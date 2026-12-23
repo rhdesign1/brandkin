@@ -364,20 +364,34 @@ html[data-sidebar="open"] .side-link {
   padding-bottom: 10px !important;
 }
 .notice-lead {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  min-height: 36px;
+  width: 108px;
   flex: none;
+  padding-top: 2px;
 }
-.notice-icon {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
-  background: #f2f2f2;
-  color: #5c5c5c;
+/* A set of ads as a stack: the first on top, the others showing from behind it. */
+.set-stack {
+  position: relative;
+  display: block;
+}
+.set-stack-card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1.5px #fff, 0 1px 3px rgb(0 0 0 / 0.16);
+  transform-origin: 0 100%;
+}
+.set-stack-rest {
+  position: absolute;
+  right: 6px;
+  bottom: -4px;
+  z-index: 10;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #0f0f0f;
+  color: #fff;
+  box-shadow: 0 0 0 1.5px #fff;
 }
 .notice-dot {
   width: 6px;
@@ -1792,22 +1806,35 @@ html:root {
   overflow: visible;
 }
 
-/* Sign-in only, for now: buttons with depth (see signInClerkAppearance for the Clerk form). */
-.plastic-buttons [data-slot="button"] {
-  transition: box-shadow 160ms ease, transform 120ms ease, background 160ms ease;
+/* Sign-in only, for now: buttons with depth. Clerk's buttons need the important flag, as the flat rules for them above have it. */
+.plastic-buttons button[type="submit"][data-slot="button"],
+.auth-clerk .plastic-buttons .cl-formButtonPrimary {
+  background: linear-gradient(180deg, #4a4a4e 0%, #1f1f22 55%, #111113 100%) !important;
+  box-shadow: 0 0 0 1px #0b0b0c, inset 0 1px 0 rgb(255 255 255 / 0.28), inset 0 -1px 0 rgb(0 0 0 / 0.45), 0 1px 2px rgb(0 0 0 / 0.2), 0 5px 12px -2px rgb(0 0 0 / 0.28) !important;
+  transition: box-shadow 160ms ease, transform 120ms ease !important;
 }
-.plastic-buttons button[type="submit"][data-slot="button"] {
-  background: linear-gradient(180deg, #3a3a3d 0%, #1b1b1d 52%, #111113 100%);
-  box-shadow: 0 0 0 1px #0b0b0c, inset 0 1px 0 rgb(255 255 255 / 0.22), inset 0 -1px 0 rgb(0 0 0 / 0.4), 0 1px 2px rgb(0 0 0 / 0.18), 0 4px 10px -2px rgb(0 0 0 / 0.22);
+.plastic-buttons button[type="submit"][data-slot="button"]:hover,
+.auth-clerk .plastic-buttons .cl-formButtonPrimary:hover {
+  background: linear-gradient(180deg, #57575c 0%, #29292c 55%, #18181b 100%) !important;
 }
-.plastic-buttons button[type="submit"][data-slot="button"]:hover {
-  background: linear-gradient(180deg, #46464a 0%, #232326 52%, #151517 100%);
+.plastic-buttons button[type="button"][data-slot="button"],
+.auth-clerk .plastic-buttons .cl-socialButtonsBlockButton {
+  background: linear-gradient(180deg, #ffffff 0%, #fafafa 55%, #efeff1 100%) !important;
+  box-shadow: 0 0 0 1px rgb(15 15 15 / 0.12), inset 0 1px 0 #ffffff, inset 0 -1px 0 rgb(15 15 15 / 0.05), 0 1px 2px rgb(15 15 15 / 0.08), 0 4px 10px -2px rgb(15 15 15 / 0.12) !important;
+  border-color: transparent !important;
+  transition: box-shadow 160ms ease, transform 120ms ease !important;
 }
-.plastic-buttons button[type="button"][data-slot="button"] {
-  background: linear-gradient(180deg, #ffffff 0%, #fbfbfb 60%, #f4f4f5 100%);
-  box-shadow: 0 0 0 1px rgb(15 15 15 / 0.1), inset 0 1px 0 #ffffff, 0 1px 2px rgb(15 15 15 / 0.06), 0 3px 8px -2px rgb(15 15 15 / 0.08);
-  border-color: transparent;
+.plastic-buttons button[type="button"][data-slot="button"]:hover,
+.auth-clerk .plastic-buttons .cl-socialButtonsBlockButton:hover {
+  background: linear-gradient(180deg, #ffffff 0%, #f5f5f6 55%, #e9e9eb 100%) !important;
 }
-.plastic-buttons [data-slot="button"]:active {
-  transform: translateY(0.5px);
+.plastic-buttons button[type="submit"][data-slot="button"]:active,
+.auth-clerk .plastic-buttons .cl-formButtonPrimary:active {
+  transform: translateY(1px);
+  box-shadow: 0 0 0 1px #0b0b0c, inset 0 1px 3px rgb(0 0 0 / 0.5), 0 1px 1px rgb(0 0 0 / 0.12) !important;
+}
+.plastic-buttons button[type="button"][data-slot="button"]:active,
+.auth-clerk .plastic-buttons .cl-socialButtonsBlockButton:active {
+  transform: translateY(1px);
+  box-shadow: 0 0 0 1px rgb(15 15 15 / 0.14), inset 0 1px 3px rgb(15 15 15 / 0.12) !important;
 }

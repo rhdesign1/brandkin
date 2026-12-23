@@ -11,7 +11,6 @@ import {
   InlineAlert,
   LinkButton,
   SegmentedControl,
-  StatusBadge,
   TextInput,
   Textarea,
   Tile,
@@ -133,13 +132,13 @@ const TickIcon = hi(Tick02Icon);
 
 type Choice = { value: string; title: string; description?: string; icon?: (props: { className?: string }) => React.ReactNode };
 
-const PLATFORM_CHOICES: Choice[] = [
+export const PLATFORM_CHOICES: Choice[] = [
   { value: "LinkedIn", title: "LinkedIn", description: "Sponsored content", icon: LinkedInMark },
   { value: "Meta", title: "Meta", description: "Facebook and Instagram", icon: MetaMark },
   { value: "both", title: "Both", description: "LinkedIn and Meta", icon: BothMarks },
 ];
 
-const SELLS_CHOICES: Choice[] = [
+export const SELLS_CHOICES: Choice[] = [
   { value: "b2b", title: "Companies", description: "B2B", icon: CompanyIcon },
   { value: "b2c", title: "People", description: "B2C", icon: PeopleIcon },
   { value: "both", title: "Both", description: "B2B and B2C", icon: BothIcon },
@@ -148,7 +147,7 @@ const SELLS_CHOICES: Choice[] = [
 /** The short questions asked while the site is read. One screen each. */
 export const QUESTION_COUNT = 3;
 
-const GOAL_CHOICES: Choice[] = AD_GOALS.map((goal) => ({ value: goal.id, title: goal.label, icon: GOAL_ICONS[goal.id] }));
+export const GOAL_CHOICES: Choice[] = AD_GOALS.map((goal) => ({ value: goal.id, title: goal.label, icon: GOAL_ICONS[goal.id] }));
 
 function questionOf(index: number, business: BusinessProfile): { title: string; body: string; choices: Choice[]; value: string; pick: (value: string) => BusinessProfile } {
   if (index === 1) {
@@ -295,12 +294,12 @@ export function assetUrl(key: string): string {
   return `/api/brand/assets/${key.split("/").map(encodeURIComponent).join("/")}`;
 }
 
-function sizeLabel(bytes: number): string {
+export function sizeLabel(bytes: number): string {
   if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
   return `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
-async function uploadOne(file: File, kind: BrandAssetKind): Promise<BrandAsset> {
+export async function uploadOne(file: File, kind: BrandAssetKind): Promise<BrandAsset> {
   const mime = file.type || (file.name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "");
   const sign = await fetch("/api/brand/assets", {
     method: "POST",
@@ -320,7 +319,7 @@ async function uploadOne(file: File, kind: BrandAssetKind): Promise<BrandAsset> 
 const ACCEPT = "application/pdf,image/png,image/jpeg,image/webp,image/gif,image/svg+xml,video/mp4,video/quicktime,video/webm";
 
 /** One drop for every file: a PDF is the brand manual, a video is an ad, an image starts as an ad and can be retagged. */
-function kindOf(file: File): BrandAssetKind {
+export function kindOf(file: File): BrandAssetKind {
   const mime = file.type || (file.name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "");
   if (mime === "application/pdf") return "manual";
   if (mime === "image/svg+xml") return "customer-logo";
@@ -542,7 +541,7 @@ export function AssetsStep({ kit, onChange, onBack, onNext }: { kit: BrandKit; o
   );
 }
 
-function ManualSummary({ manual }: { manual: NonNullable<BusinessProfile["manual"]> }) {
+export function ManualSummary({ manual }: { manual: NonNullable<BusinessProfile["manual"]> }) {
   return (
     <div className="mt-ws-7 rounded-ws-container-md border border-ws-static-subtle bg-ws-static-container p-ws-9">
       <p className="typography-label-md">What the manual says</p>
@@ -690,40 +689,6 @@ export function CompetitorsStep({ kit, onChange, onBack, onNext }: { kit: BrandK
         </button>
       )}
       <Footer onBack={onBack} onNext={onNext} nextLabel={confirmed ? `Confirm ${confirmed}` : "Skip for now"} nextDisabled={state === "loading"} />
-    </div>
-  );
-}
-
-/** Right-hand board for the business steps: what we know so far, filling in as the person goes. */
-export function ProfilePanel({ kit, business, reading }: { kit: BrandKit | null; business: BusinessProfile; reading: ReadingState }) {
-  const goal = AD_GOALS.find((item) => item.id === business.goals[0]);
-  const confirmed = business.competitors.filter((item) => item.state === "confirmed");
-  const rows: { label: string; value: string; ready: boolean }[] = [
-    { label: "Goal", value: goal ? [goal.label, ...business.goals.slice(1).map((id) => AD_GOALS.find((item) => item.id === id)?.label)].filter(Boolean).join(", ") : "Not picked", ready: Boolean(goal) },
-    { label: "Platforms", value: business.platforms.join(", ") || "Not picked", ready: business.platforms.length > 0 },
-    { label: "Sells to", value: business.sellsTo === "b2b" ? "Companies" : business.sellsTo === "b2c" ? "People" : business.sellsTo === "both" ? "Companies and people" : "Not picked", ready: Boolean(business.sellsTo) },
-    { label: "Products", value: business.products.length ? business.products.slice(0, 3).map((item) => item.name).filter(Boolean).join(", ") + (business.products.length > 3 ? ` +${business.products.length - 3}` : "") : kit ? "None found" : "Reading", ready: business.products.length > 0 },
-    { label: "Who buys", value: business.buyers.length ? business.buyers.map((item) => item.name).filter(Boolean).slice(0, 2).join("; ") : kit ? "None found" : "Reading", ready: business.buyers.length > 0 },
-    { label: "Positioning", value: business.positioning || (kit ? "Not set" : "Reading"), ready: Boolean(business.positioning) },
-    { label: "Customers", value: business.customers.length ? business.customers.slice(0, 4).join(", ") + (business.customers.length > 4 ? ` +${business.customers.length - 4}` : "") : kit ? "None found" : "Reading", ready: business.customers.length > 0 },
-    { label: "Files", value: business.assets.length || business.figmaLinks.length ? `${business.assets.length} ${business.assets.length === 1 ? "file" : "files"}${business.figmaLinks.length ? `, ${business.figmaLinks.length} Figma` : ""}` : "None yet", ready: business.assets.length + business.figmaLinks.length > 0 },
-    { label: "Competitors", value: confirmed.length ? confirmed.slice(0, 4).map((item) => item.name).join(", ") + (confirmed.length > 4 ? ` +${confirmed.length - 4}` : "") : "Not confirmed", ready: confirmed.length > 0 },
-  ];
-  return (
-    <div className="flex flex-col gap-ws-7 self-start rounded-ws-container-lg bg-ws-static-container p-ws-9 lg:sticky lg:top-ws-9">
-      <div className="flex items-center justify-between gap-ws-5 px-ws-3">
-        <span className="typography-title-sm">{kit?.name || reading.host || "Your business"}</span>
-        <StatusBadge size="sm" color={reading.error ? "negative" : kit ? "positive" : "info"}>{reading.error ? "Reading stopped" : kit ? "Read" : "Reading"}</StatusBadge>
-      </div>
-      {business.summary ? <p className="typography-body-sm px-ws-3 text-ws-static-subtle">{business.summary}</p> : null}
-      <dl className="grid gap-ws-3">
-        {rows.map((row) => (
-          <div key={row.label} className="flex items-baseline justify-between gap-ws-9 rounded-ws-container-sm bg-ws-static-background px-ws-9 py-ws-7">
-            <dt className="typography-label-sm shrink-0 text-ws-static-subtle">{row.label}</dt>
-            <dd className={`typography-body-sm min-w-0 truncate text-right ${row.ready ? "text-ws-static-strong" : "text-ws-static-subtle"}`}>{row.value}</dd>
-          </div>
-        ))}
-      </dl>
     </div>
   );
 }

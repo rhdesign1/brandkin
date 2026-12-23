@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { AccountProfile } from "@/components/account-menu";
-import { OnboardingKit } from "@/components/onboarding-kit";
+import { BrandView } from "@/components/brand/brand-view";
+import type { BrandTab } from "@/lib/brand-strength";
 import { coerceBrandKit, type BrandKit } from "@/lib/generate/types";
 
 function readLocalKit(): BrandKit | null {
@@ -14,16 +15,18 @@ function readLocalKit(): BrandKit | null {
   }
 }
 
-/** Saved kit summary and edits. People with no kit go to first-time onboarding. */
+/** The saved brand, from the server or this browser. People with none go to first-time onboarding. */
 export function BrandKitAccount({
   stored,
   clerk,
   admin,
+  tab,
   profile,
 }: {
   stored: BrandKit | null;
   clerk: boolean;
   admin: boolean;
+  tab: BrandTab;
   profile?: AccountProfile | null;
 }) {
   const router = useRouter();
@@ -57,16 +60,5 @@ export function BrandKitAccount({
   }, [router, stored]);
 
   if (!ready || !kit) return null;
-  return (
-    <OnboardingKit
-      open
-      surface="account"
-      savedKit={kit}
-      clerk={clerk}
-      admin={admin}
-      profile={profile}
-      onClose={() => router.push("/")}
-      onSaved={() => router.push("/")}
-    />
-  );
+  return <BrandView initial={kit} initialTab={tab} clerk={clerk} admin={admin} profile={profile} />;
 }

@@ -24,5 +24,5 @@ export default async function OnboardingPage({
     const kit = await loadBrandKit(actor.userId).catch(() => null);
     if (kit) redirect("/brand");
   }
-  return <OnboardingJourney preview={preview} clerk={clerkConfigured()} admin={actor.plan === "admin"} />;
+  return <OnboardingJourney preview={preview} clerk={clerkConfigured()} />;
 }

@@ -1,6 +1,7 @@
 import { supabaseConfigured } from "@/lib/auth";
 import { copyModelId, providerStatus } from "@/lib/generate/providers";
 import { supabaseRest } from "@/lib/supabase-rest";
+import type { HistoryRow } from "@/lib/generate/history";
 import type { BrandKit, GeneratedVariant } from "@/lib/generate/types";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -131,12 +132,28 @@ export async function logVariant(generationId: string, slot: number, variant: Ge
           imageUrl: variant.imageUrl,
           providers: variant.providers,
           score: variant.score,
+          layout: variant.layout,
+          formatId: variant.format.id,
+          quoteBy: variant.quoteBy,
         },
       }),
     });
     return data[0]?.id ?? null;
   } catch {
     return null;
+  }
+}
+
+/** The person's latest runs with their ads, newest first. Empty when nothing is stored or the read fails. */
+export async function loadHistory(userId: string, limit: number): Promise<HistoryRow[]> {
+  if (!supabaseConfigured()) return [];
+  try {
+    const { data } = await supabaseRest<HistoryRow[]>(
+      `generations?user_id=eq.${encodeURIComponent(userId)}&select=id,brief,reference_ad_id,created_at,generation_variants!inner(id,slot,headline,body,cta,archetype_no,output)&order=created_at.desc&limit=${limit}`,
+    );
+    return data ?? [];
+  } catch {
+    return [];
   }
 }
 

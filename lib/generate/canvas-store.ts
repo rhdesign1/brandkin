@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import type { BuildPhase } from "@/lib/generate/build";
 import type { BuildEvent } from "@/lib/generate/run";
 import type { AdLayout } from "@/lib/generate/layouts";
+import type { HistorySet } from "@/lib/generate/history";
 import type { GeneratedVariant } from "@/lib/generate/types";
 
 export type CanvasSlot = {
@@ -38,7 +39,8 @@ const sessionKey = "adkin.session";
 const recentsKey = "adkin.recents";
 const MAX_RECENTS = 12;
 
-export type RecentSet = { id: string; title: string; at: number; slots: CanvasSlot[]; chat: ChatItem[] };
+/** `startedAt` comes from the generation log: when the set's first run began. */
+export type RecentSet = { id: string; title: string; at: number; slots: CanvasSlot[]; chat: ChatItem[]; startedAt?: number };
 
 let slots: CanvasSlot[] = [];
 let chat: ChatItem[] = [];
@@ -98,10 +100,82 @@ function keepSession() {
   if (!ready.length) return;
   readRecents();
   const known = recents.find((item) => item.id === session);
-  const next: RecentSet = { id: session, title: known?.title || titleFrom(chat), at: Date.now(), slots: ready, chat };
-  recents = [next, ...recents.filter((item) => item.id !== session)].slice(0, MAX_RECENTS);
+  const next: RecentSet = { ...known, id: session, title: known?.title || titleFrom(chat), at: Date.now(), slots: ready, chat };
+  const runs = runsOf(ready);
+  // A set brought back from the log goes once the same run is kept here with its thread.
+  recents = [next, ...recents.filter((item) => item.id !== session && !(item.id.startsWith("run-") && [...runsOf(item.slots)].every((id) => runs.has(id))))].slice(0, MAX_RECENTS);
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(writeRecents, 400);
+}
+
+function runsOf(items: CanvasSlot[]): Set<string> {
+  return new Set(items.flatMap((slot) => slot.variant?.generationId ?? []));
+}
+
+let restored = false;
+
+/**
+ * Brings the person's earlier runs back from the server, once per page load, so Recents and the bell
+ * have their ads in a new browser too. A run already kept here stays as it is; one that may still be
+ * building waits for its own tab.
+ */
+export async function restoreSets(): Promise<void> {
+  if (restored || typeof window === "undefined") return;
+  restored = true;
+  try {
+    const response = await fetch("/api/generate/history");
+    if (!response.ok) return;
+    const { sets } = (await response.json()) as { sets?: HistorySet[] };
+    addHistory(sets ?? []);
+  } catch {
+    // Offline or signed out: the sets kept in this browser are still there.
+  }
+}
+
+export function addHistory(sets: HistorySet[]) {
+  readRecents();
+  const known = new Set(recents.flatMap((item) => [...runsOf(item.slots)]));
+  const added = sets
+    .filter((item) => !known.has(item.generationId) && Date.now() - item.at > 5 * 60_000)
+    .map((item): RecentSet => ({
+      id: `run-${item.generationId}`,
+      title: item.title,
+      at: item.at,
+      startedAt: item.at,
+      chat: [],
+      slots: item.variants.map((variant) => ({
+        id: variant.id,
+        state: "ready",
+        phase: "done",
+        status: "Reviewing",
+        headline: variant.headline,
+        body: variant.body,
+        cta: variant.cta,
+        width: variant.format.width,
+        height: variant.format.height,
+        colors: variant.colors,
+        imageUrl: variant.imageUrl,
+        layout: variant.layout,
+        variant,
+      })),
+    }));
+  // Sets already here learn when they began, so a notice that names no set can find them too.
+  const began = new Map(sets.map((item) => [item.generationId, item.at]));
+  let dated = false;
+  const kept = recents.map((item) => {
+    if (item.startedAt) return item;
+    const times = [...runsOf(item.slots)].flatMap((id) => began.get(id) ?? []);
+    if (!times.length) return item;
+    dated = true;
+    return { ...item, startedAt: Math.min(...times) };
+  });
+  if (!added.length && !dated) return;
+  recents = [...kept, ...added].sort((a, b) => b.at - a.at).slice(0, MAX_RECENTS);
+  writeRecents();
+  // A link to one of these sets was opened before it was here.
+  const wanted = new URLSearchParams(window.location.search).get("s");
+  if (wanted && wanted !== session && added.some((item) => item.id === wanted)) openSession(wanted);
+  else listeners.forEach((listener) => listener());
 }
 
 function titleFrom(items: ChatItem[]): string {

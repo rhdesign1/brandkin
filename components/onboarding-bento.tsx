@@ -28,7 +28,7 @@ const CloseIcon = hi(Cancel01Icon);
 const UploadIcon = hi(Upload04Icon);
 
 const SELLS_LABEL: Record<string, string> = { b2b: "Businesses", b2c: "People", both: "Businesses and people" };
-const VISUAL_KINDS: { value: VisualStyle["kind"]; title: string; description: string }[] = [
+export const VISUAL_KINDS: { value: VisualStyle["kind"]; title: string; description: string }[] = [
   { value: "product-ui", title: "Product UI", description: "Screens of the product" },
   { value: "photography", title: "Photography", description: "Real people and places" },
   { value: "illustration", title: "Illustration", description: "Drawn shapes and scenes" },
@@ -37,7 +37,7 @@ const VISUAL_KINDS: { value: VisualStyle["kind"]; title: string; description: st
 ];
 
 /** Black or white, whichever reads on this color. */
-function inkOn(hex: string): string {
+export function inkOn(hex: string): string {
   const value = hex.replace("#", "");
   const full = value.length === 3 ? value.split("").map((char) => char + char).join("") : value.slice(0, 6);
   const [r, g, b] = [0, 2, 4].map((at) => Number.parseInt(full.slice(at, at + 2), 16) / 255);
@@ -51,17 +51,17 @@ function isHex(value: string): boolean {
   return /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(value.trim());
 }
 
-function hostOf(url: string): string {
+export function hostOf(url: string): string {
   return url.trim().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "");
 }
 
-const USAGE_LABEL: Record<KitColor["usage"], string> = { page: "Page", section: "Section", cta: "Button", secondary: "Secondary", link: "Link", highlight: "Highlight" };
+export const USAGE_LABEL: Record<KitColor["usage"], string> = { page: "Page", section: "Section", cta: "Button", secondary: "Secondary", link: "Link", highlight: "Highlight" };
 
-function Logo({ url, name, background }: { url: string | null; name: string; background: string }) {
+export function Logo({ url, name, background, className = "h-[88px]" }: { url: string | null; name: string; background: string; className?: string }) {
   const svg = url?.startsWith("data:image/svg+xml") ? decodeURIComponent(url.split(",").slice(1).join(",")) : "";
   const safe = svg.trim().startsWith("<svg") && !/<script/i.test(svg) ? svg : "";
   return (
-    <div className="flex h-[88px] items-center justify-center overflow-hidden rounded-ws-container-sm px-ws-9 [&_svg]:max-h-10 [&_svg]:w-auto [&_svg]:max-w-full" style={{ background, color: inkOn(background) }}>
+    <div className={`flex items-center justify-center overflow-hidden rounded-ws-container-sm px-ws-9 [&_svg]:max-h-10 [&_svg]:w-auto [&_svg]:max-w-full ${className}`} style={{ background, color: inkOn(background) }}>
       {safe ? <span dangerouslySetInnerHTML={{ __html: safe }} /> : url ? <img src={url} alt={`${name} logo`} className="max-h-12 w-auto max-w-[200px] object-contain" /> : <span className="text-[22px] font-semibold tracking-[-0.03em]">{name || "Logo"}</span>}
     </div>
   );
@@ -105,7 +105,7 @@ function Waiting({ label }: { label: string }) {
   );
 }
 
-function BrandFonts({ fonts }: { fonts: KitFont[] }) {
+export function BrandFonts({ fonts }: { fonts: KitFont[] }) {
   useBrandFonts(fonts);
   return null;
 }
@@ -120,12 +120,12 @@ function buttonStyle(button: KitButton) {
   };
 }
 
-function BrandButton({ button, label, font }: { button: KitButton; label: string; font: string }) {
+export function BrandButton({ button, label, font }: { button: KitButton; label: string; font: string }) {
   return <span className="inline-flex h-10 items-center px-[18px] text-[14px] font-medium whitespace-nowrap" style={{ ...buttonStyle(button), fontFamily: fontStack(font) }}>{label}</span>;
 }
 
 /** The two buttons the ads use. Made up from the palette when the site gave none. */
-function buttonsOf(kit: { buttons: KitButton[]; colors: KitColor[] }): KitButton[] {
+export function buttonsOf(kit: { buttons: KitButton[]; colors: KitColor[] }): KitButton[] {
   const cta = kit.colors.find((color) => color.usage === "cta")?.hex || kit.colors.find((color) => color.role === "accent")?.hex || "#111111";
   const page = kit.colors.find((color) => color.role === "background")?.hex || "#ffffff";
   const primary = kit.buttons.find((button) => button.role === "primary") ?? { role: "primary", shape: "rounded", radiusPx: 8, treatment: "fill", fill: cta, text: inkOn(cta), border: null, padding: "10px 18px", casing: "as-typed", hasIcon: false };
@@ -152,7 +152,7 @@ function Donut({ shares, colors }: { shares: number[]; colors: string[] }) {
   );
 }
 
-const WEIGHT_NAME: Record<number, string> = { 100: "Thin", 200: "Extra Light", 300: "Light", 400: "Regular", 500: "Medium", 600: "Semibold", 700: "Bold", 800: "Extra Bold", 900: "Black" };
+export const WEIGHT_NAME: Record<number, string> = { 100: "Thin", 200: "Extra Light", 300: "Light", 400: "Regular", 500: "Medium", 600: "Semibold", 700: "Bold", 800: "Extra Bold", 900: "Black" };
 const GOAL_LABEL = Object.fromEntries(AD_GOALS.map((goal) => [goal.id, goal.label])) as Record<string, string>;
 const SELLS_SHORT: Record<string, string> = { b2b: "Companies", b2c: "People", both: "Companies and people" };
 
@@ -239,13 +239,13 @@ export function BrandBento({ kit, found, reading, website, business, progress, o
 }
 
 /** One cell of the brand card (Figma 41:2): 20px padding, a 12px label, and Edit at the top right that shows on hover or focus. */
-function KitCell({ label, onEdit, className = "", children }: { label: string; onEdit?: () => void; className?: string; children: ReactNode }) {
+export function KitCell({ label, onEdit, shown = false, className = "", children }: { label: string; onEdit?: () => void; /** Edit is always in view, not only on hover. */ shown?: boolean; className?: string; children: ReactNode }) {
   return (
     <div className={`group/cell relative flex min-w-0 flex-col gap-ws-7 p-[20px] ${className}`}>
       <div className="flex h-[18px] items-center justify-between gap-ws-5">
         <p className="text-[12px] leading-[16px] font-medium text-ws-static-subtle">{label}</p>
         {onEdit ? (
-          <LinkButton asChild variant="secondary" size="sm" className="gap-[6px] text-[13px] leading-[18px] opacity-0 transition-opacity group-hover/cell:opacity-100 focus-visible:opacity-100">
+          <LinkButton asChild variant="secondary" size="sm" className={`gap-[6px] text-[13px] leading-[18px] ${shown ? "text-ws-static-subtle hover:text-ws-static-strong" : "opacity-0 transition-opacity group-hover/cell:opacity-100 focus-visible:opacity-100"}`}>
             <button type="button" onClick={onEdit} aria-label={`Edit ${label.toLowerCase()}`}>
               <Hi icon={PencilEdit02Icon} size={14} />
               Edit
@@ -396,27 +396,19 @@ const PANEL_TITLE: Record<Panel, string> = {
   visual: "Look of the images",
 };
 
-function EditPanel({ panel, kit, onChange, onClose }: { panel: Panel | null; kit: BrandKit; onChange: (kit: BrandKit) => void; onClose: () => void }) {
+/** The side panel every part of the brand is edited in. */
+export function PanelFrame({ title, open, onClose, children }: { title: string; open: boolean; onClose: () => void; children: ReactNode }) {
   return (
-    <Sidepanel open={panel !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
+    <Sidepanel open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
       <Sidepanel.Panel side="right" size="sm" className="inset-y-0 right-0 max-h-none max-w-[440px] rounded-none">
         <Sidepanel.Header divider={false} className="flex-row items-center justify-between pt-[28px] pb-ws-9">
-          <Sidepanel.Title className="text-[20px] leading-[28px] font-medium">{panel ? PANEL_TITLE[panel] : ""}</Sidepanel.Title>
+          <Sidepanel.Title className="text-[20px] leading-[28px] font-medium">{title}</Sidepanel.Title>
           <Sidepanel.Description className="sr-only">Changes save as you type.</Sidepanel.Description>
           <Sidepanel.Close asChild>
             <IconButton type="button" icon={CloseIcon} aria-label="Close" size="sm" variant="secondary" className="rounded-ws-control-full" />
           </Sidepanel.Close>
         </Sidepanel.Header>
-        <Sidepanel.Content className="[&>section:first-child]:mt-0 [&>div:first-child]:mt-0">
-          {panel === "brand" ? <BrandEditor kit={kit} onChange={onChange} /> : null}
-          {panel === "colors" ? <ColorsEditor kit={kit} onChange={onChange} /> : null}
-          {panel === "type" ? <TypeEditor kit={kit} onChange={onChange} /> : null}
-          {panel === "buttons" ? <ButtonsEditor kit={kit} onChange={onChange} /> : null}
-          {panel === "buyers" ? <BuyersEditor kit={kit} onChange={onChange} /> : null}
-          {panel === "products" ? <ProductsEditor kit={kit} onChange={onChange} /> : null}
-          {panel === "positioning" ? <PositioningEditor kit={kit} onChange={onChange} /> : null}
-          {panel === "visual" ? <VisualEditor kit={kit} onChange={onChange} /> : null}
-        </Sidepanel.Content>
+        <Sidepanel.Content className="[&>section:first-child]:mt-0 [&>div:first-child]:mt-0">{children}</Sidepanel.Content>
         <Sidepanel.Footer>
           <Button type="button" size="lg" className="w-full rounded-ws-control-full text-[15px]" onClick={onClose}>Done</Button>
         </Sidepanel.Footer>
@@ -425,14 +417,59 @@ function EditPanel({ panel, kit, onChange, onClose }: { panel: Panel | null; kit
   );
 }
 
-type EditorProps = { kit: BrandKit; onChange: (kit: BrandKit) => void };
+function EditPanel({ panel, kit, onChange, onClose }: { panel: Panel | null; kit: BrandKit; onChange: (kit: BrandKit) => void; onClose: () => void }) {
+  return (
+    <PanelFrame title={panel ? PANEL_TITLE[panel] : ""} open={panel !== null} onClose={onClose}>
+      {panel === "brand" ? <BrandEditor kit={kit} onChange={onChange} /> : null}
+      {panel === "colors" ? <ColorsEditor kit={kit} onChange={onChange} /> : null}
+      {panel === "type" ? <TypeEditor kit={kit} onChange={onChange} /> : null}
+      {panel === "buttons" ? <ButtonsEditor kit={kit} onChange={onChange} /> : null}
+      {panel === "buyers" ? <BuyersEditor kit={kit} onChange={onChange} /> : null}
+      {panel === "products" ? <ProductsEditor kit={kit} onChange={onChange} /> : null}
+      {panel === "positioning" ? <PositioningEditor kit={kit} onChange={onChange} /> : null}
+      {panel === "visual" ? <VisualEditor kit={kit} onChange={onChange} /> : null}
+    </PanelFrame>
+  );
+}
 
-function setBusiness(kit: BrandKit, onChange: (kit: BrandKit) => void, patch: Partial<BusinessProfile>) {
+export type EditorProps = { kit: BrandKit; onChange: (kit: BrandKit) => void };
+
+export function setBusiness(kit: BrandKit, onChange: (kit: BrandKit) => void, patch: Partial<BusinessProfile>) {
   onChange({ ...kit, business: { ...kit.business, ...patch } });
 }
 
-function BrandEditor({ kit, onChange }: EditorProps) {
+/** Names an ad may show as social proof. */
+export function CustomersEditor({ kit, onChange }: EditorProps) {
   const [customer, setCustomer] = useState("");
+  const business = kit.business;
+  return (
+    <section>
+      <h3 className="typography-label-md" id="customers-label">Customers you can name</h3>
+      <p className="typography-body-md mt-ws-3 text-ws-static-subtle">Names an ad may show as social proof.</p>
+      {business.customers.length ? (
+        <div className="mt-ws-7 flex flex-wrap gap-ws-5" aria-labelledby="customers-label" role="list">
+          {business.customers.map((item) => (
+            <Chip key={item} size="sm" role="listitem">
+              <Chip.Label>{item}</Chip.Label>
+              <Chip.IconButton icon={CloseIcon} aria-label={`Remove ${item}`} onClick={() => setBusiness(kit, onChange, { customers: business.customers.filter((entry) => entry !== item) })} />
+            </Chip>
+          ))}
+        </div>
+      ) : null}
+      <form className="mt-ws-7 flex gap-ws-5" onSubmit={(event) => {
+        event.preventDefault();
+        const value = customer.trim();
+        if (value && !business.customers.includes(value)) setBusiness(kit, onChange, { customers: [...business.customers, value].slice(0, 16) });
+        setCustomer("");
+      }}>
+        <TextInput aria-label="Customer name" placeholder="Add a customer" size="sm" value={customer} onChange={(event) => setCustomer(event.target.value)} />
+        <Button type="submit" preset="border" variant="secondary" size="sm" disabled={!customer.trim()}>Add</Button>
+      </form>
+    </section>
+  );
+}
+
+export function BrandEditor({ kit, onChange }: EditorProps) {
   const business = kit.business;
   const page = kit.colors.find((color) => color.role === "background")?.hex || "#ffffff";
   return (
@@ -458,36 +495,14 @@ function BrandEditor({ kit, onChange }: EditorProps) {
       <FormField label="What you do" htmlFor="brand-summary" helperText="One or two sentences.">
         <Textarea id="brand-summary" rows={3} value={business.summary} onChange={(event) => setBusiness(kit, onChange, { summary: event.target.value })} />
       </FormField>
-      <section>
-        <h3 className="typography-label-md" id="customers-label">Customers you can name</h3>
-        <p className="typography-body-md mt-ws-3 text-ws-static-subtle">Names an ad may show as social proof.</p>
-        {business.customers.length ? (
-          <div className="mt-ws-7 flex flex-wrap gap-ws-5" aria-labelledby="customers-label" role="list">
-            {business.customers.map((item) => (
-              <Chip key={item} size="sm" role="listitem">
-                <Chip.Label>{item}</Chip.Label>
-                <Chip.IconButton icon={CloseIcon} aria-label={`Remove ${item}`} onClick={() => setBusiness(kit, onChange, { customers: business.customers.filter((entry) => entry !== item) })} />
-              </Chip>
-            ))}
-          </div>
-        ) : null}
-        <form className="mt-ws-7 flex gap-ws-5" onSubmit={(event) => {
-          event.preventDefault();
-          const value = customer.trim();
-          if (value && !business.customers.includes(value)) setBusiness(kit, onChange, { customers: [...business.customers, value].slice(0, 16) });
-          setCustomer("");
-        }}>
-          <TextInput aria-label="Customer name" placeholder="Add a customer" size="sm" value={customer} onChange={(event) => setCustomer(event.target.value)} />
-          <Button type="submit" preset="border" variant="secondary" size="sm" disabled={!customer.trim()}>Add</Button>
-        </form>
-      </section>
+      <CustomersEditor kit={kit} onChange={onChange} />
     </div>
   );
 }
 
 const COLOR_USAGES: KitColor["usage"][] = ["page", "cta", "secondary", "link", "section", "highlight"];
 
-function ColorsEditor({ kit, onChange }: EditorProps) {
+export function ColorsEditor({ kit, onChange }: EditorProps) {
   function update(index: number, patch: Partial<KitColor>) {
     onChange({ ...kit, colors: kit.colors.map((color, at) => (at === index ? { ...color, ...patch } : color)) });
   }
@@ -522,7 +537,7 @@ function ColorsEditor({ kit, onChange }: EditorProps) {
   );
 }
 
-function TypeEditor({ kit, onChange }: EditorProps) {
+export function TypeEditor({ kit, onChange }: EditorProps) {
   function ensure(role: KitFont["role"]): KitFont {
     return kit.fonts.find((font) => font.role === role) ?? { role, family: "", weight: role === "display" ? 560 : 400, sizePx: null, letterSpacing: null, source: "system", cssUrl: null };
   }
@@ -555,7 +570,7 @@ const SHAPES: { value: KitButton["shape"]; title: string; radius: number }[] = [
 ];
 
 /** Buttons are picked by eye (Figma 33:300): a shape for each button, then one color from the palette. No numbers to type. */
-function ButtonsEditor({ kit, onChange }: EditorProps) {
+export function ButtonsEditor({ kit, onChange }: EditorProps) {
   const pairs = buttonsOf(kit);
   const font = kit.fonts.find((item) => item.role === "text")?.family || "";
   const palette = Array.from(new Set(kit.colors.map((color) => color.hex.toLowerCase()).filter(isHex)));
@@ -600,7 +615,7 @@ function ButtonsEditor({ kit, onChange }: EditorProps) {
   );
 }
 
-function BuyersEditor({ kit, onChange }: EditorProps) {
+export function BuyersEditor({ kit, onChange }: EditorProps) {
   const business = kit.business;
   return (
     <ListEditor
@@ -629,7 +644,7 @@ function BuyersEditor({ kit, onChange }: EditorProps) {
   );
 }
 
-function ProductsEditor({ kit, onChange }: EditorProps) {
+export function ProductsEditor({ kit, onChange }: EditorProps) {
   const business = kit.business;
   return (
     <ListEditor
@@ -668,7 +683,7 @@ function PositioningEditor({ kit, onChange }: EditorProps) {
   );
 }
 
-function VisualEditor({ kit, onChange }: EditorProps) {
+export function VisualEditor({ kit, onChange }: EditorProps) {
   const visual = kit.visual || emptyVisual();
   return (
     <div className="grid gap-ws-12">
