@@ -1,3 +1,4 @@
+import type { AdIcon } from "@/lib/generate/ad-icons";
 import type { AdLayout } from "@/lib/generate/layouts";
 import { asPaint } from "@/lib/generate/paint";
 
@@ -496,6 +497,8 @@ export type GeneratedVariant = AdCopy & {
   basedOn?: VariantReference | null;
   /** How the card is laid out. Older variants have none and show as "stack". */
   layout?: AdLayout;
+  /** The channels or tools the ad names, drawn in place of a picture. */
+  icons?: AdIcon[];
   /** Who said the quote, when a quote card prints a customer's words from the brand's site. */
   quoteBy?: string;
 };

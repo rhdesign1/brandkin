@@ -440,7 +440,7 @@ export async function higgsfieldImage(prompt: string): Promise<string | null> {
       Authorization: `Key ${creds.id}:${creds.secret}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ prompt: `${prompt}. No text, no letters, no logo, no watermark.` }),
+    body: JSON.stringify({ prompt: /\bno (?:text|words|letters)\b/i.test(prompt) ? prompt : `${prompt.replace(/[.\s]+$/, "")}. No text, no letters, no logo, no watermark.` }),
   });
   if (!submitted.ok) return null;
   const job = (await submitted.json()) as { request_id?: string; status_url?: string };

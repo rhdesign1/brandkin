@@ -72,16 +72,30 @@ export function layoutCopyRule(layout: AdLayout): string {
   }
 }
 
-/** What the picture shows, per layout. Never text: the ad's words are set in the brand's type. */
-export function layoutImageBrief(layout: AdLayout): string {
-  switch (layout) {
-    case "photo":
-      return "An editorial photograph of a real working situation this product's buyers know, natural light, shallow depth of field, calm area near the bottom third for a headline.";
-    case "split":
-      return "A close, tactile still life or abstract object that stands for the product's outcome, plain backdrop, strong single subject, generous negative space.";
-    default:
-      return "A clean supporting picture of the product's outcome, simple composition, one subject.";
-  }
+/** What each layout's headline is about, so a set of four does not say the same line four times. */
+const SUBJECT: Record<AdLayout, string> = {
+  photo: "a moment in the buyer's day when this matters",
+  split: "what the product brings together or takes off the buyer's hands, named concretely",
+  type: "the buyer's problem, said sharply",
+  stat: "a number from the brand's own claims and proof",
+  quote: "",
+  stack: "what the buyer has once it works",
+};
+
+/** One ad's part in its set. The person's own message still wins: then only the wording differs. */
+export function setRule(layouts: AdLayout[], index: number): string {
+  const layout = layouts[index];
+  if (layouts.length < 2 || !SUBJECT[layout]) return "";
+  const number = layout !== "stat" && layouts.includes("stat") ? " Another ad of the set carries the brand's number, so leave numbers out of this headline." : "";
+  return `This ad is seen beside ${layouts.length - 1} others of the same set and must not repeat their headline: this one is about ${SUBJECT[layout]}.${number} If the brief asks for one specific message, keep that message and only word it differently.`;
+}
+
+/** The body without the headline said again, which models like to put on its first line. */
+export function withoutHeadline(body: string, headline: string): string {
+  const plain = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}%]+/gu, " ").trim();
+  const [first, ...rest] = body.trim().split(/\n+|(?<=[.!?]["”]?)\s+/);
+  const left = rest.join(" ").trim();
+  return left && plain(first) === plain(headline) ? left : body.trim();
 }
 
 export const NO_TEXT_RULE = "Absolutely no text, letters, numbers, words, captions, signage, screens with writing, UI, logos or watermarks anywhere in the image.";

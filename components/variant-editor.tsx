@@ -105,6 +105,7 @@ export function VariantEditor({ id, onMore }: { id: string; onMore: (variant: Ge
                 colors={colors}
                 logo={cardLogo(kit)}
                 image={variant.imageUrl}
+                icons={variant.icons}
                 brand={kit?.name || ""}
                 display={fontFace(kit, "display")}
                 text={fontFace(kit, "text")}
@@ -259,7 +260,7 @@ function downloadHtml(variant: GeneratedVariant) {
   for (const format of AD_FORMATS) {
     const kit = storedKit();
     const layout = variant.layout ?? "stack";
-    const html = archetypeHtml({ archetypeNo: variant.archetypeNo, copy: variant, format, layout, colors: drawnColors(variant.colors, kit, layout), imageUrl: variant.imageUrl, kit });
+    const html = archetypeHtml({ archetypeNo: variant.archetypeNo, copy: variant, format, layout, colors: drawnColors(variant.colors, kit, layout), imageUrl: variant.imageUrl, icons: variant.icons, kit });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(new Blob([html], { type: "text/html" }));
     link.download = `${variant.id}-${format.id}.html`;

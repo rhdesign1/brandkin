@@ -126,6 +126,7 @@ export function GeneratedCard({ slot, onOpen }: { slot: CanvasSlot; onOpen?: () 
             colors={colors}
             logo={show("logo") ? cardLogo(kit, slot.logoUrl) : null}
             image={show("visual") ? image : null}
+            icons={slot.variant?.icons}
             brand={kit?.name || ""}
             display={display}
             text={textFont}

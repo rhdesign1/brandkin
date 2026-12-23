@@ -1,9 +1,11 @@
+import { adIcons } from "@/lib/generate/ad-icons";
 import { phaseLabel, type BuildPhase } from "@/lib/generate/build";
 import { visualPrompt } from "@/lib/generate/kit-shape";
+import { picturePrompt } from "@/lib/generate/picture";
 import { composeDeltas, composeText, generateSupportingImage, providerStatus } from "@/lib/generate/providers";
 import { referenceBrief, type ReferenceAd } from "@/lib/generate/references";
 import type { AdStructure } from "@/lib/generate/structure";
-import { layoutCopyRule, layoutFor, layoutHasImage, layoutImageBrief, NO_TEXT_RULE, planLayouts, type AdLayout } from "@/lib/generate/layouts";
+import { layoutCopyRule, layoutFor, layoutHasImage, planLayouts, setRule, withoutHeadline, type AdLayout } from "@/lib/generate/layouts";
 import { palette } from "@/lib/generate/templates";
 import { quoteByline, type AdColors, type AdFormat, type BrandKit, type GeneratedVariant, type HookIdea, type KitQuote, type VariantReference } from "@/lib/generate/types";
 import { ARCHETYPE_FULL } from "@/lib/taxonomy";
@@ -220,6 +222,8 @@ function kitCopy(kit: BrandKit | null, index: number): { headline: string; body:
 
 /** The stream route may run 60 s; images get what is left of 50 s from the start of the run. */
 const IMAGE_BUDGET_MS = 50_000;
+/** A picture is drawn from the headline. When that takes longer than this, it starts from the brand alone, to be there in time. */
+const HEADLINE_WAIT_MS = 12_000;
 
 function beat(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -301,23 +305,20 @@ export async function* streamBuild(input: {
   });
   // Four variants, four layouts: the first keeps what its reference asked for, the rest take what is left.
   const layouts = planLayouts(drafts.map((draft) => draft.preferred));
-  const subject = [input.kit?.category, input.kit?.audience ? `for ${input.kit.audience}` : ""].filter(Boolean).join(" ").slice(0, 160);
-  const plans = drafts.map((draft, index) => {
-    const layout = layouts[index];
-    // The picture follows the layout and the brand's own visual style. A library ad lends its structure, never its imagery.
-    const imagePrompt = layoutHasImage(layout)
-      ? `${visualPrompt(input.kit?.visual.kind ?? "mixed", input.kit?.visual.notes ?? "", ARCHETYPE_FULL[draft.archetypeNo] ?? input.hook.archetype)} ${layoutImageBrief(layout)}${subject ? ` Subject: ${subject}.` : ""} ${NO_TEXT_RULE}`
-      : "";
-    return { ...draft, layout, imagePrompt };
-  });
-  // Every card gets its own visual. The images are slow, so all of them start now and run while the copy streams;
-  // each card waits for its own only at the visual phase, and never past the function's time budget.
-  const noImage = { url: null, provider: "mock" as const };
-  const images = plans.map((plan) => status.image === "mock" || !plan.imagePrompt
-    ? Promise.resolve(noImage)
-    : generateSupportingImage(plan.imagePrompt).catch(() => noImage));
+  const plans = drafts.map((draft, index) => ({ ...draft, layout: layouts[index] }));
+  // Every card gets its own picture, drawn from what the card says. Pictures are slow, so each starts as soon as its headline is
+  // written and runs while the body is; a card waits for its own only at the visual phase, and never past the function's time budget.
+  const noImage = { url: null, provider: "mock" as const, prompt: "" };
+  const images: (Promise<{ url: string | null; provider: string; prompt: string }> | undefined)[] = [];
+  const startImage = (index: number, headline: string | null) => {
+    const { layout } = plans[index];
+    if (images[index] || status.image === "mock" || !layoutHasImage(layout)) return;
+    images[index] = picturePrompt(headline, layout, input.kit)
+      .then(async (prompt) => ({ ...(await generateSupportingImage(prompt)), prompt }))
+      .catch(() => noImage);
+  };
   const imageFor = (index: number) => Promise.race([
-    images[index],
+    images[index] ?? noImage,
     beat(Math.max(0, IMAGE_BUDGET_MS - (Date.now() - started))).then(() => noImage),
   ]);
   for (let index = 0; index < count; index += 1) {
@@ -327,9 +328,9 @@ export async function* streamBuild(input: {
   // The variants build side by side: one after another, four cards outlast the route's 60 seconds.
   const one = async function* (index: number): AsyncGenerator<BuildEvent> {
     await beat(index * 160);
-    const { reference, archetypeNo, imagePrompt, layout } = plans[index];
+    const { reference, archetypeNo, layout } = plans[index];
     const copy = kitCopy(input.kit, index);
-    const rule = layoutCopyRule(layout);
+    const rule = `${layoutCopyRule(layout)} ${setRule(layouts, index)}`.trim();
     let modelCopy = false;
     // Which model wrote the card, for its label: the one that answered for the body, else the first in line.
     let writer = status.copy;
@@ -343,6 +344,9 @@ export async function* streamBuild(input: {
     yield { index, phase: "blocks", status: phaseLabel("blocks") };
     await beat(220);
     let headline = copy.headline;
+    const late = setTimeout(() => {
+      if (!adIcons("", layout, input.kit).length) startImage(index, null);
+    }, HEADLINE_WAIT_MS);
     // A quote card prints a real customer's words from the brand's site, as written, and names who said them.
     const quote = layout === "quote" ? pickQuote(input.kit, index) : null;
     const quoteBy = quote ? quoteByline(quote) : undefined;
@@ -365,9 +369,13 @@ export async function* streamBuild(input: {
       if (!modelCopy) headline = copy.headline;
       yield { index, phase: "headline", status: phaseLabel("headline"), headline };
     }
+    clearTimeout(late);
+    // An ad about named channels or tools shows those. Any other gets a picture of what its headline says.
+    const icons = adIcons(headline, layout, input.kit);
+    if (!icons.length) startImage(index, headline);
     if (status.copy !== "mock") {
       const composed = await composeText(
-        `Write the body and CTA for this B2B ad. JSON only: {"body":"","cta":""}. No hashtags. Do not copy another brand's name, wording, or imagery. CTA at most 3 words. ${quote ? `The headline is a quote from ${quoteBy}, a customer, printed as said. The body is one short sentence in the brand's voice on what the brand does; do not repeat the quote.` : rule}`,
+        `Write the body and CTA for this B2B ad. JSON only: {"body":"","cta":""}. No hashtags. Do not copy another brand's name, wording, or imagery. CTA at most 3 words. The body adds to the headline and never says it again. ${quote ? `The headline is a quote from ${quoteBy}, a customer, printed as said. The body is one short sentence in the brand's voice on what the brand does; do not repeat the quote.` : rule}`,
         `Headline: ${headline}. ${userPrompt}`,
         { json: true, task: "copy", thinking: "LOW", timeoutMs: Math.max(8_000, IMAGE_BUDGET_MS - (Date.now() - started)) },
       ).catch(() => null);
@@ -376,7 +384,7 @@ export async function* streamBuild(input: {
       if (text) {
         try {
           const parsed = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as { body?: string; cta?: string };
-          if (parsed.body) copy.body = parsed.body;
+          if (parsed.body) copy.body = withoutHeadline(parsed.body, headline);
           if (parsed.cta) copy.cta = parsed.cta;
           if (parsed.body || parsed.cta) modelCopy = true;
         } catch { /* keep the template copy */ }
@@ -386,9 +394,9 @@ export async function* streamBuild(input: {
     await beat(200);
     yield { index, phase: "logo", status: phaseLabel("logo"), logoUrl: input.kit?.logo.primary ?? input.kit?.logo.icon ?? null };
     await beat(180);
-    const imagePending = status.image !== "mock";
+    const imagePending = !icons.length && Boolean(images[index]);
     yield { index, phase: "visual", status: phaseLabel("visual"), imagePending, imageUrl: null };
-    const image = await imageFor(index);
+    const image = icons.length ? noImage : await imageFor(index);
     if (!imagePending) await beat(280);
     yield { index, phase: "visual", status: phaseLabel("visual"), imagePending: false, imageUrl: image.url };
     await beat(160);
@@ -407,11 +415,12 @@ export async function* streamBuild(input: {
       critique: "Mock critic. Scores are deterministic stand-ins, highest first.",
       format: formatAt(index),
       colors,
-      imagePrompt,
+      imagePrompt: image.prompt,
       imageUrl: image.url,
       layout,
+      ...(icons.length ? { icons } : {}),
       ...(quoteBy ? { quoteBy } : {}),
-      providers: { copy: modelCopy ? writer : "mock", image: image.url ? image.provider : "mock", critic: "mock" },
+      providers: { copy: modelCopy ? writer : "mock", image: icons.length ? "icons" : image.url ? image.provider : "mock", critic: "mock" },
       basedOn: reference ? referenceOf(reference) : (input.basedOn ?? null),
     };
     yield { index, phase: "done", status: phaseLabel("done"), variant };

@@ -67,6 +67,7 @@ function RunAd({ slot, order, message }: { slot: CanvasSlot; order: number; mess
             colors={colors}
             logo={cardLogo(kit, slot.logoUrl)}
             image={variant.imageUrl || slot.imageUrl || null}
+            icons={variant.icons}
             brand={kit?.name || ""}
             display={display}
             text={text}

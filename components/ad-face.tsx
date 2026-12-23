@@ -2,6 +2,8 @@
 
 import type { CSSProperties } from "react";
 import { fontStack } from "@/lib/brand-fonts";
+import { iconPicture } from "@/lib/generate/ad-icon-art";
+import type { AdIcon } from "@/lib/generate/ad-icons";
 import { adLogo } from "@/lib/generate/ad-logo";
 import { contrast, luminance } from "@/lib/generate/kit-shape";
 import type { AdLayout } from "@/lib/generate/layouts";
@@ -23,6 +25,8 @@ export type AdFaceProps = {
   /** The brand's logo. Without one the ad prints the brand's name. */
   logo: KitLogo | null;
   image: string | null;
+  /** The channels or tools the ad names, drawn where the picture would be. */
+  icons?: AdIcon[];
   brand: string;
   display: KitFont | null;
   text: KitFont | null;
@@ -57,6 +61,13 @@ function Face(props: AdFaceProps) {
     ? { css: `${gradient}, ${colors.groundBase ?? colors.accent}`, base: colors.groundBase ?? colors.accent, ink: colors.groundText ?? readableOn(colors.groundBase ?? colors.accent) }
     : { css: colors.accent, base: colors.accent, ink: readableOn(colors.accent) };
   const lightInk = (ink: string) => luminance(ink) > 0.55;
+
+  const icons = props.icons ?? [];
+  /** The icons fill their box. Everything in the markup is ours; the one color in it is a checked hex. */
+  function Icons({ className, style }: { className: string; style?: CSSProperties }) {
+    const { background, markup } = iconPicture(icons, colors);
+    return <div aria-hidden className={className} style={{ ...style, containerType: "size", background }} dangerouslySetInnerHTML={{ __html: markup }} />;
+  }
 
   function Cta({ bg, fg, on = colors.bg }: { bg?: string; fg?: string; on?: string }) {
     if (!showCopy || !cta) return null;
@@ -114,7 +125,7 @@ function Face(props: AdFaceProps) {
     return (
       <div className={`absolute inset-0 flex ${wide ? "flex-row" : "flex-col"}`} style={{ background: colors.bg, color: colors.fg }}>
         <div className="relative min-h-0 min-w-0 shrink-0 overflow-hidden" style={wide ? { width: "50%" } : { height: "52%" }}>
-          {image
+          {icons.length ? <Icons className="absolute inset-0" /> : image
             ? <img src={image} alt="" className="absolute inset-0 size-full object-cover" />
             : <div className="absolute inset-0" style={{ background: full.css }} />}
         </div>
@@ -217,15 +228,16 @@ function Face(props: AdFaceProps) {
     );
   }
 
+  const pictured = Boolean(image) || icons.length > 0;
   return (
     <div className="absolute inset-0 flex flex-col" style={{ background: colors.bg, color: colors.fg, padding: "calc(6 * var(--ad-u))", gap: "calc(3 * var(--ad-u))" }}>
       <Logo />
       {showCopy ? (
         <>
-          <span style={{ ...headFont, fontWeight: weight, fontSize: image ? "calc(7.4 * var(--ad-u))" : "calc(9 * var(--ad-u))", lineHeight: 1.02 }}>{headline}</span>
-          <span className={image ? "line-clamp-2" : "line-clamp-4"} style={{ ...bodyFont, fontSize: "calc(3.5 * var(--ad-u))", lineHeight: 1.35, opacity: 0.8 }}>{body}</span>
-          {image ? <img src={image} alt="" className="min-h-0 w-full flex-1 object-cover" style={{ borderRadius: "calc(2 * var(--ad-u))" }} /> : null}
-          <div className={image ? "" : "mt-auto"}><Cta /></div>
+          <span style={{ ...headFont, fontWeight: weight, fontSize: pictured ? "calc(7.4 * var(--ad-u))" : "calc(9 * var(--ad-u))", lineHeight: 1.02 }}>{headline}</span>
+          <span className={pictured ? "line-clamp-2" : "line-clamp-4"} style={{ ...bodyFont, fontSize: "calc(3.5 * var(--ad-u))", lineHeight: 1.35, opacity: 0.8 }}>{body}</span>
+          {icons.length ? <Icons className="relative min-h-0 w-full flex-1 overflow-hidden" style={{ borderRadius: "calc(2 * var(--ad-u))" }} /> : image ? <img src={image} alt="" className="min-h-0 w-full flex-1 object-cover" style={{ borderRadius: "calc(2 * var(--ad-u))" }} /> : null}
+          <div className={pictured ? "" : "mt-auto"}><Cta /></div>
         </>
       ) : null}
     </div>

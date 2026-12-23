@@ -1,3 +1,5 @@
+import { iconPicture } from "@/lib/generate/ad-icon-art";
+import type { AdIcon } from "@/lib/generate/ad-icons";
 import { adLogo } from "@/lib/generate/ad-logo";
 import { contrast, isChromatic, luminance } from "@/lib/generate/kit-shape";
 import type { AdLayout } from "@/lib/generate/layouts";
@@ -92,6 +94,7 @@ export function archetypeHtml(input: {
   format: AdFormat;
   colors: AdColors;
   imageUrl: string | null;
+  icons?: AdIcon[];
   layout?: AdLayout;
   kit?: BrandKit | null;
 }): string {
@@ -99,6 +102,7 @@ export function archetypeHtml(input: {
   const display = fontFace(kit ?? null, "display");
   const text = fontFace(kit ?? null, "text");
   const button = primaryButton(kit ?? null);
+  const icons = input.icons?.length ? iconPicture(input.icons, colors) : null;
   const gradient = input.layout === "type" || input.layout === "stat" ? safeGradient(colors.ground) : null;
   const ink = gradient ? colors.groundText ?? "#ffffff" : colors.fg;
   const logo = adLogo(kit?.logo, luminance(ink) > 0.55);
@@ -133,7 +137,7 @@ ${fontLinks.map((href) => `<link rel="stylesheet" href="${escapeHtml(href)}" />`
     ${logo ? `<img class="logo" alt="" src="${escapeHtml(logo.src)}"${logo.chip ? ' style="background:#fff;padding:1%;border-radius:8px"' : ""} />` : ""}
     <h1>${escapeHtml(copy.headline)}</h1>
     <p>${escapeHtml(copy.body)}</p>
-    ${imageUrl ? `<div class="visual" style="background-image:url('${escapeHtml(imageUrl)}')"></div>` : ""}
+    ${icons ? `<div class="visual" style="position:relative;overflow:hidden;container-type:size;background:${escapeHtml(icons.background)}">${icons.markup}</div>` : imageUrl ? `<div class="visual" style="background-image:url('${escapeHtml(imageUrl)}')"></div>` : ""}
     <span class="cta">${escapeHtml(copy.cta)}${arrow}</span>
   </article>
 </body>

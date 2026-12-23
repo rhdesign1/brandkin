@@ -1,3 +1,4 @@
+import { asAdIcons } from "@/lib/generate/ad-icons";
 import { isAdLayout, layoutFor, planLayouts } from "@/lib/generate/layouts";
 import { safeGradient } from "@/lib/generate/paint";
 import { AD_FORMATS, formatById, type GeneratedVariant } from "@/lib/generate/types";
@@ -67,6 +68,7 @@ export function historySets(rows: HistoryRow[]): HistorySet[] {
         providers: { copy: "", image: "", critic: "", ...(output.providers as Partial<GeneratedVariant["providers"]> | undefined) },
         layout: isAdLayout(output.layout) ? output.layout : planned[index],
         ...(text(output.quoteBy) ? { quoteBy: text(output.quoteBy) } : {}),
+        ...(asAdIcons(output.icons).length ? { icons: asAdIcons(output.icons) } : {}),
       };
     });
     return [{ generationId: row.id, title: historyTitle(row.brief, Boolean(row.reference_ad_id)), at: Date.parse(row.created_at) || 0, variants }];
