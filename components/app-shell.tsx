@@ -144,17 +144,24 @@ function SideLink({ href, label, icon, activeIcon, active, open, badge }: { href
   );
 }
 
+const RECENTS_SHOWN = 5;
+/** Kept outside the component: every page mounts its own sidebar, and an opened list should stay open. */
+let allRecents = false;
+
 /** The sets of ads made lately, newest first, so a set can be opened again after leaving it. */
 function SideRecents() {
   const recents = useRecents();
+  const [all, setAll] = useState(allRecents);
   const current = useCurrentSession();
   const pathname = usePathname();
   if (!recents.length) return null;
+  const isOn = (id: string) => pathname === "/generated" && id === current;
+  const shown = all ? recents : recents.filter((item, index) => index < RECENTS_SHOWN || isOn(item.id));
   return (
     <nav className="side-recents" aria-label="Recents">
       <div className="side-recents-title">Recents</div>
-      {recents.map((item) => {
-        const on = pathname === "/generated" && item.id === current;
+      {shown.map((item) => {
+        const on = isOn(item.id);
         return (
           <Link
             key={item.id}
@@ -169,6 +176,11 @@ function SideRecents() {
           </Link>
         );
       })}
+      {recents.length > RECENTS_SHOWN ? (
+        <button type="button" className="side-recent side-recents-more" aria-expanded={all} onClick={() => { allRecents = !all; setAll(!all); }}>
+          {all ? "See less" : "See more"}
+        </button>
+      ) : null}
     </nav>
   );
 }
@@ -396,7 +408,8 @@ export function AppShell({
       <div className="app-main">
         <div className="app-bar">
           <SidebarToggle open={open} />
-          <div className="-ml-[2px] flex min-w-0 items-center gap-ws-4">{crumb}</div>
+          {/* The title sits 12 px from the icon itself, not from the wider button around it. */}
+          <div className="-ml-[12px] flex min-w-0 items-center gap-ws-4">{crumb}</div>
           <div className="flex-1" />
           <div className="flex items-center gap-ws-5">{actions}</div>
           <Notifications />

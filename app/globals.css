@@ -442,6 +442,11 @@ html[data-sidebar="open"] .side-recents {
   background: rgb(0 0 0 / 0.05);
   color: #0f0f0f;
 }
+.side-recents-more {
+  color: #8f8f8f;
+  text-align: left;
+  cursor: pointer;
+}
 .side-foot {
   margin-top: auto;
   padding-top: 12px;
