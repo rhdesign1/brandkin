@@ -37,15 +37,16 @@ export function InboxTabs({ status, platform, archetype, counts }: Current & { c
   const panel = useFilterPanel();
   const active = (platform ? 1 : 0) + (archetype ? 1 : 0);
   return (
-    <div className="mb-ws-8 flex items-end justify-between gap-ws-9">
+    <div className="mb-ws-8 flex items-end gap-ws-5 border-b border-ws-static-subtle">
       <Tabs
         value={status}
         activationMode="manual"
+        className="min-w-0 flex-1"
         onValueChange={(value) => {
           if (value === "pending" || value === "approved" || value === "rejected") go({ status: value });
         }}
       >
-        <Tabs.List>
+        <Tabs.List className="scroll-hide overflow-x-auto border-b-0">
           {(["pending", "approved", "rejected"] as const).map((item) => (
             <Tabs.Item key={item} value={item}>
               <Tabs.Label>{item[0].toUpperCase() + item.slice(1)}</Tabs.Label>
@@ -57,9 +58,10 @@ export function InboxTabs({ status, platform, archetype, counts }: Current & { c
       {panel ? (
         <Button
           type="button"
-          size="md"
-          preset={panel.open ? "filled" : "border"}
+          size="sm"
+          preset={panel.open ? "filled" : "ghost"}
           variant="secondary"
+          className={`mb-ws-3 shrink-0 ${panel.open ? "" : "text-ws-static-subtle"}`}
           aria-expanded={panel.open}
           aria-controls="library-filters"
           onClick={panel.toggle}

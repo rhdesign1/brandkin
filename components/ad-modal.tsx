@@ -267,13 +267,12 @@ export function AdModal({
                           aria-label={editing ? "Hide classification" : "Correct classification"}
                           aria-pressed={editing}
                           size="sm"
-                          preset={editing ? "filled" : "border"}
+                          preset={editing ? "filled" : "ghost"}
                           variant="secondary"
-                          className="rounded-ws-control-full"
                           onClick={() => setEditing((current) => !current)}
                         />
                       ) : null}
-                      <IconButton icon={CloseIcon} aria-label="Close" data-close-detail size="sm" preset="border" variant="secondary" className="rounded-ws-control-full" onClick={onClose} />
+                      <IconButton icon={CloseIcon} aria-label="Close" data-close-detail size="sm" preset="ghost" variant="secondary" className="close-x" onClick={onClose} />
                     </div>
 
                     <h2 id="detail-title" className="typography-title-sm text-ws-static-strong">{title}</h2>
@@ -311,12 +310,12 @@ export function AdModal({
 
                   </div>
 
-                  <div className="flex items-center gap-ws-5 border-t border-ws-static-subtle px-ws-14 py-ws-12">
+                  <div className="flex items-center gap-ws-5 border-t border-ws-static-subtle px-ws-14 py-ws-9">
                     {allowSimilar || allowGenerate ? (
                       <Button
                         type="button"
                         data-create-similar
-                        size="lg"
+                        size="md"
                         preset="filled"
                         variant="primary"
                         className="flex-1"
@@ -335,7 +334,7 @@ export function AdModal({
                         icon={SourceIcon}
                         aria-label={`Open on ${platform === "other" ? "source" : platform}`}
                         title={`Open on ${platform === "other" ? "source" : platform}`}
-                        size="lg"
+                        size="md"
                         preset="border"
                         variant="secondary"
                       >
@@ -347,7 +346,7 @@ export function AdModal({
                       aria-pressed={saved}
                       aria-label={saved ? "Saved" : "Save"}
                       title={saved ? "Saved" : "Save"}
-                      size="lg"
+                      size="md"
                       preset="border"
                       variant="secondary"
                       onClick={() => toggleShortlist(ad.id)}
@@ -359,7 +358,7 @@ export function AdModal({
                         aria-label="Remove from library"
                         title="Remove from library"
                         disabled={removing}
-                        size="lg"
+                        size="md"
                         preset="ghost"
                         variant="danger"
                         onClick={() => onRemove(ad)}

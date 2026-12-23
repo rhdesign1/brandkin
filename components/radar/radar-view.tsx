@@ -679,7 +679,7 @@ function FirstRun({
       art="dish"
       description={
         suggestions.length
-          ? `Your brand kit names ${suggestions.length} competitors. Confirm up to ${limit} and Adkin reads their LinkedIn and Meta ads for you.`
+          ? `Your brand kit names ${suggestions.length === 1 ? "one competitor" : `${suggestions.length} competitors`}. Confirm up to ${limit} and Adkin reads their LinkedIn and Meta ads for you.`
           : hasKit
             ? `Pick up to ${limit} competitors. Adkin reads their LinkedIn and Meta ads and keeps them here.`
             : `Add up to ${limit} competitors by name, website or LinkedIn page. Adkin reads their LinkedIn and Meta ads and keeps them here.`

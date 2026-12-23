@@ -1,86 +1,72 @@
 "use client";
 
-import { useState, type ChangeEvent } from "react";
-import { Button, FileItem, InlineAlert, Tag } from "@wideset/react";
-import { Upload04Icon } from "@hugeicons/core-free-icons";
+import { useRef, useState, type ChangeEvent } from "react";
+import { Button, IconButton } from "@wideset/react";
+import { Delete02Icon, Upload01Icon } from "@hugeicons/core-free-icons";
+import { BrandCard, EditButton, FactTable, Hint } from "@/components/brand/parts";
 import { hi } from "@/components/hugeicon";
 import { ManualSummary, sizeLabel, uploadOne } from "@/components/onboarding-business";
-import { Empty, Fact, Row, Sheet } from "@/components/brand/sheet";
 import type { BrandPanel } from "@/lib/brand-strength";
 import { quoteByline, type BrandAsset, type BrandKit, type ManualReading } from "@/lib/generate/types";
 
-const UploadIcon = hi(Upload04Icon);
+const UploadIcon = hi(Upload01Icon);
+const RemoveIcon = hi(Delete02Icon);
 
-/** What the brand says and how: the words every ad starts from. */
-export function VoiceTab({ kit, onEdit, onUpdate }: { kit: BrandKit; onEdit: (panel: BrandPanel) => void; onUpdate: (update: (kit: BrandKit) => BrandKit) => void }) {
+type Update = (update: (kit: BrandKit) => BrandKit) => void;
+
+function Lines({ items }: { items: string[] }) {
+  return <ul className="grid gap-ws-3">{items.map((line, index) => <li key={`${line}-${index}`}>{line}</li>)}</ul>;
+}
+
+/** What the brand says and how: the words every ad starts from, and what backs them up. */
+export function VoiceTab({ kit, onEdit, onUpdate }: { kit: BrandKit; onEdit: (panel: BrandPanel) => void; onUpdate: Update }) {
   const { business } = kit;
   const quotes = kit.quotes ?? [];
   const proof = [...kit.proof, ...kit.claims].filter((line) => line.trim());
   const rules = business.notes.split("\n").filter((line) => line.trim());
   return (
-    <Sheet>
-      <Row>
-        <Fact label="Positioning" onEdit={() => onEdit("positioning")}>
-          {business.positioning ? <p className="typography-title-md text-pretty">{business.positioning}</p> : <Empty>{kit.tagline ? `Your site says "${kit.tagline}". Say how you differ from the alternatives.` : "Say how you differ from the alternatives."}</Empty>}
-        </Fact>
-      </Row>
-      <Row>
-        <Fact label="What only you do" onEdit={() => onEdit("positioning")}>
-          {business.edge ? <p className="typography-body-md">{business.edge}</p> : <Empty>The one thing a rival can&apos;t copy into their ad.</Empty>}
-        </Fact>
-        <Fact label="The problem you solve" onEdit={() => onEdit("positioning")}>
-          {business.problem ? <p className="typography-body-md">{business.problem}</p> : <Empty>What was wrong before customers found you.</Empty>}
-        </Fact>
-      </Row>
-      <Row>
-        <Fact label="Tone of voice" onEdit={() => onEdit("voice")}>
-          {kit.voice ? <p className="typography-body-md">{kit.voice}</p> : <Empty>Describe how you write, so copy sounds like you.</Empty>}
-        </Fact>
-        <Fact label="Proof" onEdit={() => onEdit("proof")}>
-          {proof.length ? (
-            <ul className="grid gap-ws-5 typography-body-md">{proof.map((line, index) => <li key={`${line}-${index}`}>{line}</li>)}</ul>
-          ) : <Empty>Add numbers and results. Ads use no others.</Empty>}
-        </Fact>
-      </Row>
-      <Row>
-        <Fact label="Customer quotes" onEdit={() => onEdit("quotes")}>
-          {quotes.length ? (
-            <ul className="grid gap-ws-9 sm:grid-cols-2">
-              {quotes.map((quote, index) => (
-                <li key={`${quote.text}-${index}`}>
-                  <p className="typography-body-md line-clamp-4">{`“${quote.text}”`}</p>
-                  <p className="typography-body-sm mt-ws-3 text-ws-static-subtle">{quoteByline(quote)}</p>
-                </li>
-              ))}
-            </ul>
-          ) : <Empty>Add a real quote and quote ads print it word for word.</Empty>}
-        </Fact>
-      </Row>
-      <Row>
-        <Fact label="Customers you can name" onEdit={() => onEdit("customers")}>
-          {business.customers.length ? (
-            <div className="flex flex-wrap gap-ws-4">{business.customers.map((name) => <Tag key={name} size="sm">{name}</Tag>)}</div>
-          ) : <Empty>Names an ad may show as social proof.</Empty>}
-        </Fact>
-        <Fact label="Rules and legal lines" onEdit={() => onEdit("rules")}>
-          {rules.length ? (
-            <ul className="grid gap-ws-5 typography-body-md">{rules.slice(0, 5).map((line, index) => <li key={`${line}-${index}`}>{line}</li>)}{rules.length > 5 ? <li className="text-ws-static-subtle">{`${rules.length - 5} more`}</li> : null}</ul>
-          ) : <Empty>Lines you must include, and words you never use.</Empty>}
-        </Fact>
-      </Row>
-      <Row>
-        <Fact label="Brand guidelines">
-          <Guidelines kit={kit} onUpdate={onUpdate} />
-        </Fact>
-      </Row>
-    </Sheet>
+    <div className="grid gap-ws-9">
+      <BrandCard title="Message" detail="How you sound and what sets you apart." action={<EditButton label="Edit message" onClick={() => onEdit("message")} />}>
+        <FactTable
+          label="Message"
+          rows={[
+            { label: "Positioning", hint: "Say how you differ from the alternatives.", value: business.positioning.trim() || null },
+            { label: "What only you do", hint: "The one thing a rival can't copy into their ad.", value: business.edge.trim() || null },
+            { label: "Problem you solve", hint: "What was wrong before customers found you.", value: business.problem.trim() || null },
+            { label: "Tone of voice", hint: "Describe how you write, so copy sounds like you.", value: kit.voice.trim() || null },
+            { label: "Rules", hint: "Lines you must include, and words you never use.", value: rules.length ? <Lines items={rules} /> : null },
+            { label: "Brand guidelines", hint: "", value: <Guidelines kit={kit} onUpdate={onUpdate} /> },
+          ]}
+        />
+      </BrandCard>
+      <BrandCard title="Proof" detail="Ads only use numbers, quotes and names from here." action={<EditButton label="Edit proof" onClick={() => onEdit("proof")} />}>
+        <FactTable
+          label="Proof"
+          rows={[
+            { label: "Numbers", hint: "Add numbers and results you can stand behind.", value: proof.length ? <Lines items={proof} /> : null },
+            { label: "Customer quotes", hint: "Quote ads print a real quote word for word.", value: quotes.length ? (
+              <ul className="grid gap-ws-7">
+                {quotes.map((quote, index) => (
+                  <li key={`${quote.text}-${index}`}>
+                    {`“${quote.text}”`}
+                    <span className="block font-normal text-ws-muted">{quoteByline(quote)}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : null },
+            { label: "Customers", hint: "Names an ad may show as social proof.", value: business.customers.length ? business.customers.join(", ") : null },
+          ]}
+        />
+      </BrandCard>
+    </div>
   );
 }
 
 /** The brand manual PDF: uploaded once, read once, its voice and rules go into every ad. */
-function Guidelines({ kit, onUpdate }: { kit: BrandKit; onUpdate: (update: (kit: BrandKit) => BrandKit) => void }) {
+function Guidelines({ kit, onUpdate }: { kit: BrandKit; onUpdate: Update }) {
   const [state, setState] = useState<"idle" | "uploading" | "reading">("idle");
   const [error, setError] = useState<string | null>(null);
+  const input = useRef<HTMLInputElement>(null);
   const file = kit.business.assets.find((asset) => asset.kind === "manual");
   const manual = kit.business.manual;
 
@@ -123,25 +109,28 @@ function Guidelines({ kit, onUpdate }: { kit: BrandKit; onUpdate: (update: (kit:
     onUpdate((current) => ({ ...current, business: { ...current.business, manual: null, assets: current.business.assets.filter((item) => item.kind !== "manual") } }));
   }
 
+  const busy = state !== "idle";
   return (
-    <div className="grid gap-ws-7">
-      {file ? (
-        <FileItem onRemove={remove}>
-          <FileItem.Thumbnail name={file.name} mimeType={file.mime} />
-          <FileItem.Title>{file.name}</FileItem.Title>
-          <FileItem.Description>{state === "reading" ? "Reading. This can take half a minute." : sizeLabel(file.size)}</FileItem.Description>
-        </FileItem>
-      ) : <Empty>Upload the PDF. Its tone of voice and don&apos;ts go into every ad.</Empty>}
-      {error ? <InlineAlert status="error" persistent message={error} /> : null}
-      {manual && file && manual.key === file.key ? <ManualSummary manual={manual} /> : null}
-      <div className="flex gap-ws-5">
-        <Button type="button" preset="border" variant="secondary" size="sm" disabled={state !== "idle"} onClick={() => (document.getElementById("brand-guidelines") as HTMLInputElement | null)?.click()}>
+    <div>
+      <div className="soft-line max-sm:flex-wrap">
+        <div className="min-w-0 flex-1 max-sm:basis-full" aria-live="polite">
+          {file ? (
+            <>
+              <span className="block truncate">{file.name}</span>
+              <span className="block font-normal text-ws-muted">{state === "reading" ? "Reading. This can take half a minute." : state === "uploading" ? "Uploading…" : sizeLabel(file.size)}</span>
+            </>
+          ) : <Hint>{state === "uploading" ? "Uploading…" : "Upload the PDF. Its do's and don'ts go into every ad."}</Hint>}
+        </div>
+        {file && !manual && !busy ? <Button type="button" size="sm" preset="border" variant="secondary" onClick={() => void run(() => read(file))}>Read it again</Button> : null}
+        <Button type="button" size="sm" preset="border" variant="secondary" disabled={busy} onClick={() => input.current?.click()}>
           <Button.Icon icon={UploadIcon} />
-          {state === "uploading" ? "Uploading…" : file ? "Replace PDF" : "Upload PDF"}
+          {file ? "Replace" : "Upload PDF"}
         </Button>
-        {file && !manual && state === "idle" ? <Button type="button" preset="ghost" variant="secondary" size="sm" onClick={() => void run(() => read(file))}>Read it again</Button> : null}
+        {file ? <IconButton type="button" icon={RemoveIcon} aria-label={`Remove ${file.name}`} size="sm" preset="ghost" variant="secondary" disabled={busy} onClick={remove} /> : null}
       </div>
-      <input id="brand-guidelines" type="file" accept="application/pdf" className="sr-only" tabIndex={-1} aria-label="Upload brand guidelines" onChange={pick} />
+      {error ? <p role="alert" className="mt-ws-5 font-normal text-ws-semantic-negative">{error}</p> : null}
+      {manual && file && manual.key === file.key ? <ManualSummary manual={manual} /> : null}
+      <input ref={input} type="file" accept="application/pdf" className="sr-only" tabIndex={-1} aria-label="Upload brand guidelines" onChange={pick} />
     </div>
   );
 }

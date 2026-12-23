@@ -3,18 +3,16 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button, IconButton, InlineAlert, Tabs } from "@wideset/react";
-import { RefreshIcon } from "@hugeicons/core-free-icons";
+import { Button, InlineAlert, Tabs } from "@wideset/react";
 import type { AccountProfile } from "@/components/account-menu";
 import { AppShell, Crumb } from "@/components/app-shell";
-import { hi } from "@/components/hugeicon";
 import { AdsTab } from "@/components/brand/ads-tab";
 import { CompetitorsTab } from "@/components/brand/competitors-tab";
-import { AnswersEditor, PositioningOnlyEditor, ProofEditor, QuotesEditor, RulesEditor, VoiceEditor } from "@/components/brand/editors";
+import { EditPanel } from "@/components/brand/edit-panel";
 import { ProfileTab } from "@/components/brand/profile-tab";
 import { StrengthCard } from "@/components/brand/strength-card";
 import { VoiceTab } from "@/components/brand/voice-tab";
-import { BrandEditor, ButtonsEditor, BuyersEditor, ColorsEditor, CustomersEditor, PanelFrame, ProductsEditor, TypeEditor, VisualEditor, type EditorProps } from "@/components/onboarding-bento";
+import { BrandFonts } from "@/components/onboarding-bento";
 import { asBrandTab, brandStrength, type BrandPanel, type BrandTab, type StrengthItem } from "@/lib/brand-strength";
 import { keepKit } from "@/lib/generate/stored-kit";
 import { coerceBrandKit, type BrandKit } from "@/lib/generate/types";
@@ -26,24 +24,6 @@ const TABS: { id: BrandTab; label: string }[] = [
   { id: "ads", label: "Ads" },
 ];
 
-const PANELS: Record<BrandPanel, { title: string; Editor: (props: EditorProps) => React.ReactNode }> = {
-  brand: { title: "Logo, name and what you do", Editor: BrandEditor },
-  answers: { title: "Your ads", Editor: AnswersEditor },
-  buyers: { title: "Who buys", Editor: BuyersEditor },
-  products: { title: "What you sell", Editor: ProductsEditor },
-  colors: { title: "Colors", Editor: ColorsEditor },
-  type: { title: "Fonts", Editor: TypeEditor },
-  buttons: { title: "Buttons", Editor: ButtonsEditor },
-  visual: { title: "Look of the images", Editor: VisualEditor },
-  positioning: { title: "Positioning", Editor: PositioningOnlyEditor },
-  voice: { title: "Tone of voice", Editor: VoiceEditor },
-  proof: { title: "Proof", Editor: ProofEditor },
-  customers: { title: "Customers", Editor: CustomersEditor },
-  quotes: { title: "Customer quotes", Editor: QuotesEditor },
-  rules: { title: "Rules and legal lines", Editor: RulesEditor },
-};
-
-const RereadIcon = hi(RefreshIcon);
 const SAVE_DELAY = 600;
 
 /** Lines left empty while typing never reach the saved kit. */
@@ -151,7 +131,7 @@ export function BrandView({ initial, initialTab, clerk, admin, profile }: { init
   const { kit, latest, update, replace, flush, failed } = useSavedKit(initial);
   const [tab, setTab] = useState<BrandTab>(initialTab);
   const [panel, setPanel] = useState<BrandPanel | null>(null);
-  const [shownPanel, setShownPanel] = useState<BrandPanel>("brand");
+  const [field, setField] = useState<string | null>(null);
   const [stage, setStage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -163,15 +143,14 @@ export function BrandView({ initial, initialTab, clerk, admin, profile }: { init
     window.history.replaceState(null, "", url);
   }
 
-  // The panel keeps its content while it slides away.
-  function edit(next: BrandPanel) {
-    setShownPanel(next);
+  function edit(next: BrandPanel, at: string | null = null) {
+    setField(at);
     setPanel(next);
   }
 
   function fill(item: StrengthItem) {
     if (item.tab !== tab) openTab(item.tab);
-    if (item.panel) edit(item.panel);
+    if (item.panel) edit(item.panel, item.id);
   }
 
   async function reread() {
@@ -206,51 +185,44 @@ export function BrandView({ initial, initialTab, clerk, admin, profile }: { init
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new ask opens an editor
   }, [asked]);
 
-  const { title, Editor } = PANELS[shownPanel];
   return (
     <AppShell
       active="brand"
       kit={kit}
       crumb={<Crumb items={[{ label: "Brand", onClick: () => openTab("profile") }, TABS.find((item) => item.id === tab)?.label ?? "Profile"]} />}
-      actions={(
-        <>
-          {kit.website ? <span className="sm:hidden"><IconButton type="button" icon={RereadIcon} aria-label="Read website again" preset="ghost" variant="secondary" size="sm" disabled={stage !== null} onClick={() => void reread()} /></span> : null}
-          {kit.website ? (
-            <span className="max-sm:hidden">
-              <Button type="button" preset="ghost" variant="secondary" size="sm" disabled={stage !== null} onClick={() => void reread()}>
-                <span aria-live="polite">{stage ? `${stage}…` : "Read website again"}</span>
-              </Button>
-            </span>
-          ) : null}
-          <Button asChild size="sm"><Link href="/home">Make ads</Link></Button>
-        </>
-      )}
       clerk={clerk}
       admin={admin}
       profile={profile}
     >
-      <h1 className="sr-only">Brand</h1>
-      <div className="mx-auto w-full max-w-[1120px] px-ws-12 pt-ws-9 pb-ws-16">
-        <Tabs value={tab} onValueChange={(value) => openTab(asBrandTab(value))} activationMode="manual">
-          <Tabs.List aria-label="Brand sections" className="scroll-hide w-full overflow-x-auto">
-            {TABS.map((item) => <Tabs.Item key={item.id} value={item.id}><Tabs.Label>{item.label}</Tabs.Label></Tabs.Item>)}
-          </Tabs.List>
-          {error ? <InlineAlert className="mt-ws-9" status="error" persistent message={error} /> : null}
-          {failed ? <InlineAlert className="mt-ws-9" status="error" persistent message="Your last change did not save. Check your connection and try again."><InlineAlert.Action onClick={flush}>Try again</InlineAlert.Action></InlineAlert> : null}
-          <div className="mt-ws-12 grid items-start gap-ws-12 lg:grid-cols-[minmax(0,1fr)_300px]">
-            <div className="min-w-0 max-lg:order-2">
-              <Tabs.Content value="profile" tabIndex={-1}><ProfileTab kit={kit} onEdit={edit} /></Tabs.Content>
-              <Tabs.Content value="voice" tabIndex={-1}><VoiceTab kit={kit} onEdit={edit} onUpdate={update} /></Tabs.Content>
-              <Tabs.Content value="competitors" tabIndex={-1}><CompetitorsTab kit={kit} onUpdate={update} /></Tabs.Content>
-              <Tabs.Content value="ads" tabIndex={-1}><AdsTab kit={kit} onUpdate={update} /></Tabs.Content>
-            </div>
-            <aside className="lg:sticky lg:top-ws-9" aria-label="Brand strength"><StrengthCard kit={kit} onOpen={fill} /></aside>
+      <BrandFonts fonts={kit.fonts} />
+      <Tabs value={tab} onValueChange={(value) => openTab(asBrandTab(value))} activationMode="manual" className="page">
+        <header className="page-head">
+          <h1 className="page-title">Brand</h1>
+          <div className="flex min-w-0 items-center gap-ws-7">
+            {kit.website ? (
+              <Button type="button" size="sm" preset="border" variant="secondary" className="min-w-0" disabled={stage !== null} onClick={() => void reread()}>
+                <span className="truncate" aria-live="polite">{stage ? `${stage}…` : <>Read <span className="max-sm:hidden">website </span>again</>}</span>
+              </Button>
+            ) : null}
+            <Button asChild size="sm" className="shrink-0"><Link href="/home">Make ads</Link></Button>
           </div>
-        </Tabs>
-      </div>
-      <PanelFrame title={title} open={panel !== null} onClose={() => setPanel(null)}>
-        <Editor key={shownPanel} kit={kit} onChange={(next) => update(() => next)} />
-      </PanelFrame>
+        </header>
+        <Tabs.List aria-label="Brand sections" className="scroll-hide w-full shrink-0 overflow-x-auto">
+          {TABS.map((item) => <Tabs.Item key={item.id} value={item.id}><Tabs.Label>{item.label}</Tabs.Label></Tabs.Item>)}
+        </Tabs.List>
+        {error ? <InlineAlert className="mt-ws-11" status="error" persistent message={error} /> : null}
+        {failed ? <InlineAlert className="mt-ws-11" status="error" persistent message="Your last change did not save. Check your connection and try again."><InlineAlert.Action onClick={flush}>Try again</InlineAlert.Action></InlineAlert> : null}
+        <div className="mt-ws-11 grid items-start gap-ws-9 lg:grid-cols-[minmax(0,1fr)_280px]">
+          <div className="min-w-0 max-lg:order-2">
+            <Tabs.Content value="profile" tabIndex={-1}><ProfileTab kit={kit} onEdit={(next) => edit(next)} /></Tabs.Content>
+            <Tabs.Content value="voice" tabIndex={-1}><VoiceTab kit={kit} onEdit={(next) => edit(next)} onUpdate={update} /></Tabs.Content>
+            <Tabs.Content value="competitors" tabIndex={-1}><CompetitorsTab kit={kit} onUpdate={update} /></Tabs.Content>
+            <Tabs.Content value="ads" tabIndex={-1}><AdsTab kit={kit} onUpdate={update} /></Tabs.Content>
+          </div>
+          <aside aria-label="Brand strength"><StrengthCard kit={kit} tabs={TABS} onOpen={fill} /></aside>
+        </div>
+      </Tabs>
+      <EditPanel panel={panel} field={field} kit={kit} onSave={update} onClose={() => setPanel(null)} />
     </AppShell>
   );
 }

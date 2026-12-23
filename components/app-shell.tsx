@@ -421,8 +421,7 @@ export function AppShell({
       <div className="app-main">
         <div className="app-bar">
           <SidebarToggle open={open} />
-          {/* The path sits 8 px from the icon itself, not from the wider button around it. */}
-          <div className="-ml-[8px] flex min-w-0 items-center">{crumb}</div>
+          <div className="flex min-w-0 items-center">{crumb}</div>
           <div className="flex-1" />
           <div className="flex items-center gap-ws-5">{actions}</div>
           <Notifications />

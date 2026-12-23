@@ -1,10 +1,11 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Button, Card, Chip, FormField, IconButton, InlineAlert, LinkButton, Sidepanel, TextInput, Textarea, Tile } from "@wideset/react";
+import { Button, Card, Chip, FormField, IconButton, InlineAlert, LinkButton, TextInput, Textarea, Tile } from "@wideset/react";
 import { Add01Icon, Cancel01Icon, Delete02Icon, PencilEdit02Icon, Tick02Icon, Upload04Icon, UserIcon } from "@hugeicons/core-free-icons";
 import { Hi, hi } from "@/components/hugeicon";
 import { Footer, Heading, ListEditor, TextBlock, type ReadingState } from "@/components/onboarding-business";
+import { PanelFrame } from "@/components/panel-frame";
 import { OnboardingSplit } from "@/components/onboarding-stage";
 import { fontStack, useBrandFonts } from "@/lib/brand-fonts";
 import { AD_GOALS, emptyLogo, emptyVisual, type BrandKit, type BusinessProfile, type KitButton, type KitColor, type KitFont, type KitLogo, type VisualStyle } from "@/lib/generate/types";
@@ -47,7 +48,7 @@ export function inkOn(hex: string): string {
   return luminance > 0.4 ? "#111111" : "#ffffff";
 }
 
-function isHex(value: string): boolean {
+export function isHex(value: string): boolean {
   return /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(value.trim());
 }
 
@@ -239,13 +240,13 @@ export function BrandBento({ kit, found, reading, website, business, progress, o
 }
 
 /** One cell of the brand card (Figma 41:2): 20px padding, a 12px label, and Edit at the top right that shows on hover or focus. */
-export function KitCell({ label, onEdit, shown = false, className = "", children }: { label: string; onEdit?: () => void; /** Edit is always in view, not only on hover. */ shown?: boolean; className?: string; children: ReactNode }) {
+export function KitCell({ label, onEdit, className = "", children }: { label: string; onEdit?: () => void; className?: string; children: ReactNode }) {
   return (
     <div className={`group/cell relative flex min-w-0 flex-col gap-ws-7 p-[20px] ${className}`}>
       <div className="flex h-[18px] items-center justify-between gap-ws-5">
         <p className="text-[12px] leading-[16px] font-medium text-ws-static-subtle">{label}</p>
         {onEdit ? (
-          <LinkButton asChild variant="secondary" size="sm" className={`gap-[6px] text-[13px] leading-[18px] ${shown ? "text-ws-static-subtle hover:text-ws-static-strong" : "opacity-0 transition-opacity group-hover/cell:opacity-100 focus-visible:opacity-100"}`}>
+          <LinkButton asChild variant="secondary" size="sm" className="gap-[6px] text-[13px] leading-[18px] opacity-0 transition-opacity group-hover/cell:opacity-100 focus-visible:opacity-100">
             <button type="button" onClick={onEdit} aria-label={`Edit ${label.toLowerCase()}`}>
               <Hi icon={PencilEdit02Icon} size={14} />
               Edit
@@ -396,30 +397,16 @@ const PANEL_TITLE: Record<Panel, string> = {
   visual: "Look of the images",
 };
 
-/** The side panel every part of the brand is edited in. */
-export function PanelFrame({ title, open, onClose, children }: { title: string; open: boolean; onClose: () => void; children: ReactNode }) {
-  return (
-    <Sidepanel open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
-      <Sidepanel.Panel side="right" size="sm" className="inset-y-0 right-0 max-h-none max-w-[440px] rounded-none">
-        <Sidepanel.Header divider={false} className="flex-row items-center justify-between pt-[28px] pb-ws-9">
-          <Sidepanel.Title className="text-[20px] leading-[28px] font-medium">{title}</Sidepanel.Title>
-          <Sidepanel.Description className="sr-only">Changes save as you type.</Sidepanel.Description>
-          <Sidepanel.Close asChild>
-            <IconButton type="button" icon={CloseIcon} aria-label="Close" size="sm" variant="secondary" className="rounded-ws-control-full" />
-          </Sidepanel.Close>
-        </Sidepanel.Header>
-        <Sidepanel.Content className="[&>section:first-child]:mt-0 [&>div:first-child]:mt-0">{children}</Sidepanel.Content>
-        <Sidepanel.Footer>
-          <Button type="button" size="lg" className="w-full rounded-ws-control-full text-[15px]" onClick={onClose}>Done</Button>
-        </Sidepanel.Footer>
-      </Sidepanel.Panel>
-    </Sidepanel>
-  );
-}
-
 function EditPanel({ panel, kit, onChange, onClose }: { panel: Panel | null; kit: BrandKit; onChange: (kit: BrandKit) => void; onClose: () => void }) {
   return (
-    <PanelFrame title={panel ? PANEL_TITLE[panel] : ""} open={panel !== null} onClose={onClose}>
+    <PanelFrame
+      title={panel ? PANEL_TITLE[panel] : ""}
+      description="Changes save as you type."
+      open={panel !== null}
+      onClose={onClose}
+      footer={<Button type="button" size="sm" className="ml-auto px-ws-7" onClick={onClose}>Done</Button>}
+    >
+      <div className="p-ws-9 [&>section:first-child]:mt-0 [&>div:first-child]:mt-0">
       {panel === "brand" ? <BrandEditor kit={kit} onChange={onChange} /> : null}
       {panel === "colors" ? <ColorsEditor kit={kit} onChange={onChange} /> : null}
       {panel === "type" ? <TypeEditor kit={kit} onChange={onChange} /> : null}
@@ -428,6 +415,7 @@ function EditPanel({ panel, kit, onChange, onClose }: { panel: Panel | null; kit
       {panel === "products" ? <ProductsEditor kit={kit} onChange={onChange} /> : null}
       {panel === "positioning" ? <PositioningEditor kit={kit} onChange={onChange} /> : null}
       {panel === "visual" ? <VisualEditor kit={kit} onChange={onChange} /> : null}
+      </div>
     </PanelFrame>
   );
 }
@@ -439,7 +427,7 @@ export function setBusiness(kit: BrandKit, onChange: (kit: BrandKit) => void, pa
 }
 
 /** Names an ad may show as social proof. */
-export function CustomersEditor({ kit, onChange }: EditorProps) {
+function CustomersEditor({ kit, onChange }: EditorProps) {
   const [customer, setCustomer] = useState("");
   const business = kit.business;
   return (
@@ -469,7 +457,7 @@ export function CustomersEditor({ kit, onChange }: EditorProps) {
   );
 }
 
-export function BrandEditor({ kit, onChange }: EditorProps) {
+function BrandEditor({ kit, onChange }: EditorProps) {
   const business = kit.business;
   const page = kit.colors.find((color) => color.role === "background")?.hex || "#ffffff";
   return (
@@ -517,19 +505,19 @@ export function ColorsEditor({ kit, onChange }: EditorProps) {
       {kit.colors.map((color, index) => {
         const valid = isHex(color.hex);
         return (
-          <div key={index} className="flex items-end gap-ws-7">
-            <label className="relative size-10 shrink-0 cursor-pointer overflow-hidden rounded-ws-container-sm shadow-[inset_0_0_0_1px_rgba(0,0,0,0.12)]" style={{ background: valid ? color.hex : "transparent" }}>
+          <div key={index} className="flex items-end gap-ws-5">
+            <label className="relative size-ws-forms-md shrink-0 cursor-pointer overflow-hidden rounded-[6px] shadow-[inset_0_0_0_1px_rgba(0,0,0,0.12)] has-focus-visible:outline-2 has-focus-visible:outline-offset-2" style={{ background: valid ? color.hex : "transparent" }}>
               <span className="sr-only">Pick the {USAGE_LABEL[color.usage].toLowerCase()} color</span>
               <input type="color" className="absolute inset-0 size-full cursor-pointer opacity-0" value={valid && color.hex.length === 7 ? color.hex : "#000000"} onChange={(event) => update(index, { hex: event.target.value })} />
             </label>
             <FormField label={USAGE_LABEL[color.usage]} htmlFor={`color-${index}`} errorText={valid ? undefined : "Use a hex code like #5B4CF5"} className="min-w-0 flex-1">
               <TextInput id={`color-${index}`} variant={valid ? "primary" : "danger"} value={color.hex} onChange={(event) => update(index, { hex: event.target.value.trim() })} />
             </FormField>
-            <IconButton icon={RemoveIcon} aria-label={`Remove the ${USAGE_LABEL[color.usage].toLowerCase()} color`} variant="secondary" preset="ghost" size="sm" className="mb-ws-3" onClick={() => onChange({ ...kit, colors: kit.colors.filter((_, at) => at !== index) })} />
+            <IconButton icon={RemoveIcon} aria-label={`Remove the ${USAGE_LABEL[color.usage].toLowerCase()} color`} variant="secondary" preset="ghost" size="sm" className="mb-[2px] text-ws-quiet" onClick={() => onChange({ ...kit, colors: kit.colors.filter((_, at) => at !== index) })} />
           </div>
         );
       })}
-      <Button type="button" preset="ghost" variant="secondary" size="sm" className="justify-self-start" onClick={add}>
+      <Button type="button" preset="ghost" variant="secondary" size="xs" className="panel-add" onClick={add}>
         <Button.Icon icon={AddIcon} />
         Add a color
       </Button>
@@ -615,7 +603,7 @@ export function ButtonsEditor({ kit, onChange }: EditorProps) {
   );
 }
 
-export function BuyersEditor({ kit, onChange }: EditorProps) {
+function BuyersEditor({ kit, onChange }: EditorProps) {
   const business = kit.business;
   return (
     <ListEditor
@@ -644,7 +632,7 @@ export function BuyersEditor({ kit, onChange }: EditorProps) {
   );
 }
 
-export function ProductsEditor({ kit, onChange }: EditorProps) {
+function ProductsEditor({ kit, onChange }: EditorProps) {
   const business = kit.business;
   return (
     <ListEditor

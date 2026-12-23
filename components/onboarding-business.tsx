@@ -261,21 +261,23 @@ export function ListEditor<T>({ label, items, empty, render, onAdd, addLabel, on
   onRemove: (index: number) => void;
 }) {
   return (
-    <section className="mt-ws-14">
-      <h2 className="typography-title-sm">{label}</h2>
+    <section>
+      <h3 className="text-[13px] leading-[16px] font-medium text-ws-ink">{label}</h3>
       {items.length === 0 ? <p className="typography-body-md mt-ws-5 text-ws-static-subtle">{empty}</p> : null}
-      <div className="mt-ws-7 grid gap-ws-7">
+      <div className="mt-ws-5 grid gap-ws-9">
         {items.map((item, index) => (
           <div key={index} className="flex items-start gap-ws-5">
             <div className="grid min-w-0 flex-1 gap-ws-5">{render(item, index)}</div>
-            <IconButton icon={RemoveIcon} aria-label={`Remove ${label.toLowerCase()} ${index + 1}`} variant="secondary" preset="ghost" size="sm" onClick={() => onRemove(index)} />
+            <IconButton icon={RemoveIcon} aria-label={`Remove ${label.toLowerCase()} ${index + 1}`} variant="secondary" preset="ghost" size="sm" className="mt-[2px] text-ws-quiet" onClick={() => onRemove(index)} />
           </div>
         ))}
       </div>
-      <Button type="button" preset="ghost" variant="secondary" size="sm" className="mt-ws-5" onClick={onAdd}>
-        <Button.Icon icon={AddIcon} />
-        {addLabel}
-      </Button>
+      <div className="mt-ws-7 flex">
+        <Button type="button" preset="ghost" variant="secondary" size="xs" className="panel-add" onClick={onAdd}>
+          <Button.Icon icon={AddIcon} />
+          {addLabel}
+        </Button>
+      </div>
     </section>
   );
 }

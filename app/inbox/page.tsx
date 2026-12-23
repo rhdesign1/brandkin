@@ -55,7 +55,7 @@ export default async function InboxPage({
       <AppShell active="inbox" admin crumb={<Crumb items={["Inbox"]} />} clerk={clerkConfigured()} pending={counts?.pending ?? null} scroll={!configured}>
         {!configured ? (
           <div className="flex min-h-full flex-col px-ws-9 py-ws-9">
-            <h1 className="typography-title-md">Inbox</h1>
+            <h1 className="page-title">Inbox</h1>
             <p className="rounded-xl bg-card px-4 py-3 text-sm ring-1 ring-foreground/10 mt-ws-8">
               The inbox reads Supabase with the service role key. Add <span className="font-mono">SUPABASE_SERVICE_ROLE_KEY</span> and reload.
             </p>

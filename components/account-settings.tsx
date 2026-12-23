@@ -19,7 +19,7 @@ import type { Plan } from "@/lib/plan";
  * split by lines rather than boxed. Generation defaults apply the moment they change.
  */
 
-const COLUMN = "px-ws-14 mx-auto w-full max-w-[80rem]";
+const COLUMN = "px-[28px] max-sm:px-ws-9 mx-auto w-full max-w-[80rem]";
 const ANY = "any";
 const NEAR_LIMIT = 0.9;
 
@@ -346,9 +346,9 @@ export function AccountSettings({
     <ToastProvider position="bottom-center">
       <AppShell active="account" admin={admin} clerk={clerk} crumb={<Crumb items={["Settings"]} />}>
         <main className="min-h-0 flex-1 overflow-auto">
-          <div className={`${COLUMN} py-ws-14 gap-ws-14 flex flex-col`}>
+          <div className={`${COLUMN} pt-ws-12 pb-ws-14 gap-ws-14 flex flex-col`}>
             <header className="gap-ws-2 flex min-w-0 flex-col">
-              <h1 className="typography-title-md text-ws-static-strong">Settings</h1>
+              <h1 className="page-title">Settings</h1>
               <p className="typography-body-md text-ws-static-subtle">Your profile, your brand, how Adkin starts each ad, and your plan. Only you see these.</p>
             </header>
             <div className="gap-ws-14 flex flex-col">

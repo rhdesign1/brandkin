@@ -127,7 +127,7 @@ export function VariantEditor({ id, busy, onMore }: { id: string; busy: boolean;
                   </p>
                 </div>
                 <VariantVote generationId={variant.generationId} variantId={variant.logId} className="pt-ws-3" />
-                <IconButton icon={CloseIcon} aria-label="Close" size="sm" preset="border" variant="secondary" className="rounded-ws-control-full" onClick={close} />
+                <IconButton icon={CloseIcon} aria-label="Close" size="sm" preset="ghost" variant="secondary" className="close-x" onClick={close} />
               </div>
 
               <h2 id="variant-title" className="typography-title-sm text-ws-static-strong">Edit this ad</h2>
@@ -176,10 +176,10 @@ export function VariantEditor({ id, busy, onMore }: { id: string; busy: boolean;
               </div>
             </div>
 
-            <div className="flex items-center gap-ws-5 border-t border-ws-static-subtle px-ws-14 py-ws-12">
+            <div className="flex items-center gap-ws-5 border-t border-ws-static-subtle px-ws-14 py-ws-9">
               <Button
                 type="button"
-                size="lg"
+                size="md"
                 preset="filled"
                 variant="primary"
                 className="flex-1"
@@ -199,7 +199,7 @@ export function VariantEditor({ id, busy, onMore }: { id: string; busy: boolean;
                 icon={RewriteIcon}
                 aria-label="Rewrite the copy"
                 title="Rewrite the copy"
-                size="lg"
+                size="md"
                 preset="border"
                 variant="secondary"
                 disabled={busy}
@@ -211,7 +211,7 @@ export function VariantEditor({ id, busy, onMore }: { id: string; busy: boolean;
               />
               <DropdownMenu>
                 <DropdownMenu.Trigger asChild>
-                  <IconButton icon={ExportIcon} aria-label="Export" title="Export" size="lg" preset="border" variant="secondary" />
+                  <IconButton icon={ExportIcon} aria-label="Export" title="Export" size="md" preset="border" variant="secondary" />
                 </DropdownMenu.Trigger>
                 <DropdownMenu.Content side="top" align="end" sideOffset={8}>
                   <DropdownMenu.Label>Export every size</DropdownMenu.Label>

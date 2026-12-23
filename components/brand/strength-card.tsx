@@ -1,54 +1,56 @@
 "use client";
 
-import { useState } from "react";
-import { Button, Card, ProgressBar } from "@wideset/react";
-import { brandStrength, type StrengthItem } from "@/lib/brand-strength";
+import { LinkButton, ProgressBar } from "@wideset/react";
+import { Tick02Icon } from "@hugeicons/core-free-icons";
+import { Hi } from "@/components/hugeicon";
+import { brandStrength, shareOf, type BrandTab, type StrengthItem } from "@/lib/brand-strength";
 import type { BrandKit } from "@/lib/generate/types";
 
-const SHOWN = 3;
+const SHOWN_ON_PHONE = 3;
 
-function level(score: number): string {
-  if (score >= 100) return "Complete";
-  if (score >= 75) return "Strong";
-  if (score >= 45) return "Taking shape";
-  return "Just started";
-}
-
-/** How filled in the brand is, and the next thing worth adding, with what the ads get from it. */
-export function StrengthCard({ kit, onOpen }: { kit: BrandKit; onOpen: (item: StrengthItem) => void }) {
+/** How filled in the brand is, what is missing in each tab and how much each thing adds. */
+export function StrengthCard({ kit, tabs, onOpen }: { kit: BrandKit; tabs: { id: BrandTab; label: string }[]; onOpen: (item: StrengthItem) => void }) {
   const { score, items, missing, done } = brandStrength(kit);
-  const [all, setAll] = useState(false);
-  const shown = all ? missing : missing.slice(0, SHOWN);
+  const row = (item: StrengthItem) => (
+    <li key={item.id} className="flex min-h-[28px] items-center justify-between gap-ws-7 text-[13px] leading-[18px] text-ws-hint">
+      {item.done ? (
+        <>
+          <span>{item.label}</span>
+          <Hi icon={Tick02Icon} size={16} className="shrink-0" />
+          <span className="sr-only">Filled in</span>
+        </>
+      ) : (
+        <>
+          <LinkButton asChild variant="secondary" size="sm" className="strength-link"><button type="button" onClick={() => onOpen(item)}>{item.label}</button></LinkButton>
+          <span className="tabular-nums">{`+${shareOf(item, items)}%`}</span>
+        </>
+      )}
+    </li>
+  );
   return (
-    <Card>
-      <Card.Content>
-        <ProgressBar value={score} status={score >= 100 ? "success" : "default"} aria-valuetext={`${score} percent, ${done} of ${items.length} filled in`}>
-          <ProgressBar.Header>
-            <ProgressBar.Label>{`Brand strength: ${level(score).toLowerCase()}`}</ProgressBar.Label>
-            <ProgressBar.Value />
-          </ProgressBar.Header>
-          <ProgressBar.Track />
-          <ProgressBar.Description>{missing.length ? `${done} of ${items.length} filled in. The more Adkin knows, the better the ads.` : "All filled in. Your ads have everything to work with."}</ProgressBar.Description>
-        </ProgressBar>
-        {shown.length ? (
-          <ul className="mt-ws-12 grid gap-ws-9">
-            {shown.map((item, index) => (
-              <li key={item.id} className="flex items-start gap-ws-7">
-                <div className="min-w-0 flex-1">
-                  <p className="typography-label-md">{item.label}</p>
-                  <p className="typography-body-sm text-ws-static-subtle">{item.gain}</p>
-                </div>
-                <Button type="button" preset={index === 0 ? "border" : "ghost"} variant="secondary" size="sm" className="shrink-0" aria-label={`Add ${item.label.toLowerCase()}`} onClick={() => onOpen(item)}>Add</Button>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        {missing.length > SHOWN ? (
-          <Button type="button" preset="ghost" variant="secondary" size="sm" className="mt-ws-7 w-full" aria-expanded={all} onClick={() => setAll((value) => !value)}>
-            {all ? "Show less" : `Show ${missing.length - SHOWN} more`}
-          </Button>
-        ) : null}
-      </Card.Content>
-    </Card>
+    <div className="strength rounded-ws-card bg-ws-soft p-ws-9">
+      <ProgressBar value={score} aria-valuetext={`${score} percent, ${done} of ${items.length} filled in`}>
+        <ProgressBar.Header>
+          <ProgressBar.Label>Brand strength</ProgressBar.Label>
+          <ProgressBar.Value />
+        </ProgressBar.Header>
+        <ProgressBar.Track />
+        <ProgressBar.Description>{missing.length ? `${missing.length} missing. The more Adkin knows, the better the ads.` : "All filled in. Your ads have everything to work with."}</ProgressBar.Description>
+      </ProgressBar>
+      {/* On a phone the card sits above the tables, so it keeps to the few steps that help most. */}
+      {missing.length ? <ul className="mt-ws-8 border-t border-ws-line pt-ws-5 lg:hidden">{missing.slice(0, SHOWN_ON_PHONE).map(row)}</ul> : null}
+      <div className="max-lg:hidden">
+        {tabs.map((tab) => {
+          const list = items.filter((item) => item.tab === tab.id).sort((a, b) => Number(a.done) - Number(b.done) || b.weight - a.weight);
+          if (!list.length) return null;
+          return (
+            <div key={tab.id} className="mt-ws-8 border-t border-ws-line pt-ws-8">
+              {list.length > 1 ? <p className="mb-ws-3 text-[13px] leading-[18px] font-medium text-ws-hint" id={`strength-${tab.id}`}>{tab.label}</p> : null}
+              <ul aria-label={tab.label}>{list.map(row)}</ul>
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 }

@@ -2,10 +2,10 @@
 
 import { useSyncExternalStore } from "react";
 import Link from "next/link";
-import { ArrowRight01Icon, DashedLineCircleIcon, FingerPrintIcon } from "@hugeicons/core-free-icons";
-import { ProgressBar } from "@wideset/react";
+import { DashedLineCircleIcon, FingerPrintIcon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { Button, ProgressBar } from "@wideset/react";
 import { Hi } from "@/components/hugeicon";
-import { brandStrength, type BrandStrength } from "@/lib/brand-strength";
+import { brandStrength, type BrandStrength, type StrengthItem } from "@/lib/brand-strength";
 import { onKitChange, storedKitSnapshot } from "@/lib/generate/stored-kit";
 import type { BrandKit } from "@/lib/generate/types";
 
@@ -16,28 +16,42 @@ export function useBrandStrength(live?: BrandKit | null): BrandStrength | null |
   return kit ? brandStrength(kit) : kit;
 }
 
-/** In place of the Brand link while something is missing: how far the brand is, and the one step that helps ads most. */
+/** The step before the next one: something already filled in, from the same tab where there is one. */
+function lastDone(items: StrengthItem[], next: StrengthItem): StrengthItem | undefined {
+  const done = items.filter((item) => item.done).sort((a, b) => a.weight - b.weight);
+  return done.filter((item) => item.tab === next.tab).pop() ?? done.pop();
+}
+
+/** In place of the Brand link while something is missing: how far the brand is, what is done and the one step that helps ads most. */
 export function BrandNudge({ strength, active }: { strength: BrandStrength; active: boolean }) {
   const { score, items, missing, done } = strength;
-  const next = missing[0];
+  const [next, after] = missing;
+  const before = lastDone(items, next);
   return (
     <section className="side-nudge" aria-label="Brand strength">
       <Link href="/brand" className="side-nudge-head" aria-current={active ? "page" : undefined}>
         <Hi icon={FingerPrintIcon} size={16} />
         <span className="min-w-0 flex-1 truncate">Brand strength</span>
-        <span className="side-nudge-score">{score}%</span>
+        <ProgressBar value={score} aria-label="Brand strength" aria-valuetext={`${score} percent, ${done} of ${items.length} filled in`} className="side-nudge-bar"><ProgressBar.Track /></ProgressBar>
       </Link>
       <div className="side-nudge-card">
-        <ProgressBar value={score} aria-label="Brand strength" aria-valuetext={`${score} percent, ${done} of ${items.length} filled in`}><ProgressBar.Track /></ProgressBar>
-        <p>The more Adkin knows, the better your ads.</p>
-        <Link href={`/brand?add=${next.id}`} className="side-nudge-row side-nudge-next">
-          <Hi icon={DashedLineCircleIcon} size={16} />
-          <span className="min-w-0 flex-1">
-            <span className="side-nudge-ask">{next.ask}</span>
-            <span className="side-nudge-gain">{next.gain}</span>
-          </span>
-          <Hi icon={ArrowRight01Icon} size={14} />
-        </Link>
+        <ul>
+          {before ? (
+            <li className="side-nudge-row" data-done>
+              <span className="side-nudge-tick"><Hi icon={Tick02Icon} size={10} /></span>
+              <span className="min-w-0 truncate"><span className="sr-only">Done: </span>{before.label}</span>
+            </li>
+          ) : null}
+          {(before || !after ? [next] : [next, after]).map((item) => (
+            <li key={item.id} className="side-nudge-row">
+              <Hi icon={DashedLineCircleIcon} size={16} />
+              <span className="min-w-0 truncate">{item.label}</span>
+            </li>
+          ))}
+        </ul>
+        <Button asChild size="xs" preset="border" variant="secondary" className="w-full">
+          <Link href={`/brand?add=${next.id}`}>{next.ask}</Link>
+        </Button>
       </div>
     </section>
   );

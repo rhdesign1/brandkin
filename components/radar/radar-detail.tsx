@@ -181,7 +181,7 @@ export function RadarDetail({
                           <span className="text-ws-static-subtle">{` · ${platformLabel(ad.platform)} ad`}</span>
                         </p>
                       </div>
-                      <IconButton icon={CloseIcon} aria-label="Close" size="sm" preset="border" variant="secondary" className="rounded-ws-control-full" onClick={onClose} />
+                      <IconButton icon={CloseIcon} aria-label="Close" size="sm" preset="ghost" variant="secondary" className="close-x" onClick={onClose} />
                     </div>
 
                     <h2 id="radar-detail-title" className={headline ? "typography-title-sm text-ws-static-strong" : "typography-subtitle-md whitespace-pre-line text-ws-static-strong"}>{title}</h2>
@@ -222,14 +222,14 @@ export function RadarDetail({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-ws-5 border-t border-ws-static-subtle px-ws-14 py-ws-12">
+                  <div className="flex items-center gap-ws-5 border-t border-ws-static-subtle px-ws-14 py-ws-9">
                     {allowGenerate ? (
-                      <Button type="button" size="lg" preset="filled" variant="primary" className="flex-1" disabled={remixing} onClick={() => onRemix(ad)}>
+                      <Button type="button" size="md" preset="filled" variant="primary" className="flex-1" disabled={remixing} onClick={() => onRemix(ad)}>
                         <Button.Icon icon={RemixIcon} />
                         {remixing ? "Reading its structure…" : "Remix"}
                       </Button>
                     ) : (
-                      <Button asChild size="lg" preset="filled" variant="primary" className="flex-1">
+                      <Button asChild size="md" preset="filled" variant="primary" className="flex-1">
                         <Link href="/account">
                           <Button.Icon icon={RemixIcon} />
                           Remix with Pro
@@ -242,7 +242,7 @@ export function RadarDetail({
                         icon={SourceIcon}
                         aria-label={`Open in ${platformLabel(ad.platform)} Ad Library`}
                         title={`Open in ${platformLabel(ad.platform)} Ad Library`}
-                        size="lg"
+                        size="md"
                         preset="border"
                         variant="secondary"
                       >

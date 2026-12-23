@@ -21,6 +21,31 @@
     --ws-static-text-faint: #a3a3a3;
     /* The ad detail's information panel, beside the ad. */
     --detail-panel: 26rem;
+
+    /* The Brand section's palette (Figma 238:315), shared by the whole app: hairlines, soft fills and four text greys. */
+    --ws-line: #efefef;
+    --ws-soft: #fafafa;
+    --ws-ink: #2a2a2a;
+    --ws-muted: #737373;
+    --ws-hint: #8a8a8a;
+    --ws-quiet: #969696;
+    /* Every subtle Wideset stroke is that same hairline: 6.3 % black reads #efefef on white. */
+    --ws-static-stroke-subtle: rgb(0 0 0 / 0.063);
+  /* Picked rows in menus and tables are grey, not Wideset's violet. */
+  --ws-dynamic-fill-primary-alpha-hover: rgb(0 0 0 / 0.03);
+  --ws-dynamic-fill-primary-alpha-pressed: rgb(0 0 0 / 0.05);
+  --ws-dynamic-fill-primary-alpha-strong-default: rgb(0 0 0 / 0.04);
+  --ws-dynamic-fill-primary-alpha-strong-hover: rgb(0 0 0 / 0.06);
+  --ws-dynamic-fill-primary-alpha-strong-pressed: rgb(0 0 0 / 0.08);
+
+    /* Controls: a hairline ring with a small lift, 6 px corners. Medium is 36 px, so fields and buttons line up. */
+    --ws-components-forms-medium: 2.25rem;
+    --ws-control-line: #ebebeb;
+    --ws-control-hover: #fafafa;
+    --ws-control-ink: #2a2a2a;
+    --ws-control-fill: #171717;
+    --ws-control-lift: 0 2px 4px rgb(0 0 0 / 0.02), 0 1px 2px rgb(0 0 0 / 0.05);
+    --ws-control-lift-strong: 0 2px 4px rgb(0 0 0 / 0.02), 0 1px 2px rgb(0 0 0 / 0.23);
 }
 
 @theme inline {
@@ -30,7 +55,15 @@
     --leading-ws-850: var(--ws-font-lineheight-850);
     /* Onboarding choice tiles keep 10px corners (Robin's call), off the 8px control grid. */
     --radius-ws-tile: 0.625rem;
+    /* Cards and side panels in the app: 12 px. */
+    --radius-ws-card: 0.75rem;
     --text-color-ws-static-faint: var(--ws-static-text-faint);
+    --text-color-ws-ink: var(--ws-ink);
+    --text-color-ws-muted: var(--ws-muted);
+    --text-color-ws-hint: var(--ws-hint);
+    --text-color-ws-quiet: var(--ws-quiet);
+    --background-color-ws-soft: var(--ws-soft);
+    --border-color-ws-line: var(--ws-line);
 }
 
 /* Wideset type roles re-pointed to Adkin's scale: same class names, Adkin's sizes.
@@ -262,7 +295,6 @@ html[data-sidebar="open"] .side-logo {
   margin-top: 8px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
   flex: none;
 }
 html[data-sidebar="open"] .side-nav,
@@ -277,7 +309,7 @@ html[data-sidebar="open"] .side-foot {
   width: 40px;
   height: 40px;
   flex: none;
-  margin-bottom: 12px;
+  margin-bottom: 16px;
   border-radius: 10px;
   background: rgb(0 0 0 / 0.03);
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.04);
@@ -298,7 +330,6 @@ html[data-sidebar="open"] .side-search {
   justify-content: flex-start;
   gap: 14px;
   padding-left: 10px;
-  margin-bottom: 12px;
 }
 .side-search:hover {
   background: rgb(0 0 0 / 0.05);
@@ -447,23 +478,13 @@ html[data-sidebar="open"] .side-recents {
   text-align: left;
   cursor: pointer;
 }
-/* The brand card above the account: a grey tray with a white card in it (Figma 1:5101). */
+/* The brand card above the account: a grey tray with a white card in it, a small checklist (Figma 240:365). */
 .side-nudge {
-  margin: 0 -8px 4px;
-  padding: 4px;
+  margin: 8px -10px 4px -8px;
+  padding: 5px;
   border-radius: 12px;
   background: rgb(0 0 0 / 0.03);
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.04);
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 500;
-  color: #6e6e6e;
-}
-.side-nudge a {
-  outline: none;
-}
-.side-nudge a:focus-visible {
-  box-shadow: 0 0 0 2px #0f0f0f;
 }
 .side-nudge-head {
   display: flex;
@@ -474,47 +495,65 @@ html[data-sidebar="open"] .side-recents {
   border-radius: 8px;
   color: #0f0f0f;
   font-size: 13px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: -0.26px;
 }
-.side-nudge-score {
-  color: #6e6e6e;
-  font-variant-numeric: tabular-nums;
+.side-nudge-head:focus-visible {
+  outline: 2px solid #0f0f0f;
+}
+.side-nudge-bar {
+  width: 40px;
+  flex: none;
 }
 .side-nudge-card {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 10px 8px 8px;
+  gap: 6px;
+  padding: 8px;
   border-radius: 8px;
   background: #fff;
   box-shadow: 0 0 0 1px rgb(0 0 0 / 0.05), 0 4px 6px rgb(0 0 0 / 0.03);
 }
-.side-nudge-card p {
-  font-weight: 400;
+.side-nudge-card ul {
+  display: grid;
+  gap: 4px;
 }
 .side-nudge-row {
   display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  border-radius: 6px;
+  align-items: center;
+  gap: 8px;
+  height: 24px;
+  color: #0f0f0f;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: -0.24px;
 }
 .side-nudge-row > svg {
   flex: none;
+  color: #6e6e6e;
 }
-.side-nudge-next {
-  margin: -4px;
-  padding: 4px;
-}
-.side-nudge-next:hover {
-  background: rgb(0 0 0 / 0.03);
-}
-.side-nudge-ask {
-  display: block;
-  color: #0f0f0f;
-}
-.side-nudge-gain {
-  display: block;
-  margin-top: 2px;
+.side-nudge-row[data-done] {
+  color: var(--ws-hint);
   font-weight: 400;
+}
+.side-nudge-row[data-done] > span:last-child {
+  text-decoration: line-through;
+}
+.side-nudge-tick {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  margin: 0 1px;
+  flex: none;
+  border-radius: 999px;
+  background: #0a0a0a;
+  color: #fff;
+}
+.side-nudge-tick svg * {
+  stroke-width: 3;
 }
 .side-foot {
   margin-top: auto;
@@ -934,6 +973,14 @@ html[data-sidebar="open"] .side-account {
   --ws-dynamic-text-on-primary-default: var(--ws-colors-dark-neutral-1100);
   --ws-dynamic-text-on-primary-hover: var(--ws-colors-dark-neutral-1100);
   --ws-dynamic-text-on-primary-pressed: var(--ws-colors-dark-neutral-1100);
+  /* The generate bar and its menus: white primary buttons, no lift. */
+  --ws-static-stroke-subtle: rgb(255 255 255 / 0.08);
+  --ws-control-line: rgb(255 255 255 / 0.16);
+  --ws-control-hover: rgb(255 255 255 / 0.06);
+  --ws-control-ink: #ffffff;
+  --ws-control-fill: #ffffff;
+  --ws-control-lift: 0 0 0 0 transparent;
+  --ws-control-lift-strong: 0 0 0 0 transparent;
 }
 
 /* Composer fields sit straight on the glass: no frame, fill or focus ring in any state. */
@@ -1673,9 +1720,445 @@ html:root {
 .app-crumbs [data-slot="breadcrumbs-divider"] {
   color: var(--text-color-ws-static-faint);
 }
-.app-bar-icon svg {
+/* The two bar icons: 20 px and thin, in a 40 px target. */
+.app-bar-icon.app-bar-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+}
+.app-bar-icon.app-bar-icon svg {
+  width: 20px;
+  height: 20px;
+}
+.app-bar-icon svg * {
+  stroke-width: 1.25;
+}
+
+/* ── Controls everywhere (Figma 238:315) ──
+   Wideset draws each control from variables, so the look is set by giving every control its own values.
+   Matched by Wideset's class names: data-slot is replaced when a control sits inside a tooltip or a dialog's close.
+   :where() keeps the weight at zero, so a control with its own design (home composer, sign in) still wins. */
+:where(.shadow-ws-controls-control, .shadow-ws-forms-base, [data-slot="textarea"], .inline-flex.h-ws-forms-xs, .inline-flex.h-ws-forms-sm, .inline-flex.h-ws-forms-md) {
+  --radius-ws-control-md: 0.375rem;
+  --radius-ws-control-lg: 0.375rem;
+}
+/* Buttons with a surface: white with a ring, or near black. */
+:where(.shadow-ws-controls-control) {
+  --border-color-ws-dynamic-secondary-default: var(--ws-control-line);
+  --border-color-ws-dynamic-secondary-hover: var(--ws-control-line);
+  --border-color-ws-dynamic-secondary-pressed: var(--ws-control-line);
+  --text-color-ws-dynamic-secondary-default: var(--ws-control-ink);
+  --text-color-ws-dynamic-secondary-hover: var(--ws-control-ink);
+  --background-color-ws-dynamic-primary-default: var(--ws-control-fill);
+  --ws-elevation-controls-control: var(--ws-control-lift);
+}
+:where(.shadow-ws-controls-control.bg-ws-dynamic-primary-default) {
+  --ws-elevation-controls-control: var(--ws-control-lift-strong);
+}
+:where(.shadow-ws-controls-control:disabled) {
+  --ws-elevation-controls-control: 0 0 0 0 transparent;
+}
+:where(.shadow-ws-controls-control.border-ws-dynamic-secondary-default:not(:disabled):hover) {
+  background-color: var(--ws-control-hover);
+}
+/* Labels: 13 px medium, 16 px icons, whatever the size. The large onboarding buttons keep their own. */
+:where(.inline-flex.cursor-pointer):is(.h-ws-forms-xs, .h-ws-forms-sm, .h-ws-forms-md):not(.app-bar-icon, .home-plus) {
+  font-size: var(--text-ws-325);
+  line-height: var(--leading-ws-400);
+  font-weight: 500;
+}
+:where(.inline-flex.cursor-pointer:is(.h-ws-forms-xs, .h-ws-forms-sm, .h-ws-forms-md):not(.w-ws-forms-xs, .w-ws-forms-sm, .w-ws-forms-md)) {
+  gap: 4px;
+}
+:where(.inline-flex.cursor-pointer.h-ws-forms-xs:not(.w-ws-forms-xs)) {
+  height: 28px;
+}
+:where(.inline-flex.cursor-pointer:is(.h-ws-forms-xs, .h-ws-forms-sm, .h-ws-forms-md)) > :where([data-slot="button-icon"], svg) {
   width: 16px;
   height: 16px;
+}
+:where(.inline-flex.cursor-pointer.h-ws-forms-sm.px-ws-6) {
+  padding-inline: 8px;
+}
+/* Fields: the same ring, 12 px sides, 14/20 text. */
+:where(.shadow-ws-forms-base, [data-slot="textarea"]) {
+  --border-color-ws-dynamic-secondary-default: var(--ws-control-line);
+  --border-color-ws-dynamic-secondary-hover: var(--ws-control-line);
+  --border-color-ws-dynamic-secondary-pressed: var(--ws-control-line);
+  --border-color-ws-dynamic-primary-strong-default: var(--ws-control-ink);
+  --text-color-ws-static-strong: var(--ws-control-ink);
+  --ws-elevation-forms-base: var(--ws-control-lift);
+}
+:where([data-slot="textarea"]) {
+  box-shadow: var(--ws-control-lift);
+}
+:where(body):not(:has(.adkin-flow)) :where([data-slot="textarea"], [data-slot="select-trigger"], [data-slot="multi-select-trigger"]) {
+  --radius-ws-container-sm: 0.375rem;
+}
+:where(.shadow-ws-forms-base:is(:focus-within, :focus-visible), [data-slot="textarea"]:focus-within):not(.border-ws-dynamic-danger-strong-default) {
+  box-shadow: 0 0 0 2px rgb(0 0 0 / 0.06), 0 1px 2px rgb(0 0 0 / 0.05);
+}
+:where(.shadow-ws-forms-base, [data-slot="textarea"]) :where(input, textarea)::placeholder,
+:where([data-slot="select-trigger"])[data-placeholder],
+:where([data-slot="multi-select-value"].text-ws-static-subtle) {
+  color: var(--ws-quiet);
+}
+:where([data-slot="text-input"].h-ws-forms-md) :where([data-slot="text-input-input"]) {
+  padding-inline: 12px;
+}
+:where([data-slot="select-trigger"].h-ws-forms-md, [data-slot="multi-select-trigger"].h-ws-16) {
+  padding-inline: 12px;
+}
+:where([data-slot="select-trigger"].shadow-ws-forms-base > svg, [data-slot="multi-select-trigger"].shadow-ws-forms-base > svg) {
+  color: var(--ws-quiet);
+}
+:where([data-slot="textarea"]:not(.composer-bare)) :where(textarea) {
+  padding: 8px 12px;
+}
+:where([data-slot="field-label"]) {
+  font-size: var(--text-ws-325);
+  line-height: var(--leading-ws-400);
+  font-weight: 500;
+  color: var(--ws-ink);
+}
+/* Setup and sign in keep their larger controls. */
+.adkin-flow {
+  --spacing-ws-forms-md: 2.5rem;
+}
+
+/* Side panels float 8 px off the edges on a light scrim: a 52 px header, sections, a footer. */
+[data-slot="sidepanel-panel"][data-slot="sidepanel-panel"] {
+  border-radius: var(--radius-ws-card);
+  box-shadow: 0 0 0 1px #e8e8e8, 0 16px 32px rgb(0 0 0 / 0.05), 0 0 5px rgb(0 0 0 / 0.02);
+}
+[data-slot="sidepanel-overlay"] {
+  background: rgb(0 0 0 / 0.24);
+}
+[data-slot="sidepanel-header"] {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 52px;
+  flex: none;
+  padding: 0 9px 0 16px;
+  border-bottom: 1px solid var(--ws-line);
+}
+[data-slot="sidepanel-title"][data-slot="sidepanel-title"] {
+  font-size: 18px;
+  line-height: 24px;
+  color: var(--ws-ink);
+}
+[data-slot="sidepanel-footer"] {
+  padding: 16px;
+  border-top: 1px solid var(--ws-line);
+}
+/* The small cross that closes a panel or a dialog. */
+/* The scrollbar lies over the edge, so fields keep the same sides as the header and footer. */
+[data-slot="sidepanel-panel"] [data-slot="scroll-area-viewport"] {
+  padding-right: 0;
+}
+.close-x.close-x {
+  color: #929292;
+}
+.close-x.close-x svg {
+  width: 16px;
+  height: 16px;
+}
+.close-x.close-x svg * {
+  stroke-width: 2;
+}
+
+/* ── Pages with a title: 28 px sides, 24 px under the bar, a 22/28 Saans heading ── */
+.page {
+  width: 100%;
+  max-width: 1280px;
+  margin-inline: auto;
+  padding: 24px 28px 40px;
+}
+.page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 32px;
+  margin-bottom: 8px;
+}
+.page-title {
+  flex: none;
+  color: var(--ws-ink);
+  font-family: var(--font-display);
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 500;
+  letter-spacing: -0.44px;
+}
+@media (max-width: 639px) {
+  .page {
+    padding: 16px 16px 32px;
+  }
+}
+
+/* Tabs: 14/20 medium on a hairline, the picked one underlined in black. */
+[data-slot="tabs-item"][data-slot="tabs-item"] {
+  font-weight: 500;
+}
+
+/* ── Hairline tables (Brand) ── A grey tray with a header row; the rows are one white sheet with 8 px corners in it. */
+.soft-table {
+  overflow: hidden;
+  border: 1px solid var(--ws-line);
+  border-radius: 8px;
+  background: var(--ws-soft);
+}
+.soft-table table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.soft-table :is(th, td) {
+  border: 0;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.26px;
+  text-align: left;
+}
+.soft-table th {
+  height: 40px;
+  padding: 0 12px;
+  color: var(--ws-muted);
+  line-height: 16px;
+}
+.soft-table td {
+  height: 48px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--ws-line);
+  background: #fff;
+  color: var(--ws-ink);
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+.soft-key {
+  width: 172px;
+}
+.soft-site {
+  width: 148px;
+}
+.soft-table td:is(.soft-muted, .soft-site) {
+  color: var(--ws-muted);
+}
+.soft-table td.soft-site {
+  font-weight: 400;
+}
+/* A line with a button in it stays as high as the ones without. */
+.soft-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-block: -4px;
+}
+/* Where a white sheet meets a grey row, its corners are round. */
+.soft-table :is(tbody tr:first-child, .soft-band + tr) td:first-child { border-top-left-radius: 8px; }
+.soft-table :is(tbody tr:first-child, .soft-band + tr) td:last-child { border-top-right-radius: 8px; }
+.soft-table tr:has(+ .soft-band) td { border-bottom: 1px solid var(--ws-line); }
+.soft-table tr:has(+ .soft-band) td:first-child { border-bottom-left-radius: 8px; }
+.soft-table tr:has(+ .soft-band) td:last-child { border-bottom-right-radius: 8px; }
+.soft-table .soft-band td {
+  height: 40px;
+  padding-block: 4px;
+  border-top: 0;
+  background: transparent;
+}
+/* What a row can do shows when the row is pointed at or focused, and always on touch. */
+.soft-actions {
+  flex: none;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.soft-actions button {
+  color: var(--ws-quiet);
+}
+:is(tr:hover, tr:focus-within) .soft-actions {
+  opacity: 1;
+}
+@media (pointer: coarse) {
+  .soft-actions { opacity: 1; }
+}
+@media (max-width: 639px) {
+  .soft-key { width: 116px; }
+  /* No room for the website. The column stays at no width, so rows that span all three still add up. */
+  .soft-table .soft-site {
+    width: 0;
+    padding: 0;
+    font-size: 0;
+  }
+  .soft-site > * { display: none; }
+}
+
+/* Brand strength beside the tables. */
+.strength [data-slot="progress-bar-label"] {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: #0f0f0f;
+}
+.strength [data-slot="progress-bar-value"] {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: #6e6e6e;
+}
+.strength [data-slot="progress-bar-description"] {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  color: #6e6e6e;
+}
+.strength-link.strength-link {
+  height: auto;
+  padding: 0;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  letter-spacing: -0.26px;
+  color: var(--ws-ink);
+}
+/* Files dropped on the ads card. */
+.ads-drop[data-dragging] {
+  border-radius: 8px;
+  outline: 1px dashed #0f0f0f;
+  outline-offset: 6px;
+}
+
+/* The sections of an edit panel: a 15/20 heading that folds, fields 20 px apart. */
+.panel-sections [data-slot="accordion-item"] {
+  border-bottom: 1px solid var(--ws-line);
+}
+.panel-sections [data-slot="accordion-item"]:last-child {
+  border-bottom: 0;
+}
+.panel-sections [data-slot="accordion-trigger"] {
+  align-items: center;
+  height: 56px;
+  padding: 0 16px;
+  text-decoration: none;
+}
+.panel-sections [data-slot="accordion-trigger"]:focus-visible {
+  outline: 2px solid var(--ws-ink);
+  outline-offset: -4px;
+}
+.panel-sections [data-slot="accordion-title"] {
+  color: var(--ws-ink);
+  font-family: var(--font-display);
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: -0.3px;
+}
+/* The field or heading in focus shows its own ring, so the whole section does not. */
+.panel-sections [data-slot="accordion-item"][data-slot] {
+  outline: none;
+  box-shadow: none;
+  border-radius: 0;
+}
+.panel-sections [data-slot="accordion-trigger"] svg {
+  width: 16px;
+  height: 16px;
+  color: var(--ws-quiet);
+}
+.panel-sections [data-slot="accordion-trigger"] svg * {
+  stroke-width: 2;
+}
+.panel-sections [data-slot="accordion-content"] > * {
+  min-width: 0;
+}
+.panel-sections [data-slot="accordion-content"] {
+  display: grid;
+  gap: 20px;
+  padding: 0 16px 20px;
+  color: var(--ws-ink);
+}
+.panel-sections [data-slot="text-input-icon-button"] {
+  color: var(--ws-quiet);
+}
+.panel-add.panel-add {
+  justify-self: start;
+  height: 24px;
+  margin: -3px 0 -2px -1px;
+  padding: 0 6px 0 0;
+  gap: 6px;
+  color: var(--ws-muted);
+  background: transparent;
+}
+.panel-add.panel-add:hover {
+  color: var(--ws-ink);
+}
+.panel-add.panel-add svg {
+  width: 16px;
+  height: 16px;
+}
+/* A label only a screen reader needs takes no room. */
+.quiet-label > div:has(> [data-slot="form-field-label-row"]) {
+  position: absolute;
+}
+/* Long text grows with its content instead of being dragged. */
+@supports (field-sizing: content) {
+  .panel-sections [data-slot="textarea"] {
+    resize: none;
+  }
+  .panel-sections textarea {
+    min-height: 76px;
+    field-sizing: content;
+  }
+}
+/* Options in a panel: 6 px corners and a 1 px black edge on the picked one. */
+.panel-sections :is([data-slot="tile-checkbox"], [data-slot="tile-radio"])[data-slot] {
+  border-radius: 6px;
+}
+.panel-sections :is([data-slot="tile-checkbox"], [data-slot="tile-radio"])[data-slot][data-state="checked"] {
+  background: var(--ws-soft);
+  box-shadow: inset 0 0 0 1px #0a0a0a;
+}
+[data-slot="sidepanel-panel"] [data-slot="scroll-area-scrollbar"] {
+  background: transparent;
+}
+/* Platforms: a logo and a name, the picked one with a black edge and a tick in the corner. */
+.brand-tile.brand-tile {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 64px;
+  min-height: 0;
+  padding: 0 12px;
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ws-ink);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+  letter-spacing: -0.28px;
+}
+.brand-tile-tick {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: #0a0a0a;
+  color: #fff;
+  opacity: 0;
+}
+.brand-tile-tick svg * {
+  stroke-width: 3;
+}
+.brand-tile[data-state="checked"] .brand-tile-tick {
+  opacity: 1;
 }
 
 /* A loading ring: a light track with a strong arc, both from tokens. */

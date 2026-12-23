@@ -142,17 +142,15 @@ export function CompetitorPanel({
 
   return (
     <Sidepanel open={open} onOpenChange={onOpenChange}>
-      <Sidepanel.Panel side="right" size="sm">
-        <Sidepanel.Header className="flex-row items-start justify-between gap-ws-7">
-          <div className="flex min-w-0 flex-col gap-ws-3">
-            <Sidepanel.Title>Your competitors</Sidepanel.Title>
-            <Sidepanel.Description>{`You watch ${competitors.length} of ${limit}. Adkin reads their LinkedIn and Meta ads every week.`}</Sidepanel.Description>
-          </div>
+      <Sidepanel.Panel side="right" size="sm" className="max-w-[30rem]">
+        <Sidepanel.Header>
+          <Sidepanel.Title>Your competitors</Sidepanel.Title>
           <Sidepanel.Close asChild>
-            <IconButton type="button" icon={CloseIcon} aria-label="Close" size="sm" preset="border" variant="secondary" className="rounded-ws-control-full" />
+            <IconButton type="button" icon={CloseIcon} aria-label="Close" size="sm" preset="ghost" variant="secondary" className="close-x" />
           </Sidepanel.Close>
         </Sidepanel.Header>
-        <Sidepanel.Content className="flex flex-col gap-ws-12 pr-ws-8">
+        <Sidepanel.Content className="flex flex-col gap-ws-12 p-ws-9">
+          <Sidepanel.Description className="typography-body-md text-ws-muted">{`You watch ${competitors.length} of ${limit}. Adkin reads their LinkedIn and Meta ads every week.`}</Sidepanel.Description>
           {error ? <p role="alert" className="typography-body-sm text-ws-dynamic-danger-default">{error}</p> : null}
           {note ? <p role="status" className="typography-body-sm text-ws-static-subtle">{note}</p> : null}
 
