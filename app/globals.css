@@ -1417,6 +1417,8 @@ html:root {
 .typography-title-sm,
 .typography-title-md,
 .typography-title-lg,
+[data-slot="sidepanel-title"][data-slot="sidepanel-title"],
+[data-slot="modal-title"][data-slot="modal-title"],
 .font-heading {
   font-family: var(--font-display);
   font-weight: 500;
