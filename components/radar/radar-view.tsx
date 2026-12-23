@@ -275,7 +275,7 @@ export function RadarView({
         pending={pending}
         clerk={clerk}
         scroll={false}
-        crumb={<Crumb items={["Competition Radar"]} />}
+        crumb={<Crumb items={active ? [{ label: "Competition Radar", onClick: () => setTab("all") }, active.name] : ["Competition Radar"]} />}
         actions={
           <>
             {ready && competitors.length ? (

@@ -263,7 +263,7 @@ html[data-sidebar="open"] .side-logo {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  min-height: 0;
+  flex: none;
 }
 html[data-sidebar="open"] .side-nav,
 html[data-sidebar="open"] .side-foot {
@@ -446,6 +446,75 @@ html[data-sidebar="open"] .side-recents {
   color: #8f8f8f;
   text-align: left;
   cursor: pointer;
+}
+/* The brand card above the account: a grey tray with a white card in it (Figma 1:5101). */
+.side-nudge {
+  margin: 0 -8px 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgb(0 0 0 / 0.03);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.04);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: #6e6e6e;
+}
+.side-nudge a {
+  outline: none;
+}
+.side-nudge a:focus-visible {
+  box-shadow: 0 0 0 2px #0f0f0f;
+}
+.side-nudge-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 8px;
+  color: #0f0f0f;
+  font-size: 13px;
+}
+.side-nudge-score {
+  color: #6e6e6e;
+  font-variant-numeric: tabular-nums;
+}
+.side-nudge-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 8px 8px;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.05), 0 4px 6px rgb(0 0 0 / 0.03);
+}
+.side-nudge-card p {
+  font-weight: 400;
+}
+.side-nudge-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  border-radius: 6px;
+}
+.side-nudge-row > svg {
+  flex: none;
+}
+.side-nudge-next {
+  margin: -4px;
+  padding: 4px;
+}
+.side-nudge-next:hover {
+  background: rgb(0 0 0 / 0.03);
+}
+.side-nudge-ask {
+  display: block;
+  color: #0f0f0f;
+}
+.side-nudge-gain {
+  display: block;
+  margin-top: 2px;
+  font-weight: 400;
 }
 .side-foot {
   margin-top: auto;
@@ -1569,9 +1638,36 @@ html:root {
   font-size: var(--text-ws-550) !important;
 }
 
-/* The section you are in reads as the page's name: larger and semibold. */
-[data-slot="breadcrumbs-item"][aria-disabled="true"].typography-label-strong-md {
-  font-weight: var(--font-weight-ws-semibold);
+/* The path in the top bar: small text on the bar itself, 8 px between steps, no pills behind it. */
+.app-crumbs > ol {
+  min-width: 0;
+  gap: var(--spacing-ws-5);
+}
+.app-crumbs li {
+  display: flex;
+  min-width: 0;
+}
+.app-crumbs li:not(:last-child) {
+  flex: none;
+}
+.app-crumbs [data-slot="breadcrumbs-item"] {
+  min-width: 0;
+  max-width: 320px;
+  padding: 0;
+  background: transparent;
+}
+.app-crumbs [data-slot="breadcrumbs-item"][aria-disabled="true"] {
+  cursor: default;
+}
+.app-crumbs [data-slot="breadcrumbs-item"]:not([aria-disabled="true"]):hover {
+  color: var(--text-color-ws-static-strong);
+}
+.app-crumbs [data-slot="breadcrumbs-divider"] {
+  color: var(--text-color-ws-static-faint);
+}
+.app-bar-icon svg {
+  width: 16px;
+  height: 16px;
 }
 
 /* A loading ring: a light track with a strong arc, both from tokens. */

@@ -5,13 +5,15 @@ import { useRouter } from "next/navigation";
 import type { AccountProfile } from "@/components/account-menu";
 import { BrandView } from "@/components/brand/brand-view";
 import type { BrandTab } from "@/lib/brand-strength";
+import { keepKit, storedKit } from "@/lib/generate/stored-kit";
 import { coerceBrandKit, type BrandKit } from "@/lib/generate/types";
 
-function readLocalKit(): BrandKit | null {
+/** A browser that has no copy of the brand yet gets one, so the sidebar and the composer know it too. */
+function keepCopy(kit: BrandKit) {
   try {
-    return coerceBrandKit(JSON.parse(localStorage.getItem("brandkin.kit") || "null"));
+    keepKit(kit);
   } catch {
-    return null;
+    // Full storage: the server copy still works.
   }
 }
 
@@ -34,7 +36,8 @@ export function BrandKitAccount({
   const [ready, setReady] = useState(Boolean(stored));
 
   useEffect(() => {
-    const local = readLocalKit();
+    const local = storedKit();
+    if (stored && !local) keepCopy(stored);
     if (local) setKit((current) => current ?? local);
     if (stored || local) {
       setReady(true);
@@ -47,6 +50,7 @@ export function BrandKitAccount({
         const payload = await response.json() as { kit?: BrandKit | null };
         const next = coerceBrandKit(payload.kit);
         if (next) {
+          keepCopy(next);
           setKit(next);
           setReady(true);
           return;

@@ -4,11 +4,12 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { IconSvgElement } from "@hugeicons/react";
-import { AiMagicIcon, Bookmark01Icon, FingerPrintIcon, Home01Icon, LibraryIcon, Notification01Icon, Radar01Icon, Search01Icon, SidebarLeftIcon } from "@hugeicons/core-free-icons";
+import { AiMagicIcon, ArrowRight01Icon, Bookmark01Icon, FingerPrintIcon, Home01Icon, LibraryIcon, Notification01Icon, Radar01Icon, Search01Icon, SidebarLeftIcon } from "@hugeicons/core-free-icons";
 import { Breadcrumbs, DropdownMenu, IconButton, Tooltip } from "@wideset/react";
 import { BookmarkSolid, HomeSolid, SolidIcon, LibrarySolid, MagicSolid, RadarSolid } from "@/components/side-icons";
 import { Hi, hi } from "@/components/hugeicon";
 import { AccountMenu, ClerkAccount, SignInControl, type AccountProfile } from "@/components/account-menu";
+import { BrandNudge, useBrandStrength } from "@/components/brand/brand-nudge";
 import { ProductMark } from "@/components/product-mark";
 import type { BrandKit } from "@/lib/generate/types";
 import { syncSaved } from "@/lib/shortlist";
@@ -144,6 +145,15 @@ function SideLink({ href, label, icon, activeIcon, active, open, badge }: { href
   );
 }
 
+/** Brand above the account: a card with the next step while something is missing, a plain link once it is full. */
+function SideBrand({ active, open, kit }: { active: boolean; open: boolean; kit?: BrandKit | null }) {
+  const strength = useBrandStrength(kit);
+  if (strength === undefined && open) return null;
+  if (strength?.missing.length && open) return <BrandNudge strength={strength} active={active} />;
+  const label = strength?.missing.length ? `Brand, ${strength.score}% filled in` : "Brand";
+  return <SideLink href="/brand" label={label} icon={FingerPrintIcon} activeIcon={FingerPrintIcon} active={active} open={open} />;
+}
+
 const RECENTS_SHOWN = 5;
 /** Kept outside the component: every page mounts its own sidebar, and an opened list should stay open. */
 let allRecents = false;
@@ -228,7 +238,7 @@ function SidebarToggle({ open }: { open: boolean }) {
   return (
     <Tooltip size="sm" delayDuration={500}>
       <Tooltip.Trigger asChild>
-        <IconButton type="button" icon={ToggleSlot} aria-label={label} aria-expanded={open} preset="ghost" variant="secondary" size="md" className="text-ws-static-subtle" onClick={() => setSidebar(!open)} />
+        <IconButton type="button" icon={ToggleSlot} aria-label={label} aria-expanded={open} preset="ghost" variant="secondary" size="md" className="app-bar-icon text-ws-static-subtle" onClick={() => setSidebar(!open)} />
       </Tooltip.Trigger>
       <Tooltip.Content side="bottom">
         <Tooltip.Label>{label} · ⌘B</Tooltip.Label>
@@ -256,7 +266,7 @@ function Notifications() {
     <DropdownMenu onOpenChange={(next) => { if (!next) markAllRead(); }}>
       <DropdownMenu.Trigger asChild>
         <span className="relative inline-flex">
-          <IconButton type="button" icon={BellSlot} aria-label={unread ? `Notifications, ${unread} new` : "Notifications"} preset="ghost" variant="secondary" size="md" className="text-ws-static-subtle" />
+          <IconButton type="button" icon={BellSlot} aria-label={unread ? `Notifications, ${unread} new` : "Notifications"} preset="ghost" variant="secondary" size="md" className="app-bar-icon text-ws-static-subtle" />
           {unread ? <span className="bell-dot" aria-hidden /> : null}
         </span>
       </DropdownMenu.Trigger>
@@ -366,6 +376,7 @@ export function AppShell({
   clerk = false,
   scroll = true,
   profile = undefined,
+  kit = undefined,
 }: {
   active?: "home" | "library" | "inbox" | "account" | "saved" | "generated" | "radar" | "brand";
   crumb: ReactNode;
@@ -380,6 +391,8 @@ export function AppShell({
   clerk?: boolean;
   scroll?: boolean;
   profile?: AccountProfile | null;
+  /** The brand while it is being edited; other pages read the saved one. */
+  kit?: BrandKit | null;
 }) {
   const { admin, pending } = useShellState(adminProp, pendingProp);
   const open = useSidebarOpen();
@@ -401,15 +414,15 @@ export function AppShell({
         </nav>
         <SideRecents />
         <div className="side-foot">
-          <SideLink href="/brand" label="Brand" icon={FingerPrintIcon} activeIcon={FingerPrintIcon} active={active === "brand"} open={open} />
+          <SideBrand active={active === "brand"} open={open} kit={kit} />
           <ProfileControl wide={open} admin={admin} clerk={clerk} profile={profile} brandName={current.name === "New brand" ? null : current.name} pending={pending} />
         </div>
       </aside>
       <div className="app-main">
         <div className="app-bar">
           <SidebarToggle open={open} />
-          {/* The title sits 12 px from the icon itself, not from the wider button around it. */}
-          <div className="-ml-[12px] flex min-w-0 items-center gap-ws-4">{crumb}</div>
+          {/* The path sits 8 px from the icon itself, not from the wider button around it. */}
+          <div className="-ml-[8px] flex min-w-0 items-center">{crumb}</div>
           <div className="flex-1" />
           <div className="flex items-center gap-ws-5">{actions}</div>
           <Notifications />
@@ -424,19 +437,37 @@ export function LibraryCrumb() {
   return <Crumb items={["Library"]} />;
 }
 
-export function Crumb({ items }: { items: string[] }) {
+/** The generated page: which set is open, by the name it has in Recents. */
+export function GeneratedCrumb() {
+  const recents = useRecents();
+  const current = useCurrentSession();
+  const title = recents.find((item) => item.id === current)?.title;
+  return <Crumb items={title ? ["Generated", title] : ["Generated"]} />;
+}
+
+/** A step in the top bar. With an href or an onClick it leads back there; without one it only says where you are. */
+export type CrumbItem = string | { label: string; href?: string; onClick?: () => void };
+
+/** The path to this page: parents in grey, then a chevron, then the page itself in strong text. */
+export function Crumb({ items }: { items: CrumbItem[] }) {
   return (
-    <Breadcrumbs>
-      {items.map((item, index) => (
-        <Breadcrumbs.Item
-          key={`${item}-${index}`}
-          aria-disabled={index === items.length - 1}
-          tabIndex={index === items.length - 1 ? -1 : 0}
-          className={index === items.length - 1 ? "typography-label-strong-md text-ws-static-strong" : undefined}
-        >
-          {item}
-        </Breadcrumbs.Item>
-      ))}
+    <Breadcrumbs className="app-crumbs min-w-0">
+      {items.flatMap((entry, index) => {
+        const item = typeof entry === "string" ? { label: entry } : entry;
+        const last = index === items.length - 1;
+        const label = <span className="truncate">{item.label}</span>;
+        const key = `${index}-${item.label}`;
+        const step = last || (!item.href && !item.onClick) ? (
+          <Breadcrumbs.Item key={key} asChild aria-disabled className={last ? "typography-caption-strong-md text-ws-static-strong" : "text-ws-static-subtle"}>
+            <span title={item.label}>{label}</span>
+          </Breadcrumbs.Item>
+        ) : item.href ? (
+          <Breadcrumbs.Item key={key} asChild><Link href={item.href}>{label}</Link></Breadcrumbs.Item>
+        ) : (
+          <Breadcrumbs.Item key={key} onClick={item.onClick}>{label}</Breadcrumbs.Item>
+        );
+        return last ? [step] : [step, <Breadcrumbs.Divider key={`${key}-divider`}><Hi icon={ArrowRight01Icon} size={12} /></Breadcrumbs.Divider>];
+      })}
     </Breadcrumbs>
   );
 }

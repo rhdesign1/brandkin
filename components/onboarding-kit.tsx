@@ -11,6 +11,7 @@ import { Confetti, FlowDots, FoldersDrawing, GoalsDrawing, OnboardingSplit, Orbi
 import { AnswerRows, BrandBento, answerRows, type Found } from "@/components/onboarding-bento";
 import { Alert02Icon, FigmaIcon, Globe02Icon, Loading03Icon, MoreHorizontalIcon, PencilEdit02Icon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { Hi, hi } from "@/components/hugeicon";
+import { keepKit } from "@/lib/generate/stored-kit";
 import { coerceBrandKit, emptyBusiness, emptyLogo, type BrandKit, type BusinessProfile } from "@/lib/generate/types";
 
 type Step = "signup" | "signin" | "verify" | BrandStep;
@@ -166,7 +167,7 @@ export function OnboardingKit({
     if (!kit) return;
     const next = { ...kit, figmaUrl: figma.trim() || kit.figmaUrl, business: { ...kit.business, confirmedAt: new Date().toISOString() } };
     if (!preview) {
-      localStorage.setItem("brandkin.kit", JSON.stringify(next));
+      keepKit(next);
       localStorage.setItem("brandkin.onboarding.status", "finished");
       void fetch("/api/generate/kit", {
         method: "POST",

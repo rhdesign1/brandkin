@@ -2,7 +2,7 @@
 
 import { Accordion } from "@wideset/react";
 import { FACET_ICON, FILTER_TRIGGER, FilterChevron } from "@/components/filter-column-icons";
-import { AppShell, Crumb, LibraryCrumb } from "@/components/app-shell";
+import { AppShell, Crumb, GeneratedCrumb, LibraryCrumb } from "@/components/app-shell";
 import { FilterColumn, FilterPanelProvider } from "@/components/filter-panel";
 import { GeneratePrompt } from "@/components/generate-prompt";
 import { GhostMasonry } from "@/components/ghost-card";
@@ -56,7 +56,7 @@ export function LibrarySkeleton({
           active={active}
           admin={admin}
           clerk={clerk}
-          crumb={active === "saved" ? <Crumb items={["Saved"]} /> : active === "generated" ? <Crumb items={["Generated"]} /> : <LibraryCrumb />}
+          crumb={active === "saved" ? <Crumb items={["Saved"]} /> : active === "generated" ? <GeneratedCrumb /> : <LibraryCrumb />}
           scroll={!showFilters}
           actions={showFilters ? (
             <LibrarySort

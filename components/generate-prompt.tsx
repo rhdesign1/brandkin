@@ -26,6 +26,7 @@ import {
 import type { BuildEvent } from "@/lib/generate/run";
 import { readFollowUp } from "@/lib/generate/intent";
 import { readLines } from "@/lib/generate/read-lines";
+import { keepKit } from "@/lib/generate/stored-kit";
 import { GOALS } from "@/lib/generate/references";
 import { Cancel01Icon, ImageAdd01Icon } from "@hugeicons/core-free-icons";
 import { Button, Chip, IconButton, ListItem, Select, TextInput, Textarea } from "@/components/ws";
@@ -348,7 +349,7 @@ export function GeneratePrompt() {
       if (!response.ok) return;
       const payload = await response.json() as { providers?: ProviderStatus; kit?: BrandKit | null };
       if (payload.providers) setProviders(payload.providers);
-      if (payload.kit?.name && !readKit()) localStorage.setItem("brandkin.kit", JSON.stringify(payload.kit));
+      if (payload.kit?.name && !readKit()) keepKit(payload.kit);
     }).catch(() => undefined);
   }, []);
 

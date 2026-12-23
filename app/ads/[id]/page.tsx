@@ -21,7 +21,7 @@ export default async function AdPage({
   const [ad, actor] = await Promise.all([getAd(id), currentActor()]);
   if (!ad || !canOpenAd(ad, filters)) notFound();
   return (
-    <AppShell crumb={<Crumb items={[ad.company, "Ad"]} />} clerk={clerkConfigured()} admin={actor?.plan === "admin"}>
+    <AppShell crumb={<Crumb items={[{ label: "Library", href: "/" }, ad.company]} />} clerk={clerkConfigured()} admin={actor?.plan === "admin"}>
       <div className="mx-auto max-w-3xl">
         <Detail ad={ad} filters={filters} serveMedia={supabaseConfigured()} canEdit={actor?.plan === "admin"} />
       </div>

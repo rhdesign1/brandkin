@@ -607,7 +607,7 @@ export function HomeView({ admin, pending, clerk, profile }: { admin: boolean; p
   }
 
   return (
-    <AppShell active="home" crumb={<Crumb items={["Home"]} />} admin={admin} pending={pending} clerk={clerk} profile={profile} scroll={!run}>
+    <AppShell active="home" crumb={<Crumb items={run ? [{ label: "Home", onClick: () => setRun(null) }, "New ads"] : ["Home"]} />} admin={admin} pending={pending} clerk={clerk} profile={profile} scroll={!run}>
       {run ? (
         <RunView run={run} onBack={() => setRun(null)} />
       ) : (

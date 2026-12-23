@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import Link from "next/link";
-import { AppShell, Crumb, LibraryCrumb } from "@/components/app-shell";
+import { AppShell, Crumb, GeneratedCrumb, LibraryCrumb } from "@/components/app-shell";
 import { Creative } from "@/components/creative";
 import { GeneratePrompt } from "@/components/generate-prompt";
 import { OnboardingGate } from "@/components/onboarding-gate";
@@ -223,7 +223,7 @@ export async function LibraryView({
         admin={caps.inbox}
         pending={caps.inbox ? pending : null}
         clerk={clerkConfigured()}
-        crumb={active === "saved" ? <Crumb items={["Saved"]} /> : active === "generated" ? <Crumb items={["Generated"]} /> : <LibraryCrumb />}
+        crumb={active === "saved" ? <Crumb items={["Saved"]} /> : active === "generated" ? <GeneratedCrumb /> : <LibraryCrumb />}
         scroll={!caps.filters}
         profile={profile}
         actions={caps.filters && active !== "generated" ? (

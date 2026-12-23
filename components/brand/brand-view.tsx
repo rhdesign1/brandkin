@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, IconButton, InlineAlert, Tabs } from "@wideset/react";
 import { RefreshIcon } from "@hugeicons/core-free-icons";
@@ -14,7 +15,8 @@ import { ProfileTab } from "@/components/brand/profile-tab";
 import { StrengthCard } from "@/components/brand/strength-card";
 import { VoiceTab } from "@/components/brand/voice-tab";
 import { BrandEditor, ButtonsEditor, BuyersEditor, ColorsEditor, CustomersEditor, PanelFrame, ProductsEditor, TypeEditor, VisualEditor, type EditorProps } from "@/components/onboarding-bento";
-import { asBrandTab, type BrandPanel, type BrandTab, type StrengthItem } from "@/lib/brand-strength";
+import { asBrandTab, brandStrength, type BrandPanel, type BrandTab, type StrengthItem } from "@/lib/brand-strength";
+import { keepKit } from "@/lib/generate/stored-kit";
 import { coerceBrandKit, type BrandKit } from "@/lib/generate/types";
 
 const TABS: { id: BrandTab; label: string }[] = [
@@ -69,7 +71,7 @@ function useSavedKit(initial: BrandKit) {
     dirty.current = false;
     const body = forSave(latest.current);
     try {
-      localStorage.setItem("brandkin.kit", JSON.stringify(body));
+      keepKit(body);
     } catch {
       // Full storage: the server copy still saves.
     }
@@ -98,7 +100,7 @@ function useSavedKit(initial: BrandKit) {
     latest.current = next;
     setKit(next);
     try {
-      localStorage.setItem("brandkin.kit", JSON.stringify(next));
+      keepKit(next);
     } catch {
       // The server has it.
     }
@@ -192,11 +194,24 @@ export function BrandView({ initial, initialTab, clerk, admin, profile }: { init
     }
   }
 
+  // The sidebar links to one missing thing, /brand?add=logo. It opens here, and the address goes back to normal.
+  const asked = useSearchParams().get("add");
+  useEffect(() => {
+    if (!asked) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("add");
+    window.history.replaceState(null, "", url);
+    const item = brandStrength(latest.current).items.find((entry) => entry.id === asked);
+    if (item) fill(item);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new ask opens an editor
+  }, [asked]);
+
   const { title, Editor } = PANELS[shownPanel];
   return (
     <AppShell
       active="brand"
-      crumb={<Crumb items={["Brand"]} />}
+      kit={kit}
+      crumb={<Crumb items={[{ label: "Brand", onClick: () => openTab("profile") }, TABS.find((item) => item.id === tab)?.label ?? "Profile"]} />}
       actions={(
         <>
           {kit.website ? <span className="sm:hidden"><IconButton type="button" icon={RereadIcon} aria-label="Read website again" preset="ghost" variant="secondary" size="sm" disabled={stage !== null} onClick={() => void reread()} /></span> : null}

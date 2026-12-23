@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { readOnboardingStatus } from "@/components/onboarding-journey";
+import { keepKit } from "@/lib/generate/stored-kit";
 import type { BrandKit } from "@/lib/generate/types";
 
 /** Send a signed-in person who has never finished or skipped onboarding to /onboarding. */
@@ -30,7 +31,7 @@ export function OnboardingGate() {
       const payload = await response.json() as { kit?: BrandKit | null };
       if (cancelled) return;
       if (payload.kit?.name) {
-        localStorage.setItem("brandkin.kit", JSON.stringify(payload.kit));
+        keepKit(payload.kit);
         localStorage.setItem("brandkin.onboarding.status", "finished");
         return;
       }
