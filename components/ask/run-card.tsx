@@ -99,7 +99,7 @@ export function RunCard({ chat, message }: { chat: string; message: RunMessage }
       <div className="ask-text"><p>{message.note}</p></div>
       {refs.length && !message.run.from && !message.run.structure ? (
         <div className="grid gap-ws-4">
-          <p className="text-[13px] leading-[18px] text-ws-muted">{from}</p>
+          <p className="text-[14px] leading-[20px] text-ws-muted">{from}</p>
           <div className="flex gap-ws-4">
             {refs.map((ref) => {
               const link = ref.href ?? `/?ad=${encodeURIComponent(ref.id)}`;

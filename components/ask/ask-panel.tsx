@@ -187,7 +187,7 @@ function Answer({ chat, message, last }: { chat: string; message: Extract<AskMes
         <IconButton type="button" icon={BadIcon} aria-label="Bad answer" title="Bad answer" aria-pressed={message.vote === "down"} preset="ghost" variant="secondary" size="xs" className="ask-act" onClick={() => vote(chat, message.id, "down")} />
         {last ? <IconButton type="button" icon={AgainIcon} aria-label="Answer again" title="Answer again" preset="ghost" variant="secondary" size="xs" className="ask-act" onClick={() => sendAgain(chat)} /> : null}
       </div>
-      {note ? <p role="status" className="text-[13px] leading-[18px] text-ws-muted">{note}</p> : null}
+      {note ? <p role="status" className="text-[14px] leading-[20px] text-ws-muted">{note}</p> : null}
     </div>
   );
 }
@@ -280,13 +280,13 @@ export function AskPanel() {
         <div className="ask-scroll ask-new">
           <div className="grid gap-ws-4">
             <h3 className="font-heading text-[18px] leading-[24px] font-medium text-ws-ink">What do you want to know?</h3>
-            <p className="text-[13px] leading-[18px] text-ws-muted">Adkin knows your brand, the library and your competitors’ ads.{make ? " Ask for ads and it makes them here." : ""}</p>
+            <p className="text-[14px] leading-[20px] text-ws-muted">Adkin knows your brand, the library and your competitors’ ads.{make ? " Ask for ads and it makes them here." : ""}</p>
           </div>
-          <div className="grid gap-ws-3">
+          <div className="grid grid-cols-1 gap-ws-3">
             {suggestions(kit, make).map((item) => (
               <Button key={item.text} type="button" size="sm" preset="ghost" variant="secondary" className="ask-tip" onClick={() => send(item.text)}>
                 <Button.Icon icon={item.icon} />
-                <span className="min-w-0 truncate">{item.text}</span>
+                <span className="min-w-0">{item.text}</span>
               </Button>
             ))}
           </div>

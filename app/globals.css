@@ -2401,7 +2401,7 @@ html:root {
   overflow: visible;
 }
 
-/* ── Ask Adkin (Figma 276:315) ── A 360 px column beside the page, inside the same white sheet. */
+/* ── Ask Adkin (Figma 276:315) ── A 360 px column beside the page, inside the same white sheet. What is said is 14 px; titles, menus and buttons stay 13. */
 .ask-open {
   flex: none;
   margin-left: 4px;
@@ -2440,19 +2440,26 @@ html:root {
   gap: 20px;
   padding: 16px;
   scrollbar-width: thin;
+  text-wrap: pretty;
 }
 .ask-new > :first-child {
   margin-top: auto;
 }
 .ask-tip.ask-tip {
   width: 100%;
-  height: 36px;
+  height: auto;
+  min-height: 36px;
   justify-content: flex-start;
   gap: 8px;
-  padding: 0 10px;
+  padding: 8px 10px;
   border-radius: 8px;
   background: var(--ws-soft);
   color: var(--ws-ink);
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: -0.02em;
+  text-align: left;
+  white-space: normal;
 }
 .ask-tip.ask-tip:hover {
   background: #f5f5f5;
@@ -2469,8 +2476,9 @@ html:root {
   border-radius: 12px;
   background: #f5f5f5;
   color: var(--ws-ink);
-  font-size: 13px;
-  line-height: 20px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 22px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -2483,8 +2491,8 @@ html:root {
   display: grid;
   gap: 8px;
   color: var(--ws-ink);
-  font-size: 13px;
-  line-height: 20px;
+  font-size: 14px;
+  line-height: 22px;
   overflow-wrap: anywhere;
 }
 p.ask-text {
@@ -2506,8 +2514,8 @@ p.ask-text {
   padding: 8px;
   border-radius: 8px;
   background: var(--ws-soft);
-  font-size: 13px;
-  line-height: 18px;
+  font-size: 14px;
+  line-height: 20px;
   outline-offset: 2px;
 }
 .ask-ad:hover {
@@ -2544,8 +2552,8 @@ p.ask-text {
 }
 .ask-wait {
   color: var(--ws-muted);
-  font-size: 13px;
-  line-height: 20px;
+  font-size: 14px;
+  line-height: 22px;
   animation: ask-breathe 1.6s ease-in-out infinite;
 }
 @keyframes ask-breathe {
@@ -2580,13 +2588,14 @@ p.ask-text {
 }
 .ask-field textarea {
   display: block;
-  min-height: 20px;
+  min-height: 22px;
   max-height: 160px;
   padding: 0 6px;
   overflow-y: auto;
   field-sizing: content;
-  font-size: 13px;
-  line-height: 20px;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 400;
 }
 .ask-send.ask-send {
   width: 28px;
