@@ -552,9 +552,6 @@ html[data-sidebar="open"] .side-recents {
   background: #0a0a0a;
   color: #fff;
 }
-.side-nudge-tick svg * {
-  stroke-width: 3;
-}
 .side-foot {
   margin-top: auto;
   padding-top: 12px;
@@ -1730,8 +1727,20 @@ html:root {
   width: 20px;
   height: 20px;
 }
-.app-bar-icon svg * {
-  stroke-width: 1.25;
+
+/* One line for every icon: 1.25 px on screen, as in the main navigation (1.5 in a 24 px box, drawn at 20 px).
+   Without this the line shrinks with the icon, and a 12 px chevron ends up almost half as thick. */
+.line-icon :where(path, circle, ellipse, line, rect, polyline) {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 1.25px;
+}
+
+/* Wideset's own small arrows and crosses are filled shapes, 1 px thick at 12 px: a hair of outline makes them match. */
+:where(.composer-select, .home-chip) > svg.remixicon path,
+[data-slot="tag"] svg.remixicon path {
+  vector-effect: non-scaling-stroke;
+  stroke: currentColor;
+  stroke-width: 0.25px;
 }
 
 /* ── Controls everywhere (Figma 238:315) ──
@@ -1864,9 +1873,6 @@ html:root {
 .close-x.close-x svg {
   width: 16px;
   height: 16px;
-}
-.close-x.close-x svg * {
-  stroke-width: 2;
 }
 
 /* ── Pages with a title: 28 px sides, 24 px under the bar, a 22/28 Saans heading ── */
@@ -2067,9 +2073,6 @@ html:root {
   height: 16px;
   color: var(--ws-quiet);
 }
-.panel-sections [data-slot="accordion-trigger"] svg * {
-  stroke-width: 2;
-}
 .panel-sections [data-slot="accordion-content"] > * {
   min-width: 0;
 }
@@ -2153,9 +2156,6 @@ html:root {
   background: #0a0a0a;
   color: #fff;
   opacity: 0;
-}
-.brand-tile-tick svg * {
-  stroke-width: 3;
 }
 .brand-tile[data-state="checked"] .brand-tile-tick {
   opacity: 1;
@@ -2315,11 +2315,11 @@ html:root {
   letter-spacing: -0.28px;
   color: #0f0f0f;
 }
-/* A bolder check in every checkbox: the 24 px check is drawn at 12 px, so 3 here is 1.5 px on screen. */
-/* Only the tick itself: a tile is a checkbox too, and its own icon keeps its normal stroke. */
+/* A bolder check in every checkbox. Only the tick itself: a tile is a checkbox too, and its own icon keeps its line. */
 .onboarding-check svg path,
 [data-slot="checkbox"] svg path {
-  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+  stroke-width: 1.5px;
 }
 /* Home's ad stack fans out a little on hover. */
 .home-stack-card {

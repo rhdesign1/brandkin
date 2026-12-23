@@ -1,4 +1,5 @@
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
+import type { IconSvgElement } from "@hugeicons/react";
+import { Hi } from "@/components/hugeicon";
 import { Bookmark01Icon, FilterIcon, Plug01Icon, Radar01Icon, Search01Icon, SparklesIcon, Tick02Icon, ViewOffSlashIcon } from "@hugeicons/core-free-icons";
 
 /** Two marks Hugeicons has no bare version of: an exclamation mark and an open ring that turns. */
@@ -62,7 +63,7 @@ export function EmptyArt({ name }: { name: EmptyArtName }) {
           <span className="empty-queue"><i /><i /><i /></span>
         </>
       )}
-      <span className="empty-badge"><HugeiconsIcon icon={icon} size={16} strokeWidth={1.8} /></span>
+      <span className="empty-badge"><Hi icon={icon} size={16} /></span>
     </div>
   );
 }
