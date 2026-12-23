@@ -64,10 +64,7 @@ export default async function InboxPage({
           <div className="flex min-h-0 flex-1">
             <InboxFilterColumn status={status} platform={platform} archetype={archetype} archetypes={archetypes} />
             <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto px-ws-9 py-ws-9">
-              <h1 className="typography-title-md">Inbox</h1>
-              <p className="typography-body-sm text-ws-static-subtle mt-ws-2 mb-ws-8 max-w-2xl">
-                Candidates waiting for the library. Click a card to mark that brand, then approve those and reject every other ad still in this view.
-              </p>
+              <h1 className="sr-only">Inbox</h1>
               <InboxTabs status={status} platform={platform} archetype={archetype} counts={counts} />
               <InboxBoard
                 candidates={candidates}
