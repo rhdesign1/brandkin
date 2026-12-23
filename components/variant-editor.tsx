@@ -155,7 +155,7 @@ export function VariantEditor({ id, busy, onMore }: { id: string; busy: boolean;
                   <TextInput id="variant-cta" value={variant.cta} onChange={(event) => patch({ cta: event.target.value })} />
                 </FormField>
                 <fieldset className="flex flex-col gap-ws-5">
-                  <legend className="typography-label-md mb-ws-5 text-ws-static-strong">Colours</legend>
+                  <legend className="mb-ws-5 text-[13px] leading-[16px] font-medium text-ws-ink">Colours</legend>
                   <div className="flex flex-wrap gap-ws-9">
                     {(["bg", "fg", "accent"] as const).map((key) => (
                       <label key={key} className="typography-body-md flex cursor-pointer items-center gap-ws-5 text-ws-static-base">

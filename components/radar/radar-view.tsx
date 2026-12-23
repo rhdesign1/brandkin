@@ -295,7 +295,7 @@ export function RadarView({
         }
       >
         <h1 className="sr-only">Competition Radar</h1>
-        <div className="flex min-h-0 flex-1">
+        <div className="flex min-h-0 min-w-0 flex-1">
           {ready && competitors.length ? <FilterColumn>
             <RadarFilters
               platform={platform}
@@ -369,7 +369,7 @@ export function RadarView({
 
                 <div className="flex items-end gap-ws-5 border-b border-ws-static-subtle">
                   <Tabs type="regular" size="sm" value={tab} onValueChange={setTab} className="min-w-0 flex-1">
-                    <Tabs.List className="scroll-hide overflow-x-auto border-b-0" aria-label="Competitors">
+                    <Tabs.List className="scroll-hide max-w-full overflow-x-auto border-b-0" aria-label="Competitors">
                       <Tabs.Item value="all">
                         <Tabs.Label>All</Tabs.Label>
                         <Tabs.Count>{numberFormat.format(total)}</Tabs.Count>

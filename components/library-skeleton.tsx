@@ -71,7 +71,7 @@ export function LibrarySkeleton({
           ) : null}
         >
           <h1 className="sr-only">{active === "saved" ? "Saved" : active === "generated" ? "Generated" : "Library"}</h1>
-          <div className={showFilters ? "flex min-h-0 flex-1" : "px-ws-9 pt-ws-9 pb-ws-28"}>
+          <div className={showFilters ? "flex min-h-0 min-w-0 flex-1" : "px-ws-9 pt-ws-9 pb-ws-28"}>
             {showFilters ? (
               <FilterColumn>
                 <LibraryFilterHeader

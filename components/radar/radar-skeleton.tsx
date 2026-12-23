@@ -12,7 +12,7 @@ export function RadarSkeleton({ clerk = false, showFilters = true }: { clerk?: b
     <FilterPanelProvider initialOpen={showFilters}>
       <AppShell active="radar" clerk={clerk} scroll={false} crumb={<Crumb items={["Competition Radar"]} />}>
         <h1 className="sr-only">Competition Radar</h1>
-        <div className="flex min-h-0 flex-1">
+        <div className="flex min-h-0 min-w-0 flex-1">
           <FilterColumn>
             <div aria-hidden className="flex w-full flex-col gap-ws-3 py-ws-4">
               {ROW_WIDTHS.map((width, index) => (

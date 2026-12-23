@@ -421,9 +421,9 @@ export function AppShell({
       <div className="app-main">
         <div className="app-bar">
           <SidebarToggle open={open} />
-          <div className="flex min-w-0 items-center">{crumb}</div>
+          <div className={`flex min-w-0 items-center ${actions ? "max-sm:max-w-[45%] max-sm:shrink-0" : ""}`}>{crumb}</div>
           <div className="flex-1" />
-          <div className="flex items-center gap-ws-5">{actions}</div>
+          <div className="scroll-hide flex items-center gap-ws-5 whitespace-nowrap max-sm:min-w-0 max-sm:overflow-x-auto max-sm:[&>*]:shrink-0">{actions}</div>
           <Notifications />
         </div>
         <div className={scroll ? "min-h-0 flex-1 overflow-auto" : "flex min-h-0 flex-1 overflow-hidden"}>{children}</div>

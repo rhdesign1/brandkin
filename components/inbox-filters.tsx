@@ -46,7 +46,7 @@ export function InboxTabs({ status, platform, archetype, counts }: Current & { c
           if (value === "pending" || value === "approved" || value === "rejected") go({ status: value });
         }}
       >
-        <Tabs.List className="scroll-hide overflow-x-auto border-b-0">
+        <Tabs.List className="scroll-hide max-w-full overflow-x-auto border-b-0">
           {(["pending", "approved", "rejected"] as const).map((item) => (
             <Tabs.Item key={item} value={item}>
               <Tabs.Label>{item[0].toUpperCase() + item.slice(1)}</Tabs.Label>

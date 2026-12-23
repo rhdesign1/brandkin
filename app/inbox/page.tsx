@@ -61,7 +61,7 @@ export default async function InboxPage({
             </p>
           </div>
         ) : (
-          <div className="flex min-h-0 flex-1">
+          <div className="flex min-h-0 min-w-0 flex-1">
             <InboxFilterColumn status={status} platform={platform} archetype={archetype} archetypes={archetypes} />
             <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto px-ws-9 py-ws-9">
               <h1 className="sr-only">Inbox</h1>

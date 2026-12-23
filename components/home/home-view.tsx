@@ -395,7 +395,7 @@ function RunView({ run, onBack }: { run: Sent; onBack: () => void }) {
   const cards = ids.map((id) => slots.find((slot) => slot.id === id)).filter((slot): slot is CanvasSlot => Boolean(slot));
 
   return (
-    <div className="flex min-h-0 flex-1">
+    <div className="flex min-h-0 min-w-0 flex-1">
       <section aria-label="Chat" className="flex w-full max-w-sm min-w-0 shrink-0 flex-col border-r border-ws-static-subtle">
         <div className="flex items-center gap-ws-5 px-ws-7 pt-ws-7">
           <Button type="button" size="sm" preset="ghost" variant="secondary" onClick={onBack}>
@@ -695,10 +695,12 @@ export function HomeView({ admin, pending, clerk, profile }: { admin: boolean; p
                       <Tooltip.Label>Add ads you like, up to {MAX_FILES}</Tooltip.Label>
                     </Tooltip.Content>
                   </Tooltip>
-                  <span className="flex-1" />
-                  <ChipSelect label="Ad type" options={TYPE_OPTIONS} value={type} onChange={setType} />
-                  <ChipSelect label="Goal" options={GOAL_OPTIONS} value={goal} onChange={setGoal} />
-                  <ChipSelect label="Format" options={FORMAT_OPTIONS} value={format} onChange={setFormat} />
+                  {/* On a phone the three choices scroll sideways instead of shrinking to one letter. */}
+                  <div className="scroll-hide flex min-w-0 flex-1 items-center gap-ws-3 max-sm:overflow-x-auto max-sm:[&>*]:shrink-0 sm:justify-end">
+                    <ChipSelect label="Ad type" options={TYPE_OPTIONS} value={type} onChange={setType} />
+                    <ChipSelect label="Goal" options={GOAL_OPTIONS} value={goal} onChange={setGoal} />
+                    <ChipSelect label="Format" options={FORMAT_OPTIONS} value={format} onChange={setFormat} />
+                  </div>
                   <button type="button" aria-label="Generate" className="home-send ml-ws-5" disabled={!ready} onClick={submit}>
                     <Hi icon={ArrowUp02Icon} size={20} />
                   </button>
