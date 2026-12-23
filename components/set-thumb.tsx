@@ -50,15 +50,16 @@ export function SetThumb({ slot, size }: { slot: CanvasSlot; size: number }) {
 }
 
 const STACK_LIMIT = 4;
+const STACK_STEP = 9;
 
-/** A set's ads as a stack, the first on top. Up to four show; a larger set shows three and the count of the rest. */
+/** A set's ads as a level stack, the first on top and each next one showing its right edge. Up to four show; a larger set shows three and the count of the rest. */
 export function SetStack({ slots, size }: { slots: CanvasSlot[]; size: number }) {
   const shown = slots.length > STACK_LIMIT ? slots.slice(0, STACK_LIMIT - 1) : slots;
   const rest = slots.length - shown.length;
   return (
     <span className="set-stack" style={{ height: size }} aria-hidden>
       {shown.map((slot, index) => (
-        <span key={slot.id} className="set-stack-card" style={{ zIndex: shown.length - index, transform: `translateX(${index * 15}px) rotate(${index * 4}deg) scale(${1 - index * 0.05})` }}>
+        <span key={slot.id} className="set-stack-card" style={{ zIndex: shown.length - index, left: index * STACK_STEP }}>
           <SetThumb slot={slot} size={size} />
         </span>
       ))}

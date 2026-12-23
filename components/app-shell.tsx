@@ -248,7 +248,7 @@ function Notifications() {
           {unread ? <span className="bell-dot" aria-hidden /> : null}
         </span>
       </DropdownMenu.Trigger>
-      <DropdownMenu.Content align="end" className="notice-menu w-[400px]">
+      <DropdownMenu.Content align="end" className="notice-menu w-[380px]">
         <div className="flex items-center justify-between px-ws-7 pt-ws-5 pb-ws-3">
           <span className="typography-label-md text-ws-static-strong">Notifications</span>
           {unread ? <span className="typography-caption-md text-ws-static-subtle">{unread} new</span> : null}
@@ -268,7 +268,7 @@ function Notifications() {
                     else if (item.href) router.push(item.href);
                   }}
                 >
-                  {ads.length ? <span className="notice-lead"><SetStack slots={ads} size={56} /></span> : null}
+                  {ads.length ? <span className="notice-lead"><SetStack slots={ads} size={40} /></span> : null}
                   <span className="flex min-w-0 flex-1 flex-col gap-ws-1">
                     <span className="flex items-center gap-ws-4">
                       <span className="typography-label-md text-ws-static-strong">{item.text}</span>

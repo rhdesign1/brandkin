@@ -65,7 +65,7 @@ const CompanyIcon = hi(Building03Icon);
 const PeopleIcon = hi(UserGroupIcon);
 const BothIcon = hi(Layers01Icon);
 
-/* Tiles as Figma 31:78 and 31:197 draw them: white, tile corners, 14px sides, a black 1px edge when picked. */
+/* Tiles as Figma 31:78 and 31:197 draw them: white, tile corners, 14px sides. The edges, quiet or black when picked, are in globals.css. */
 const TILE_BASE = "min-h-0 rounded-ws-tile radix-state-checked:bg-ws-static-container radix-state-checked:outline-0";
 const TILE = `${TILE_BASE} px-ws-9!`;
 const TILE_TITLE = "[&_[data-slot=tile-title]]:text-[15px] [&_[data-slot=tile-title]]:leading-[20px] [&_[data-slot=tile-title]]:font-ws-medium [&_[data-slot=tile-title]]:tracking-[-0.15px]";
