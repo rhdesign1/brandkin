@@ -479,31 +479,31 @@ export function LibraryBrowser({
         onlyGenerated ? (
           <EmptyState
             title="No generated ads yet"
-            art="basket"
+            art="generated"
             description="Pick a type and a goal in the prompt below and press Generate. New ads land here."
           />
         ) : onlySaved && !narrowed ? (
           <EmptyState
             title="No saved ads yet"
-            art="bookmarks"
+            art="saved"
             description="Bookmark ads in the library to keep them here."
-            action={<Button asChild><Link href="/">Browse the library</Link></Button>}
+            action={<Button asChild size="sm"><Link href="/">Browse the library</Link></Button>}
           />
         ) : onlySaved ? (
           <EmptyState
             title="Nothing saved matches"
-            art="sieve"
+            art="filtered"
             description="Try a different filter, or clear them to see everything you saved."
-            action={onReset ? <Button type="button" preset="border" variant="secondary" onClick={onReset}>Clear filters</Button> : undefined}
+            action={onReset ? <Button type="button" size="sm" preset="border" variant="secondary" onClick={onReset}>Clear filters</Button> : undefined}
           />
         ) : (
           <EmptyState
             title="Nothing matches"
-            art="sieve"
+            art="search"
             description="Try a different filter, or go back to the full library."
             action={onReset
-              ? <Button type="button" onClick={onReset}>Back to the full library</Button>
-              : <Button asChild><Link href="/">Back to the full library</Link></Button>}
+              ? <Button type="button" size="sm" preset="border" variant="secondary" onClick={onReset}>Back to the full library</Button>
+              : <Button asChild size="sm" preset="border" variant="secondary"><Link href="/">Back to the full library</Link></Button>}
           />
         )
       ) : (

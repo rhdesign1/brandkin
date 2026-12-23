@@ -216,6 +216,8 @@ export async function LibraryView({
   const pending = pendingCount !== undefined ? pendingCount : caps.inbox ? await pendingCandidateCount() : null;
   const title = filters.brief ? "Brief" : filters.q ? `“${filters.q}”` : "All references";
 
+  // Nothing is saved yet, so there is nothing to sort, search or filter.
+  const tools = caps.filters && active !== "generated" && !(onlySaved && catalog?.length === 0);
   const platform = filters.platform.length === 1 && (filters.platform[0] === "LinkedIn" || filters.platform[0] === "Meta") ? filters.platform[0] : "all";
   const shell = (
       <AppShell
@@ -223,10 +225,10 @@ export async function LibraryView({
         admin={caps.inbox}
         pending={caps.inbox ? pending : null}
         clerk={clerkConfigured()}
-        crumb={active === "saved" ? <Crumb items={["Saved"]} /> : active === "generated" ? <GeneratedCrumb /> : <LibraryCrumb />}
+        crumb={active === "saved" ? <Crumb items={["Bookmarks"]} /> : active === "generated" ? <GeneratedCrumb /> : <LibraryCrumb />}
         scroll={!caps.filters}
         profile={profile}
-        actions={caps.filters && active !== "generated" ? (
+        actions={tools ? (
           <LibrarySort
             value={filters.sort}
             hrefs={{
@@ -240,7 +242,7 @@ export async function LibraryView({
       >
         <h1 className="sr-only">{title}</h1>
         <div className={caps.filters ? "flex min-h-0 min-w-0 flex-1" : "flex min-h-full flex-1 flex-col px-ws-9 pt-ws-9 pb-ws-28"}>
-          {caps.filters && active !== "generated" ? (
+          {tools ? (
             <FilterColumn>
               <LibraryFilterHeader
                 platform={platform}
@@ -254,7 +256,7 @@ export async function LibraryView({
             </FilterColumn>
           ) : null}
           <div className={caps.filters ? "flex min-h-0 min-w-0 flex-1 flex-col overflow-auto px-ws-9 pt-ws-9 pb-ws-28" : "flex min-h-full flex-1 flex-col"}>
-          {caps.filters && active !== "generated" ? <div className="mb-ws-9"><LibrarySearchBar q={filters.q} hidden={hidden} /></div> : null}
+          {tools ? <div className="mb-ws-9"><LibrarySearchBar q={filters.q} hidden={hidden} /></div> : null}
           {active === "generated" ? null : caps.filters ? <LivePinned /> : (
             <ActiveFilterBar
               chips={chips(filters).map((chip) => ({

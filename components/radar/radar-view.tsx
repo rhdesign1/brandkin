@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Clock01Icon, FilterIcon, SquareLock02Icon, PlayCircleIcon, Radar01Icon, RepeatIcon, Settings02Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, Clock01Icon, FilterIcon, SquareLock02Icon, PlayCircleIcon, RepeatIcon, Settings02Icon } from "@hugeicons/core-free-icons";
 import { Accordion, Button, Checkbox, ListItem, SegmentedControl, Tabs, TextInput } from "@wideset/react";
 import { AppShell, Crumb } from "@/components/app-shell";
 import { BrandMark } from "@/components/brand-mark";
@@ -24,7 +24,7 @@ import type { Plan } from "@/lib/plan";
 const RemixIcon = hi(RepeatIcon);
 const ManageIcon = hi(Settings02Icon);
 const LockedIcon = hi(SquareLock02Icon);
-const RadarIcon = hi(Radar01Icon);
+const AddIcon = hi(Add01Icon);
 const RunIcon = hi(Clock01Icon);
 const PlayIcon = hi(PlayCircleIcon);
 const FiltersIcon = hi(FilterIcon);
@@ -314,14 +314,13 @@ export function RadarView({
             {!ready ? (
               <EmptyState
                 title="The radar is not set up yet"
-                art="plug"
+                art="setup"
                 description="Its tables are missing from the database. Run the radar migration, then reload this page."
               />
             ) : competitors.length === 0 && importing ? (
               <EmptyState
                 title="Adding your competitors"
-                art="dish"
-                busy
+                art="adding"
                 description="Taking the competitors you confirmed in onboarding. Adkin starts reading their LinkedIn and Meta ads now."
               />
             ) : competitors.length === 0 ? (
@@ -418,8 +417,7 @@ export function RadarView({
                   </ul>
                 ) : (
                   <EmptyState
-                    art={scoped.length ? "sieve" : failedNow ? "plug" : "dish"}
-                    busy={!scoped.length && readingNow}
+                    art={scoped.length ? "filtered" : readingNow ? "reading" : failedNow ? "failed" : reading ? "quiet" : "setup"}
                     title={scoped.length ? "No ads match" : readingNow ? "Reading their ads" : failedNow ? "Could not read their ads" : "No ads running"}
                     description={
                       scoped.length
@@ -427,15 +425,19 @@ export function RadarView({
                         : readingNow
                           ? `Adkin is reading ${active ? active.name : "your competitors"} from the LinkedIn and Meta ad libraries. Ads appear here in a few minutes.`
                           : failedNow
-                            ? `Adkin could not read ${active ? active.name : "these companies"} from the LinkedIn and Meta ad libraries. Refresh it in Competitors.`
+                            ? `Adkin could not read ${active ? active.name : "these companies"} from the LinkedIn and Meta ad libraries. Refresh ${active ? "it" : "them"} in Competitors.`
                             : reading
-                            ? `The LinkedIn and Meta ad libraries show no ads from ${active ? active.name : "these companies"} right now. If a company advertises under another page name, add it by its LinkedIn page in Competitors.`
+                            ? active
+                              ? `${active.name} shows no LinkedIn or Meta ads right now. If it advertises under another page name, add that page in Competitors.`
+                              : "These companies show no LinkedIn or Meta ads right now. If one advertises under another page name, add that page in Competitors."
                             : "Reading ads is not switched on yet."
                     }
                     action={scoped.length && (query || filtered) ? (
-                      <Button type="button" size="md" preset="border" variant="secondary" onClick={() => { setQuery(""); setFormats(new Set()); setRun(new Set()); setPlatform("all"); }}>
+                      <Button type="button" size="sm" preset="border" variant="secondary" onClick={() => { setQuery(""); setFormats(new Set()); setRun(new Set()); setPlatform("all"); }}>
                         Clear search and filters
                       </Button>
+                    ) : !scoped.length && !readingNow && reading ? (
+                      <Button type="button" size="sm" preset="border" variant="secondary" onClick={() => setManaging(true)}>Open Competitors</Button>
                     ) : undefined}
                   />
                 )}
@@ -676,7 +678,7 @@ function FirstRun({
   return (
     <EmptyState
       title="Watch your competitors' ads"
-      art="dish"
+      art="radar"
       description={
         suggestions.length
           ? `Your brand kit names ${suggestions.length === 1 ? "one competitor" : `${suggestions.length} competitors`}. Confirm up to ${limit} and Adkin reads their LinkedIn and Meta ads for you.`
@@ -685,8 +687,8 @@ function FirstRun({
             : `Add up to ${limit} competitors by name, website or LinkedIn page. Adkin reads their LinkedIn and Meta ads and keeps them here.`
       }
       action={
-        <Button type="button" size="md" preset="filled" variant="primary" onClick={onManage}>
-          <Button.Icon icon={RadarIcon} />
+        <Button type="button" size="sm" onClick={onManage}>
+          <Button.Icon icon={AddIcon} />
           Choose competitors
         </Button>
       }

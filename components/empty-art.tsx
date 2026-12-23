@@ -1,57 +1,68 @@
-"use client";
+import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
+import { Bookmark01Icon, FilterIcon, Plug01Icon, Radar01Icon, Search01Icon, SparklesIcon, Tick02Icon, ViewOffSlashIcon } from "@hugeicons/core-free-icons";
 
-import { useEffect, useRef } from "react";
-import { Basket, Dish, Drawer, Plug, Sieve } from "@lucasmarkes/hairline/react";
-import { HL } from "@/lib/hairline/kernel";
-import { bookmarks, type HairlineFigure } from "@/lib/hairline/bookmarks";
+/** Two marks Hugeicons has no bare version of: an exclamation mark and an open ring that turns. */
+const AlertMark: IconSvgElement = [
+  ["path", { d: "M12 5V13", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", key: "0" }],
+  ["path", { d: "M12 18.5V18.6", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", key: "1" }],
+];
+const LoaderMark: IconSvgElement = [
+  ["circle", { cx: "12", cy: "12", r: "9", stroke: "currentColor", strokeOpacity: "0.28", key: "0" }],
+  ["path", { d: "M12 3A9 9 0 0 1 21 12", stroke: "currentColor", strokeLinecap: "round", key: "1" }],
+];
 
-/**
- * The drawing above an empty state: an isometric line figure that answers the
- * pointer (Hairline). Colours come from the Wideset tokens through the
- * `.adkin-hairline` class in globals.css, so dark mode follows on its own.
- */
-export type EmptyArtName = "bookmarks" | "sieve" | "dish" | "plug" | "basket" | "drawer";
+type Card = { kind: "ad" | "company"; ghost?: boolean };
+type Figure = { icon: IconSvgElement; fan?: { sides: Card; middle: Card }; busy?: boolean };
 
-const LABELS: Record<EmptyArtName, string> = {
-  bookmarks: "An empty tray of bookmark dividers",
-  sieve: "Stacked sieves with bare meshes",
-  dish: "A dish antenna scanning for signals",
-  plug: "A plug that does not reach its socket",
-  basket: "An empty wire basket",
-  drawer: "A cabinet of empty drawers",
-};
+const ad: Card = { kind: "ad" };
+const company: Card = { kind: "company" };
+const noAd: Card = { kind: "ad", ghost: true };
+const noCompany: Card = { kind: "company", ghost: true };
 
-/** Mounts one of Adkin's own figures, drawn with the hairline-create skill, the way the package mounts its own. */
-function OwnFigure({ figure, label }: { figure: HairlineFigure; label: string }) {
-  const host = useRef<HTMLDivElement>(null);
+/** What is drawn above each empty state (Figma 264:315). A figure without a fan is a pile of waiting cards. */
+const FIGURES = {
+  saved: { icon: Bookmark01Icon, fan: { sides: ad, middle: ad } },
+  generated: { icon: SparklesIcon, fan: { sides: ad, middle: ad } },
+  filtered: { icon: FilterIcon, fan: { sides: noAd, middle: noAd } },
+  search: { icon: Search01Icon, fan: { sides: noAd, middle: noAd } },
+  queue: { icon: Tick02Icon },
+  radar: { icon: Radar01Icon, fan: { sides: company, middle: company } },
+  adding: { icon: LoaderMark, fan: { sides: company, middle: company }, busy: true },
+  reading: { icon: LoaderMark, fan: { sides: ad, middle: company }, busy: true },
+  quiet: { icon: ViewOffSlashIcon, fan: { sides: noAd, middle: company } },
+  failed: { icon: AlertMark, fan: { sides: noAd, middle: company } },
+  setup: { icon: Plug01Icon, fan: { sides: noCompany, middle: noCompany } },
+} satisfies Record<string, Figure>;
 
-  useEffect(() => {
-    const stage = host.current;
-    if (!stage) return;
-    HL.inject(document);
-    const svg = HL.mk("svg", { viewBox: "0 0 400 320", "aria-hidden": "true" }, stage) as SVGSVGElement;
-    const read = { textContent: null as string | null };
-    const handle = figure.mount({ stage, svg, read }, figure.range[1]);
-    return () => {
-      handle.destroy();
-      svg.remove();
-    };
-  }, [figure]);
+export type EmptyArtName = keyof typeof FIGURES;
 
-  return <div ref={host} data-hairline={figure.name} role="img" aria-label={label} className="aspect-5/4 w-full" />;
+function MiniCard({ kind, ghost, at }: Card & { at: "left" | "middle" | "right" }) {
+  return (
+    <span className="empty-card" data-kind={kind} data-at={at} data-ghost={ghost ? "" : undefined}>
+      <i /><i /><i />{kind === "company" ? <i /> : null}
+    </span>
+  );
 }
 
-export function EmptyArt({ name, busy = false }: { name: EmptyArtName; busy?: boolean }) {
-  const label = LABELS[name];
-  const props = { "aria-label": label, play: busy, className: "w-full" };
+/** Only a picture: the title under it says the same in words. */
+export function EmptyArt({ name }: { name: EmptyArtName }) {
+  const { icon, fan, busy }: Figure = FIGURES[name];
   return (
-    <div className="adkin-hairline w-full max-w-2xs">
-      {name === "bookmarks" ? <OwnFigure figure={bookmarks} label={label} />
-        : name === "sieve" ? <Sieve {...props} />
-        : name === "dish" ? <Dish {...props} />
-        : name === "plug" ? <Plug {...props} />
-        : name === "basket" ? <Basket {...props} />
-        : <Drawer {...props} />}
+    <div className="empty-figure" data-busy={busy ? "" : undefined} data-pile={fan ? undefined : ""} aria-hidden="true">
+      {fan ? (
+        <>
+          <MiniCard {...fan.sides} at="left" />
+          <MiniCard {...fan.sides} at="right" />
+          <MiniCard {...fan.middle} at="middle" />
+        </>
+      ) : (
+        <>
+          <span className="empty-queue" />
+          <span className="empty-queue" />
+          <span className="empty-queue"><i /><i /><i /></span>
+        </>
+      )}
+      <span className="empty-badge"><HugeiconsIcon icon={icon} size={16} strokeWidth={1.8} /></span>
     </div>
   );
 }

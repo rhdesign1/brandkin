@@ -56,7 +56,7 @@ export function LibrarySkeleton({
           active={active}
           admin={admin}
           clerk={clerk}
-          crumb={active === "saved" ? <Crumb items={["Saved"]} /> : active === "generated" ? <GeneratedCrumb /> : <LibraryCrumb />}
+          crumb={active === "saved" ? <Crumb items={["Bookmarks"]} /> : active === "generated" ? <GeneratedCrumb /> : <LibraryCrumb />}
           scroll={!showFilters}
           actions={showFilters ? (
             <LibrarySort
@@ -70,7 +70,7 @@ export function LibrarySkeleton({
             />
           ) : null}
         >
-          <h1 className="sr-only">{active === "saved" ? "Saved" : active === "generated" ? "Generated" : "Library"}</h1>
+          <h1 className="sr-only">{active === "saved" ? "Bookmarks" : active === "generated" ? "Generated" : "Library"}</h1>
           <div className={showFilters ? "flex min-h-0 min-w-0 flex-1" : "px-ws-9 pt-ws-9 pb-ws-28"}>
             {showFilters ? (
               <FilterColumn>

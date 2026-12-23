@@ -2167,14 +2167,106 @@ html:root {
   border-top-color: var(--text-color-ws-static-strong);
 }
 
-/* Hairline figures (empty states): the palette from Wideset tokens, so dark mode follows on its own.
-   The stroke tokens are too faint for line drawings, so the greys are mixed from the subtle text token. */
-.adkin-hairline {
-  --hairline-plate: var(--background-color-ws-static-container);
-  --hairline-hi: var(--text-color-ws-static-strong);
-  --hairline-edge: color-mix(in oklab, var(--text-color-ws-static-subtle) 62%, var(--hairline-plate));
-  --hairline-mid: color-mix(in oklab, var(--text-color-ws-static-subtle) 40%, var(--hairline-plate));
-  --hairline-lo: color-mix(in oklab, var(--text-color-ws-static-subtle) 20%, var(--hairline-plate));
+/* Empty states (Figma 264:315): a fan of three small cards or a pile of waiting ones, with a dark badge that
+   says why it is empty, on a dot field that fades out. */
+.empty-state {
+  position: relative;
+  display: flex;
+  width: 100%;
+  max-width: 336px;
+  flex-direction: column;
+  align-items: center;
+}
+.empty-state::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(386px, 100vw);
+  height: 311px;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle, rgb(0 0 0 / 0.13) 0.6px, transparent 0.9px) center / 6px 6px;
+  mask-image: radial-gradient(closest-side, #000, rgb(0 0 0 / 0.7) 45%, transparent);
+  pointer-events: none;
+}
+.empty-state > * {
+  position: relative;
+}
+.empty-figure {
+  width: 184px;
+  height: 104px;
+}
+.empty-card,
+.empty-queue {
+  position: absolute;
+  border-radius: 9px;
+  background: #fff;
+  box-shadow: inset 0 0 0 0.8px #e9e9e9, 0 4px 6px rgb(0 0 0 / 0.03), 0 1px 1px rgb(0 0 0 / 0.04);
+}
+.empty-card {
+  top: 6px;
+  left: 62px;
+  width: 60px;
+  height: 68px;
+}
+.empty-card[data-at="left"] {
+  top: 16px;
+  left: 12px;
+  transform: rotate(-10deg);
+}
+.empty-card[data-at="right"] {
+  top: 16px;
+  left: 112px;
+  transform: rotate(10deg);
+}
+.empty-card i,
+.empty-queue i {
+  position: absolute;
+  left: 7px;
+  border-radius: 3px;
+  background: #f0f0f0;
+}
+.empty-card[data-kind="ad"] i:nth-child(1) { top: 7px; width: 46px; height: 30px; border-radius: 5px; }
+.empty-card[data-kind="ad"] i:nth-child(2) { top: 44px; width: 40px; height: 5px; background: #929292; }
+.empty-card[data-kind="ad"] i:nth-child(3) { top: 53px; width: 22px; height: 4px; }
+.empty-card[data-kind="company"] i:nth-child(1) { top: 7px; width: 20px; height: 20px; border-radius: 50%; background: #e4e4e4; }
+.empty-card[data-kind="company"] i:nth-child(2) { top: 34px; width: 40px; height: 5px; background: #929292; }
+.empty-card[data-kind="company"] i:nth-child(3) { top: 43px; width: 28px; height: 4px; }
+.empty-card[data-kind="company"] i:nth-child(4) { top: 51px; width: 34px; height: 4px; }
+/* What was looked for and is not there. */
+.empty-card[data-ghost] {
+  outline: 1px dashed #d4d4d4;
+  outline-offset: -1px;
+  box-shadow: none;
+}
+.empty-card[data-ghost] i:nth-child(n) { background: #f5f5f5; }
+.empty-card[data-ghost] i:nth-child(2) { background: #ececec; }
+.empty-queue { top: 30px; left: 36px; width: 112px; height: 54px; }
+.empty-queue:nth-child(1) { top: 8px; left: 48px; width: 88px; opacity: 0.45; }
+.empty-queue:nth-child(2) { top: 18px; left: 42px; width: 100px; opacity: 0.75; }
+.empty-queue i:nth-child(1) { top: 8px; left: 8px; width: 38px; height: 38px; border-radius: 5px; }
+.empty-queue i:nth-child(2) { top: 14px; left: 54px; width: 44px; height: 5px; background: #929292; }
+.empty-queue i:nth-child(3) { top: 24px; left: 54px; width: 28px; height: 4px; }
+.empty-badge {
+  position: absolute;
+  top: 62px;
+  left: 78px;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--ws-control-fill);
+  color: #fff;
+  box-shadow: 0 0 0 1px #fff, 0 10px 20px rgb(0 0 0 / 0.1);
+}
+.empty-figure[data-pile] .empty-badge { top: 70px; }
+/* Something is still coming: the cards beside wait, the ring turns. */
+.empty-figure[data-busy] .empty-card:not([data-at="middle"]) { opacity: 0.6; }
+.empty-figure[data-busy] .empty-badge svg { animation: empty-turn 1.1s linear infinite; }
+@keyframes empty-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .empty-figure[data-busy] .empty-badge svg { animation: none; }
 }
 
 /* Home: the ad cards and the composer lift only a little off the page. */
