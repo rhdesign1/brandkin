@@ -1650,8 +1650,16 @@ html:root {
 .app-crumbs li:not(:last-child) {
   flex: none;
 }
+/* A phone has room for the page itself next to the buttons, not for the path to it. */
+@media (max-width: 639px) {
+  .app-crumbs li:not(:last-child) {
+    display: none;
+  }
+}
 .app-crumbs [data-slot="breadcrumbs-item"] {
   min-width: 0;
+  font-size: var(--text-ws-325);
+  line-height: var(--leading-ws-450);
   max-width: 320px;
   padding: 0;
   background: transparent;
