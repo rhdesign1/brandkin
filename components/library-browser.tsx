@@ -2,10 +2,11 @@
 
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { Bookmark01Icon, BookmarkCheck01Icon, RepeatIcon } from "@hugeicons/core-free-icons";
+import { Bookmark01Icon, RepeatIcon } from "@hugeicons/core-free-icons";
 import { Button, IconButton } from "@wideset/react";
 import { EmptyState } from "@/components/empty-state";
 import { hi } from "@/components/hugeicon";
+import { BookmarkSolid, solidIcon } from "@/components/side-icons";
 import { VirtualColumn } from "@/components/virtual-column";
 import { AdModal, mediaSrc } from "@/components/ad-modal";
 import { BrandMark } from "@/components/brand-mark";
@@ -34,7 +35,7 @@ function carriedOpen(): Ad | null {
   if (typeof window === "undefined" || !lastOpen) return null;
   return new URLSearchParams(window.location.search).get("ad") === lastOpen.ad.id ? lastOpen.ad : null;
 }
-const SavedIcon = hi(BookmarkCheck01Icon);
+const SavedIcon = solidIcon(BookmarkSolid);
 const RemixIcon = hi(RepeatIcon);
 
 function preloadMedia(ad: Ad) {
@@ -127,7 +128,7 @@ const AdCard = memo(function AdCard({
           size="sm"
           preset="filled"
           variant="primary"
-          className="absolute top-ws-5 right-ws-5 z-10 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 data-[revealed=true]:opacity-100"
+          className="absolute top-ws-5 right-ws-5 z-10 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 group-has-focus-visible:opacity-100 data-[revealed=true]:opacity-100"
           data-revealed={revealed}
           onClick={(event) => {
             event.preventDefault();
@@ -141,7 +142,7 @@ const AdCard = memo(function AdCard({
       ) : null}
       <div
         data-revealed={revealed}
-        className="pointer-events-none absolute inset-x-0 bottom-0 flex translate-y-1 items-center gap-ws-5 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-ws-6 pt-ws-14 opacity-0 transition duration-150 motion-reduce:transition-none group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100 data-[revealed=true]:translate-y-0 data-[revealed=true]:opacity-100"
+        className="pointer-events-none absolute inset-x-0 bottom-0 flex translate-y-1 items-center gap-ws-5 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-ws-6 pt-ws-14 opacity-0 transition duration-150 motion-reduce:transition-none group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100 group-has-focus-visible:translate-y-0 group-has-focus-visible:opacity-100 data-[revealed=true]:translate-y-0 data-[revealed=true]:opacity-100"
       >
         <BrandMark company={ad.company} />
         <p className="min-w-0 flex-1 truncate text-sm font-medium text-white">{ad.company}</p>
@@ -154,7 +155,9 @@ const AdCard = memo(function AdCard({
         size="sm"
         preset="border"
         variant="secondary"
-        className="absolute right-ws-5 bottom-ws-5 z-10 rounded-ws-control-full opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 aria-pressed:opacity-100"
+        // A click leaves the focus on the button, so only a focus from the keyboard keeps it in view once the mouse is gone.
+        className="absolute right-ws-5 bottom-ws-5 z-10 rounded-ws-control-full opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 group-has-focus-visible:opacity-100 data-[revealed=true]:opacity-100"
+        data-revealed={revealed}
         onClick={(event) => {
           event.preventDefault();
           event.stopPropagation();

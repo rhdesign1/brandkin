@@ -17,6 +17,17 @@ export function SolidIcon({ icon, size = 20 }: { icon: IconSvgElement; size?: nu
   );
 }
 
+/** The same mark as a component for a Wideset `icon` prop, which sizes it by class. */
+export function solidIcon(icon: IconSvgElement) {
+  return function Icon({ className }: { className?: string }) {
+    return (
+      <svg aria-hidden xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" className={className}>
+        {(icon as unknown as [string, Record<string, string>][]).map(([tag, attrs]) => createElement(tag, attrs))}
+      </svg>
+    );
+  };
+}
+
 const solid = { fill: "currentColor", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5" };
 const cut = { fill: "none", stroke: "#fff", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5" };
 

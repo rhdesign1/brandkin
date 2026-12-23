@@ -660,7 +660,7 @@ function RadarCard({
           preset="filled"
           variant="primary"
           disabled={remixing}
-          className="absolute top-ws-5 right-ws-5 z-10 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 data-[busy=true]:opacity-100"
+          className="absolute top-ws-5 right-ws-5 z-10 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 group-has-focus-visible:opacity-100 data-[busy=true]:opacity-100"
           data-busy={remixing}
           onClick={onRemix}
         >

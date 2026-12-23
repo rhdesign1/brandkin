@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ArrowLeft01Icon, ArrowRight01Icon, Bookmark01Icon, BookmarkCheck01Icon, Cancel01Icon, Delete02Icon, PencilEdit02Icon, RepeatIcon, SquareArrowUpRightIcon } from "@hugeicons/core-free-icons";
+import { ArrowLeft01Icon, ArrowRight01Icon, Bookmark01Icon, Cancel01Icon, Delete02Icon, PencilEdit02Icon, RepeatIcon, SquareArrowUpRightIcon } from "@hugeicons/core-free-icons";
 import { Button, IconButton } from "@wideset/react";
 import { hi } from "@/components/hugeicon";
+import { BookmarkSolid, solidIcon } from "@/components/side-icons";
 import { BrandMark } from "@/components/brand-mark";
 import { ClassificationEditor } from "@/components/classification-editor";
 import { Poster } from "@/components/poster";
@@ -16,7 +17,7 @@ import type { Ad } from "@/lib/types";
 
 const spring = { type: "spring" as const, visualDuration: 0.28, bounce: 0.1 };
 const SaveIcon = hi(Bookmark01Icon);
-const SavedIcon = hi(BookmarkCheck01Icon);
+const SavedIcon = solidIcon(BookmarkSolid);
 const SourceIcon = hi(SquareArrowUpRightIcon);
 const SimilarIcon = hi(RepeatIcon);
 const RemoveIcon = hi(Delete02Icon);
