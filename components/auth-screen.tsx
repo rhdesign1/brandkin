@@ -107,7 +107,7 @@ export function AccountPreview({
                 inputMode="numeric"
                 maxLength={1}
                 autoComplete={index === 0 ? "one-time-code" : "off"}
-                className="h-ws-19 min-w-0 rounded-ws-control-lg bg-ws-static-container text-center text-ws-550 leading-ws-700 shadow-[inset_0_0_0_1px_var(--ws-static-stroke-base)] outline-none focus:shadow-[inset_0_0_0_1.5px_var(--ws-static-stroke-strong)]"
+                className="h-ws-19 min-w-0 rounded-ws-control-lg bg-ws-static-container text-center text-ws-550 leading-ws-700 shadow-[inset_0_0_0_1px_var(--ws-control-line),var(--ws-control-lift)] outline-none focus:shadow-[inset_0_0_0_1.5px_var(--ws-static-stroke-strong)]"
               />
             ))}
           </div>

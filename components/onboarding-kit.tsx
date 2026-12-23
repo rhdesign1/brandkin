@@ -290,7 +290,7 @@ export function OnboardingKit({
             {clerk ? <SignedInEmail /> : null}
             <DropdownMenu>
               <DropdownMenu.Trigger asChild>
-                <IconButton type="button" icon={MoreIcon} aria-label="Setup options" size="sm" preset="border" variant="secondary" className="rounded-ws-control-md" />
+                <IconButton type="button" icon={MoreIcon} aria-label="Setup options" size="sm" preset="border" variant="secondary" className="rounded-ws-control-full" />
               </DropdownMenu.Trigger>
               <DropdownMenu.Content align="end">
                 {showSite ? <DropdownMenu.Item onSelect={changeSite}>Read a different site</DropdownMenu.Item> : null}

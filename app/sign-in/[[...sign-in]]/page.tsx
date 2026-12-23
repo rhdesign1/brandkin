@@ -6,9 +6,7 @@ export default async function SignInPage() {
   if (!clerkConfigured()) {
     return (
       <AuthFrame aside={<AuthSwitch prompt="New to Adkin?" label="Create an account" href="/sign-up" />}>
-        <div className="plastic-buttons">
-          <AccountPreview kind="signin" />
-        </div>
+        <AccountPreview kind="signin" />
         <p className="mt-4 text-center text-sm text-muted-foreground">The library is not public. Add the Clerk keys, then sign in.</p>
       </AuthFrame>
     );
@@ -16,14 +14,12 @@ export default async function SignInPage() {
   const { SignIn } = await import("@clerk/nextjs");
   return (
     <AuthFrame aside={<AuthSwitch prompt="New to Adkin?" label="Create an account" href="/sign-up" />}>
-      <div className="plastic-buttons">
-        <SignIn
-          appearance={brandkinClerkAppearance}
-          fallbackRedirectUrl="/"
-          signUpUrl="/sign-up"
-          forceRedirectUrl="/"
-        />
-      </div>
+      <SignIn
+        appearance={brandkinClerkAppearance}
+        fallbackRedirectUrl="/"
+        signUpUrl="/sign-up"
+        forceRedirectUrl="/"
+      />
     </AuthFrame>
   );
 }

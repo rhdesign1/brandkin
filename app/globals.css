@@ -689,21 +689,21 @@ html[data-sidebar="open"] .side-account {
   border-radius: var(--radius-ws-control-full) !important;
   border: none !important;
   background: var(--ws-static-fill-container) !important;
-  box-shadow: inset 0 0 0 1px var(--ws-static-stroke-base), 0 1px 3px rgba(10, 10, 10, 0.05) !important;
-  color: var(--ws-static-text-strong) !important;
-  transition: background-color 160ms ease, box-shadow 160ms ease !important;
+  /* The app's own button look (Figma 238:315): a hairline ring with a small lift. Only the shape stays round. */
+  box-shadow: inset 0 0 0 1px var(--ws-control-line), var(--ws-control-lift) !important;
+  color: var(--ws-control-ink) !important;
+  transition: background-color 160ms ease !important;
 }
 .auth-clerk .cl-socialButtonsBlockButton:hover {
-  background: var(--ws-dynamic-fill-secondary-default) !important;
-  box-shadow: inset 0 0 0 1px var(--ws-static-stroke-strong), 0 1px 2px rgba(10, 10, 10, 0.06) !important;
+  background: var(--ws-control-hover) !important;
 }
 .auth-clerk .cl-formButtonPrimary {
   height: var(--spacing-ws-18) !important;
   border-radius: var(--radius-ws-control-full) !important;
   font-size: var(--text-ws-375) !important;
-  background: var(--ws-dynamic-fill-primary-default) !important;
+  background: var(--ws-control-fill) !important;
   color: var(--ws-dynamic-text-on-primary-default) !important;
-  box-shadow: none !important;
+  box-shadow: var(--ws-control-lift-strong) !important;
   border: none !important;
   transition: background-color 160ms ease !important;
 }
@@ -732,7 +732,7 @@ html[data-sidebar="open"] .side-account {
   font-size: var(--text-ws-375) !important;
   background-color: var(--ws-static-fill-container) !important;
   border: none !important;
-  box-shadow: inset 0 0 0 1px var(--ws-static-stroke-base), 0 1px 2px rgba(10, 10, 10, 0.04) !important;
+  box-shadow: inset 0 0 0 1px var(--ws-control-line), var(--ws-control-lift) !important;
 }
 .auth-clerk .cl-formFieldLabel {
   font-size: var(--text-ws-350) !important;
@@ -1346,7 +1346,7 @@ html[data-sidebar="open"] .side-account {
   to { opacity: 1; translate: 0 0; }
 }
 /* Auth and onboarding controls as Figma 30:2 draws them: large controls read at 15px,
-   inputs sit on the base stroke with 14px sides, placeholders in neutral-400. */
+   inputs have 14px sides, placeholders in neutral-400. */
 .adkin-flow [data-slot="button"].h-ws-forms-lg,
 .adkin-flow [data-slot="text-input"].h-ws-forms-lg,
 .adkin-flow [data-slot="text-input-input"] {
@@ -1378,9 +1378,6 @@ html[data-sidebar="open"] .side-account {
 .auth-divider span {
   color: var(--ws-static-text-faint);
   font-weight: 500;
-}
-.adkin-flow [data-slot="text-input"]:not([data-danger="true"]):not(:focus-within):not(:hover) {
-  border-color: var(--ws-static-stroke-base);
 }
 .adkin-flow input::placeholder,
 .adkin-flow textarea::placeholder {
@@ -2503,21 +2500,4 @@ html:root {
 }
 [data-slot="accordion-item"]:has(> .facet-content) {
   overflow: visible;
-}
-
-/* Sign-in only, for now: the black button has depth, the Google one stays flat. Clerk's button needs the important flag, as the flat rule for it above has it. */
-.plastic-buttons button[type="submit"][data-slot="button"],
-.auth-clerk .plastic-buttons .cl-formButtonPrimary {
-  background: linear-gradient(180deg, #4a4a4e 0%, #1f1f22 55%, #111113 100%) !important;
-  box-shadow: 0 0 0 1px #0b0b0c, inset 0 1px 0 rgb(255 255 255 / 0.28), inset 0 -1px 0 rgb(0 0 0 / 0.45), 0 1px 2px rgb(0 0 0 / 0.2), 0 5px 12px -2px rgb(0 0 0 / 0.28) !important;
-  transition: box-shadow 160ms ease, transform 120ms ease !important;
-}
-.plastic-buttons button[type="submit"][data-slot="button"]:hover,
-.auth-clerk .plastic-buttons .cl-formButtonPrimary:hover {
-  background: linear-gradient(180deg, #57575c 0%, #29292c 55%, #18181b 100%) !important;
-}
-.plastic-buttons button[type="submit"][data-slot="button"]:active,
-.auth-clerk .plastic-buttons .cl-formButtonPrimary:active {
-  transform: translateY(1px);
-  box-shadow: 0 0 0 1px #0b0b0c, inset 0 1px 3px rgb(0 0 0 / 0.5), 0 1px 1px rgb(0 0 0 / 0.12) !important;
 }

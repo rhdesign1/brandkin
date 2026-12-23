@@ -112,7 +112,7 @@ export function Footer({ onBack, onNext, nextLabel, nextDisabled, aside, roomy =
   return (
     <div className={roomy ? "mt-ws-14" : "mt-[28px]"}>
       <div className="flex items-center gap-ws-7">
-        {onBack ? <IconButton type="button" icon={BackIcon} aria-label="Back" preset="filled" variant="secondary" size="lg" className="rounded-ws-control-full" onClick={onBack} /> : null}
+        {onBack ? <IconButton type="button" icon={BackIcon} aria-label="Back" preset="border" variant="secondary" size="lg" className="rounded-ws-control-full" onClick={onBack} /> : null}
         <Button type="button" size="lg" className="flex-1 rounded-ws-control-full" onClick={onNext} disabled={nextDisabled}>{nextLabel}</Button>
       </div>
       {aside ? <div className="mt-ws-7 text-center">{aside}</div> : null}

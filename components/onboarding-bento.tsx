@@ -405,7 +405,7 @@ function EditPanel({ panel, kit, onChange, onClose }: { panel: Panel | null; kit
       description="Changes save as you type."
       open={panel !== null}
       onClose={onClose}
-      footer={<Button type="button" size="sm" className="ml-auto px-ws-7" onClick={onClose}>Done</Button>}
+      footer={<Button type="button" size="sm" className="ml-auto rounded-ws-control-full px-ws-8" onClick={onClose}>Done</Button>}
     >
       <div className="p-ws-9 [&>section:first-child]:mt-0 [&>div:first-child]:mt-0">
       {panel === "brand" ? <BrandEditor kit={kit} onChange={onChange} /> : null}
@@ -452,7 +452,7 @@ function CustomersEditor({ kit, onChange }: EditorProps) {
         setCustomer("");
       }}>
         <TextInput aria-label="Customer name" placeholder="Add a customer" size="sm" value={customer} onChange={(event) => setCustomer(event.target.value)} />
-        <Button type="submit" preset="border" variant="secondary" size="sm" disabled={!customer.trim()}>Add</Button>
+        <Button type="submit" preset="border" variant="secondary" size="sm" className="rounded-ws-control-full px-ws-7" disabled={!customer.trim()}>Add</Button>
       </form>
     </section>
   );
@@ -465,7 +465,7 @@ function BrandEditor({ kit, onChange }: EditorProps) {
     <div className="grid gap-ws-12">
       <div>
         <Logo url={kit.logo.primary || kit.logo.icon} name={kit.name} background={page} />
-        <Button type="button" preset="border" variant="secondary" size="sm" className="mt-ws-7" onClick={() => (document.getElementById("logo-file") as HTMLInputElement | null)?.click()}>
+        <Button type="button" preset="border" variant="secondary" size="sm" className="mt-ws-7 rounded-ws-control-full px-ws-7" onClick={() => (document.getElementById("logo-file") as HTMLInputElement | null)?.click()}>
           <Button.Icon icon={UploadIcon} />
           Upload another logo
         </Button>
