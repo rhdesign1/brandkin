@@ -426,8 +426,8 @@ html[data-sidebar="open"] .side-account {
   display: flex;
   align-items: center;
   gap: 4px;
-  /* The 40 px toggle sits 6 px from the top and 6 px from the left. */
-  padding: 0 14px 0 6px;
+  /* The 40 px toggle sits 6 px from the top and 6 px from the left; the bell mirrors it on the right. */
+  padding: 0 6px;
   border-bottom: 1px solid #f0f0f0;
 }
 .mark-dot {
