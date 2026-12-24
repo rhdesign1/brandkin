@@ -146,8 +146,15 @@ export function short(text: string, words: number): string {
 /** The number an ad stands on and where it comes from. Words the model wrote about it are used when they carry no number of their own. */
 export function statOf(proof: BrandProof, label: string | undefined, kit: BrandKit | null): NonNullable<AdExtras["stat"]> {
   const own = labelOf(proof.text, proof.value);
-  return { figure: proof.value, label: label && !numbersIn(label).length ? label : own, source: sourceOfProof(proof) || siteOf(kit) };
+  const said = label && !numbersIn(label).length ? label : own;
+  // "4" alone says little and "4 days" says it all: a short unit that follows the number is set large with it.
+  const unit = own.match(UNIT);
+  const withUnit = unit && proof.value.length + unit[1].length <= 9 ? `${proof.value} ${unit[1]}` : proof.value;
+  const rest = (text: string) => (withUnit === proof.value ? text : text.replace(UNIT, "").trim());
+  return { figure: withUnit, label: rest(said) || rest(own), source: sourceOfProof(proof) || siteOf(kit) };
 }
+
+const UNIT = /^(days?|hours?|minutes?|weeks?|months?|years?|times)\b[\s,]*/i;
 
 /** A number the person typed in the brief is theirs to stand behind. */
 export function briefProof(brief: string): BrandProof | null {

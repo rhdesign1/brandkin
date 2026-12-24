@@ -51,7 +51,13 @@ const params = defaultParams("split");
 const read = (value: unknown, follows = true) => readCritique(value, { follows, params, source: { company: "Attio", texts: ["Customer relationship magic for growing teams"] } });
 assert.equal(read({ scores: marks(4), problems: [], fixes: keep })?.passed, true);
 assert.equal(read({ scores: marks(5, { clarity: 2 }), problems: [], fixes: keep })?.passed, false);
-assert.equal(read({ scores: marks(4, { clarity: 3 }), problems: [], fixes: keep })?.passed, false);
+// Usable with a weak spot is shown; merely usable all round is not.
+assert.equal(read({ scores: marks(4, { clarity: 3 }), problems: [], fixes: keep })?.passed, true);
+assert.equal(read({ scores: marks(3), problems: [], fixes: keep })?.passed, false);
+// How closely it follows the other ad never hides it.
+assert.equal(read({ scores: marks(4, { fidelity: 1 }), problems: [], fixes: keep })?.passed, true);
+// An ad without a picture gets no free mark for one.
+assert.equal(readCritique({ scores: marks(3, { picture: 5, hierarchy: 4 }), problems: [], fixes: keep }, { follows: false, picture: false, params })?.passed, false);
 // An ad that follows no other is not marked for how well it follows.
 assert.equal(read({ scores: marks(5, { fidelity: 1 }), problems: [], fixes: keep }, false)?.passed, true);
 assert.equal(read({ scores: { hierarchy: 4 }, problems: [], fixes: keep }), null);

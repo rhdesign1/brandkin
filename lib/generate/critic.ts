@@ -28,9 +28,13 @@ export type Critique = {
   usd: number;
 };
 
-/** An ad is shown when nothing about it is poor and the whole is good. */
+/**
+ * An ad is held back for a visible mistake, not for being less than excellent: nothing about it may score under "usable",
+ * and it may not be merely usable all round. How closely it follows another ad is told to the person and steers the
+ * repair, and never hides an ad: the layouts can only come so close, and an ad not shown helps nobody.
+ */
 const LOWEST = 3;
-const AVERAGE = 4;
+const AVERAGE = 3.5;
 
 const SYSTEM = [
   "You check finished B2B ads before anyone sees them. Judge like an art director who is paid for ads that work in a feed: seen for two seconds, on a phone, at a third of their size.",
@@ -75,18 +79,20 @@ const record = (value: unknown) => (value && typeof value === "object" && !Array
 const line = (value: unknown, max: number) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "");
 
 /** The answer read into something the code can act on. `source` is the followed ad: none of its words may pass on to the copy model. */
-export function readCritique(value: unknown, input: { follows: boolean; params: RenderParams; source?: LeakSource | null }): Omit<Critique, "usd"> | null {
+export function readCritique(value: unknown, input: { follows: boolean; /** Whether the ad has a made picture to judge. */ picture?: boolean; params: RenderParams; source?: LeakSource | null }): Omit<Critique, "usd"> | null {
   const raw = record(value);
   const marks = record(raw.scores);
   const scores: Partial<Scores> = {};
   for (const name of SCORES) {
-    if (name === "fidelity" && !input.follows) continue;
+    if ((name === "fidelity" && !input.follows) || (name === "picture" && input.picture === false)) continue;
     const mark = marks[name];
     if (typeof mark !== "number" || !Number.isFinite(mark)) return null;
     scores[name] = Math.min(5, Math.max(1, Math.round(mark)));
   }
   const all = Object.values(scores);
   const score = all.reduce((sum, mark) => sum + mark, 0) / all.length;
+  const own = SCORES.flatMap((name) => (name === "fidelity" ? [] : scores[name] ?? []));
+  const average = own.reduce((sum, mark) => sum + mark, 0) / Math.max(1, own.length);
   const fixes = record(raw.fixes);
   const params: Partial<RenderParams> = {};
   if (fixes.ground === "page" || fixes.ground === "dark" || fixes.ground === "full") params.ground = fixes.ground;
@@ -97,7 +103,7 @@ export function readCritique(value: unknown, input: { follows: boolean; params: 
   return {
     scores,
     score: Math.round(score * 100) / 100,
-    passed: Math.min(...all) >= LOWEST && score >= AVERAGE,
+    passed: Math.min(...own) >= LOWEST && average >= AVERAGE,
     problems: (Array.isArray(raw.problems) ? raw.problems : []).map((item) => line(item, 200)).filter(Boolean).slice(0, 3),
     fixes: { copy: safe(line(fixes.copy, 300)), picture: safe(line(fixes.picture, 300)), dropBody: fixes.body === "drop", params },
   };
@@ -110,6 +116,8 @@ export type CriticInput = {
   source: LeakSource | null;
   family: FamilyId;
   params: RenderParams;
+  /** Whether the ad shows a made picture. */
+  picture: boolean;
   type: string;
   brand: string;
   brief: string;
@@ -140,6 +148,6 @@ export async function judge(input: CriticInput, timeoutMs: number): Promise<Crit
     return null;
   });
   if (answer?.problem) console.error("[critic]", answer.problem);
-  const read = answer?.value ? readCritique(answer.value, { follows: Boolean(input.reference), params: input.params, source: input.source }) : null;
+  const read = answer?.value ? readCritique(answer.value, { follows: Boolean(input.reference), picture: input.picture, params: input.params, source: input.source }) : null;
   return read && answer ? { ...read, usd: answer.usd } : null;
 }

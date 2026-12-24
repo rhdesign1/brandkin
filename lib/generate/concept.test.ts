@@ -93,3 +93,10 @@ assert.equal(short("Plans the day, moves jobs and tells every customer who waits
 assert.equal(short("One very long name without any natural end", 4), "");
 assert.ok(!ownDraft(null, "split", 0).headlines.includes("Make 4 ads"));
 console.log("concept ok");
+// A unit that follows the number is set large with it; anything else stays in the words under it.
+{
+  const proof = (text: string, value: string) => ({ id: "p", kind: "number" as const, text, value, person: "", role: "", company: "", sourceUrl: "", sourceNote: "", verified: true });
+  assert.deepEqual(statOf(proof("Customers close the month in 4 days instead of 11", "4"), undefined, null), { figure: "4 days", label: "instead of 11", source: "" });
+  assert.deepEqual(statOf(proof("196% higher response rates", "196%"), "higher response rates", null), { figure: "196%", label: "higher response rates", source: "" });
+  assert.equal(statOf(proof("Saves 12 hours a week for every planner", "12"), "hours saved a week", null).figure, "12 hours");
+}

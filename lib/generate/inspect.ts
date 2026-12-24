@@ -151,7 +151,7 @@ export async function inspectAd(given: InspectInput): Promise<Inspected> {
     const { family, params } = designOf(variant);
     // The brand's own lines stand in when no copy model answered. They are the brand's to judge, not the critic's.
     const critique = drawn.png && variant.providers.copy !== "mock" && !blocking(drawn.issues).length
-      ? await judge({ png: drawn.png, reference: input.follows?.picture ?? null, source: input.follows?.source ?? null, family, params, type: typeName(variant.archetypeNo), brand: brandLine(input.kit), brief: input.brief }, Math.min(30_000, left() - 4_000))
+      ? await judge({ png: drawn.png, reference: input.follows?.picture ?? null, source: input.follows?.source ?? null, family, params, picture: Boolean(variant.imageUrl), type: typeName(variant.archetypeNo), brand: brandLine(input.kit), brief: input.brief }, Math.min(30_000, left() - 4_000))
       : null;
     usd += critique?.usd ?? 0;
     return { variant, critique, ...drawn };

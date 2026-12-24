@@ -32,7 +32,7 @@ const coded = (facet: string, code: string | null | undefined): string | null =>
  * How the followed ad is built, in words a writer can use: its hook, the shape of its headline, its tone and length, and the
  * kind of picture. Structure only. Its brand, wording and numbers were kept out when it was read.
  */
-export function dnaOf(reference: ReferenceAd | null): string[] {
+export function dnaOf(reference: ReferenceAd | null, forPlan = false): string[] {
   if (!reference) return [];
   const read = reference.built.blueprint ?? null;
   const hook = coded("hook_type", read?.copy.hookType ?? reference.hookType);
@@ -46,7 +46,8 @@ export function dnaOf(reference: ReferenceAd | null): string[] {
     read ? `Tone: ${read.copy.tone}.` : "",
     words ? `Headline length: ${words}${reference.usesNumber && !read ? ", built around a number from the brand's own proof" : ""}.` : "",
     layout ? `Layout: ${layout}.` : "",
-    picture ? `Picture: ${picture}.` : "",
+    // Only the plan hears of the picture, and takes its kind: a writer who reads the scene writes the same scene again.
+    forPlan && picture ? `Kind of picture it uses (take the kind only, never its subject or its scene): ${picture}.` : "",
   ].filter(Boolean);
 }
 
@@ -96,7 +97,7 @@ export function planAsk(input: PlanInput): string {
       const note = ARCHETYPE_NOTE[ad.type];
       return [
         `Ad ${index}: ${typeName(ad.type)}${note ? ` (${note})` : ""}. Layout: ${family.about}. ${family.picture ? "It has a generated picture." : "It has no generated picture."}`,
-        ...(ad.reference ? ["It follows an ad built like this:", ...dnaOf(ad.reference).map((line) => `  ${line}`)] : []),
+        ...(ad.reference ? ["It follows an ad built like this:", ...dnaOf(ad.reference, true).map((line) => `  ${line}`)] : []),
       ].join("\n");
     }),
   ].filter(Boolean).join("\n\n");

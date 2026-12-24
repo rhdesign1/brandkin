@@ -94,7 +94,7 @@ async function makeWith(input: { version: VersionRow; brief: EvalBrief; refs: st
     const { check, variant: after } = checked.value;
     const row = (arm: EvalAdRow["arm"], ad: GeneratedVariant, pictures: EvalPicture[]): EvalAdRow => ({
       id: randomUUID(), version_id: version.id, user_id: userId, brief_id: brief.id, slot, arm, held: !check.passed, pictures, refs,
-      variant: ad, notes: check.notes, ...costs(spend, checked.spend, made.length), ms_made: ms, ms_check: check.ms,
+      variant: ad, notes: [...check.notes, ...(check.scores ? [`Marks: ${Object.entries(check.scores).map(([name, mark]) => `${name} ${mark}`).join(", ")}.`] : [])], ...costs(spend, checked.spend, made.length), ms_made: ms, ms_check: check.ms,
       rating: null, comment: null, rated_at: null, created_at: new Date().toISOString(),
     });
     if (check.passed && same(variant, after, kit)) return [row("both", after, before)];
