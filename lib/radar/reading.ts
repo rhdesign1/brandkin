@@ -19,7 +19,7 @@ export async function readRadarPicture(ad: RadarAd, timeoutMs = 60_000): Promise
   const picture = await storedPicture({ storageKey: ad.storageKey }).catch(() => null);
   if (!picture) return null;
   const colour = await sharp(picture.bytes).resize(48, 48, { fit: "fill" }).removeAlpha().toColourspace("srgb").raw().toBuffer().then(mainColour).catch(() => null);
-  const { value, problem } = await askClaude({ model: claudeModels().reader, system: BLUEPRINT_RULES, content: [imageBlock(picture.bytes), { type: "text", text: askFor(picture) }], schema: BLUEPRINT_SCHEMA, effort: "low", maxTokens: 10_000 }, { timeoutMs })
+  const { value, problem } = await askClaude({ model: claudeModels().radarReader, system: BLUEPRINT_RULES, content: [imageBlock(picture.bytes), { type: "text", text: askFor(picture) }], schema: BLUEPRINT_SCHEMA, effort: "low", maxTokens: 10_000 }, { timeoutMs })
     .catch((error) => ({ value: null, problem: error instanceof Error ? error.message : "no answer" }));
   const read = value ? readBlueprint(value, picture, { company: ad.company, texts: [ad.headline, ad.introText] }) : null;
   if (!read?.blueprint) {

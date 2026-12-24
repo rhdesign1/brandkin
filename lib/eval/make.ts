@@ -9,6 +9,7 @@ import type { EvalAdRow, EvalPicture, VersionRow } from "@/lib/eval/store";
 import { metered, type Spend } from "@/lib/generate/cost";
 import { inspectAd } from "@/lib/generate/inspect";
 import { keepPicture } from "@/lib/generate/keep-picture";
+import { readChoice, withModels } from "@/lib/generate/models";
 import { stockOf } from "@/lib/generate/readiness";
 import { streamBuild } from "@/lib/generate/run";
 import { guardFor, libraryStarts, pickedStarts } from "@/lib/generate/starts";
@@ -47,7 +48,20 @@ const same = (a: GeneratedVariant, b: GeneratedVariant, kit: BrandKit | null) =>
  * Makes the ads of one brief the way the app does, and keeps them as they were before the check and after it. So one paid
  * run compares both. `refs` are the ads an earlier version followed for this brief; without them the library is asked.
  */
-export async function makeBrief(input: { version: VersionRow; brief: EvalBrief; refs: string[]; userId: string }): Promise<EvalAdRow[]> {
+/** The models a version was started with, where they differ from the defaults. */
+function choiceOf(version: VersionRow) {
+  try {
+    return readChoice(JSON.parse(version.models.choice ?? "{}"));
+  } catch {
+    return {};
+  }
+}
+
+export function makeBrief(input: { version: VersionRow; brief: EvalBrief; refs: string[]; userId: string }): Promise<EvalAdRow[]> {
+  return withModels(choiceOf(input.version), () => makeWith(input));
+}
+
+async function makeWith(input: { version: VersionRow; brief: EvalBrief; refs: string[]; userId: string }): Promise<EvalAdRow[]> {
   const { version, brief, userId } = input;
   const { kit, proofs } = brandOf(brief, version);
   const formats = brief.formats.map(formatById);

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { adCopyBackend, composeDeltas, composeText, copyBackend, copyModelId, geminiThinkingLevel, generateSupportingImage, imageModelId, nearestRatio, openaiAnswer, providerStatus } from "./providers";
+import { adCopyBackend, composeDeltas, composeText, copyBackend, copyModelId, geminiThinkingLevel, generateSupportingImage, imageModelId, imageSize, nearestRatio, openaiAnswer, providerStatus } from "./providers";
+import { readChoice, withModels } from "./models";
 
 const saved = {
   GEMINI_API_KEY: process.env.GEMINI_API_KEY,
@@ -102,7 +103,28 @@ try {
   assert.equal(providerStatus().copy, "openai");
   // The log names the model that writes the copy, not the one that reads websites.
   assert.equal(copyModelId(), "gpt-6.3-astra");
-  assert.equal(copyModelId(process.env, "gemini"), "gemini-4-neon");
+  assert.equal(copyModelId(process.env, "gemini"), "gemini-4-carbon");
+  // A set of models for one piece of work takes only names from the list.
+  assert.deepEqual(readChoice({ director: "claude-opus-5-6", critic: "anything", picture: "higgsfield", pictureSize: "8K", copy: "anthropic" }), { copy: "anthropic", director: "claude-opus-5-6", picture: "higgsfield" });
+  assert.deepEqual(readChoice("x"), {});
+  assert.equal(await withModels({ picture: "gemini-3-pro-image", pictureSize: "4K" }, async () => `${imageModelId("gemini")} ${imageSize()}`), "gemini-3-pro-image 4K");
+  assert.equal(`${imageModelId("gemini")} ${imageSize()}`, "gemini-nano-banana-3 2K");
+  {
+    // Ad copy asks Google's strongest model, and the proven one when that is refused.
+    const openai = process.env.OPENAI_API_KEY;
+    delete process.env.OPENAI_API_KEY;
+    const asked: string[] = [];
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      asked.push(url.split("/models/")[1] ?? url);
+      if (url.includes("gemini-4-carbon")) return new Response("unknown model", { status: 404 });
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "{}" }] } }] }), { status: 200 });
+    }) as typeof fetch;
+    const written = await composeText("system", "user", { json: true, task: "copy" });
+    assert.equal(written.provider, "gemini");
+    assert.deepEqual(asked, ["gemini-4-carbon:generateContent", "gemini-4-neon:generateContent"]);
+    process.env.OPENAI_API_KEY = openai;
+  }
   const seen: string[] = [];
   let openaiBody = "";
   let openaiAuth = "";

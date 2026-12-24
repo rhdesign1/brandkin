@@ -106,7 +106,7 @@ export async function blueprintOverview(userId: string): Promise<BlueprintOvervi
     failed: all.filter((ad) => rows.get(ad.id)?.status === "failed").length,
     left,
     running: running.length,
-    radar: { left: unread, usd: claudeCost(models.reader, readingTokens(unread)) },
+    radar: { left: unread, usd: claudeCost(models.radarReader, readingTokens(unread)) },
     spent: batches.reduce((sum, batch) => sum + batch.cost_usd, 0),
     cost: { pilot: price(models.reader, Math.min(PILOT, left)), rest: price(models.reader, left), second: price(models.secondReader, secondLeft) },
     models: { first: models.reader, second: models.secondReader },

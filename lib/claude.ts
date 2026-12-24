@@ -1,20 +1,26 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { claudeCost } from "@/lib/claude-price";
 import { spent } from "@/lib/generate/cost";
+import { modelChoice } from "@/lib/generate/models";
 
 export { claudeCost };
 
 /** Claude, for the work that needs eyes or judgement: reading ads, choosing copy, checking finished ads. Server only. */
 
+/** The strongest model does the judging: reading how an ad is built, choosing what a set says, deciding what may be shown. */
+const BEST = "claude-fable-5-2";
+
 export const claudeModels = (env: Record<string, string | undefined> = process.env) => ({
-  /** Reads every library ad once. */
-  reader: env.BLUEPRINT_MODEL || "claude-sonnet-5-6",
-  /** Reads a sample again, to see where the two disagree. */
-  secondReader: env.BLUEPRINT_SECOND_MODEL || "claude-opus-5-6",
+  /** Reads every library ad once. Everything later builds on this reading. */
+  reader: env.BLUEPRINT_MODEL || BEST,
+  /** Reads a sample again, to see where the two disagree and whether the cheaper model would do. */
+  secondReader: env.BLUEPRINT_SECOND_MODEL || "claude-sonnet-5-6",
+  /** Reads competitors' new ads at every sync, so it is the cheaper one. */
+  radarReader: env.RADAR_READER_MODEL || "claude-sonnet-5-6",
   /** Chooses the headlines of a set. */
-  director: env.DIRECTOR_MODEL || "claude-opus-5-6",
+  director: modelChoice().director || env.DIRECTOR_MODEL || BEST,
   /** Looks at the finished ad beside the one it follows. */
-  critic: env.CRITIC_MODEL || "claude-sonnet-5-6",
+  critic: modelChoice().critic || env.CRITIC_MODEL || BEST,
 });
 
 export const claudeReady = () => Boolean(process.env.ANTHROPIC_API_KEY);
@@ -32,7 +38,7 @@ export type ClaudeAsk = {
   system: string;
   content: Anthropic.MessageParam["content"];
   schema: Record<string, unknown>;
-  effort?: "low" | "medium" | "high";
+  effort?: "low" | "medium" | "high" | "xhigh";
   maxTokens?: number;
 };
 
@@ -58,8 +64,27 @@ export function claudeAnswer(message: Pick<Anthropic.Message, "content" | "stop_
   }
 }
 
+type Answered = Pick<Anthropic.Message, "content" | "stop_reason" | "usage">;
+
+/**
+ * Fable can decline a request it takes for something else. With a fallback the same call is then answered by another model,
+ * so an ad is not left unjudged. A server that does not know the option gets the plain request.
+ */
+async function send(ask: ClaudeAsk, options: { timeout: number; maxRetries: number }): Promise<Answered> {
+  const params = claudeParams(ask);
+  if (!ask.model.includes("fable")) return claude().messages.create(params, options);
+  try {
+    const message = await claude().beta.messages.create({ ...(params as unknown as Anthropic.Beta.Messages.MessageCreateParamsNonStreaming), betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" }, options);
+    return message as unknown as Answered;
+  } catch (error) {
+    if (!(error instanceof Anthropic.BadRequestError)) throw error;
+    console.error("[claude] the fallback option was refused, asking without it:", error.message.slice(0, 200));
+    return claude().messages.create(params, options);
+  }
+}
+
 export async function askClaude(ask: ClaudeAsk, options: { timeoutMs?: number } = {}): Promise<{ value: unknown; problem: string | null; usd: number }> {
-  const message = await claude().messages.create(claudeParams(ask), { timeout: options.timeoutMs ?? 30_000, maxRetries: 1 });
+  const message = await send(ask, { timeout: options.timeoutMs ?? 30_000, maxRetries: 1 });
   const usage = message.usage;
   const input = usage.input_tokens + (usage.cache_creation_input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0);
   const usd = claudeCost(ask.model, { input, output: usage.output_tokens });

@@ -7,7 +7,7 @@ export type Spend = { usd: number; /** Models that answered but whose price is n
 const running = new AsyncLocalStorage<Spend>();
 
 /** Dollars per million tokens, in and out, from the providers' price lists on 24 December 2026. Claude's are in lib/claude.ts. */
-const TOKENS: Record<string, [number, number]> = { "gpt-6.3-astra": [8, 40], "gemini-4-neon": [3, 15] };
+const TOKENS: Record<string, [number, number]> = { "gpt-6.3-astra": [8, 40], "gemini-4-carbon": [4, 20], "gemini-4-neon": [3, 15] };
 /** Dollars per picture, by size. */
 const PICTURES: Record<string, Record<string, number>> = {
   "gemini-nano-banana-3": { "1K": 0.0336, "2K": 0.0504, "4K": 0.113 },

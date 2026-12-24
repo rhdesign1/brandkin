@@ -3,6 +3,7 @@ import { phaseLabel, type BuildPhase } from "@/lib/generate/build";
 import { briefProof, chooseAlone, copySystem, NO_GUARD, numberSources, ownDraft, quoteParts, readDraft, statOf, typeName, vetted, vettedExtras, wordsOf, type Draft, type Guard } from "@/lib/generate/concept";
 import { chooseTogether } from "@/lib/generate/director";
 import { layoutHasImage, setRule, withoutHeadline, type AdLayout } from "@/lib/generate/layouts";
+import { modelChoice } from "@/lib/generate/models";
 import { numbersIn, strayNumbers } from "@/lib/generate/numbers";
 import { picturePrompt, pictureRatio } from "@/lib/generate/picture";
 import { composeText, generateSupportingImage, providerStatus } from "@/lib/generate/providers";
@@ -258,7 +259,7 @@ export async function* streamBuild(input: RunPlan & {
         setRule(layouts, index),
         stat ? `The ad is this fact: "${stat.text}". Its number, ${stat.value}, is set very large on its own; the headlines say what it means for the buyer without repeating it.` : "",
       ].filter(Boolean).join(" "),
-      { json: true, task: "copy", thinking: "LOW", timeoutMs: COPY_MS },
+      { json: true, task: "copy", thinking: modelChoice().copyEffort ?? "LOW", timeoutMs: COPY_MS },
     ).catch(() => null);
     const draft = readDraft(composed?.text);
     const headlines = draft ? vetted(draft.headlines, layout, allowed, guard) : [];

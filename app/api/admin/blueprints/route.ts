@@ -5,6 +5,7 @@ import { readable, sampleAds, toRead } from "@/lib/blueprint/plan";
 import { listBatches, listBlueprints, patchBlueprint, type BlueprintStatus } from "@/lib/blueprint/store";
 import { claudeReady } from "@/lib/claude";
 import { capabilities } from "@/lib/plan";
+import { runnerUser } from "@/lib/runner";
 import { readNewAds } from "@/lib/radar/read-new";
 import { listWatched } from "@/lib/radar/store";
 import { loadAds } from "@/lib/store";
@@ -18,13 +19,15 @@ const RADAR_AT_ONCE = 12;
 
 const VERDICTS: Record<string, BlueprintStatus> = { correct: "verified", wrong: "wrong", reject: "rejected", undo: "extracted" };
 
-async function admin() {
+async function admin(request: Request): Promise<{ userId: string; runner?: boolean } | null> {
+  const runner = await runnerUser(request.headers);
+  if (runner) return { userId: runner, runner: true };
   const actor = await currentActor();
   return actor && capabilities(actor.plan).inbox ? actor : null;
 }
 
-export async function GET() {
-  const actor = await admin();
+export async function GET(request: Request) {
+  const actor = await admin(request);
   if (!actor) return Response.json({ error: "Admin plan is required." }, { status: 403 });
   return Response.json(await blueprintOverview(actor.userId));
 }
@@ -34,10 +37,12 @@ export async function GET() {
  * radar: reads a few of the watched competitors' ads, for the same kind of click. collect: saves one finished batch. review: a person's verdict on one reading.
  */
 export async function POST(request: Request) {
-  const actor = await admin();
+  const actor = await admin(request);
   if (!actor) return Response.json({ error: "Admin plan is required." }, { status: 403 });
   const body = (await request.json().catch(() => ({}))) as { action?: string; scope?: string; id?: string; verdict?: string; note?: string };
   try {
+    // A script may read a sample. A person's verdicts and the whole library stay with the person.
+    if (actor.runner && (body.action === "review" || (body.action === "send" && body.scope !== "pilot" && body.scope !== "second"))) return Response.json({ error: "Admin plan is required." }, { status: 403 });
     if (body.action === "review") {
       const status = VERDICTS[body.verdict ?? ""];
       if (!status || typeof body.id !== "string") return Response.json({ error: "Unknown verdict." }, { status: 400 });

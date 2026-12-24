@@ -1,5 +1,6 @@
 import { claudeCost } from "@/lib/claude-price";
 import { spent, spentPicture, spentTokens } from "@/lib/generate/cost";
+import { modelChoice } from "@/lib/generate/models";
 import type { ProviderStatus } from "@/lib/generate/types";
 
 /** Higgsfield issues a key id and a secret. Accept either `id:secret` or the two env vars from their docs. */
@@ -15,7 +16,9 @@ export function higgsfieldCredentials(env: NodeJS.ProcessEnv = process.env): { i
   return null;
 }
 
-export const GEMINI_COPY_MODEL = "gemini-4-neon";
+/** Google's strongest model writes when Astra does not; reading manuals and pictures stays with Neon, which is proven there. */
+export const GEMINI_COPY_MODEL = "gemini-4-carbon";
+export const GEMINI_READ_MODEL = "gemini-4-neon";
 
 /** Claude steps in when the others do not answer. It thinks before it writes, and the thinking counts into the token limit. */
 export const CLAUDE_COPY_MODEL = "claude-sonnet-5-6";
@@ -114,16 +117,23 @@ function geminiBody(system: string, user: string, options: { json: boolean; maxO
   });
 }
 
-async function geminiText(system: string, user: string, options: { json: boolean; maxOutputTokens: number; signal?: AbortSignal; thinking?: ThinkingLevel }): Promise<string | null> {
+async function geminiText(system: string, user: string, options: { json: boolean; maxOutputTokens: number; signal?: AbortSignal; thinking?: ThinkingLevel; model?: string }): Promise<string | null> {
   const key = process.env.GEMINI_API_KEY?.trim();
   if (!key) return null;
-  const model = process.env.GEMINI_MODEL?.trim() || GEMINI_COPY_MODEL;
-  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+  const ask = (name: string) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${name}:generateContent`, {
     method: "POST",
     headers: { "content-type": "application/json", "x-goog-api-key": key },
     body: geminiBody(system, user, options, process.env),
     signal: options.signal,
   });
+  let model = process.env.GEMINI_MODEL?.trim() || options.model || GEMINI_READ_MODEL;
+  let response = await ask(model);
+  // A model this key cannot use, or a request it does not take: the proven one answers instead.
+  if ((response.status === 400 || response.status === 404) && model !== GEMINI_READ_MODEL) {
+    console.error(`[gemini] ${model} answered ${response.status}: ${(await response.text().catch(() => "")).slice(0, 300)}; asking ${GEMINI_READ_MODEL}`);
+    model = GEMINI_READ_MODEL;
+    response = await ask(model);
+  }
   if (!response.ok) {
     if (response.status === 402 || response.status === 429) geminiPausedUntil = Date.now() + GEMINI_PAUSE_MS;
     console.error(`[gemini] ${model} answered ${response.status}: ${(await response.text().catch(() => "")).slice(0, 400)}`);
@@ -140,7 +150,7 @@ async function geminiText(system: string, user: string, options: { json: boolean
 async function* geminiDeltas(system: string, user: string, thinking?: ThinkingLevel): AsyncGenerator<string> {
   const key = process.env.GEMINI_API_KEY?.trim();
   if (!key) return;
-  const model = process.env.GEMINI_MODEL?.trim() || GEMINI_COPY_MODEL;
+  const model = process.env.GEMINI_MODEL?.trim() || GEMINI_READ_MODEL;
   const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`, {
     method: "POST",
     headers: { "content-type": "application/json", "x-goog-api-key": key },
@@ -197,7 +207,14 @@ export async function composeText(
   const deadline = Date.now() + (options.timeoutMs ?? 50_000);
   const hasClaude = Boolean(process.env.ANTHROPIC_API_KEY?.trim());
   const hasGemini = Boolean(process.env.GEMINI_API_KEY?.trim()) && !geminiPaused();
-  if (options.task === "copy" && openaiReady()) {
+  const lead = options.task === "copy" ? modelChoice().copy ?? "openai" : null;
+  if (lead === "anthropic" && hasClaude) {
+    const started = Date.now();
+    const text = await anthropicText(system, user, Math.min(maxOutputTokens, 8192), AbortSignal.timeout(Math.max(5_000, deadline - started - (openaiReady() || hasGemini ? 12_000 : 0))), modelChoice().copyModel).catch((error) => { console.error("[anthropic] call failed:", error); return null; });
+    console.log(`[anthropic] ${text ? "answered" : "no answer"} in ${Date.now() - started} ms`);
+    if (text) return { text, provider: "anthropic" };
+  }
+  if (lead && lead !== "gemini" && openaiReady()) {
     const started = Date.now();
     // Keep time for Gemini or Claude to answer if Astra does not.
     const budget = Math.max(5_000, deadline - started - (hasGemini || hasClaude ? 15_000 : 0));
@@ -208,7 +225,7 @@ export async function composeText(
   if (process.env.GEMINI_API_KEY?.trim() && !geminiPaused()) {
     const started = Date.now();
     const budget = Math.max(5_000, deadline - started - (hasClaude ? 20_000 : 0));
-    const text = await geminiText(system, user, { json, maxOutputTokens, signal: AbortSignal.timeout(budget), thinking: options.thinking }).catch((error) => { console.error("[gemini] call failed:", error); return null; });
+    const text = await geminiText(system, user, { json, maxOutputTokens, signal: AbortSignal.timeout(budget), thinking: options.thinking, model: options.task === "copy" ? GEMINI_COPY_MODEL : GEMINI_READ_MODEL }).catch((error) => { console.error("[gemini] call failed:", error); return null; });
     if (text) return { text, provider: "gemini" };
     console.warn(`[gemini] no answer after ${Date.now() - started} ms${hasClaude ? ", trying Claude" : ""}`);
   }
@@ -255,10 +272,10 @@ export async function* composeDeltas(system: string, user: string, options: { th
   }
 }
 
-async function anthropicText(system: string, user: string, maxTokens = 1200, signal?: AbortSignal): Promise<string | null> {
+async function anthropicText(system: string, user: string, maxTokens = 1200, signal?: AbortSignal, named?: string): Promise<string | null> {
   const key = process.env.ANTHROPIC_API_KEY?.trim();
   if (!key) return null;
-  const model = process.env.ANTHROPIC_MODEL?.trim() || CLAUDE_COPY_MODEL;
+  const model = named || process.env.ANTHROPIC_MODEL?.trim() || CLAUDE_COPY_MODEL;
   const response = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
@@ -486,9 +503,13 @@ export const GEMINI_IMAGE_MODEL = "gemini-nano-banana-3";
 export const HIGGSFIELD_MODEL = "higgsfield-ai/soul/v2/standard";
 
 export function imageModelId(provider: string, env: NodeJS.ProcessEnv = process.env): string {
-  if (provider === "gemini") return env.GEMINI_IMAGE_MODEL?.trim() || GEMINI_IMAGE_MODEL;
+  const picked = modelChoice().picture;
+  if (provider === "gemini") return (picked?.startsWith("gemini") ? picked : null) || env.GEMINI_IMAGE_MODEL?.trim() || GEMINI_IMAGE_MODEL;
   return provider === "higgsfield" ? HIGGSFIELD_MODEL : provider;
 }
+
+/** 2K, so a picture that fills a 1080 px ad is never stretched. */
+export const imageSize = (env: NodeJS.ProcessEnv = process.env): string => modelChoice().pictureSize || env.GEMINI_IMAGE_SIZE?.trim() || "2K";
 
 /** The shapes the picture model draws. */
 export const IMAGE_RATIOS = ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"] as const;
@@ -509,13 +530,13 @@ async function geminiImage(prompt: string, ratio: ImageRatio): Promise<string | 
   const key = process.env.GEMINI_API_KEY?.trim();
   if (!key) return null;
   const model = imageModelId("gemini");
-  const imageSize = process.env.GEMINI_IMAGE_SIZE?.trim() || "1K";
+  const size = imageSize();
   const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: "POST",
     headers: { "content-type": "application/json", "x-goog-api-key": key },
     body: JSON.stringify({
       contents: [{ role: "user", parts: [{ text: prompt }] }],
-      generationConfig: { responseModalities: ["TEXT", "IMAGE"], imageConfig: { aspectRatio: ratio, imageSize } },
+      generationConfig: { responseModalities: ["TEXT", "IMAGE"], imageConfig: { aspectRatio: ratio, imageSize: size } },
     }),
     signal: AbortSignal.timeout(45_000),
   }).catch((error) => { console.error("[gemini] picture failed:", error); return null; });
@@ -526,17 +547,23 @@ async function geminiImage(prompt: string, ratio: ImageRatio): Promise<string | 
   }
   const payload = await response.json() as { candidates?: { content?: { parts?: { inlineData?: { mimeType?: string; data?: string } }[] } }[] };
   const inline = payload.candidates?.[0]?.content?.parts?.find((part) => part.inlineData?.data)?.inlineData;
-  if (inline?.data) spentPicture(model, imageSize);
+  if (inline?.data) spentPicture(model, size);
   return inline?.data ? `data:${inline.mimeType || "image/png"};base64,${inline.data}` : null;
 }
 
 /** One picture in the shape the layout needs. Gemini draws it; Higgsfield, which takes no shape here, only steps in when Gemini does not answer. */
 export async function generateSupportingImage(prompt: string, ratio: ImageRatio = "1:1"): Promise<MadeImage> {
+  const soul = async (): Promise<MadeImage | null> => {
+    const url = higgsfieldCredentials() ? await higgsfieldImage(prompt).catch(() => null) : null;
+    if (url) spentPicture(HIGGSFIELD_MODEL);
+    return url ? { url, provider: "higgsfield" } : null;
+  };
+  // Asked for by name, Higgsfield draws first, so the two can be compared on the same ads.
+  const first = modelChoice().picture === "higgsfield" ? await soul() : null;
+  if (first) return first;
   const drawn = await geminiImage(prompt, ratio);
   if (drawn) return { url: drawn, provider: "gemini" };
-  const url = higgsfieldCredentials() ? await higgsfieldImage(prompt).catch(() => null) : null;
-  if (url) spentPicture(HIGGSFIELD_MODEL);
-  return url ? { url, provider: "higgsfield" } : { url: null, provider: "mock" };
+  return (first === null && modelChoice().picture !== "higgsfield" ? await soul() : null) ?? { url: null, provider: "mock" };
 }
 
 const INLINE_PDF_LIMIT = 14 * 1024 * 1024;
@@ -571,7 +598,7 @@ async function geminiFileUri(key: string, bytes: Buffer, mime: string, name: str
 export async function readDocumentJson(system: string, user: string, bytes: Buffer, mime: string, name: string): Promise<string | null> {
   const key = process.env.GEMINI_API_KEY?.trim();
   if (!key) return null;
-  const model = process.env.GEMINI_MODEL?.trim() || GEMINI_COPY_MODEL;
+  const model = process.env.GEMINI_MODEL?.trim() || GEMINI_READ_MODEL;
   let filePart: Record<string, unknown>;
   if (bytes.length <= INLINE_PDF_LIMIT) {
     filePart = { inline_data: { mime_type: mime, data: bytes.toString("base64") } };
@@ -599,7 +626,7 @@ export type InlineImage = { mime: string; data: string };
 export async function readImagesJson(system: string, user: string, images: InlineImage[]): Promise<string | null> {
   const key = process.env.GEMINI_API_KEY?.trim();
   if (!key || !images.length) return null;
-  const model = process.env.GEMINI_MODEL?.trim() || GEMINI_COPY_MODEL;
+  const model = process.env.GEMINI_MODEL?.trim() || GEMINI_READ_MODEL;
   const parts = [...images.map((image) => ({ inline_data: { mime_type: image.mime, data: image.data } })), { text: user }];
   const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: "POST",

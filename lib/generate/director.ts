@@ -46,7 +46,7 @@ export function readChoice(value: unknown, ads: Shortlist[]): (number | null)[] 
 
 export async function chooseTogether(input: { brief: string; facts: string; ads: Shortlist[] }, timeoutMs: number): Promise<(number | null)[] | null> {
   if (!claudeReady() || timeoutMs < 3_000 || input.ads.every((ad) => ad.headlines.length < 2)) return null;
-  const answer = await askClaude({ model: claudeModels().director, system: SYSTEM, content: directorAsk(input), schema: SCHEMA, effort: "low", maxTokens: 4000 }, { timeoutMs }).catch((error) => {
+  const answer = await askClaude({ model: claudeModels().director, system: SYSTEM, content: directorAsk(input), schema: SCHEMA, effort: "low", maxTokens: 8000 }, { timeoutMs }).catch((error) => {
     console.error("[director] no answer:", error instanceof Error ? error.message : error);
     return null;
   });

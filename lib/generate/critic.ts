@@ -1,5 +1,6 @@
 import { askClaude, claudeModels, claudeReady, imageBlock } from "@/lib/claude";
 import { safeDescription, type LeakSource } from "@/lib/generate/leak";
+import { modelChoice } from "@/lib/generate/models";
 import { FAMILIES, type FamilyId, type RenderParams } from "@/lib/render/families";
 
 /**
@@ -130,8 +131,9 @@ export async function judge(input: CriticInput, timeoutMs: number): Promise<Crit
     system: SYSTEM,
     content: [imageBlock(seen), ...(input.reference ? [imageBlock(input.reference)] : []), { type: "text", text }],
     schema: SCHEMA,
-    effort: "low",
-    maxTokens: 4000,
+    effort: modelChoice().criticEffort ?? "low",
+    // Thinking counts into the limit, so there is room for it.
+    maxTokens: 8000,
   }, { timeoutMs }).catch((error) => {
     console.error("[critic] no answer:", error instanceof Error ? error.message : error);
     return null;

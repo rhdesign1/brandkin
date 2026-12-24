@@ -1,6 +1,7 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { clerkConfigured } from "@/lib/auth";
+import { runnerPath, runnerUser } from "@/lib/runner";
 import { SITE_GATE_COOKIE, isSiteGateOpen, safeNextPath, siteGatePassword, siteGateToken, siteGateTokensMatch } from "@/lib/site-gate";
 
 const isPublic = createRouteMatcher(["/sign-in(.*)", "/sign-up(.*)", "/api/health(.*)", "/terms(.*)", "/robots.txt", "/gate", "/api/site-gate"]);
@@ -52,6 +53,8 @@ async function enforceSiteGate(request: NextRequest): Promise<NextResponse | nul
 }
 
 export default async function middleware(request: NextRequest, event: NextFetchEvent) {
+  // The tester's secret opens its few addresses and nothing else; the routes check it again.
+  if (runnerPath(request.nextUrl.pathname) && (await runnerUser(request.headers))) return NextResponse.next();
   const gated = await enforceSiteGate(request);
   if (gated) return gated;
   if (process.env.NODE_ENV === "development" && request.nextUrl.pathname.startsWith("/dev")) {

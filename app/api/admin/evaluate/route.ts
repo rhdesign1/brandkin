@@ -7,16 +7,20 @@ import { evalOverview } from "@/lib/eval/overview";
 import { addEvalAds, addVersion, listEvalAds, listVersions, rateAd } from "@/lib/eval/store";
 import { RATINGS, type Rating } from "@/lib/eval/summary";
 import { claudeModels } from "@/lib/claude";
-import { copyModelId, imageModelId, providerStatus } from "@/lib/generate/providers";
+import { copyModelId, imageModelId, imageSize, providerStatus } from "@/lib/generate/providers";
 import { runKit } from "@/lib/generate/store";
+import { readChoice, withModels } from "@/lib/generate/models";
 import { capabilities } from "@/lib/plan";
+import { runnerUser } from "@/lib/runner";
 import { proofsFor } from "@/lib/proof/store";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 export const maxDuration = 240;
 
-async function admin(): Promise<{ userId: string } | null> {
+async function admin(request: Request): Promise<{ userId: string; runner?: boolean } | null> {
+  const runner = await runnerUser(request.headers);
+  if (runner) return { userId: runner, runner: true };
   // A local copy without sign-in has one person, and no model that costs anything unless they gave it a key.
   if (!clerkConfigured()) return process.env.NODE_ENV === "production" ? null : { userId: "local" };
   const actor = await currentActor();
@@ -26,8 +30,8 @@ async function admin(): Promise<{ userId: string } | null> {
 const refused = () => Response.json({ error: "Admin plan is required." }, { status: 403 });
 const line = (value: unknown, max: number) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "");
 
-export async function GET() {
-  const actor = await admin();
+export async function GET(request: Request) {
+  const actor = await admin(request);
   return actor ? Response.json(await evalOverview(actor.userId)) : refused();
 }
 
@@ -36,12 +40,14 @@ export async function GET() {
  * rate: a person's verdict on one ad; without a rating it goes back to the queue.
  */
 export async function POST(request: Request) {
-  const actor = await admin();
+  const actor = await admin(request);
   if (!actor) return refused();
   const { userId } = actor;
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   try {
     if (body.action === "rate") {
+      // The verdict is a person's. A script makes the ads and never rates them.
+      if (actor.runner) return refused();
       const rating = RATINGS.includes(body.rating as Rating) ? (body.rating as Rating) : null;
       const id = line(body.id, 60);
       if (!id || (!rating && body.rating !== null)) return Response.json({ error: "Unknown rating." }, { status: 400 });
@@ -55,12 +61,17 @@ export async function POST(request: Request) {
       const [first] = versions;
       const kit = first?.kit ?? (await runKit(userId, body.kit));
       if (!kit) return Response.json({ error: "Set up your brand first. Eight of the briefs are made for it." }, { status: 400 });
-      const status = providerStatus();
-      const models = claudeModels();
+      const choice = readChoice(body.models);
+      // What this version runs on, as the models themselves would be named.
+      const names = await withModels(choice, async () => {
+        const models = claudeModels();
+        const picture = choice.picture === "higgsfield" ? imageModelId("higgsfield") : choice.picture ?? imageModelId(providerStatus().image);
+        return { copy: choice.copy === "anthropic" ? choice.copyModel ?? copyModelId(process.env, "anthropic") : copyModelId(process.env, choice.copy ?? undefined), image: `${picture}${picture.startsWith("gemini") ? ` ${imageSize()}` : ""}`, director: models.director, critic: models.critic };
+      });
       const id = randomUUID();
       await addVersion({
         id, user_id: userId, label, commit: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) ?? null,
-        models: { copy: copyModelId(), image: imageModelId(status.image), director: models.director, critic: models.critic },
+        models: { ...names, ...(Object.keys(choice).length ? { choice: JSON.stringify(choice) } : {}) },
         kit, proofs: first?.proofs ?? (await proofsFor(userId, "name" in kit ? (kit as Parameters<typeof proofsFor>[1]) : null)),
         created_at: new Date().toISOString(),
       });
