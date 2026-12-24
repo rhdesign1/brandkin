@@ -8,7 +8,8 @@ import { geminiJson, geminiPaused } from "@/lib/generate/providers";
  * only because one key is missing. The model that writes the copy never judges it.
  */
 
-export type JudgeRole = "planner" | "director" | "critic";
+/** `reader` writes down how one library ad is built, when it is read at once rather than in a batch. */
+export type JudgeRole = "planner" | "director" | "critic" | "reader";
 export type JudgeAsk = {
   role: JudgeRole;
   system: string;

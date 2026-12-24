@@ -1,9 +1,10 @@
 import { currentActor } from "@/lib/actor";
-import { BATCH_SIZE, collectBatch, sendBatch } from "@/lib/blueprint/batch";
+import { BATCH_SIZE, collectBatch, NOW_SIZE, readNow, sendBatch } from "@/lib/blueprint/batch";
 import { blueprintOverview, PILOT, SPOT_CHECK } from "@/lib/blueprint/overview";
 import { readable, sampleAds, toRead } from "@/lib/blueprint/plan";
 import { listBatches, listBlueprints, patchBlueprint, type BlueprintStatus } from "@/lib/blueprint/store";
 import { claudeReady } from "@/lib/claude";
+import { judgeReady } from "@/lib/generate/judge";
 import { capabilities } from "@/lib/plan";
 import { runnerUser } from "@/lib/runner";
 import { readNewAds } from "@/lib/radar/read-new";
@@ -42,7 +43,14 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as { action?: string; scope?: string; id?: string; verdict?: string; note?: string };
   try {
     // A script may read a sample. A person's verdicts and the whole library stay with the person.
-    if (actor.runner && (body.action === "review" || (body.action === "send" && body.scope !== "pilot" && body.scope !== "second"))) return Response.json({ error: "Admin plan is required." }, { status: 403 });
+    if (actor.runner && (body.action === "review" || (body.action === "send" && body.scope !== "pilot" && body.scope !== "second" && body.scope !== "now"))) return Response.json({ error: "Admin plan is required." }, { status: 403 });
+    // A few ads read at once, by whoever judges: a sample over all ad types, each call the next few of it.
+    if (body.action === "send" && body.scope === "now") {
+      if (!judgeReady()) return Response.json({ error: "No model is there to read the ads." }, { status: 503 });
+      const [{ ads }, known] = await Promise.all([loadAds(), listBlueprints(true)]);
+      const next = sampleAds(toRead(ads, known, new Set()), NOW_SIZE);
+      return Response.json({ ...(await readNow(next, known)), asked: next.map((ad) => ad.id) });
+    }
     if (body.action === "review") {
       const status = VERDICTS[body.verdict ?? ""];
       if (!status || typeof body.id !== "string") return Response.json({ error: "Unknown verdict." }, { status: 400 });

@@ -4,6 +4,7 @@ import { askFor, BLUEPRINT_RULES, BLUEPRINT_SCHEMA, conceptText, layoutText, rea
 import { addBatch, closeBatch, saveBlueprints, type BatchRow, type BlueprintRow } from "@/lib/blueprint/store";
 import { claude, claudeAnswer, claudeCost, claudeModels, claudeParams, imageBlock } from "@/lib/claude";
 import { embed, EMBEDDING_MODEL } from "@/lib/embed";
+import { askJudge } from "@/lib/generate/judge";
 import { familyOf } from "@/lib/render/families";
 import type { Ad } from "@/lib/types";
 
@@ -66,6 +67,56 @@ export function blueprintColumns(ad: Ad, blueprint: Blueprint): Record<string, u
   };
 }
 
+type Read = { ad: Ad; blueprint: Blueprint; model?: string };
+type Unread = { ad: Ad; error: string };
+
+/** A first reading into the table: the blueprint, its two vectors for finding it again, and the ads that could not be read. */
+async function saveReadings(read: Read[], failed: Unread[], model: string, known: Map<string, BlueprintRow>): Promise<{ vectors: boolean }> {
+  const texts = read.flatMap(({ ad, blueprint }) => [layoutText(blueprint), conceptText(blueprint, { industry: ad.industryCode, personas: ad.personaTags, goal: ad.offerType })]);
+  const vectors = await embed(texts).catch(() => null);
+  const at = new Date().toISOString();
+  await saveBlueprints(read.map(({ ad, blueprint, model: by }, index) => ({
+    ad_id: ad.id,
+    status: "extracted",
+    model: by ?? model,
+    ...blueprintColumns(ad, blueprint),
+    layout_embedding: vectors ? JSON.stringify(vectors[index * 2]) : null,
+    concept_embedding: vectors ? JSON.stringify(vectors[index * 2 + 1]) : null,
+    embedding_model: vectors ? EMBEDDING_MODEL : null,
+    error: null,
+    attempts: (known.get(ad.id)?.attempts ?? 0) + 1,
+    extracted_at: at,
+  })));
+  await saveBlueprints(failed.map(({ ad, error }) => ({ ad_id: ad.id, status: "failed", model, error, attempts: (known.get(ad.id)?.attempts ?? 0) + 1, extracted_at: at })));
+  return { vectors: Boolean(vectors) || !read.length };
+}
+
+/** As many ads as one call reads at once without a batch. */
+export const NOW_SIZE = 12;
+
+/**
+ * Reads a few ads at once, without a batch: at full price and within the minute. It is how a sample is read when Claude
+ * cannot be reached (the judge that stands in reads them), and how a reading is tried before a whole batch is paid for.
+ */
+export async function readNow(ads: Ad[], known: Map<string, BlueprintRow>): Promise<{ ok: number; failed: number; usd: number; by: string | null; vectors: boolean; problems: string[] }> {
+  const read: Read[] = [];
+  const failed: Unread[] = [];
+  let usd = 0;
+  let by: string | null = null;
+  await inTurns(ads.slice(0, NOW_SIZE), 4, async (ad) => {
+    const picture = await storedPicture(ad);
+    if (!picture) return void failed.push({ ad, error: "The picture could not be read" });
+    const answer = await askJudge({ role: "reader", system: BLUEPRINT_RULES, text: askFor(picture), images: [picture.bytes], schema: BLUEPRINT_SCHEMA, effort: "low", maxTokens: 10_000 }, { timeoutMs: 80_000 }).catch((error) => ({ value: null, problem: error instanceof Error ? error.message.slice(0, 200) : "No answer", usd: 0, by: "" }));
+    usd += answer?.usd ?? 0;
+    by = answer?.by || by;
+    const reading = answer?.value ? readBlueprint(answer.value, picture, leakSource(ad)) : { blueprint: null, problem: answer?.problem ?? "No answer" };
+    if (reading.blueprint) read.push({ ad, blueprint: reading.blueprint, model: answer?.by || undefined });
+    else failed.push({ ad, error: reading.problem ?? "Unreadable" });
+  });
+  const { vectors } = await saveReadings(read, failed, by ?? "none", known);
+  return { ok: read.length, failed: failed.length, usd, by, vectors, problems: failed.map((item) => `${item.ad.id}: ${item.error}`) };
+}
+
 /** Saves a finished batch. Null while the model is still reading. */
 export async function collectBatch(row: BatchRow, ads: Ad[], known: Map<string, BlueprintRow>): Promise<{ ok: number; failed: number; usd: number } | null> {
   const batch = await claude().messages.batches.retrieve(row.id);
@@ -103,22 +154,7 @@ export async function collectBatch(row: BatchRow, ads: Ad[], known: Map<string, 
       return first ? [{ ad_id: ad.id, status: first.status, model: first.model, second_model: row.model, second_blueprint: blueprint }] : [];
     }));
   } else {
-    const texts = read.flatMap(({ ad, blueprint }) => [layoutText(blueprint), conceptText(blueprint, { industry: ad.industryCode, personas: ad.personaTags, goal: ad.offerType })]);
-    const vectors = await embed(texts).catch(() => null);
-    const at = new Date().toISOString();
-    await saveBlueprints(read.map(({ ad, blueprint }, index) => ({
-      ad_id: ad.id,
-      status: "extracted",
-      model: row.model,
-      ...blueprintColumns(ad, blueprint),
-      layout_embedding: vectors ? JSON.stringify(vectors[index * 2]) : null,
-      concept_embedding: vectors ? JSON.stringify(vectors[index * 2 + 1]) : null,
-      embedding_model: vectors ? EMBEDDING_MODEL : null,
-      error: null,
-      attempts: (known.get(ad.id)?.attempts ?? 0) + 1,
-      extracted_at: at,
-    })));
-    await saveBlueprints(failed.map(({ ad, error }) => ({ ad_id: ad.id, status: "failed", model: row.model, error, attempts: (known.get(ad.id)?.attempts ?? 0) + 1, extracted_at: at })));
+    await saveReadings(read, failed, row.model, known);
   }
   const usd = claudeCost(row.model, tokens, true);
   await closeBatch(row.id, { read_ok: read.length, read_failed: failed.length, input_tokens: tokens.input, output_tokens: tokens.output, cost_usd: usd.toFixed(4) });
