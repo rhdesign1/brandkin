@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Cancel01Icon, Download04Icon, RefreshIcon, SparklesIcon } from "@hugeicons/core-free-icons";
 import { Button, DropdownMenu, FormField, IconButton, TextInput, Textarea } from "@wideset/react";
 import { hi } from "@/components/hugeicon";
 import { BrandMark } from "@/components/brand-mark";
 import { VariantVote } from "@/components/variant-vote";
 import { AdFace } from "@/components/ad-face";
+import { adPngs } from "@/lib/generate/ad-image";
 import { cardLogo } from "@/lib/generate/ad-logo";
 import { archetypeHtml, drawnColors, fontFace, primaryButton } from "@/lib/generate/templates";
 import { logSignal } from "@/lib/generate/signals";
@@ -26,6 +27,8 @@ const COLOR_NAMES = { bg: "Background", fg: "Text", accent: "Accent" } as const;
 export function VariantEditor({ id, onMore }: { id: string; onMore: (variant: GeneratedVariant) => void }) {
   useCanvasSlots();
   const variant = variantById(id);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState(false);
   const origin = useRef<{ headline: string; body: string; cta: string; colors: GeneratedVariant["colors"] } | null>(null);
   useEffect(() => {
     const current = variantById(id);
@@ -64,6 +67,19 @@ export function VariantEditor({ id, onMore }: { id: string; onMore: (variant: Ge
     { value: `${variant.format.platform} ${variant.format.label}`, label: "format" },
     { value: writer, label: "copy by" },
   ];
+  async function exportPng() {
+    if (exporting) return;
+    setExporting(true);
+    setExportError(false);
+    try {
+      await downloadPng(variantById(id) || variant!);
+    } catch (error) {
+      console.error("[export] png failed:", error);
+      setExportError(true);
+    } finally {
+      setExporting(false);
+    }
+  }
   function patch(next: Partial<GeneratedVariant>) {
     updateVariant(id, next);
   }
@@ -181,6 +197,8 @@ export function VariantEditor({ id, onMore }: { id: string; onMore: (variant: Ge
               </div>
             </div>
 
+            {exportError ? <p role="alert" className="typography-body-md px-ws-14 pb-ws-9 text-ws-semantic-negative">The PNG images could not be made. Try again, or export the HTML files.</p> : null}
+            <span role="status" className="sr-only">{exporting ? "Making the PNG images" : ""}</span>
             <div className="flex items-center gap-ws-5 border-t border-ws-static-subtle px-ws-14 py-ws-9">
               <Button
                 type="button"
@@ -214,11 +232,11 @@ export function VariantEditor({ id, onMore }: { id: string; onMore: (variant: Ge
               />
               <DropdownMenu>
                 <DropdownMenu.Trigger asChild>
-                  <IconButton icon={ExportIcon} aria-label="Export" title="Export" size="md" preset="border" variant="secondary" />
+                  <IconButton icon={ExportIcon} aria-label="Export" title={exporting ? "Making the PNG images…" : "Export"} disabled={exporting} size="md" preset="border" variant="secondary" />
                 </DropdownMenu.Trigger>
                 <DropdownMenu.Content side="top" align="end" sideOffset={8}>
                   <DropdownMenu.Label>Export every size</DropdownMenu.Label>
-                  <DropdownMenu.Item onSelect={() => downloadPng(variantById(id) || variant)}>PNG images</DropdownMenu.Item>
+                  <DropdownMenu.Item onSelect={() => void exportPng()}>PNG images</DropdownMenu.Item>
                   <DropdownMenu.Item onSelect={() => downloadHtml(variantById(id) || variant)}>HTML files</DropdownMenu.Item>
                 </DropdownMenu.Content>
               </DropdownMenu>
@@ -255,63 +273,47 @@ async function rewrite(id: string) {
   }
 }
 
+function save(blob: Blob, name: string) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+}
+
 function downloadHtml(variant: GeneratedVariant) {
   logSignal({ generationId: variant.generationId, variantId: variant.logId, kind: "exported" });
   for (const format of AD_FORMATS) {
     const kit = storedKit();
     const layout = variant.layout ?? "stack";
     const html = archetypeHtml({ archetypeNo: variant.archetypeNo, copy: variant, format, layout, colors: drawnColors(variant.colors, kit, layout), imageUrl: variant.imageUrl, icons: variant.icons, kit });
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(new Blob([html], { type: "text/html" }));
-    link.download = `${variant.id}-${format.id}.html`;
-    link.click();
+    save(new Blob([html], { type: "text/html" }), `${variant.id}-${format.id}.html`);
   }
 }
 
-function downloadPng(variant: GeneratedVariant) {
+/** Every size as a picture of the ad as it is on screen. */
+async function downloadPng(variant: GeneratedVariant) {
+  const kit = storedKit();
+  const layout = variant.layout ?? "stack";
+  const ad = {
+    layout,
+    headline: variant.headline,
+    body: variant.body,
+    cta: variant.cta,
+    colors: drawnColors(variant.colors, kit, layout),
+    logo: cardLogo(kit),
+    image: variant.imageUrl,
+    icons: variant.icons,
+    brand: kit?.name || "",
+    display: fontFace(kit, "display"),
+    text: fontFace(kit, "text"),
+    button: primaryButton(kit),
+    quoteBy: variant.quoteBy,
+  };
+  const files: { name: string; blob: Blob }[] = [];
+  for await (const { size, blob } of adPngs(ad, AD_FORMATS)) files.push({ name: `${variant.id}-${size.id}.png`, blob });
+  for (const file of files) save(file.blob, file.name);
   logSignal({ generationId: variant.generationId, variantId: variant.logId, kind: "exported" });
-  for (const format of AD_FORMATS) {
-    const canvas = document.createElement("canvas");
-    const width = Math.min(format.width, 1080);
-    const height = Math.round(width * (format.height / format.width));
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) continue;
-    ctx.fillStyle = variant.colors.bg;
-    ctx.fillRect(0, 0, width, height);
-    ctx.fillStyle = variant.colors.fg;
-    ctx.font = `${Math.round(width / 14)}px Georgia`;
-    wrapText(ctx, variant.headline, width * 0.08, height * 0.22, width * 0.84, Math.round(width / 12));
-    ctx.font = `${Math.round(width / 32)}px Arial`;
-    wrapText(ctx, variant.body, width * 0.08, height * 0.5, width * 0.84, Math.round(width / 22));
-    ctx.fillStyle = variant.colors.accent;
-    const ctaWidth = ctx.measureText(variant.cta).width + 48;
-    ctx.beginPath();
-    ctx.roundRect(width * 0.08, height * 0.78, ctaWidth, Math.round(width / 16), 999);
-    ctx.fill();
-    ctx.fillStyle = variant.colors.bg;
-    ctx.fillText(variant.cta, width * 0.08 + 24, height * 0.78 + Math.round(width / 22));
-    const link = document.createElement("a");
-    link.href = canvas.toDataURL("image/png");
-    link.download = `${variant.id}-${format.id}.png`;
-    link.click();
-  }
-}
-
-function wrapText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, max: number, line: number) {
-  const words = text.split(" ");
-  let row = "";
-  let top = y;
-  for (const word of words) {
-    const next = row ? `${row} ${word}` : word;
-    if (ctx.measureText(next).width > max) {
-      ctx.fillText(row, x, top);
-      row = word;
-      top += line;
-    } else row = next;
-  }
-  if (row) ctx.fillText(row, x, top);
 }
 
 function toHex(color: string): string {
