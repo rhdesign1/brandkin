@@ -4,7 +4,7 @@ import { clerkConfigured } from "@/lib/auth";
 import { briefById } from "@/lib/eval/briefs";
 import { makeBrief } from "@/lib/eval/make";
 import { evalOverview } from "@/lib/eval/overview";
-import { addEvalAds, addVersion, listEvalAds, listVersions, rateAd } from "@/lib/eval/store";
+import { addEvalAds, addVersion, listEvalAds, listVersions, rateAd, tidyVersion } from "@/lib/eval/store";
 import { RATINGS, type Rating } from "@/lib/eval/summary";
 import { judgeName } from "@/lib/generate/judge";
 import { copyModelId, imageModelId, imageSize, providerStatus } from "@/lib/generate/providers";
@@ -56,12 +56,20 @@ export async function POST(request: Request) {
       return Response.json({ ok: true });
     }
     const versions = await listVersions(userId);
+    if (body.action === "tidy") {
+      const id = line(body.version, 60);
+      if (!versions.some((row) => row.id === id)) return Response.json({ error: "Unknown version." }, { status: 400 });
+      await tidyVersion(userId, id, { label: line(body.label, 120) || undefined, aside: typeof body.aside === "boolean" ? body.aside : undefined });
+      return Response.json({ ok: true });
+    }
     if (body.action === "start") {
       const label = line(body.label, 120);
       if (!label) return Response.json({ error: "Say what is different in this version." }, { status: 400 });
       const [first] = versions;
       // The tester may hand over the account's brand as it would be with its profile filled in, to see what that changes.
       const given = actor.runner ? coerceBrandKit(body.kit) : null;
+      // With a brand handed over, the tester may count its lines from the site as confirmed, to see the ads a person gets once they have confirmed them.
+      const stood = <T extends { verified: boolean }>(proofs: T[]): T[] => (given && body.confirmed === true ? proofs.map((proof) => ({ ...proof, verified: true })) : proofs);
       const kit = given ?? first?.kit ?? (await runKit(userId, body.kit));
       if (!kit) return Response.json({ error: "Set up your brand first. Eight of the briefs are made for it." }, { status: 400 });
       const choice = readChoice(body.models);
@@ -74,7 +82,7 @@ export async function POST(request: Request) {
       await addVersion({
         id, user_id: userId, label, commit: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) ?? null,
         models: { ...names, ...(Object.keys(choice).length ? { choice: JSON.stringify(choice) } : {}) },
-        kit, proofs: (given ? null : first?.proofs) ?? (await proofsFor(userId, "name" in kit ? (kit as Parameters<typeof proofsFor>[1]) : null)),
+        kit, proofs: (given ? null : first?.proofs) ?? stood(await proofsFor(userId, "name" in kit ? (kit as Parameters<typeof proofsFor>[1]) : null)),
         created_at: new Date().toISOString(),
       });
       return Response.json({ id });

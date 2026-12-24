@@ -57,7 +57,8 @@ const STAGE = { plain: "before the check", checked: "after the check", both: "pa
 
 export async function evalOverview(userId: string): Promise<EvalOverview> {
   const stored = await Promise.all([listVersions(userId), listEvalAds(userId)]).catch(() => null);
-  const [versions, ads] = stored ?? [[], []];
+  // A version put aside was a trial of one thing on a brief or two: it is neither rated nor compared.
+  const [versions, ads] = stored ? [stored[0].filter((row) => row.models?.aside !== "1"), stored[1]] : [[], []];
   const byVersion = new Map(versions.map((row) => [row.id, row]));
   const known = ads.filter((ad) => byVersion.has(ad.version_id));
   const views = versions.map((row): VersionView => {

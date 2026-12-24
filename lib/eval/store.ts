@@ -69,6 +69,15 @@ export async function addVersion(row: VersionRow): Promise<void> {
   else await supabaseRest("eval_versions", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(row) });
 }
 
+/** A version put aside, or named anew. Its ads stay in the table; the page no longer asks for a rating of them. */
+export async function tidyVersion(userId: string, id: string, change: { label?: string; aside?: boolean }): Promise<void> {
+  const row = (await listVersions(userId)).find((item) => item.id === id);
+  if (!row) return;
+  const patch = { ...(change.label ? { label: change.label } : {}), ...(change.aside === undefined ? {} : { models: { ...row.models, aside: change.aside ? "1" : "" } }) };
+  if (!supabaseConfigured()) Object.assign(row, patch);
+  else await supabaseRest(`eval_versions?id=eq.${encodeURIComponent(id)}&${mine(userId)}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify(patch) });
+}
+
 /** The ads of one brief. When two windows made it at once, the first one counts. */
 export async function addEvalAds(rows: EvalAdRow[]): Promise<void> {
   if (!supabaseConfigured()) here().ads.push(...rows);
