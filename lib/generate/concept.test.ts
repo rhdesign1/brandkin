@@ -100,3 +100,10 @@ console.log("concept ok");
   assert.deepEqual(statOf(proof("196% higher response rates", "196%"), "higher response rates", null), { figure: "196%", label: "higher response rates", source: "" });
   assert.equal(statOf(proof("Saves 12 hours a week for every planner", "12"), "hours saved a week", null).figure, "12 hours");
 }
+{
+  const proof = (text: string, value: string) => ({ id: "p", kind: "number" as const, text, value, person: "", role: "", company: "", sourceUrl: "", sourceNote: "", verified: true });
+  // The writer's words may hold the fact's other number, never one of their own, and never the big one again.
+  assert.deepEqual(statOf(proof("Customers close the month in 4 days instead of 11", "4"), "days to close the month, down from 11", null), { figure: "4 days", label: "to close the month, down from 11", source: "" });
+  assert.equal(statOf(proof("Customers close the month in 4 days instead of 11", "4"), "days to close, down from 12", null).label, "instead of 11");
+  assert.equal(statOf(proof("Customers close the month in 4 days instead of 11", "4"), "4 days to close the month", null).label, "instead of 11");
+}

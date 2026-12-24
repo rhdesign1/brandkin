@@ -299,7 +299,7 @@ const DRAW: Record<FamilyId, (c: Ctx) => ReactNode> = {
     const { image, extras: { note } } = c.spec;
     if (!image) return DRAW.stack(c);
     const page = groundOf(c.spec, "page");
-    const card: Ground = isLight(page.base) ? page : { ...page, css: "#ffffff", base: "#ffffff", ink: INK, accent: contrast(page.accent, "#ffffff") >= 3 ? page.accent : INK, onAccent: "#ffffff" };
+    const card: Ground = isLight(page.base) ? page : { ...page, css: "#ffffff", base: "#ffffff", ink: INK, accent: contrast(page.accent, "#ffffff") >= 2 ? page.accent : INK, onAccent: "#ffffff" };
     return (
       <Sheet c={c} ground={PHOTO}>
         <Picture c={c} style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }} />

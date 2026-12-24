@@ -284,16 +284,23 @@ export async function* streamBuild(input: RunPlan & {
     // A number the person typed comes first; then the one the plan chose for what was asked; then each in turn.
     const stat = layout === "stat" ? (asked && index === 0 ? asked : numbers.find((item) => item.id === angle?.proofId) ?? nth(numbers, index)) : null;
     const proof = stock.facts.find((item) => item.id === angle?.proofId) ?? null;
-    const composed = status.copy === "mock" ? null : await composeText(
+    const ask = (timeoutMs: number) => composeText(
       copySystem(layout, buttons),
       [
         adPrompt(input, plan, index, plans.length, angle, proof),
         angle ? "" : setRule(layouts, index),
         stat ? `The ad is this fact: "${stat.text}". Its number, ${stat.value}, stands very large, and stat.label reads on from it. The headlines are one more line under the two: they say what the fact means for the buyer's work, and repeat neither the number nor the words of the fact.` : "",
       ].filter(Boolean).join(" "),
-      { json: true, task: "copy", thinking: modelChoice().copyEffort ?? "LOW", timeoutMs: COPY_MS },
+      { json: true, task: "copy", thinking: modelChoice().copyEffort ?? "LOW", timeoutMs },
     ).catch(() => null);
-    const draft = readDraft(composed?.text);
+    let composed = status.copy === "mock" ? null : await ask(COPY_MS);
+    let draft = readDraft(composed?.text);
+    // An answer that is not the JSON asked for is asked for once more, before the brand's own lines stand in.
+    if (composed?.text && !draft) {
+      console.warn(`[build] the copy from ${composed.provider} could not be read, asking once more: ${composed.text.slice(0, 160)}`);
+      composed = await ask(15_000);
+      draft = readDraft(composed?.text);
+    }
     const headlines = draft ? vetted(draft.headlines, layout, allowed, guard) : [];
     if (draft && !headlines.length) console.warn("[build] every headline broke a rule, the brand's own line is used");
     if (!draft || !headlines.length) return { ...own, extras: vettedExtras(own.extras, allowed, guard), writer: null, stat, quote: null, angle: said };

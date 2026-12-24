@@ -17,14 +17,14 @@ export const NO_GUARD: Guard = { names: [], texts: [] };
 /** The parts a layout has beyond headline, body and button: what the model writes for each. */
 const PARTS: Record<Exclude<Slot, "quote" | "post">, { json: string; rule: string }> = {
   eyebrow: { json: '"eyebrow":""', rule: "eyebrow: 1 to 3 words saying what this is, such as New feature, Guide or Webinar." },
-  stat: { json: '"stat":{"label":""}', rule: "stat.label: what the number measures, 3 to 9 words that read on from the number, without the number itself." },
+  stat: { json: '"stat":{"label":""}', rule: "stat.label: what the number measures, 3 to 9 words that read on from the number, without the number itself, so that the two together are understood by someone who knows nothing yet (for example: 4 + days to close the month, down from 11). It may hold the other number of the same fact." },
   items: { json: '"items":["","","",""]', rule: "items: 4 points, 2 to 6 words each, concrete things the product does, all in the same grammatical form." },
   details: { json: '"details":[{"title":"","detail":""}]', rule: "details: exactly 4 tiles, title 1 to 3 words, detail at most 8 words, each about a different thing." },
   before_after: { json: '"before":{"label":"","lines":["","",""]},"after":{"label":"","lines":["","",""]}', rule: "before and after: label 1 to 3 words, 3 lines each, at most 6 words a line. Line by line they answer each other. Before is the buyer's day today, never a named competitor." },
   table: { json: '"table":{"them":"","rows":[{"label":"","us":"","them":""}]}', rule: "table: 4 rows. them is the usual way of doing it (Spreadsheets, By hand), never a company's name. label at most 4 words, cells at most 4 words, only facts given here." },
   messages: { json: '"messages":[{"from":"them","name":"","text":""}]', rule: "messages: 3 messages that show the moment. from is them or us, name is a role (Customer, Service desk), never a person's name, text at most 14 words." },
   event: { json: '"event":{"title":"","when":"","where":""}', rule: "event: title at most 7 words. when and where only if the brief says them, otherwise empty strings. Never invent a date or a place." },
-  note: { json: '"note":{"title":"","detail":""}', rule: "note: a small card with the result, title at most 5 words, detail at most 8 words." },
+  note: { json: '"note":{"title":"","detail":""}', rule: "note: a small card in front of the photo that shows the result the way the product would report it, title at most 5 words, detail at most 8 words. It adds one concrete detail of what happened and never says the headline again." },
 };
 
 const isPart = (slot: Slot): slot is keyof typeof PARTS => slot in PARTS;
@@ -146,9 +146,11 @@ export function short(text: string, words: number): string {
 /** The number an ad stands on and where it comes from. Words the model wrote about it are used when they carry no number of their own. */
 export function statOf(proof: BrandProof, label: string | undefined, kit: BrandKit | null): NonNullable<AdExtras["stat"]> {
   const own = labelOf(proof.text, proof.value);
-  const said = label && !numbersIn(label).length ? label : own;
+  // The writer's words are used when every number in them is the fact's own and none is the big one said again.
+  const big = numbersIn(proof.value)[0]?.value;
+  const said = label && !strayNumbers([label], [proof.text]).length && !numbersIn(label).some((item) => item.value === big) ? label : own;
   // "4" alone says little and "4 days" says it all: a short unit that follows the number is set large with it.
-  const unit = own.match(UNIT);
+  const unit = (said.match(UNIT) ? said : own).match(UNIT);
   const withUnit = unit && proof.value.length + unit[1].length <= 9 ? `${proof.value} ${unit[1]}` : proof.value;
   const rest = (text: string) => (withUnit === proof.value ? text : text.replace(UNIT, "").trim());
   return { figure: withUnit, label: rest(said) || rest(own), source: sourceOfProof(proof) || siteOf(kit) };
