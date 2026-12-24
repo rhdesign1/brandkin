@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type MouseEvent } from "react";
-import { Cancel01Icon, Download04Icon, RefreshIcon, SparklesIcon } from "@hugeicons/core-free-icons";
+import { Cancel01Icon, DashboardSquare01Icon, Download04Icon, RefreshIcon, SparklesIcon } from "@hugeicons/core-free-icons";
 import { Button, DropdownMenu, FormField, IconButton, InlineAlert, SegmentedControl, Select, TextInput, Textarea } from "@wideset/react";
 import { hi } from "@/components/hugeicon";
 import { BrandMark } from "@/components/brand-mark";
@@ -22,6 +22,7 @@ const CloseIcon = hi(Cancel01Icon);
 const MoreIcon = hi(SparklesIcon);
 const RewriteIcon = hi(RefreshIcon);
 const ExportIcon = hi(Download04Icon);
+const SetIcon = hi(DashboardSquare01Icon);
 
 const GROUNDS: { value: RenderParams["ground"]; label: string }[] = [{ value: "page", label: "Light" }, { value: "dark", label: "Dark" }, { value: "full", label: "Brand colour" }];
 
@@ -54,7 +55,7 @@ function ZoneField({ id, field }: { id: string; field: EditField }) {
 const COLOR_NAMES = { bg: "Background", fg: "Text", accent: "Accent" } as const;
 
 /** The generated ad, laid out like a library ad's detail: the ad on the left, its copy and actions on the right. */
-export function VariantEditor({ id, onMore }: { id: string; onMore: (variant: GeneratedVariant) => void }) {
+export function VariantEditor({ id, onMore, onCampaign }: { id: string; onMore: (variant: GeneratedVariant) => void; onCampaign: (id: string) => void }) {
   useCanvasSlots();
   const variant = variantById(id);
   const [exporting, setExporting] = useState<string | null>(null);
@@ -191,6 +192,11 @@ export function VariantEditor({ id, onMore }: { id: string; onMore: (variant: Ge
                   {sizes.map((item) => <SegmentedControl.Item key={item.id} value={item.id}>{item.label}</SegmentedControl.Item>)}
                 </SegmentedControl>
               ) : null}
+
+              <Button type="button" size="sm" preset="border" variant="secondary" className="self-start" onClick={() => { keepEdit(); onCampaign(id); }}>
+                <Button.Icon icon={SetIcon} />
+                Make a campaign set
+              </Button>
 
               <div className="flex flex-col gap-ws-9">
                 {editGroups(variant).map((group, index) => group.title ? (

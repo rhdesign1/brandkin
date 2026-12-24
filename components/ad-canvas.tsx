@@ -10,7 +10,9 @@ import { fitAd } from "@/lib/render/fit";
 const useBeforePaint = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 /** An ad at its real size, scaled to the width it is given: every size on the page shows what the exported file will. */
-export function AdCanvas({ spec, width, height }: { spec: AdSpec; width: number; height: number }) {
+export function AdCanvas({ spec, width, height, onFit }: { spec: AdSpec; width: number; height: number; /** Called after every fitting: whether all its text has room. */ onFit?: (fits: boolean) => void }) {
+  const told = useRef(onFit);
+  told.current = onFit;
   const host = useRef<HTMLSpanElement>(null);
   const sheet = useRef<HTMLSpanElement>(null);
   const [shown, setShown] = useState(0);
@@ -29,10 +31,10 @@ export function AdCanvas({ spec, width, height }: { spec: AdSpec; width: number;
 
   // Text is fitted at the real size, again once the brand's fonts are in.
   useBeforePaint(() => {
-    if (sheet.current) fitAd(sheet.current);
+    if (sheet.current) told.current?.(!fitAd(sheet.current));
   });
   useEffect(() => {
-    const refit = () => sheet.current && fitAd(sheet.current);
+    const refit = () => { if (sheet.current) told.current?.(!fitAd(sheet.current)); };
     void document.fonts.ready.then(refit);
     document.fonts.addEventListener("loadingdone", refit);
     return () => document.fonts.removeEventListener("loadingdone", refit);

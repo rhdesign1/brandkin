@@ -6,8 +6,8 @@ import { adSpec } from "@/lib/render/design";
 import type { AdFormat, GeneratedVariant } from "@/lib/generate/types";
 
 /** A finished ad drawn in one size. It fills the box it is put in, whose shape must be the size's. */
-export function AdPreview({ variant, size }: { variant: GeneratedVariant; size: Pick<AdFormat, "width" | "height"> }) {
-  return <AdCanvas spec={adSpec(variant, useStoredKit())} width={size.width} height={size.height} />;
+export function AdPreview({ variant, size, onFit }: { variant: GeneratedVariant; size: Pick<AdFormat, "width" | "height">; onFit?: (fits: boolean) => void }) {
+  return <AdCanvas spec={adSpec(variant, useStoredKit())} width={size.width} height={size.height} onFit={onFit} />;
 }
 
 /** The same ad in its other sizes, small and side by side. Nothing when it has one size. */

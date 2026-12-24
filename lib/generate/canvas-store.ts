@@ -394,6 +394,15 @@ export function updateVariant(id: string, patch: Partial<GeneratedVariant>) {
   emit();
 }
 
+/** Puts finished ads made from another one right after it, in the set that is open. */
+export function addAds(after: string, ads: GeneratedVariant[]) {
+  if (!ads.length) return;
+  const made = ads.map((variant): CanvasSlot => ({ id: variant.id, state: "ready", phase: "done", status: "Reviewing", width: variant.format.width, height: variant.format.height, variant }));
+  const at = slots.findIndex((slot) => slot.id === after) + 1;
+  slots = [...slots.slice(0, at), ...made, ...slots.slice(at)];
+  emit();
+}
+
 /** Empties the canvas and ends the set; it stays in Recents. */
 export function clearCanvas() {
   park();
