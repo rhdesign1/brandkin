@@ -75,7 +75,7 @@ export function libraryCandidates(ads: Ad[], input: { question: string; kit: Bra
   }
   return picked.map((ad, index) => {
     const type = ad.archetypeNo != null ? ARCHETYPE_FULL[ad.archetypeNo] : null;
-    const structure = [type, ad.hookType && `hook: ${ad.hookType}`, ad.layout && `layout: ${ad.layout}`, ad.format, ad.visualElements && `elements: ${clip(ad.visualElements, 100)}`].filter(Boolean).join(" · ");
+    const structure = [type, ad.hookType && `hook: ${ad.hookType}`, ad.layout && `layout: ${ad.layout}`, ad.format].filter(Boolean).join(" · ");
     return {
       ref: `L${index + 1}`,
       id: ad.id,
@@ -162,8 +162,9 @@ export const ASK_SYSTEM = [
   "You cannot look at the web or change the brand or the competitors. The person can: the brand is edited on Brand, competitors are followed on Radar.",
   "The app can make finished ads for the person's brand, four at a time, right in this chat. When the message says this is on and the person asks for ads to be made, or for the ads made in this chat to be changed, fill in \"run\" and say in \"text\" in one short sentence what is being made. A question, an idea or a request for lines to read is not that: leave \"run\" null. Never say that ads are being made while \"run\" is null.",
   "\"run.brief\" says in one or two sentences what the ads say and to whom, from the person's words and the brand's data. For a change it repeats what the ads were about and adds the change. It never holds another company's name, words or numbers.",
+  `Ad types by number: ${Object.entries(ARCHETYPE_FULL).map(([no, label]) => `${no} ${label}`).join(", ")}. The app asks the person for the type when "run" has neither a type nor refs, so never guess one.`,
   "Point to ads by their refs (L1, C2) in the \"ads\" list only, never in the text; the app shows them as rows with their picture and company under your text. Pick the few that matter most, at most five, and none when the question is not about ads.",
-  'Answer with JSON only: {"run": null, or {"brief": "what the ads say", "refs": ["L1"] for ads the person wants to build on, else [], "like": the number of the ad to make more of, or null, "change": true when it changes the ads made in this chat}, "title": "a name for this chat, two to five words", "text": "your answer", "ads": [{"ref": "L1", "why": "why this one, up to 12 words"}], "after": "one closing sentence shown under the ads, or empty", "make": true when making the brand\'s own ads from these ads is a sensible next step, otherwise false}',
+  'Answer with JSON only: {"run": null, or {"brief": "what the ads say", "refs": ["L1"] for ads the person wants to build on, else [], "like": the number of the ad to make more of, or null, "type": the number of the ad type the person named, or null, "change": true when it changes the ads made in this chat}, "title": "a name for this chat, two to five words", "text": "your answer", "ads": [{"ref": "L1", "why": "why this one, up to 12 words"}], "after": "one closing sentence shown under the ads, or empty", "make": true when making the brand\'s own ads from these ads is a sensible next step, otherwise false}',
 ].join("\n");
 
 export function askPrompt(input: {
@@ -258,12 +259,13 @@ export function readAnswer(raw: string, known: AskCandidate[]): { title: string;
     if (!found || ads.some((item) => item.id === found.id) || ads.length >= 5) continue;
     ads.push({ ...found, why: plain(row?.why, 160) });
   }
-  const asked = value.run as { brief?: unknown; refs?: unknown; like?: unknown; change?: unknown } | null | undefined;
+  const asked = value.run as { brief?: unknown; refs?: unknown; like?: unknown; change?: unknown; type?: unknown } | null | undefined;
   const brief = plain(asked?.brief, 600).replace(/\s+/g, " ");
   const run: AskPlan | null = brief ? {
     brief,
     from: [...new Set((Array.isArray(asked?.refs) ? asked.refs : []).flatMap((ref) => typeof ref === "string" ? byRef.get(ref.trim())?.id ?? [] : []))].slice(0, 4),
     like: typeof asked?.like === "number" && asked.like >= 1 && asked.like <= 4 ? Math.round(asked.like) : null,
+    type: typeof asked?.type === "number" && ARCHETYPE_FULL[asked.type] ? asked.type : null,
     change: asked?.change === true,
   } : null;
   return { title: plain(value.title, 60).replace(/\n/g, " "), text, ads, after: plain(value.after, 400), make: !run && ads.length > 0 && value.make !== false, run };

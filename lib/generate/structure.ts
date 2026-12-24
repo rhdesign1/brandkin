@@ -1,12 +1,11 @@
 export type Tightness = "closer" | "match" | "looser";
 
-/** Structure taken from a library ad. The original brand, wording, and imagery are not fields. */
+/** Structure taken from one ad. The original brand, wording, and imagery are not fields. */
 export type AdStructure = {
   adId: string;
   archetypeNo: number | null;
   layout: string | null;
   hookType: string | null;
-  visualElements: string | null;
   visualDescription: string | null;
   tightness: Tightness;
 };
@@ -31,7 +30,6 @@ export function structureBrief(input: AdStructure): string {
     `Archetype number: ${input.archetypeNo ?? "unknown"}.`,
     `Layout: ${input.layout || "unspecified"}.`,
     `Hook type: ${input.hookType || "unspecified"}.`,
-    `Visual elements: ${input.visualElements || "unspecified"}.`,
     `Visual approach: ${input.visualDescription || "unspecified"}.`,
   ].join(" ");
 }

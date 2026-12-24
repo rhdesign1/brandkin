@@ -6,7 +6,6 @@ const brief = structureBrief({
   archetypeNo: 4,
   layout: "split",
   hookType: "stat",
-  visualElements: "product on the right",
   visualDescription: "soft gradient behind a device",
   tightness: "match",
 });
@@ -29,7 +28,6 @@ function blank() {
     archetypeNo: 1,
     layout: "centered",
     hookType: "direct",
-    visualElements: null,
     visualDescription: null,
     tightness: "match" as const,
   };

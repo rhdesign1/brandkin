@@ -14,6 +14,8 @@ export type AskPlan = {
   from: string[];
   /** The ad of the last run to make more of, counted from one. */
   like: number | null;
+  /** The number of the ad type the person named. */
+  type: number | null;
   /** A change to the ads made in this chat, so the new ones join them. */
   change: boolean;
 };

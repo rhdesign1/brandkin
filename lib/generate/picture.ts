@@ -1,6 +1,6 @@
 import { NO_TEXT_RULE, type AdLayout } from "@/lib/generate/layouts";
-import { composeText } from "@/lib/generate/providers";
-import type { BrandKit, VisualStyle } from "@/lib/generate/types";
+import { composeText, nearestRatio, type ImageRatio } from "@/lib/generate/providers";
+import type { AdFormat, BrandKit, VisualStyle } from "@/lib/generate/types";
 
 /** The picture style chosen in Brand, in words an image model follows. */
 const STYLE: Record<VisualStyle["kind"], string> = {
@@ -16,6 +16,20 @@ export function framing(layout: AdLayout): string {
   return layout === "photo"
     ? "Seen from a few steps away, natural light, with a calm, darker area across the bottom third."
     : "Close, one clear subject in the middle, calm background, natural light.";
+}
+
+/** Width over height of the place a layout gives its picture. */
+function boxRatio(layout: AdLayout, format: Pick<AdFormat, "width" | "height">): number {
+  const ratio = format.width / format.height;
+  if (layout === "photo") return ratio;
+  if (layout === "split") return ratio >= 1.05 ? ratio / 2 : ratio / 0.52;
+  return ratio / 0.45;
+}
+
+/** The shape of an ad's picture. One picture serves every size of the ad, so with several sizes it is the shape between them. */
+export function pictureRatio(layout: AdLayout, formats: Pick<AdFormat, "width" | "height">[]): ImageRatio {
+  const logs = formats.map((format) => Math.log(boxRatio(layout, format)));
+  return nearestRatio(Math.exp(logs.reduce((sum, value) => sum + value, 0) / Math.max(1, logs.length)));
 }
 
 const sentence = (text: string | null | undefined, max: number) => (text ?? "").replace(/\s+/g, " ").trim().slice(0, max);

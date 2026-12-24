@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { isOrder, isQuestion, readChange } from "@/lib/ask/order";
+import { isOrder, isQuestion, readChange, readType } from "@/lib/ask/order";
 
 for (const text of [
   "Make four ads for finance teams",
@@ -29,4 +29,8 @@ assert.deepEqual(readChange("try a stat hook"), { kind: "stat" });
 assert.equal(readChange("which one is bolder?"), null);
 assert.equal(readChange("shorter headline please"), null);
 assert.equal(readChange("I want the copy to talk about how bolder teams close their books in half the time"), null);
+assert.equal(readType("Make four before and after ads"), 2);
+assert.equal(readType("Make comparison ads against spreadsheets"), 6);
+assert.equal(readType("Udělej reklamy s citací zákazníka"), 4);
+assert.equal(readType("Make four ads for agencies"), null);
 console.log("order ok");

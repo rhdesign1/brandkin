@@ -12,12 +12,12 @@ Object.assign(globalThis, {
   sessionStorage: storage(),
 });
 
-type Sent = { brief: string; structure?: { adId: string }; direction?: string; from?: string[]; hook?: { hook: string } };
+type Sent = { brief: string; direction?: string; from?: string[]; layouts?: string[]; messages?: string[]; formatIds?: string[]; request?: { archetypeNo?: number } };
 const sent: Sent[] = [];
 let release: () => void = () => undefined;
 let hold = false;
 let fail = false;
-const variant = (index: number) => ({ id: `v${index}`, generationId: `g${sent.length}`, headline: `Run ${sent.length} ad ${index + 1}`, body: "", cta: "", archetypeNo: 1, archetype: "Outcome scene", format: { width: 1080, height: 1080 }, providers: { copy: "gemini", image: "none", critic: "none" } });
+const variant = (index: number) => ({ id: `v${index}`, generationId: `g${sent.length}`, headline: `Run ${sent.length} ad ${index + 1}`, body: "", cta: "", archetypeNo: 3, archetype: "Number with a source", layout: "type", format: { width: 1080, height: 1080 }, basedOn: { id: "lib1", company: "Attio", thumb: "" }, providers: { copy: "gemini", image: "none" } });
 
 Object.assign(globalThis, {
   fetch: async (url: string, init?: { body?: string }) => {
@@ -32,7 +32,7 @@ Object.assign(globalThis, {
 });
 
 const wait = (ms = 120) => new Promise((resolve) => setTimeout(resolve, ms));
-const ad = { id: "lib1", company: "Attio", storageKey: "a.png", archetypeNo: 3, hookType: "stat", layout: "poster_type", visualElements: null, visualDescription: null };
+const ad = { id: "lib1", company: "Attio", storageKey: "a.png", archetypeNo: 3, hookType: "stat", layout: "poster_type", visualDescription: null };
 
 async function main() {
   const store = await import("@/lib/ask/store");
@@ -56,7 +56,7 @@ async function main() {
   runs.brandSaved();
   await wait();
   assert.equal(last().state, "done");
-  assert.equal(sent[0].structure?.adId, "lib1");
+  assert.deepEqual(sent[0].from, ["lib1"]);
   assert.equal(last().ads.length, 4);
   // Nothing the person reads carries a raw label from the library.
   assert.ok(!/poster_type|stat/.test(last().note + chat().title));
@@ -66,11 +66,15 @@ async function main() {
   // Words about the ads just made change them in the same set.
   runs.send("more like 2");
   await wait();
-  assert.equal(sent[1].hook?.hook, "Run 1 ad 2");
+  assert.deepEqual(sent[1].messages, ["Run 1 ad 2"]);
+  // It stays on the ad and the layout the first run was built on.
+  assert.deepEqual([sent[1].from, sent[1].layouts, sent[1].request?.archetypeNo], [["lib1"], ["type"], 3]);
   assert.equal(last().set, first);
   runs.send("bolder");
   await wait();
   assert.equal(sent[2].direction, "bolder");
+  assert.equal(sent[2].messages?.length, 4);
+  assert.deepEqual(sent[2].from, ["lib1"]);
   assert.equal(canvas.recentSets().find((item) => item.id === first)?.slots.length, 12);
 
   // Anything less plain is read by the model, and its answer starts the run.
@@ -78,11 +82,20 @@ async function main() {
   await wait();
   assert.equal(sent[3].brief, "Ads on the trial with short headlines.");
   assert.equal(last().set, first);
+  assert.deepEqual(sent[3].from, ["lib1"]);
 
   // One run at a time: the next waits in line, and the first goes on while another set is open.
   hold = true;
+  // An order without a type or an ad to follow asks for the type first.
   runs.send("Make four ads for agencies");
   await wait(20);
+  assert.equal(last().state, "type");
+  assert.equal(sent.length, 4);
+  runs.setRunSetup({ format: runs.ALL_FORMATS });
+  runs.chooseType(chat().id, last().id, 2);
+  await wait(20);
+  assert.equal(sent[4].request?.archetypeNo, 2);
+  assert.equal(sent[4].formatIds?.length, 4);
   const agencies = last();
   assert.equal(agencies.state, "building");
   assert.notEqual(agencies.set, first);
@@ -103,7 +116,7 @@ async function main() {
   // A run that brought nothing says why and leaves no empty set behind.
   fail = true;
   const sets = canvas.recentSets().length;
-  runs.send("Make ads for banks");
+  runs.send("Make comparison ads for banks");
   await wait();
   assert.equal(last().state, "failed");
   assert.match(last().text, /all 5 runs/);
@@ -111,6 +124,7 @@ async function main() {
   fail = false;
   runs.runAgain(chat().id, last().id);
   await wait();
+  assert.equal(sent.at(-1)?.request?.archetypeNo, 6);
   assert.equal(last().state, "done");
 
   // Opening a set brings its chat back.

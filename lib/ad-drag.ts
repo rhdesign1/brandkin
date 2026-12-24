@@ -13,7 +13,6 @@ export type AdSource = {
   archetypeNo: number | null;
   hookType: string | null;
   layout: string | null;
-  visualElements: string | null;
   visualDescription: string | null;
 };
 
@@ -29,7 +28,6 @@ export function startAdDrag(event: DragEvent, ad: AdSource) {
     archetypeNo: ad.archetypeNo,
     hookType: ad.hookType,
     layout: ad.layout,
-    visualElements: ad.visualElements,
     visualDescription: ad.visualDescription,
   };
   event.dataTransfer.setData(AD_DRAG_TYPE, JSON.stringify(payload));

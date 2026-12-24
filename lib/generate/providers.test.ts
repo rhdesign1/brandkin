@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { adCopyBackend, composeText, copyBackend, geminiThinkingLevel, openaiAnswer, providerStatus } from "./providers";
+import { adCopyBackend, composeDeltas, composeText, copyBackend, copyModelId, geminiThinkingLevel, generateSupportingImage, imageModelId, nearestRatio, openaiAnswer, providerStatus } from "./providers";
 
 const saved = {
   GEMINI_API_KEY: process.env.GEMINI_API_KEY,
@@ -49,8 +49,7 @@ try {
   assert.equal(copyBackend(), "gemini");
   const status = providerStatus();
   assert.equal(status.copy, "gemini");
-  assert.equal(status.image, "higgsfield");
-  assert.equal(status.critic, "gemini");
+  assert.equal(status.image, "gemini");
   assert.equal(status.missing.length, 0);
 
   let called = "";
@@ -101,6 +100,9 @@ try {
   assert.equal(copyBackend(), "gemini");
   assert.equal(adCopyBackend(), "openai");
   assert.equal(providerStatus().copy, "openai");
+  // The log names the model that writes the copy, not the one that reads websites.
+  assert.equal(copyModelId(), "gpt-6.3-astra");
+  assert.equal(copyModelId(process.env, "gemini"), "gemini-4-neon");
   const seen: string[] = [];
   let openaiBody = "";
   let openaiAuth = "";
@@ -140,6 +142,27 @@ try {
   console.error = errors;
   assert.equal(paused.provider, "gemini");
   assert.equal(paused.text, "gemini copy");
+
+  // The headline's writer is the one that answered: Astra is paused here, so Gemini wrote it.
+  globalThis.fetch = (async () => new Response(`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: "A line" }] } }] })}\n\n`, { status: 200 })) as typeof fetch;
+  let writer = "";
+  for await (const line of composeDeltas("system", "user", { onProvider: (provider) => { writer = provider; } })) assert.equal(line, "A line");
+  assert.equal(writer, "gemini");
+
+  // Pictures come in the shape asked for; Higgsfield only steps in when Gemini does not answer.
+  assert.equal(nearestRatio(1080 / 1350), "4:5");
+  assert.equal(nearestRatio(1080 / 1920), "9:16");
+  assert.equal(nearestRatio(1200 / 1000), "5:4");
+  let asked = { url: "", ratio: "" };
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const sent = JSON.parse(String(init?.body)) as { generationConfig: { imageConfig: { aspectRatio: string } } };
+    asked = { url: String(input), ratio: sent.generationConfig.imageConfig.aspectRatio };
+    return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ inlineData: { mimeType: "image/png", data: "AAAA" } }] } }] }), { status: 200 });
+  }) as typeof fetch;
+  const picture = await generateSupportingImage("a desk", "9:16");
+  assert.deepEqual(picture, { url: "data:image/png;base64,AAAA", provider: "gemini" });
+  assert.equal(asked.ratio, "9:16");
+  assert.ok(asked.url.includes(imageModelId("gemini")));
 } finally {
   restore();
 }

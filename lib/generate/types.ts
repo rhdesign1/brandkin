@@ -484,13 +484,14 @@ export type GeneratedVariant = AdCopy & {
   hook: string;
   archetypeNo: number;
   archetype: string;
-  score: number;
-  critique: string;
   format: AdFormat;
+  /** Every size the ad was asked for, `format` first. Left out when it is one size. */
+  formats?: AdFormat[];
   colors: AdColors;
   imagePrompt: string;
   imageUrl: string | null;
-  providers: { copy: string; image: string; critic: string };
+  /** Who wrote the copy and made the picture: the ones that answered, not the ones first in line. */
+  providers: { copy: string; image: string };
   generationId?: string;
   logId?: string;
   /** The library ad whose structure this variant follows. */
@@ -516,6 +517,5 @@ export type VariantReference = {
 export type ProviderStatus = {
   copy: "openai" | "gemini" | "anthropic" | "mock";
   image: "higgsfield" | "gemini" | "mock";
-  critic: "openai" | "gemini" | "anthropic" | "mock";
   missing: string[];
 };

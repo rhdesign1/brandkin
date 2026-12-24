@@ -9,10 +9,10 @@
 /** Ads made per send. The composer always asks for four variants. */
 export const VARIANTS_PER_RUN = 4;
 
-/** One 1024px image from gemini-2.5-flash-image (about 1,290 output tokens at $30 per million). */
-export const IMAGE_PRICE = 0.039;
+/** One 1K picture from the picture model (GEMINI_IMAGE_MODEL in providers.ts). */
+export const IMAGE_PRICE = 0.034;
 
-/** Copy for one variant: brief, headline and critic pass on the copy model, a few thousand tokens in and out. */
+/** Copy for one variant: headline, body and button on the copy model, a few thousand tokens in and out. */
 export const COPY_PRICE = 0.008;
 
 /** Reading one uploaded image or library ad as a reference (about 1,300 input tokens on a vision model). */

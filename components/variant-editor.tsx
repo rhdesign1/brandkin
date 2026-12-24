@@ -2,11 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Cancel01Icon, Download04Icon, RefreshIcon, SparklesIcon } from "@hugeicons/core-free-icons";
-import { Button, DropdownMenu, FormField, IconButton, TextInput, Textarea } from "@wideset/react";
+import { Button, DropdownMenu, FormField, IconButton, SegmentedControl, TextInput, Textarea } from "@wideset/react";
 import { hi } from "@/components/hugeicon";
 import { BrandMark } from "@/components/brand-mark";
 import { VariantVote } from "@/components/variant-vote";
-import { AdFace } from "@/components/ad-face";
+import { AdPreview } from "@/components/ad-preview";
 import { adPngs } from "@/lib/generate/ad-image";
 import { cardLogo } from "@/lib/generate/ad-logo";
 import { archetypeHtml, drawnColors, fontFace, primaryButton } from "@/lib/generate/templates";
@@ -29,6 +29,7 @@ export function VariantEditor({ id, onMore }: { id: string; onMore: (variant: Ge
   const variant = variantById(id);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState(false);
+  const [sizeId, setSizeId] = useState<string | null>(null);
   const origin = useRef<{ headline: string; body: string; cta: string; colors: GeneratedVariant["colors"] } | null>(null);
   useEffect(() => {
     const current = variantById(id);
@@ -58,13 +59,16 @@ export function VariantEditor({ id, onMore }: { id: string; onMore: (variant: Ge
   const brand = kit?.name || "Your brand";
   const layout = variant.layout ?? "stack";
   const colors = drawnColors(variant.colors, kit, layout);
-  const ratio = variant.format.width / variant.format.height;
+  const sizes = variant.formats ?? [variant.format];
+  const size = sizes.find((item) => item.id === sizeId) ?? variant.format;
+  // The frame keeps the shape of the widest size, so a switch between sizes moves nothing else.
+  const ratio = Math.max(...sizes.map((item) => item.width / item.height));
   const cardHeight = "min(calc(100vh - 8rem), 46rem)";
   const mediaWidth = `min(calc(${cardHeight} * ${ratio}), calc(100vw - var(--detail-panel) - 8rem))`;
   const writer = variant.providers.copy === "openai" ? "Astra" : variant.providers.copy === "gemini" ? "Gemini" : variant.providers.copy === "anthropic" ? "Claude" : "Brand kit";
   const stats = [
     { value: LAYOUT_NAMES[variant.layout ?? "stack"] ?? "Classic", label: "layout" },
-    { value: `${variant.format.platform} ${variant.format.label}`, label: "format" },
+    { value: `${size.platform} ${size.label}`, label: "format" },
     { value: writer, label: "copy by" },
   ];
   async function exportPng() {
@@ -112,23 +116,8 @@ export function VariantEditor({ id, onMore }: { id: string; onMore: (variant: Ge
           style={{ height: cardHeight }}
         >
           <div className="grid shrink-0 place-items-center bg-ws-static-background" style={{ width: mediaWidth }}>
-            <div className="relative max-h-full w-full overflow-hidden" style={{ aspectRatio: ratio, containerType: "size" }}>
-              <AdFace
-                layout={layout}
-                headline={variant.headline}
-                body={variant.body}
-                cta={variant.cta}
-                colors={colors}
-                logo={cardLogo(kit)}
-                image={variant.imageUrl}
-                icons={variant.icons}
-                brand={kit?.name || ""}
-                display={fontFace(kit, "display")}
-                text={fontFace(kit, "text")}
-                button={primaryButton(kit)}
-                ratio={ratio}
-                quoteBy={variant.quoteBy}
-              />
+            <div className="relative overflow-hidden" style={{ width: `min(100%, calc(${cardHeight} * ${size.width / size.height}))`, aspectRatio: size.width / size.height }}>
+              <AdPreview variant={variant} size={size} />
             </div>
           </div>
 
@@ -160,6 +149,12 @@ export function VariantEditor({ id, onMore }: { id: string; onMore: (variant: Ge
                   </div>
                 ))}
               </dl>
+
+              {sizes.length > 1 ? (
+                <SegmentedControl aria-label="Size" size="sm" value={size.id} onValueChange={(value) => setSizeId(String(value))}>
+                  {sizes.map((item) => <SegmentedControl.Item key={item.id} value={item.id}>{item.label}</SegmentedControl.Item>)}
+                </SegmentedControl>
+              ) : null}
 
               <div className="flex flex-col gap-ws-9">
                 <FormField label="Headline" htmlFor="variant-headline">

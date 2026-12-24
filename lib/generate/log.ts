@@ -1,5 +1,5 @@
 import { supabaseConfigured } from "@/lib/auth";
-import { copyModelId, providerStatus } from "@/lib/generate/providers";
+import { copyModelId, imageModelId, providerStatus } from "@/lib/generate/providers";
 import { supabaseRest } from "@/lib/supabase-rest";
 import type { HistoryRow } from "@/lib/generate/history";
 import type { BrandKit, GeneratedVariant } from "@/lib/generate/types";
@@ -47,18 +47,30 @@ export function kitSnapshot(kit: BrandKit | null): Record<string, unknown> {
   };
 }
 
+/** The models a run is about to ask. */
 export function generationModel(): { provider: string; model: string } {
   const status = providerStatus();
-  const copyModel = copyModelId();
-  const imageModel = status.image === "higgsfield"
-    ? "higgsfield-ai/soul/v2/standard"
-    : status.image === "gemini"
-      ? (process.env.GEMINI_IMAGE_MODEL || "gemini-2.5-flash-image")
-      : "mock";
+  return usedModels([{ copy: status.copy, image: status.image }]);
+}
+
+/** The models behind these ads: the ones that answered, each named once. */
+export function usedModels(made: { copy: string; image: string }[]): { provider: string; model: string } {
+  const copy = [...new Set(made.map((item) => item.copy))];
+  const image = [...new Set(made.map((item) => item.image))];
   return {
-    provider: `copy:${status.copy}; image:${status.image}; critic:mock`,
-    model: `copy:${copyModel}; image:${imageModel}`,
+    provider: `copy:${copy.join("+")}; image:${image.join("+")}`,
+    model: `copy:${copy.map((item) => copyModelId(process.env, item)).join("+")}; image:${image.map((item) => imageModelId(item)).join("+")}`,
   };
+}
+
+/** Once the ads are made, the run says which models really made them. */
+export async function finishGeneration(generationId: string, made: { copy: string; image: string }[]): Promise<void> {
+  if (!supabaseConfigured() || !isUuid(generationId) || !made.length) return;
+  await supabaseRest(`generations?id=eq.${generationId}`, {
+    method: "PATCH",
+    headers: { Prefer: "return=minimal" },
+    body: JSON.stringify(usedModels(made)),
+  }).catch((error) => console.error("[log] models not kept:", error));
 }
 
 async function trainingAllowed(userId: string): Promise<boolean> {
@@ -131,9 +143,10 @@ export async function logVariant(generationId: string, slot: number, variant: Ge
           imagePrompt: variant.imagePrompt,
           imageUrl: variant.imageUrl,
           providers: variant.providers,
-          score: variant.score,
           layout: variant.layout,
           formatId: variant.format.id,
+          formatIds: variant.formats?.map((format) => format.id),
+          basedOn: variant.basedOn ?? undefined,
           quoteBy: variant.quoteBy,
           icons: variant.icons,
         },

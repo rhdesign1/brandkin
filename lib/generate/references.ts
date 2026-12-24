@@ -1,3 +1,5 @@
+import { layoutFor } from "@/lib/generate/layouts";
+import { safeDescription } from "@/lib/generate/leak";
 import type { Ad } from "@/lib/types";
 import type { AdFormat, BrandKit } from "@/lib/generate/types";
 
@@ -32,7 +34,6 @@ export type ReferenceAd = {
   archetypeNo: number | null;
   hookType: string | null;
   layout: string | null;
-  visualElements: string | null;
   visualDescription: string | null;
   ctaType: string | null;
   textDensity: string | null;
@@ -105,8 +106,7 @@ export function toReference(ad: Ad): ReferenceAd {
     archetypeNo: ad.archetypeNo,
     hookType: ad.hookType,
     layout: ad.layout,
-    visualElements: ad.visualElements ?? null,
-    visualDescription: ad.visualDescription?.slice(0, 400) ?? null,
+    visualDescription: safeDescription(ad.visualDescription, { company: ad.company, texts: [ad.hook, ad.ocrText, ad.introText] }),
     ctaType: ad.ctaType,
     textDensity: ad.textDensity,
     offerType: ad.offerType,
@@ -117,38 +117,39 @@ export function toReference(ad: Ad): ReferenceAd {
 }
 
 /**
- * Pick one library ad per variant. The best matches come first, one per brand, and when the
- * person left the ad type open the picks spread across archetypes.
+ * Pick one library ad per variant. With an ad type chosen only ads of that type count, and other types fill in only where
+ * the library has too few. The best matches come first, one per brand; near the top the picks also differ in layout (and in
+ * type, when it is open), so four ads do not look alike.
  */
 export function pickReferences(ads: Ad[], input: { brief: string; kit: BrandKit | null; format: AdFormat; request: AdRequest; count: number; seed: string }): ReferenceAd[] {
   const random = seeded(input.seed);
+  const wanted = input.request.archetypeNo;
   const ranked = ads
-    .filter((ad) => ad.reviewStatus !== "rejected" && ad.archetypeNo != null && (ad.layout || ad.visualDescription))
+    .filter((ad) => ad.reviewStatus !== "rejected" && !/video/i.test(ad.format ?? "") && ad.archetypeNo != null && (ad.layout || ad.visualDescription))
     .map((ad) => ({ ad, score: scoreAd(ad, input) + random() * 1.5 }))
-    .sort((a, b) => b.score - a.score);
+    .sort((a, b) => b.score - a.score)
+    .map(({ ad }) => ad);
+  const ofType = wanted == null ? ranked : ranked.filter((ad) => ad.archetypeNo === wanted);
   const picked: Ad[] = [];
-  const brands = new Set<string>();
-  const archetypes = new Set<number>();
-  const spread = input.request.archetypeNo == null;
-  for (const pass of [true, false]) {
-    for (const { ad } of ranked.slice(0, 120)) {
-      if (picked.length >= input.count) break;
-      if (picked.includes(ad)) continue;
-      const brand = ad.company.toLowerCase();
-      if (brands.has(brand)) continue;
-      if (pass && spread && ad.archetypeNo != null && archetypes.has(ad.archetypeNo)) continue;
-      picked.push(ad);
-      brands.add(brand);
-      if (ad.archetypeNo != null) archetypes.add(ad.archetypeNo);
-    }
-  }
+  const brandOf = (ad: Ad) => ad.company.toLowerCase();
+  const kindOf = (ad: Ad) => (wanted == null ? String(ad.archetypeNo) : layoutFor(ad.archetypeNo, ad.layout));
+  const newBrand = (ad: Ad) => !picked.some((item) => brandOf(item) === brandOf(ad));
+  const newKind = (ad: Ad) => !picked.some((item) => kindOf(item) === kindOf(ad));
+  const take = (from: Ad[], fits: (ad: Ad) => boolean) => {
+    for (const ad of from) if (picked.length < input.count && !picked.includes(ad) && fits(ad)) picked.push(ad);
+  };
+  // A layout of its own is worth a slightly weaker match, not a poor one.
+  take(ofType.slice(0, wanted == null ? 120 : 24), (ad) => newBrand(ad) && newKind(ad));
+  take(ofType, newBrand);
+  take(ofType, () => true);
+  take(ranked, newBrand);
   return picked.map(toReference);
 }
 
 /** Model instruction for one variant built on a library reference. */
 export function referenceBrief(reference: ReferenceAd): string {
   return [
-    "Base this ad on the structure of a proven B2B ad from the library.",
+    "Base this ad on the structure of a proven B2B ad.",
     "Copy the structure only. Never reuse the reference brand, its product, its numbers, or its wording.",
     `Archetype number: ${reference.archetypeNo ?? "unknown"}.`,
     `Hook type: ${reference.hookType || "unspecified"}.`,
@@ -156,6 +157,6 @@ export function referenceBrief(reference: ReferenceAd): string {
     reference.headlineWords ? `Headline length: about ${reference.headlineWords} words${reference.usesNumber ? ", built around a number from the brand's own proof" : ""}.` : "",
     `Text density: ${reference.textDensity || "unspecified"}.`,
     `CTA type: ${reference.ctaType || "unspecified"}.`,
-    `Visual approach: ${reference.visualDescription || reference.visualElements || "unspecified"}.`,
+    `Visual approach: ${reference.visualDescription || "unspecified"}.`,
   ].filter(Boolean).join(" ");
 }

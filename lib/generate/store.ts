@@ -21,3 +21,11 @@ export async function loadBrandKit(userId: string): Promise<BrandKit | null> {
   if (kit && kit.brandId === "local") kit.brandId = userId;
   return kit;
 }
+
+/**
+ * The kit a run is made from: the one saved on the server, never the one the browser sends. That one only counts where no
+ * kit is saved for the account, which is a local copy of the app or a brand from before kits were saved.
+ */
+export async function runKit(userId: string, sent?: unknown): Promise<BrandKit | null> {
+  return (await loadBrandKit(userId).catch((error) => { console.error("[kit] read failed:", error); return null; })) ?? coerceBrandKit(sent);
+}

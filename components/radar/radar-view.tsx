@@ -265,7 +265,6 @@ export function RadarView({
         archetypeNo: data.structure.archetypeNo,
         hookType: data.structure.hookType,
         layout: data.structure.layout,
-        visualElements: null,
         visualDescription: data.structure.visualDescription,
       });
       return true;

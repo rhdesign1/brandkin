@@ -27,6 +27,27 @@ export function isOrder(text: string): boolean {
   return said.slice(0, 5).some((word) => MAKES.has(word)) && said.some((word) => AD.test(word)) && !said.some((word) => PART.test(word));
 }
 
+/** The kinds of ad people call by name, by their number in the library. */
+const NAMED: [number, RegExp][] = [
+  [2, /before[\s-]*(and|&|\/|\+)?[\s-]*after|před a po|pred a po/i],
+  [3, /\bstat(s|istic)?\b|big[\s-]number|number ads?/i],
+  [4, /testimonial|\bquotes?\b|citac|citát|citat|recenz/i],
+  [5, /product ui|ui detail|screenshot/i],
+  [6, /comparison|versus|\bvs\b|srovn/i],
+  [7, /pain[\s-]?point/i],
+  [8, /operator view/i],
+  [9, /checklist|feature list/i],
+  [11, /manifesto|manifest\b|typographic|type[\s-]only/i],
+  [12, /native post/i],
+  [13, /partnership|co-?brand/i],
+  [10, /announce|announcement|oznám|oznam/i],
+];
+
+/** "Make before and after ads" names the type itself. Null when the words name none. */
+export function readType(text: string): number | null {
+  return NAMED.find(([, words]) => words.test(text))?.[0] ?? null;
+}
+
 /** Short words about the ads just made: "more like 2", "bolder", "try a stat". */
 export function readChange(text: string): { kind: "like"; index: number } | { kind: "stat" } | { kind: "bolder" } | null {
   if (isQuestion(text) || words(text).length > 8) return null;

@@ -25,15 +25,19 @@ import type { AccountProfile } from "@/components/account-menu";
 import { estimateRun, formatCost } from "@/lib/generate/estimate";
 import { GOALS } from "@/lib/generate/references";
 import { ARCHETYPE_FULL } from "@/lib/taxonomy";
+import { TypeChoice } from "@/components/ask/type-choice";
 import { GeneratedCard } from "@/components/generated-card";
 import { RefThumb } from "@/components/ref-thumb";
 import { applyBuild, beginRun, setEditing, startSession, useCanvasSlots, type CanvasSlot } from "@/lib/generate/canvas-store";
 import type { InlineImage } from "@/lib/generate/providers";
+import { readChange } from "@/lib/ask/order";
+import { EVERY_SHAPE } from "@/lib/ask/runs";
 import { readLines } from "@/lib/generate/read-lines";
 import type { BuildEvent } from "@/lib/generate/run";
+import { changeOf, hasSource, PICK_A_START, sourceOf, type RunChange } from "@/lib/generate/run-source";
 import { storedKit } from "@/lib/generate/stored-kit";
-import { mergeStyle, STYLE_IMAGE_EDGE, STYLE_IMAGE_LIMIT } from "@/lib/generate/style-read";
-import { formatById, type BrandKit, type VisualStyle } from "@/lib/generate/types";
+import { STYLE_IMAGE_EDGE, STYLE_IMAGE_LIMIT, type UploadedAd } from "@/lib/generate/style-read";
+import { formatById, type VisualStyle } from "@/lib/generate/types";
 
 const SendIcon = hi(ArrowUp02Icon);
 const RemoveIcon = hi(Cancel01Icon);
@@ -51,9 +55,8 @@ type Choice = { value: string; label: string };
 
 const TYPE_OPTIONS: Choice[] = Object.entries(ARCHETYPE_FULL).map(([no, label]) => ({ value: no, label }));
 const GOAL_OPTIONS: Choice[] = GOALS.map((goal) => ({ value: goal.id, label: goal.label }));
-/** "All" makes the four ads in four shapes; LinkedIn 1:1 is left out because it is the same square as Meta 1:1. */
+/** "All" makes each of the four ads in every shape. */
 const ALL_FORMATS = "all";
-const ALL_FORMAT_IDS = ["meta-1-1", "meta-4-5", "meta-9-16", "li-1-2-1"];
 const FORMAT_OPTIONS: Choice[] = [
   { value: ALL_FORMATS, label: "All formats" },
   { value: "meta-1-1", label: "Meta 1:1" },
@@ -71,11 +74,11 @@ const FORMAT_RATIO: Record<string, string> = {
   "li-1-1": "1 / 1",
 };
 
-const SUGGESTIONS: { text: string; prompt: string; icon: IconSvgElement; brand?: boolean; type?: string; goal?: string }[] = [
+const SUGGESTIONS: { text: string; prompt: string; icon: IconSvgElement; brand?: boolean; type: string; goal?: string }[] = [
   { text: "LinkedIn ad with our best customer quote", prompt: "Turn our best customer quote into a LinkedIn ad", icon: Linkedin01Icon, brand: true, type: "4", goal: "demo" },
-  { text: "New feature ads styled like my uploads", prompt: "Ads for our new feature, in the style of the ads I uploaded", icon: CloudUploadIcon, goal: "launch" },
+  { text: "New feature ads styled like my uploads", prompt: "Ads for our new feature, in the style of the ads I uploaded", icon: CloudUploadIcon, type: "10", goal: "launch" },
   { text: "Show time saved in a before-and-after ad", prompt: "A before and after ad that shows the time we save", icon: Clock01Icon, type: "2", goal: "trial" },
-  { text: "Invite marketing heads to our next webinar", prompt: "Invite heads of marketing to our next webinar", icon: UserAdd01Icon, goal: "event" },
+  { text: "Invite marketing heads to our next webinar", prompt: "Invite heads of marketing to our next webinar", icon: UserAdd01Icon, type: "10", goal: "event" },
 ];
 
 function fileKey(file: File): string {
@@ -203,12 +206,13 @@ type ChatLine =
   | { id: string; from: "you" | "adkin"; text: string }
   | { id: string; from: "step"; text: string; done: boolean }
   | { id: string; from: "sources"; refs: Source[] }
-  | { id: string; from: "kit" };
+  | { id: string; from: "kit" }
+  | { id: string; from: "type"; text: string };
 
 /** A chat line before it has an id; distributes over the union so each kind keeps its own fields. */
 type Said = ChatLine extends infer Line ? (Line extends ChatLine ? Omit<Line, "id"> & { id?: string } : never) : never;
 
-type StreamEvent = BuildEvent & { error?: string; references?: Source[]; scan?: { scanned: number; competitors: number; winners: number } };
+type StreamEvent = BuildEvent & { error?: string; references?: Source[] };
 
 /** Shrink an upload to a small JPEG for the style read; the original never leaves the browser. */
 async function shrink(file: File): Promise<InlineImage | null> {
@@ -233,7 +237,10 @@ function spread<T>(items: T[], count: number): T[] {
   return Array.from({ length: count }, (_, index) => items[Math.floor((index * items.length) / count)]);
 }
 
-async function readUploadStyle(files: Attachment[]): Promise<Pick<VisualStyle, "kind" | "notes"> | null> {
+type UploadRead = { style: Pick<VisualStyle, "kind" | "notes"> | null; ads: UploadedAd[] };
+
+/** The style the uploads share, and how each one is built, so new ads can follow both. */
+async function readUploads(files: Attachment[]): Promise<UploadRead | null> {
   const images = (await Promise.all(spread(files.filter((item) => item.kind === "image"), STYLE_IMAGE_LIMIT).map((item) => shrink(item.file)))).filter(
     (item): item is InlineImage => item !== null,
   );
@@ -244,17 +251,18 @@ async function readUploadStyle(files: Attachment[]): Promise<Pick<VisualStyle, "
     body: JSON.stringify({ images }),
   }).catch(() => null);
   if (!response?.ok) return null;
-  const payload = (await response.json().catch(() => ({}))) as { style?: Pick<VisualStyle, "kind" | "notes"> | null };
-  return payload.style ?? null;
+  const payload = (await response.json().catch(() => ({}))) as Partial<UploadRead>;
+  return payload.style || payload.ads?.length ? { style: payload.style ?? null, ads: payload.ads ?? [] } : null;
 }
 
 function RunView({ run, onBack }: { run: Sent; onBack: () => void }) {
+  // Chosen on Home, or here when the prompt came without one.
+  const [type, setType] = useState(run.type);
   const images = run.files.filter((item) => item.kind === "image").length;
   const videos = run.files.length - images;
   const estimate = estimateRun({ images, videos });
-  const shapes = run.format === ALL_FORMATS ? ALL_FORMAT_IDS : [run.format];
-  const ratioAt = (index: number) => FORMAT_RATIO[shapes[index % shapes.length]] ?? "1 / 1";
-  const tags = [labelOf(TYPE_OPTIONS, run.type), labelOf(GOAL_OPTIONS, run.goal), labelOf(FORMAT_OPTIONS, run.format)].filter(Boolean);
+  const shapes = run.format === ALL_FORMATS ? EVERY_SHAPE : [run.format];
+  const tags = [labelOf(TYPE_OPTIONS, type), labelOf(GOAL_OPTIONS, run.goal), labelOf(FORMAT_OPTIONS, run.format)].filter(Boolean);
   const [lines, setLines] = useState<ChatLine[]>([]);
   const [reply, setReply] = useState("");
   const replyField = useRef<HTMLTextAreaElement>(null);
@@ -272,10 +280,12 @@ function RunView({ run, onBack }: { run: Sent; onBack: () => void }) {
   const [ids, setIds] = useState<string[]>([]);
   const slots = useCanvasSlots();
   const started = useRef(false);
-  // The style is read once per run; a follow-up reuses it instead of paying for the same read again.
-  const style = useRef<{ read: Pick<VisualStyle, "kind" | "notes"> | null } | null>(null);
+  // The uploads are read once per run; a follow-up reuses that instead of paying for the same read again.
+  const uploads = useRef<{ read: UploadRead | null } | null>(null);
   const counter = useRef(0);
   const list = useRef<HTMLDivElement>(null);
+
+  const cards = ids.map((id) => slots.find((slot) => slot.id === id)).filter((slot): slot is CanvasSlot => Boolean(slot));
 
   function say(line: Said) {
     const id = line.id ?? `l-${counter.current++}`;
@@ -287,7 +297,16 @@ function RunView({ run, onBack }: { run: Sent; onBack: () => void }) {
     list.current?.scrollTo({ top: list.current.scrollHeight, behavior: "smooth" });
   }, [lines]);
 
-  async function generate(extra: string | null) {
+  /** What a reply keeps from the ads on screen: their type, the ads they follow and their layouts. */
+  function changing(extra: string): RunChange {
+    const made = cards.flatMap((slot) => slot.variant ?? []);
+    const how = readChange(extra);
+    return (how && changeOf(made, how)) ?? sourceOf(made);
+  }
+
+  async function generate(extra: string | null, chosen = type) {
+    const change = extra ? changing(extra) : {};
+    const archetypeNo = change.archetypeNo ?? (chosen ? Number(chosen) : undefined);
     const kit = storedKit();
     if (!kit) {
       say({ from: "kit" });
@@ -296,31 +315,47 @@ function RunView({ run, onBack }: { run: Sent; onBack: () => void }) {
     setBusy(true);
     const round = counter.current++;
     try {
-      if (!style.current) {
+      if (!uploads.current) {
         if (images) {
-          const step = say({ from: "step", text: `Reading the style of your ${images === 1 ? "ad" : `${images} ads`}`, done: false });
-          const read = await readUploadStyle(run.files);
-          style.current = { read };
-          say({ id: step, from: "step", done: true, text: read ? `Style of your ads: ${read.notes}` : "Your ads could not be read, so the style comes from your website." });
+          const step = say({ from: "step", text: `Reading the style and layout of your ${images === 1 ? "ad" : `${images} ads`}`, done: false });
+          const read = await readUploads(run.files);
+          uploads.current = { read };
+          say({ id: step, from: "step", done: true, text: read?.style ? `Style of your ads: ${read.style.notes}` : "Your ads could not be read, so the style comes from your website." });
         } else {
-          style.current = { read: null };
+          uploads.current = { read: null };
           say({ from: "step", done: true, text: "Style from your website and brand kit." });
         }
       }
-      const runKit: BrandKit = { ...kit, visual: mergeStyle(kit.visual, style.current.read) };
-      const picking = say({ id: `refs-${round}`, from: "step", text: "Picking reference ads from the library", done: false });
+      const { read } = uploads.current;
+      if (!hasSource({ archetypeNo, from: change.from, uploads: read?.ads.length })) {
+        say({ id: "type", from: "type", text: "What kind of ads should these be?" });
+        return;
+      }
+      // Without ads to follow, the type is built on the library's best ads of that type.
+      const follows = Boolean(change.from?.length) || Boolean(read?.ads.length);
+      const picking = follows ? null : say({ id: `refs-${round}`, from: "step", text: "Picking reference ads from the library", done: false });
       const formats = shapes.map(formatById);
-      const format = formats[0];
       // A new brief is a new set in Recents; a change to the last round adds to the same set.
       if (!extra) startSession(run.prompt.trim() || "Ads in your brand");
-      const made = beginRun(estimate.variants, formats.map((item) => ({ width: item.width, height: item.height })));
+      const made = beginRun(estimate.variants, formats[0]);
       setIds(made);
       const brief = [run.prompt.trim() || "Ads for our product, in our brand.", extra ? `Change from the last round: ${extra}` : ""].filter(Boolean).join(" ");
-      const archetypeNo = run.type ? Number(run.type) : undefined;
       const response = await fetch("/api/generate/stream", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ brief, kit: runKit, formatId: format.id, formatIds: formats.map((item) => item.id), request: { goal: run.goal || undefined, archetypeNo } }),
+        body: JSON.stringify({
+          brief,
+          kit,
+          style: read?.style,
+          // The person's own ads lead; a reply to finished ads follows the ads those were built on.
+          uploads: change.from?.length || change.direction === "stat" ? undefined : read?.ads,
+          formatIds: formats.map((item) => item.id),
+          request: { goal: run.goal || undefined, archetypeNo },
+          from: change.from,
+          layouts: change.layouts,
+          messages: change.messages,
+          direction: change.direction,
+        }),
       });
       if (!response.ok) {
         const payload = (await response.json().catch(() => ({}))) as { error?: string };
@@ -328,34 +363,22 @@ function RunView({ run, onBack }: { run: Sent; onBack: () => void }) {
       }
       let building: string | null = null;
       let picked = false;
-      let winnersPicked = 0;
       const ready = new Set<number>();
       const placeholder = new Set<number>();
       await readLines(response, (raw) => {
         const event = JSON.parse(raw) as StreamEvent;
         if (event.error) throw new Error(event.error);
-        if (event.scan) {
-          // The competitors' ads were scored before any reference was picked: say what was read, in real numbers.
-          const { scanned, competitors, winners } = event.scan;
-          say({ from: "step", done: true, text: `Scanned ${scanned} ${scanned === 1 ? "ad" : "ads"} from ${competitors} ${competitors === 1 ? "competitor" : "competitors"}, ranked by how long they run, reach and variants` });
-          winnersPicked = winners;
-          return;
-        }
         if (event.references?.length) {
+          if (!picking) return;
           picked = true;
-          const total = event.references.length;
-          const fromLibrary = total - winnersPicked;
-          const text = winnersPicked
-            ? `Building on ${winnersPicked} competitor ${winnersPicked === 1 ? "ad that is" : "ads that are"} working${fromLibrary ? ` and ${fromLibrary} from the library` : ""}`
-            : `Picked ${total} proven ads from the library to build on`;
-          say({ id: picking, from: "step", done: true, text });
+          say({ id: picking, from: "step", done: true, text: `Picked ${event.references.length} proven ads from the library to build on` });
           say({ from: "sources", refs: event.references });
           return;
         }
         if (!event.phase || !made[event.index]) return;
         applyBuild(made[event.index], event);
         if (!building) {
-          if (!picked) say({ id: picking, from: "step", done: true, text: "Picked the closest ads from the library to build on" });
+          if (picking && !picked) say({ id: picking, from: "step", done: true, text: "Picked the closest ads from the library to build on" });
           building = say({ from: "step", done: false, text: `Building ${made.length} ads` });
         }
         if (event.phase === "done") ready.add(event.index);
@@ -373,6 +396,13 @@ function RunView({ run, onBack }: { run: Sent; onBack: () => void }) {
     }
   }
 
+  function choose(archetypeNo: number) {
+    setType(String(archetypeNo));
+    setLines((current) => current.filter((line) => line.from !== "type"));
+    say({ from: "you", text: ARCHETYPE_FULL[archetypeNo] });
+    void generate(null, String(archetypeNo));
+  }
+
   // Sending from Home is the go-ahead: style, references and generation all run without another question.
   useEffect(() => {
     if (started.current) return;
@@ -388,8 +418,6 @@ function RunView({ run, onBack }: { run: Sent; onBack: () => void }) {
     setReply("");
     void generate(text);
   }
-
-  const cards = ids.map((id) => slots.find((slot) => slot.id === id)).filter((slot): slot is CanvasSlot => Boolean(slot));
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1">
@@ -452,6 +480,14 @@ function RunView({ run, onBack }: { run: Sent; onBack: () => void }) {
                 </div>
               );
             }
+            if (line.from === "type") {
+              return (
+                <div key={line.id} className="space-y-ws-5">
+                  <p className="typography-body-md text-ws-static-base">{line.text}</p>
+                  <TypeChoice onChoose={choose} />
+                </div>
+              );
+            }
             if (line.from === "kit") {
               return (
                 <div key={line.id} className="space-y-ws-5">
@@ -501,7 +537,7 @@ function RunView({ run, onBack }: { run: Sent; onBack: () => void }) {
             ? cards.map((slot) => <GeneratedCard key={slot.id} slot={slot} onOpen={() => setEditing(slot.id)} />)
             : Array.from({ length: estimate.variants }, (_, index) => (
                 <div key={index} className="space-y-ws-5">
-                  <div className="w-full animate-pulse rounded-ws-container-md bg-ws-static-background" style={{ aspectRatio: ratioAt(index) }} />
+                  <div className="w-full animate-pulse rounded-ws-container-md bg-ws-static-background" style={{ aspectRatio: FORMAT_RATIO[shapes[0]] ?? "1 / 1" }} />
                   <div className="h-ws-7 w-2/3 animate-pulse rounded-ws-control-sm bg-ws-static-background" />
                   <div className="h-ws-7 w-1/3 animate-pulse rounded-ws-control-sm bg-ws-static-background" />
                 </div>
@@ -578,6 +614,11 @@ export function HomeView({ admin, pending, clerk, profile }: { admin: boolean; p
 
   function submit() {
     if (!ready) return;
+    // An uploaded ad gives the new ones their layout; without one the type has to say what they are.
+    if (!type && !counts.images) {
+      setNote(PICK_A_START);
+      return;
+    }
     setRun({ prompt: draft.trim(), files, type, goal, format });
   }
 
@@ -613,7 +654,7 @@ export function HomeView({ admin, pending, clerk, profile }: { admin: boolean; p
             <AdStack />
             <h1 className="font-heading mt-ws-9 text-center text-[40px] leading-[48px] font-medium tracking-[-0.8px] text-ws-static-strong">What ads should we make?</h1>
             <p className="mt-ws-7 text-center text-[14px] leading-[20px] font-medium tracking-[-0.28px] text-[#6e6e6e]">
-              Describe the ad, or drop in ads you like. Adkin makes four in your brand.
+              Pick an ad type, or drop in ads you like. Adkin makes four in your brand.
             </p>
 
             <div className="relative mt-[80px] w-full">
@@ -659,7 +700,7 @@ export function HomeView({ admin, pending, clerk, profile }: { admin: boolean; p
                     </div>
                   </div>
                 ) : null}
-                {note ? <p className="px-[16px] pt-ws-3 typography-caption-md text-ws-static-subtle">{note}</p> : null}
+                {note ? <p role="status" className={`px-[16px] typography-caption-md text-ws-static-subtle ${files.length ? "pt-ws-3" : "pt-[14px]"}`}>{note}</p> : null}
 
                 <div className="px-[16px] pt-[14px] pb-[12px]">
                   <Textarea
@@ -694,7 +735,7 @@ export function HomeView({ admin, pending, clerk, profile }: { admin: boolean; p
                   </Tooltip>
                   {/* On a phone the three choices scroll sideways instead of shrinking to one letter. */}
                   <div className="scroll-hide flex min-w-0 flex-1 items-center gap-ws-3 max-sm:overflow-x-auto max-sm:[&>*]:shrink-0 sm:justify-end">
-                    <ChipSelect label="Ad type" options={TYPE_OPTIONS} value={type} onChange={setType} />
+                    <ChipSelect label="Ad type" options={TYPE_OPTIONS} value={type} onChange={(value) => { setType(value); setNote(null); }} />
                     <ChipSelect label="Goal" options={GOAL_OPTIONS} value={goal} onChange={setGoal} />
                     <ChipSelect label="Format" options={FORMAT_OPTIONS} value={format} onChange={setFormat} />
                   </div>
@@ -718,7 +759,8 @@ export function HomeView({ admin, pending, clerk, profile }: { admin: boolean; p
                       className="home-idea"
                       onClick={() => {
                         setDraft(item.prompt);
-                        if (item.type) setType(item.type);
+                        setType(item.type);
+                        setNote(null);
                         if (item.goal) setGoal(item.goal);
                         field.current?.focus();
                       }}

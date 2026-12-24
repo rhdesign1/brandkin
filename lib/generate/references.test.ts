@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { pickReferences, referenceBrief, scoreAd } from "./references";
+import { pickReferences, referenceBrief, scoreAd, toReference } from "./references";
 import { AD_FORMATS } from "./types";
 import type { Ad } from "../types";
 
@@ -28,10 +28,15 @@ const ads = [
 const request = { goal: "demo", archetypeNo: 4 };
 const picked = pickReferences(ads, { brief: "finance close", kit: null, format, request, count: 4, seed: "s" });
 assert.equal(picked.length, 4);
-assert.equal(new Set(picked.map((item) => item.company)).size, 4, "one ad per brand");
+assert.ok(picked.every((item) => item.archetypeNo === 4), "with a type chosen every pick is of that type");
+assert.deepEqual(new Set(picked.slice(0, 3).map((item) => item.company)).size, 3, "a brand comes back only once the others are used up");
 assert.ok(!picked.some((item) => item.id === "a6"), "rejected ads are skipped");
-assert.equal(picked[0].archetypeNo, 4, "the requested type ranks first");
 assert.ok(scoreAd(ads[0], { brief: "", kit: null, format, request }) > scoreAd(ads[3], { brief: "", kit: null, format, request }));
+
+// Too few ads of a type: others fill in, one per brand.
+const rare = pickReferences(ads, { brief: "", kit: null, format, request: { goal: null, archetypeNo: 3 }, count: 3, seed: "s" });
+assert.equal(rare.length, 3);
+assert.equal(rare[0].company, "Notion");
 
 const open = pickReferences(ads, { brief: "", kit: null, format, request: { goal: null, archetypeNo: null }, count: 3, seed: "s" });
 assert.equal(new Set(open.map((item) => item.archetypeNo)).size, 3, "an open type spreads across archetypes");
@@ -39,4 +44,14 @@ assert.equal(new Set(open.map((item) => item.archetypeNo)).size, 3, "an open typ
 const brief = referenceBrief(picked[0]);
 assert.ok(!brief.includes(picked[0].company), "the reference brand stays out of the prompt");
 assert.ok(!brief.includes("Close the books"), "the reference wording stays out of the prompt");
+
+// The description reaches the prompt only without the brand, its words, its numbers and the reviewer's list of elements.
+const loud = toReference(ad("b1", "Ramp", {
+  visualDescription: "Dark Ramp card on a green gradient. Badge says close the books in 3 days. Large product screenshot on the right.",
+  visualElements: "Ramp logo, green Visa card, 5% badge",
+}));
+assert.equal(loud.visualDescription, "Dark the brand card on a green gradient. Large product screenshot on the right.");
+const told = referenceBrief(loud);
+for (const leak of ["Ramp", "Visa", "5%", "books", "3 days"]) assert.ok(!told.includes(leak), `${leak} stays out`);
+
 console.log("references ok");

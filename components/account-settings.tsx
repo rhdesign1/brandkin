@@ -90,7 +90,7 @@ function NewAdsSection() {
 
   const pickers: { id: string; label: string; value: string; options: { value: string; label: string }[]; save: (value: string | null) => void }[] = [
     { id: "goal", label: "Goal", value: defaults.goal ?? ANY, options: [{ value: ANY, label: "Any goal" }, ...GOALS.map((item) => ({ value: item.id, label: item.label }))], save: (goal) => update({ ...defaults, goal }, "Goal saved") },
-    { id: "type", label: "Ad type", value: defaults.archetypeNo == null ? ANY : String(defaults.archetypeNo), options: [{ value: ANY, label: "Any type" }, ...Object.entries(ARCHETYPE_FULL).map(([value, label]) => ({ value, label }))], save: (no) => update({ ...defaults, archetypeNo: no === null ? null : Number(no) }, "Ad type saved") },
+    { id: "type", label: "Ad type", value: defaults.archetypeNo == null ? ANY : String(defaults.archetypeNo), options: [{ value: ANY, label: "Ask each time" }, ...Object.entries(ARCHETYPE_FULL).map(([value, label]) => ({ value, label }))], save: (no) => update({ ...defaults, archetypeNo: no === null ? null : Number(no) }, "Ad type saved") },
   ];
 
   return (

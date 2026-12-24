@@ -342,10 +342,9 @@ export function setOnboarding(open: boolean) {
 
 type Size = { width: number; height: number };
 
-/** One size for every card, or one per card (cycled) when a run makes several formats. */
-export function beginRun(count = 4, size: Size | Size[] = { width: 1080, height: 1350 }): string[] {
+/** Every card takes the first size asked for; the same ad in the other sizes comes with it. */
+export function beginRun(count = 4, size: Size = { width: 1080, height: 1350 }): string[] {
   if (!session) startSession("");
-  const sizes = Array.isArray(size) ? size : [size];
   const run = Date.now().toString(36);
   const pending = Array.from({ length: count }, (_, index) => ({
     id: `pending-${run}-${index + 1}`,
@@ -355,8 +354,8 @@ export function beginRun(count = 4, size: Size | Size[] = { width: 1080, height:
     headline: "",
     body: "",
     cta: "",
-    width: sizes[index % sizes.length].width,
-    height: sizes[index % sizes.length].height,
+    width: size.width,
+    height: size.height,
   }));
   slots = [...pending, ...slots.filter((slot) => slot.state === "ready")];
   emit();
@@ -364,7 +363,7 @@ export function beginRun(count = 4, size: Size | Size[] = { width: 1080, height:
 }
 
 /** Starts a run in a kept set, which gains the ads, or in a new one called `title`. Says which set it is. */
-export function beginRunIn(set: string | null, title: string, count: number, size: Size | Size[]): { set: string; ids: string[] } {
+export function beginRunIn(set: string | null, title: string, count: number, size: Size): { set: string; ids: string[] } {
   if (!set || !openSession(set)) startSession(title);
   const ids = beginRun(count, size);
   return { set: session ?? "", ids };

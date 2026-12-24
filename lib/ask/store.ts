@@ -4,34 +4,30 @@ import { useSyncExternalStore } from "react";
 import type { AdSource } from "@/lib/ad-drag";
 import { slotsById } from "@/lib/generate/canvas-store";
 import { storedKit } from "@/lib/generate/stored-kit";
-import type { AdStructure } from "@/lib/generate/structure";
-import type { HookIdea } from "@/lib/generate/types";
+import type { RunChange } from "@/lib/generate/run-source";
+import type { Tightness } from "@/lib/generate/structure";
 import type { AskAd, AskAnswer, AskPlan, AskTurn } from "@/lib/ask/types";
 
-/** An ad the person put next to a question. With its structure known, a remix keeps closest to it. */
-export type AskAttachment = { id: string; company: string; thumb: string; structure?: Omit<AdStructure, "adId" | "tightness"> };
+/** An ad the person put next to a question. */
+export type AskAttachment = { id: string; company: string; thumb: string };
 
 /** Four ads to make: everything the generator needs, so the run can be tried again or changed later. */
-export type AskRun = {
+export type AskRun = RunChange & {
+  /** What the person asked for, in their words; empty for a plain remix. */
   brief: string;
   /** Its name in Recents, when it starts a set. */
   title: string;
   /** The set it adds to; null starts a new one. */
   into: string | null;
-  hook?: HookIdea;
-  direction?: "bolder" | "stat";
-  structure?: AdStructure;
-  /** What the person said about the ad with that structure. */
-  ask?: string;
-  /** Ads whose structure to build on, one per new ad. */
-  from?: string[];
+  /** How close to stay to the one ad in `from`. */
+  tightness?: Tightness;
 };
 
 export type RunMessage = {
   id: string;
   role: "run";
-  /** "waiting" is for the brand to be filled in, "queued" for the run before it. */
-  state: "waiting" | "queued" | "building" | "done" | "failed";
+  /** "type" waits for the ad type, "waiting" for the brand to be filled in, "queued" for the run before it. */
+  state: "type" | "waiting" | "queued" | "building" | "done" | "failed";
   /** Above the ads: what is being made. */
   note: string;
   /** Under the ads: how it ended. */
@@ -39,9 +35,8 @@ export type RunMessage = {
   run: AskRun;
   set: string | null;
   ads: string[];
-  /** The ads Adkin picked to build on, and how many of them are competitors' ads that work. */
+  /** The library ads Adkin picked for the type, one per new ad. */
   refs: { id: string; company: string; thumb: string; href?: string }[];
-  winners: number;
 };
 
 export type AskMessage =
@@ -196,7 +191,6 @@ export function attachmentOf(ad: AdSource): AskAttachment {
     id: ad.id,
     company: ad.company,
     thumb: ad.thumb || (ad.storageKey ? `/api/media/preview/${encodeURIComponent(ad.storageKey)}?w=480` : ""),
-    structure: { archetypeNo: ad.archetypeNo, layout: ad.layout, hookType: ad.hookType, visualElements: ad.visualElements, visualDescription: ad.visualDescription },
   };
 }
 

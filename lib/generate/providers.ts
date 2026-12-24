@@ -50,8 +50,8 @@ export function adCopyBackend(env: NodeJS.ProcessEnv = process.env): ProviderSta
   return copyBackend(env);
 }
 
-export function copyModelId(env: NodeJS.ProcessEnv = process.env): string {
-  const backend = copyBackend(env);
+/** The model id behind a backend, by default the one that writes the ad copy. */
+export function copyModelId(env: NodeJS.ProcessEnv = process.env, backend: string = adCopyBackend(env)): string {
   if (backend === "gemini") return env.GEMINI_MODEL?.trim() || GEMINI_COPY_MODEL;
   if (backend === "anthropic") return env.ANTHROPIC_MODEL?.trim() || "claude-sonnet-4-5";
   if (backend === "openai") return env.OPENAI_MODEL?.trim() || OPENAI_COPY_MODEL;
@@ -73,8 +73,8 @@ export function providerStatus(env: NodeJS.ProcessEnv = process.env): ProviderSt
   if (!higgsfield && !gemini) missing.push("HIGGSFIELD_API_KEY (key id and secret as id:secret) or HIGGSFIELD_KEY_ID and HIGGSFIELD_KEY_SECRET");
   return {
     copy,
-    image: higgsfield ? "higgsfield" : gemini ? "gemini" : "mock",
-    critic: copy,
+    // Gemini is asked first: it draws to the shape the layout needs.
+    image: gemini ? "gemini" : higgsfield ? "higgsfield" : "mock",
     missing,
   };
 }
@@ -214,11 +214,12 @@ export async function composeText(
   return { text: null, provider: "mock" };
 }
 
-/** Live text for a headline as it is written: Astra, then Gemini, then Claude. */
-export async function* composeDeltas(system: string, user: string, options: { thinking?: ThinkingLevel } = {}): AsyncGenerator<string> {
+/** Live text for a headline as it is written: Astra, then Gemini, then Claude. `onProvider` hears who is writing. */
+export async function* composeDeltas(system: string, user: string, options: { thinking?: ThinkingLevel; onProvider?: (provider: ProviderStatus["copy"]) => void } = {}): AsyncGenerator<string> {
   if (openaiReady()) {
     let yielded = false;
     for await (const text of openaiDeltas(system, user, options.thinking)) {
+      if (!yielded) options.onProvider?.("openai");
       yielded = true;
       yield text;
     }
@@ -227,13 +228,19 @@ export async function* composeDeltas(system: string, user: string, options: { th
   if (process.env.GEMINI_API_KEY?.trim() && !geminiPaused()) {
     let yielded = false;
     for await (const text of geminiDeltas(system, user, options.thinking)) {
+      if (!yielded) options.onProvider?.("gemini");
       yielded = true;
       yield text;
     }
     if (yielded) return;
   }
   if (process.env.ANTHROPIC_API_KEY?.trim()) {
-    yield* anthropicDeltas(system, user);
+    let yielded = false;
+    for await (const text of anthropicDeltas(system, user)) {
+      if (!yielded) options.onProvider?.("anthropic");
+      yielded = true;
+      yield text;
+    }
   }
 }
 
@@ -434,7 +441,7 @@ type HiggsfieldImage = { url?: string };
 export async function higgsfieldImage(prompt: string): Promise<string | null> {
   const creds = higgsfieldCredentials();
   if (!creds) return null;
-  const submitted = await fetch("https://api.higgsfield.ai/higgsfield-ai/soul/v2/standard", {
+  const submitted = await fetch(`https://api.higgsfield.ai/${HIGGSFIELD_MODEL}`, {
     method: "POST",
     headers: {
       Authorization: `Key ${creds.id}:${creds.secret}`,
@@ -458,26 +465,59 @@ export async function higgsfieldImage(prompt: string): Promise<string | null> {
   return null;
 }
 
-/** Higgsfield when its key is set, otherwise Gemini image generation when GEMINI_API_KEY is set. */
-export async function generateSupportingImage(prompt: string): Promise<{ url: string | null; provider: "higgsfield" | "gemini" | "mock" }> {
-  if (higgsfieldCredentials()) {
-    const url = await higgsfieldImage(prompt).catch(() => null);
-    if (url) return { url, provider: "higgsfield" };
-    // Fall through to Gemini: a slow or failed Higgsfield job should not leave the ad without a visual.
-  }
+/** The picture model. It takes an exact shape; GEMINI_IMAGE_MODEL swaps it, for example for a finer one. */
+export const GEMINI_IMAGE_MODEL = "gemini-nano-banana-3";
+export const HIGGSFIELD_MODEL = "higgsfield-ai/soul/v2/standard";
+
+export function imageModelId(provider: string, env: NodeJS.ProcessEnv = process.env): string {
+  if (provider === "gemini") return env.GEMINI_IMAGE_MODEL?.trim() || GEMINI_IMAGE_MODEL;
+  return provider === "higgsfield" ? HIGGSFIELD_MODEL : provider;
+}
+
+/** The shapes the picture model draws. */
+export const IMAGE_RATIOS = ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"] as const;
+export type ImageRatio = (typeof IMAGE_RATIOS)[number];
+
+/** The closest shape the model draws to a width over height; 1.2:1 becomes 5:4. */
+export function nearestRatio(ratio: number): ImageRatio {
+  const off = (name: ImageRatio) => {
+    const [w, h] = name.split(":").map(Number);
+    return Math.abs(Math.log(w / h) - Math.log(ratio));
+  };
+  return [...IMAGE_RATIOS].sort((a, b) => off(a) - off(b))[0];
+}
+
+type MadeImage = { url: string | null; provider: "higgsfield" | "gemini" | "mock" };
+
+async function geminiImage(prompt: string, ratio: ImageRatio): Promise<string | null> {
   const key = process.env.GEMINI_API_KEY?.trim();
-  if (!key) return { url: null, provider: "mock" };
-  const model = process.env.GEMINI_IMAGE_MODEL?.trim() || "gemini-2.5-flash-image";
+  if (!key) return null;
+  const model = imageModelId("gemini");
   const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: "POST",
     headers: { "content-type": "application/json", "x-goog-api-key": key },
-    body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }] }),
-  }).catch(() => null);
-  if (!response?.ok) return { url: null, provider: "mock" };
+    body: JSON.stringify({
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      generationConfig: { responseModalities: ["TEXT", "IMAGE"], imageConfig: { aspectRatio: ratio, imageSize: process.env.GEMINI_IMAGE_SIZE?.trim() || "1K" } },
+    }),
+    signal: AbortSignal.timeout(45_000),
+  }).catch((error) => { console.error("[gemini] picture failed:", error); return null; });
+  if (!response) return null;
+  if (!response.ok) {
+    console.error(`[gemini] ${model} answered ${response.status}: ${(await response.text().catch(() => "")).slice(0, 300)}`);
+    return null;
+  }
   const payload = await response.json() as { candidates?: { content?: { parts?: { inlineData?: { mimeType?: string; data?: string } }[] } }[] };
   const inline = payload.candidates?.[0]?.content?.parts?.find((part) => part.inlineData?.data)?.inlineData;
-  if (!inline?.data) return { url: null, provider: "mock" };
-  return { url: `data:${inline.mimeType || "image/png"};base64,${inline.data}`, provider: "gemini" };
+  return inline?.data ? `data:${inline.mimeType || "image/png"};base64,${inline.data}` : null;
+}
+
+/** One picture in the shape the layout needs. Gemini draws it; Higgsfield, which takes no shape here, only steps in when Gemini does not answer. */
+export async function generateSupportingImage(prompt: string, ratio: ImageRatio = "1:1"): Promise<MadeImage> {
+  const drawn = await geminiImage(prompt, ratio);
+  if (drawn) return { url: drawn, provider: "gemini" };
+  const url = higgsfieldCredentials() ? await higgsfieldImage(prompt).catch(() => null) : null;
+  return url ? { url, provider: "higgsfield" } : { url: null, provider: "mock" };
 }
 
 const INLINE_PDF_LIMIT = 14 * 1024 * 1024;
@@ -548,7 +588,7 @@ export async function readImagesJson(system: string, user: string, images: Inlin
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: system }] },
       contents: [{ role: "user", parts }],
-      generationConfig: { maxOutputTokens: 1024, responseMimeType: "application/json", thinkingConfig: { thinkingLevel: "LOW", includeThoughts: false } },
+      generationConfig: { maxOutputTokens: 4096, responseMimeType: "application/json", thinkingConfig: { thinkingLevel: "LOW", includeThoughts: false } },
     }),
   }).catch(() => null);
   if (!response?.ok) {

@@ -50,7 +50,7 @@ assert.equal(readAnswer(mockAnswer("Which ads?", kit, plain, radar), [...plain, 
 
 // Asked for ads, the answer says what to make: only known ads to build on, and no other company's name or number in the brief.
 const planned = readAnswer('{"text":"Making four.","run":{"brief":"Ads on the free trial for support leads.","refs":["L1","L99"],"like":2,"change":true},"ads":[{"ref":"L1","why":""}],"make":true}', plain);
-assert.deepEqual(planned?.run, { brief: "Ads on the free trial for support leads.", from: [plain[0].id], like: 2, change: true });
+assert.deepEqual(planned?.run, { brief: "Ads on the free trial for support leads.", from: [plain[0].id], like: 2, type: null, change: true });
 assert.equal(planned?.make, false);
 assert.equal(readAnswer('{"text":"Which one?","run":null}', plain)?.run, null);
 assert.equal(readAnswer('{"text":"Hm.","run":{"brief":"  "}}', plain)?.run, null);

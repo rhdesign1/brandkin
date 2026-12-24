@@ -5,18 +5,18 @@ import { usePathname } from "next/navigation";
 import { useReducedMotion } from "motion/react";
 import { Button } from "@wideset/react";
 import { ReloadIcon } from "@hugeicons/core-free-icons";
-import { AdFace } from "@/components/ad-face";
+import { AdPreview } from "@/components/ad-preview";
+import { TypeChoice } from "@/components/ask/type-choice";
 import { GenHaze } from "@/components/generated-card";
 import { hi } from "@/components/hugeicon";
 import { RefThumb } from "@/components/ref-thumb";
 import { useStoredKit } from "@/components/use-brand-kit";
-import { isLive, leaveQueue, runAgain, showAd } from "@/lib/ask/runs";
+import { chooseType, isLive, leaveQueue, runAgain, showAd } from "@/lib/ask/runs";
 import type { RunMessage } from "@/lib/ask/store";
 import { useBrandFonts } from "@/lib/brand-fonts";
-import { cardLogo } from "@/lib/generate/ad-logo";
 import { phaseAtLeast, type BuildPhase } from "@/lib/generate/build";
 import { useCurrentSession, useSlotsById, type CanvasSlot } from "@/lib/generate/canvas-store";
-import { drawnColors, fontFace, primaryButton } from "@/lib/generate/templates";
+import { fontFace } from "@/lib/generate/templates";
 import { openHere } from "@/lib/open-ad";
 
 const AgainIcon = hi(ReloadIcon);
@@ -32,7 +32,7 @@ const STEPS: [BuildPhase, string][] = [
 
 function stepOf(slots: CanvasSlot[], picked: boolean): string {
   const open = slots.filter((slot) => slot.state === "building");
-  return STEPS.find(([phase]) => open.every((slot) => phaseAtLeast(slot.phase, phase)))?.[1] ?? (picked ? "Reading the layout" : "Finding ads that work");
+  return STEPS.find(([phase]) => open.every((slot) => phaseAtLeast(slot.phase, phase)))?.[1] ?? (picked ? "Reading the layout" : "Finding ads of this type");
 }
 
 /** One ad of a run, small: the haze while it is made, then the finished ad. A click opens it. */
@@ -43,8 +43,6 @@ function RunAd({ slot, order, message }: { slot: CanvasSlot; order: number; mess
   const text = fontFace(kit, "text");
   useBrandFonts([display, text].filter((font) => font !== null));
   const { variant } = slot;
-  const layout = variant?.layout ?? slot.layout ?? "stack";
-  const colors = drawnColors(variant?.colors ?? slot.colors, kit, layout);
   const done = slot.state === "ready" && Boolean(variant);
   return (
     <Button
@@ -58,24 +56,7 @@ function RunAd({ slot, order, message }: { slot: CanvasSlot; order: number; mess
       onClick={() => showAd(message, slot.id)}
     >
       {done && variant ? (
-        <span aria-hidden className="absolute inset-0 text-left" style={{ background: colors.bg, color: colors.fg, containerType: "size" }}>
-          <AdFace
-            layout={layout}
-            headline={variant.headline}
-            body={variant.body}
-            cta={variant.cta}
-            colors={colors}
-            logo={cardLogo(kit, slot.logoUrl)}
-            image={variant.imageUrl || slot.imageUrl || null}
-            icons={variant.icons}
-            brand={kit?.name || ""}
-            display={display}
-            text={text}
-            button={primaryButton(kit)}
-            ratio={slot.width / slot.height}
-            quoteBy={variant.quoteBy}
-          />
-        </span>
+        <span aria-hidden><AdPreview variant={variant} size={slot} logoUrl={slot.logoUrl} /></span>
       ) : null}
       <GenHaze shown={!done} order={order} still={reduce} />
     </Button>
@@ -89,17 +70,16 @@ export function RunCard({ chat, message }: { chat: string; message: RunMessage }
   const pathname = usePathname();
   const live = isLive(message.id);
   const ready = slots.filter((slot) => slot.state === "ready").length;
-  const { state, refs, winners } = message;
+  const { state, refs } = message;
   const cut = !live && (state === "building" || state === "queued");
-  const library = refs.length - winners;
-  const from = !winners ? "Built on these ads from the library" : library > 0 ? `Built on ${winners} competitor ${winners === 1 ? "ad" : "ads"} that work and ${library} from the library` : "Built on competitor ads that work";
+  const sizes = slots.find((slot) => slot.variant?.formats)?.variant?.formats?.length ?? 1;
   const here = pathname === "/generated" && session === message.set;
   return (
     <div className="ask-answer">
       <div className="ask-text"><p>{message.note}</p></div>
-      {refs.length && !message.run.from && !message.run.structure ? (
+      {refs.length && !message.run.from ? (
         <div className="grid gap-ws-4">
-          <p className="text-[14px] leading-[20px] text-ws-muted">{from}</p>
+          <p className="text-[14px] leading-[20px] text-ws-muted">Built on these ads from the library</p>
           <div className="flex gap-ws-4">
             {refs.map((ref) => {
               const link = ref.href ?? `/?ad=${encodeURIComponent(ref.id)}`;
@@ -120,8 +100,15 @@ export function RunCard({ chat, message }: { chat: string; message: RunMessage }
           {slots.map((slot, index) => <RunAd key={slot.id} slot={slot} order={index} message={message} />)}
         </div>
       ) : null}
-      {live && state === "building" ? <p className="ask-wait">{ready < slots.length ? `${stepOf(slots, Boolean(message.run.structure || message.run.from))} · ${ready} of ${slots.length} ready` : "Finishing"}</p> : null}
+      {live && state === "building" ? <p className="ask-wait">{ready < slots.length ? `${stepOf(slots, Boolean(message.run.from))} · ${ready} of ${slots.length} ready` : "Finishing"}</p> : null}
       {live && state === "queued" ? <p className="ask-text">Next in line. It starts when the ads before it are done.</p> : null}
+      {state === "type" ? (
+        <>
+          <TypeChoice onChoose={(archetypeNo) => chooseType(chat, message.id, archetypeNo)} />
+          <p className="ask-text">Or drag an ad you like into this chat, and the new ones follow its layout.</p>
+        </>
+      ) : null}
+      {state === "done" && slots.length && sizes > 1 ? <p className="ask-text">Each ad comes in {sizes} sizes. Open one to see them all.</p> : null}
       {state === "waiting" ? <p className="ask-text">Your brand is not filled in yet. The ads start as soon as you save it.</p> : null}
       {cut ? <p className="ask-text">{ready ? `This was cut short after ${ready} of 4 ads.` : "This was cut short, or it runs in another tab."}</p> : null}
       {state === "done" && !slots.length ? <p className="ask-text">These ads are no longer kept in this browser.</p> : null}

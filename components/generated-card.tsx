@@ -4,6 +4,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { VariantVote } from "@/components/variant-vote";
 import { phaseAtLeast, type BuildPhase } from "@/lib/generate/build";
 import { AdFace } from "@/components/ad-face";
+import { OtherSizes } from "@/components/ad-preview";
 import { cardLogo } from "@/lib/generate/ad-logo";
 import { drawnColors, fontFace, primaryButton } from "@/lib/generate/templates";
 import { useBrandFonts } from "@/lib/brand-fonts";
@@ -147,6 +148,7 @@ export function GeneratedCard({ slot, onOpen }: { slot: CanvasSlot; onOpen?: () 
         </span>
       )}
     </button>
+    {done && slot.variant?.formats ? <div className="mt-ws-5"><OtherSizes variant={slot.variant} /></div> : null}
     {done ? (
       // The reference and the vote share one row under the card; both show on hover.
       <div className="mt-ws-3 flex min-h-[32px] items-center justify-between gap-ws-5 opacity-0 transition-opacity group-hover/gen:opacity-100 focus-within:opacity-100 motion-reduce:transition-none">

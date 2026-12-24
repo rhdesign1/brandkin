@@ -24,12 +24,13 @@ function Shapes({ shapes }: { shapes: [number, number][] }) {
 export function RunSetup() {
   const { format, goal, archetypeNo } = useRunSetup();
   const size = FORMATS.find((item) => item.value === format) ?? FORMATS[0];
+  const type = archetypeNo == null ? null : ARCHETYPE_FULL[archetypeNo];
   return (
     <Popup>
       <Popup.Trigger asChild>
-        <Button type="button" size="sm" preset="ghost" variant="secondary" className="ask-setup" aria-label={`New ads: ${size.label}. Change size, goal or type`} title="Size, goal and type of new ads">
+        <Button type="button" size="sm" preset="ghost" variant="secondary" className="ask-setup" aria-label={`New ads: ${size.label}${type ? `, ${type}` : ""}. Change size, goal or type`} title="Size, goal and type of new ads">
           <Shapes shapes={size.shapes} />
-          {size.label}
+          <span className="truncate">{type ? `${size.label} · ${type}` : size.label}</span>
         </Button>
       </Popup.Trigger>
       <Popup.Container side="top" align="start" aria-label="New ads" className="w-[280px] max-w-[calc(100vw-2rem)] p-ws-9">
@@ -41,7 +42,7 @@ export function RunSetup() {
             <Select id="run-goal" value={goal ?? ANY} options={[{ value: ANY, label: "Any goal" }, ...GOALS.map((item) => ({ value: item.id, label: item.label }))]} onValueChange={(value) => setRunSetup({ goal: value === ANY ? null : String(value) })} />
           </FormField>
           <FormField label="Type" htmlFor="run-type">
-            <Select id="run-type" value={archetypeNo == null ? ANY : String(archetypeNo)} options={[{ value: ANY, label: "Any type" }, ...TYPES]} onValueChange={(value) => setRunSetup({ archetypeNo: value === ANY ? null : Number(value) })} />
+            <Select id="run-type" value={archetypeNo == null ? ANY : String(archetypeNo)} options={[{ value: ANY, label: "Ask each time" }, ...TYPES]} onValueChange={(value) => setRunSetup({ archetypeNo: value === ANY ? null : Number(value) })} />
           </FormField>
         </div>
       </Popup.Container>

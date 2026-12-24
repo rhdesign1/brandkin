@@ -2,16 +2,17 @@
 
 import { useSyncExternalStore } from "react";
 import type { AdSource } from "@/lib/ad-drag";
-import { isOrder, isQuestion, readChange } from "@/lib/ask/order";
+import { isOrder, isQuestion, readChange, readType } from "@/lib/ask/order";
 import { ask, attachmentOf, change, id, load, newChat, openAsk, post, retry, set, type AskAttachment, type AskChat, type AskMessage, type AskRun, type RunMessage } from "@/lib/ask/store";
 import type { AskPlan } from "@/lib/ask/types";
 import { applyBuild, beginRunIn, canvasSlots, currentSession, endRun, openSession, recentSets, setEditing, setOnboarding, slotsById, type CanvasSlot } from "@/lib/generate/canvas-store";
 import { DEFAULTS_EVENT, readDefaults, type GenerationDefaults } from "@/lib/generate/defaults";
 import { readLines } from "@/lib/generate/read-lines";
 import type { BuildEvent } from "@/lib/generate/run";
+import { changeOf, hasSource, sourceOf } from "@/lib/generate/run-source";
 import { keepKit, storedKit } from "@/lib/generate/stored-kit";
 import { readTightness } from "@/lib/generate/structure";
-import { formatById, type BrandKit, type GeneratedVariant, type HookIdea, type Platform } from "@/lib/generate/types";
+import { formatById, type BrandKit, type GeneratedVariant, type Platform } from "@/lib/generate/types";
 import { ARCHETYPE_FULL } from "@/lib/taxonomy";
 
 /**
@@ -37,6 +38,9 @@ export const FORMATS = [
   { value: "li-1-1", label: "LinkedIn 1:1", shapes: [[1, 1]] },
   { value: ALL_FORMATS, label: "All sizes", shapes: [[1, 1], [4, 5], [9, 16]] },
 ] satisfies { value: string; label: string; shapes: [number, number][] }[];
+
+/** "All sizes" means one ad in each shape. LinkedIn 1:1 is left out, being the same square as Meta 1:1. */
+export const EVERY_SHAPE = ["meta-1-1", "meta-4-5", "meta-9-16", "li-1-2-1"];
 
 export type RunSetup = { format: string; goal: string | null; archetypeNo: number | null };
 
@@ -94,6 +98,11 @@ export function isLive(message: string): boolean {
 }
 
 function begin(job: Job) {
+  const run = messageOf(job)?.run;
+  if (run && !hasSource(run)) {
+    patch(job, { state: "type", text: "" });
+    return;
+  }
   if (!storedKit()) {
     needsBrand = job;
     patch(job, { state: "waiting" });
@@ -109,7 +118,7 @@ function begin(job: Job) {
 }
 
 function start(run: AskRun, note: string, say: { text: string; attached?: AskAttachment[] } | null, chat?: string) {
-  const message: RunMessage = { id: id(), role: "run", state: "queued", note, text: "", run, set: null, ads: [], refs: [], winners: 0 };
+  const message: RunMessage = { id: id(), role: "run", state: "queued", note, text: "", run, set: null, ads: [], refs: [] };
   const said: AskMessage[] = say ? [{ id: id(), role: "user", text: say.text, attached: say.attached ?? [] }] : [];
   if (chat && load().chats.some((item) => item.id === chat)) {
     change(chat, (open) => ({ ...open, at: Date.now(), messages: [...open.messages, ...said, message] }));
@@ -124,7 +133,7 @@ function pointAt(setId: string) {
   if (window.location.pathname === "/generated") window.history.replaceState(null, "", `/generated?s=${setId}`);
 }
 
-type StreamLine = BuildEvent & { error?: string; references?: RunMessage["refs"]; scan?: { winners: number } };
+type StreamLine = BuildEvent & { error?: string; references?: RunMessage["refs"] };
 
 async function build(job: Job) {
   const message = messageOf(job);
@@ -136,11 +145,11 @@ async function build(job: Job) {
   running = job;
   const { run } = message;
   const picked = runSetup();
-  const formatIds = picked.format === ALL_FORMATS ? ["meta-1-1", "meta-4-5", "meta-9-16", "li-1-2-1"] : [picked.format];
-  const { set: setId, ids } = beginRunIn(run.into, run.title, COUNT, formatIds.map((item) => formatById(item)));
+  const formatIds = picked.format === ALL_FORMATS ? EVERY_SHAPE : [picked.format];
+  const { set: setId, ids } = beginRunIn(run.into, run.title, COUNT, formatById(formatIds[0]));
   pointAt(setId);
   set({ running: true, ready: false });
-  patch(job, { state: "building", set: setId, ads: ids, text: "", refs: [], winners: 0 });
+  patch(job, { state: "building", set: setId, ads: ids, text: "", refs: [] });
   let failed = "";
   let samples = 0;
   try {
@@ -150,15 +159,14 @@ async function build(job: Job) {
       body: JSON.stringify({
         brief: run.brief,
         kit,
-        hook: run.hook,
-        formatId: formatIds[0],
+        // Every ad is made in all of these sizes.
         formatIds,
-        direction: run.direction,
-        structure: run.structure,
-        note: run.ask,
-        // A hook or a picked ad already says what kind of ad it is.
-        request: run.hook || run.from?.length ? undefined : { goal: picked.goal, archetypeNo: picked.archetypeNo },
+        request: { goal: picked.goal, archetypeNo: run.archetypeNo },
         from: run.from,
+        tightness: run.tightness,
+        layouts: run.layouts,
+        messages: run.messages,
+        direction: run.direction,
       }),
     });
     if (!response.ok) {
@@ -184,8 +192,7 @@ async function build(job: Job) {
     await readLines(response, (line) => {
       const event = JSON.parse(line) as StreamLine;
       if (event.error) throw new Error(event.error);
-      if (event.scan) patch(job, { winners: event.scan.winners });
-      else if (event.references?.length) patch(job, { refs: event.references });
+      if (event.references?.length) patch(job, { refs: event.references });
       else if (event.phase) {
         events.push(event);
         void play();
@@ -238,29 +245,35 @@ export function brandSkipped() {
 const listed = (names: string[]) => names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0] ?? "";
 const plainBrief = () => `Ads for ${storedKit()?.name ?? "the brand"}. Each one makes a single clear point.`;
 
-/** With one ad whose structure is known the run stays close to it; otherwise each new ad takes the structure of one of them. */
+/** Four ads built on one ad share its layout; with more ads each new one takes the structure of one of them. */
 function fromAds(ads: AskAttachment[], asked: string): { run: AskRun; note: string } {
   const companies = [...new Set(ads.map((ad) => ad.company))];
-  const [ad] = ads;
-  if (ads.length === 1 && ad.structure) {
-    const { archetypeNo, hookType } = ad.structure;
-    const tightness = readTightness(asked);
-    return {
-      note: `Four ads in your brand, built on the layout of the ${ad.company} ad.`,
-      run: {
-        brief: "Structure from the reference. Fresh copy in the brand kit.",
-        title: `Remix of the ${ad.company} ad`,
-        into: null,
-        hook: { id: "similar", hook: hookType || "direct", archetypeNo: archetypeNo ?? 1, archetype: ARCHETYPE_FULL[archetypeNo ?? 0] ?? "Unlabeled", example: null },
-        structure: { ...ad.structure, adId: ad.id, tightness: tightness ?? "match" },
-        ask: asked || undefined,
-      },
-    };
-  }
+  const from = ads.map((ad) => ad.id);
+  if (ads.length === 1) return {
+    note: `Four ads in your brand, all in the layout of the ${companies[0]} ad.`,
+    run: { brief: asked, title: `Remix of the ${companies[0]} ad`, into: null, from, tightness: readTightness(asked) ?? "match" },
+  };
   return {
     note: `Four ads in your brand, built on the structure of ${listed(companies)}.`,
-    run: { brief: asked || plainBrief(), title: `Built on ${listed(companies)}`, into: null, from: ads.map((item) => item.id) },
+    run: { brief: asked || plainBrief(), title: `Built on ${listed(companies)}`, into: null, from },
   };
+}
+
+/** An order without an ad to follow: the type the person named, else the one chosen next to the field. */
+function ofType(brief: string, title: string, type: number | null): { run: AskRun; note: string } {
+  const archetypeNo = type ?? runSetup().archetypeNo ?? undefined;
+  return { note: archetypeNo ? typeNote(archetypeNo) : "What kind of ads should these be?", run: { brief, title, into: null, archetypeNo } };
+}
+
+const typeNote = (archetypeNo: number) => `Four ads: ${ARCHETYPE_FULL[archetypeNo]}. Each one follows a different ad from the library.`;
+
+/** The person said which type the waiting run is. */
+export function chooseType(chat: string, message: string, archetypeNo: number) {
+  const job = { chat, message };
+  const waiting = messageOf(job);
+  if (!waiting || isLive(message)) return;
+  patch(job, { note: typeNote(archetypeNo), run: { ...waiting.run, archetypeNo } });
+  begin(job);
 }
 
 /** Remix on a library or radar ad: the chat opens and the ads start there, in the open chat or in a new one. */
@@ -279,30 +292,29 @@ export function makeFrom(chat: string, ads: { id: string; company: string; thumb
   start(run, note, { text: attached.length > 1 ? "Make ads from these" : "Make ads from this one", attached }, chat);
 }
 
-const hookOf = (variant: GeneratedVariant): HookIdea => ({ id: "more", hook: variant.headline, archetypeNo: variant.archetypeNo, archetype: variant.archetype, example: null });
-
-type Made = { set: string; run: AskRun | null; ads: CanvasSlot[] };
+type Made = { set: string; run: AskRun | null; ads: GeneratedVariant[] };
+const variantsOf = (slots: CanvasSlot[]) => slots.flatMap((slot) => slot.variant ?? []);
 
 /** The ads "bolder" or "more like 2" is about: the last ones made in the chat, else the set open on Generated. */
 function lastMade(chat: AskChat | undefined): Made | null {
   for (const item of [...(chat?.messages ?? [])].reverse()) {
     if (item.role !== "run" || item.state !== "done" || !item.set) continue;
-    const ads = slotsById(item.ads).filter((slot) => slot.variant);
+    const ads = variantsOf(slotsById(item.ads));
     if (ads.length) return { set: item.set, run: item.run, ads };
   }
   const open = currentSession();
-  const ads = canvasSlots().filter((slot) => slot.variant);
+  const ads = variantsOf(canvasSlots());
   return window.location.pathname === "/generated" && open && ads.length ? { set: open, run: null, ads } : null;
 }
 
 /** A change to ads already made, in the same set. */
-function changed(made: Made, how: { kind: "like"; index: number } | { kind: "stat" } | { kind: "bolder" }): { run: AskRun; note: string } | null {
-  const variant = (how.kind === "like" ? made.ads[how.index - 1] : made.ads[0])?.variant;
-  if (!variant) return null;
-  const run: AskRun = { brief: made.run?.brief ?? plainBrief(), title: made.run?.title ?? "", into: made.set, hook: hookOf(variant) };
-  if (how.kind === "like") return { run, note: `Four more like ad ${how.index}.` };
-  if (how.kind === "bolder") return { run: { ...run, direction: "bolder" }, note: "The same message, bolder." };
-  return { run: { ...run, direction: "stat", hook: { id: "stat", hook: "The number customers repeat", archetypeNo: 3, archetype: ARCHETYPE_FULL[3] ?? "Number", example: null } }, note: "Four ads that lead with a number." };
+function changed(made: Made, how: Parameters<typeof changeOf>[1]): { run: AskRun; note: string } | null {
+  const change = changeOf(made.ads, how);
+  if (!change) return null;
+  return {
+    run: { brief: made.run?.brief ?? plainBrief(), title: made.run?.title ?? "", into: made.set, ...change },
+    note: how.kind === "like" ? `Four more like ad ${how.index}.` : how.kind === "bolder" ? "The same ads, bolder." : "Four ads that lead with a number.",
+  };
 }
 
 /** "More like this" in an ad's detail. */
@@ -310,25 +322,26 @@ export function moreLike(variant: GeneratedVariant) {
   const setId = currentSession();
   const brief = load().chats.flatMap((chat) => chat.messages).flatMap((item) => item.role === "run" && item.set === setId ? item.run.brief : []).at(-1);
   openAsk();
-  start({ brief: brief ?? plainBrief(), title: variant.headline, into: setId, hook: hookOf(variant) }, "Four more like this one.", { text: `More like “${variant.headline}”` });
+  start({ brief: brief ?? plainBrief(), title: variant.headline, into: setId, ...changeOf([variant], { kind: "like", index: 1 }) }, "Four more like this one.", { text: `More like “${variant.headline}”` });
+}
+
+/** What an answer's plan makes. */
+function planned(plan: AskPlan, made: Made | null, title: string): { run: AskRun; note: string } {
+  const like = made && plan.like ? changed(made, { kind: "like", index: plan.like }) : null;
+  if (like) return { ...like, run: { ...like.run, brief: plan.brief } };
+  if (plan.from.length) return { note: "Four ads, built on the structure of those.", run: { brief: plan.brief, title, into: null, from: plan.from } };
+  if (plan.change && made && (!plan.type || plan.type === made.ads[0].archetypeNo)) return { note: "Four new ads with that change.", run: { brief: plan.brief, title, into: made.set, ...sourceOf(made.ads.slice(0, COUNT)) } };
+  const open = ofType(plan.brief, title, plan.type);
+  return plan.change && made ? { ...open, run: { ...open.run, into: made.set } } : open;
 }
 
 /** The answer said what to make. */
-function follow(planned: { chat: string; plan: AskPlan } | null) {
-  if (!planned || !load().make) return;
-  const { chat, plan } = planned;
-  const open = load().chats.find((item) => item.id === chat);
-  const made = lastMade(open);
+function follow(answer: { chat: string; plan: AskPlan } | null) {
+  if (!answer || !load().make) return;
+  const open = load().chats.find((item) => item.id === answer.chat);
   const said = [...(open?.messages ?? [])].reverse().find((item) => item.role === "user");
-  const like = made && plan.like ? changed(made, { kind: "like", index: plan.like }) : null;
-  start(
-    like
-      ? { ...like.run, brief: plan.brief }
-      : { brief: plan.brief, title: said?.role === "user" ? said.text : plan.brief, into: plan.change && made ? made.set : null, from: plan.from.length ? plan.from : undefined },
-    like?.note ?? (plan.from.length ? "Four ads, built on the structure of those." : "Four ads, one idea each."),
-    null,
-    chat,
-  );
+  const { run, note } = planned(answer.plan, lastMade(open), said?.role === "user" ? said.text : answer.plan.brief);
+  start(run, note, null, answer.chat);
 }
 
 /** Sends what the person wrote. A plain order makes ads at once; everything else is answered, and the answer may start a run too. */
@@ -343,13 +356,9 @@ export function send(text: string, attached: AskAttachment[] = []) {
     if (!attached.length) {
       const how = readChange(text);
       const made = how ? lastMade(chats.find((chat) => chat.id === current)) : null;
-      const next = how && made ? changed(made, how) : null;
+      const next = how && made ? changed(made, how) : isOrder(text) ? ofType(text, text, readType(text)) : null;
       if (next) {
         start(next.run, next.note, { text });
-        return;
-      }
-      if (isOrder(text)) {
-        start({ brief: text, title: text, into: null }, "Four ads, each built on a different ad that works.", { text });
         return;
       }
     }

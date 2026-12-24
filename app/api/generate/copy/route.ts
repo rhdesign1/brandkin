@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { generationActor } from "@/lib/generate/access";
 import { rewriteCopy } from "@/lib/generate/run";
-import type { BrandKit } from "@/lib/generate/types";
+import { runKit } from "@/lib/generate/store";
 
 export const dynamic = "force-dynamic";
 
@@ -12,12 +12,12 @@ export async function POST(request: Request) {
     headline?: string;
     body?: string;
     cta?: string;
-    kit?: BrandKit | null;
+    kit?: unknown;
   };
   if (!body.headline?.trim()) return NextResponse.json({ error: "A headline is required." }, { status: 400 });
   const copy = await rewriteCopy(
     { headline: body.headline, body: body.body || "", cta: body.cta || "See the product" },
-    body.kit ?? null,
+    await runKit(actor.userId, body.kit),
   );
   return NextResponse.json(copy);
 }
