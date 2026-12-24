@@ -5,6 +5,7 @@ import { fitting, lacks, type Stock } from "@/lib/generate/readiness";
 import type { Ad } from "@/lib/types";
 import { familyOf, type Built, type FamilyId } from "@/lib/render/families";
 import type { AdFormat, BrandKit } from "@/lib/generate/types";
+import type { Tilt } from "@/lib/radar/category";
 
 /** What the person asked for before a run. Every field is optional: empty means Adkin chooses. */
 export type AdRequest = {
@@ -142,6 +143,8 @@ export type PickHelp = {
   stock?: Stock;
   /** How near each ad's idea is to the brief, 0 to 1. */
   near?: Map<string, number>;
+  /** The category's most common opening and layout: to lean on, or to keep away from. */
+  tilt?: Tilt | null;
 };
 
 /**
@@ -152,7 +155,7 @@ export type PickHelp = {
 export function pickReferences(ads: Ad[], input: { brief: string; kit: BrandKit | null; format: AdFormat; request: AdRequest; count: number; seed: string } & PickHelp): ReferenceAd[] {
   const random = seeded(input.seed);
   const wanted = input.request.archetypeNo;
-  const { blueprints, stock, near } = input;
+  const { blueprints, stock, near, tilt } = input;
   const fills = (ad: Ad) => {
     if (!stock) return true;
     const read = readBlueprint(blueprints?.get(ad.id));
@@ -164,14 +167,26 @@ export function pickReferences(ads: Ad[], input: { brief: string; kit: BrandKit 
     const read = readBlueprint(row);
     return (read ? 1 + ((row?.craft_score ?? CRAFT) - CRAFT) * 0.5 + (row?.status === "verified" ? 1 : 0) : 0) + (near?.get(ad.id) ?? 0) * 4;
   };
+  const usual = (ad: Ad) => {
+    const read = readBlueprint(blueprints?.get(ad.id));
+    return { layout: Boolean(tilt?.layout) && (read?.layoutCode ?? ad.layout) === tilt?.layout, hook: Boolean(tilt?.hook) && (read?.copy.hookType ?? ad.hookType) === tilt?.hook };
+  };
+  const leaning = (ad: Ad) => {
+    if (!tilt) return 0;
+    const same = usual(ad);
+    return ((same.layout ? 3 : 0) + (same.hook ? 2 : 0)) * (tilt.lean === "follow" ? 1 : -1);
+  };
   const ranked = ads
     .filter((ad) => ad.reviewStatus !== "rejected" && !/video/i.test(ad.format ?? "") && ad.archetypeNo != null && (ad.layout || ad.visualDescription))
     // One read as poorly made, or as wrong, is no example. One not read yet still counts by its tags.
     .filter((ad) => { const row = blueprints?.get(ad.id); return !row || (row.status !== "wrong" && row.status !== "rejected" && (row.craft_score ?? CRAFT) >= CRAFT); })
-    .map((ad) => ({ ad, score: scoreAd(ad, input) + extra(ad) + random() * 1.5 }))
+    .map((ad) => ({ ad, score: scoreAd(ad, input) + extra(ad) + leaning(ad) + random() * 1.5 }))
     .sort((a, b) => b.score - a.score)
     .map(({ ad }) => ad);
-  const typed = wanted == null ? ranked : ranked.filter((ad) => ad.archetypeNo === wanted);
+  const same = wanted == null ? ranked : ranked.filter((ad) => ad.archetypeNo === wanted);
+  // To stand out, the layout the whole category uses is left out, as long as enough others are there.
+  const apart = tilt?.lean === "counter" ? same.filter((ad) => !usual(ad).layout) : same;
+  const typed = apart.length >= input.count ? apart : same;
   // An ad whose layout the brand can fill comes before one it would have to change.
   const ready = new Set(typed.filter(fills));
   const ofType = [...typed.filter((ad) => ready.has(ad)), ...typed.filter((ad) => !ready.has(ad))];

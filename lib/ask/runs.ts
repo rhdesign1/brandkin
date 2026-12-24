@@ -13,6 +13,7 @@ import { changeOf, hasSource, sourceOf } from "@/lib/generate/run-source";
 import { keepKit, storedKit } from "@/lib/generate/stored-kit";
 import { readTightness } from "@/lib/generate/structure";
 import { formatById, type BrandKit, type GeneratedVariant, type Platform } from "@/lib/generate/types";
+import type { Lean } from "@/lib/radar/category";
 import { ARCHETYPE_FULL } from "@/lib/taxonomy";
 
 /**
@@ -131,18 +132,18 @@ function needsPick(run: AskRun): boolean {
 }
 
 /** Looks up the ads this type may build on. When that fails the run starts on the ones the server picks, as it always could. */
-async function offer(job: Job) {
-  const run = messageOf(job)?.run;
+async function offer(job: Job, keep = false) {
+  const { run, offer: before } = messageOf(job) ?? {};
   if (!run || offering.has(job.message)) return;
   offering.add(job.message);
-  patch(job, { state: "pick", text: "", offer: undefined, note: pickNote(run.archetypeNo ?? 1) });
+  patch(job, { state: "pick", text: "", offer: keep ? before : undefined, note: pickNote(run.archetypeNo ?? 1) });
   const picked = runSetup();
   let found: Omit<AskOffer, "chosen"> | null = null;
   try {
     const response = await fetch("/api/generate/options", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ brief: run.brief, archetypeNo: run.archetypeNo, goal: picked.goal, formatId: picked.format === ALL_FORMATS ? EVERY_SHAPE[0] : picked.format, seed: `${job.message}:${looks += 1}`, kit: storedKit() }),
+      body: JSON.stringify({ brief: run.brief, archetypeNo: run.archetypeNo, goal: picked.goal, formatId: picked.format === ALL_FORMATS ? EVERY_SHAPE[0] : picked.format, seed: `${job.message}:${looks += 1}`, kit: storedKit(), lean: run.lean }),
       signal: AbortSignal.timeout(15_000),
     });
     if (response.ok) found = (await response.json()) as Omit<AskOffer, "chosen">;
@@ -172,6 +173,15 @@ export function pickTightness(chat: string, message: string, tightness: AskRun["
   const job = { chat, message };
   const run = messageOf(job)?.run;
   if (run) patch(job, { run: { ...run, tightness } });
+}
+
+/** Fit in with the category or stand out: the ads on offer change with it. */
+export function pickLean(chat: string, message: string, lean: Lean | null) {
+  const job = { chat, message };
+  const run = messageOf(job)?.run;
+  if (!run || isLive(message) || (run.lean ?? null) === lean) return;
+  patch(job, { run: { ...run, lean: lean ?? undefined } });
+  void offer(job, true);
 }
 
 /** Other ads of the same type. */
@@ -283,6 +293,7 @@ async function build(job: Job) {
         layouts: run.layouts,
         messages: run.messages,
         direction: run.direction,
+        lean: run.lean,
       }),
     });
     if (!response.ok) {
@@ -436,7 +447,7 @@ function changed(made: Made, how: Parameters<typeof changeOf>[1]): { run: AskRun
   const change = changeOf(made.ads, how);
   if (!change) return null;
   return {
-    run: { brief: made.run?.brief ?? plainBrief(), title: made.run?.title ?? "", into: made.set, ...change },
+    run: { brief: made.run?.brief ?? plainBrief(), title: made.run?.title ?? "", into: made.set, ...(made.run?.lean ? { lean: made.run.lean } : {}), ...change },
     note: how.kind === "like" ? `Four more like ad ${how.index}.` : how.kind === "bolder" ? "The same ads, bolder." : "Four ads that lead with a number.",
   };
 }

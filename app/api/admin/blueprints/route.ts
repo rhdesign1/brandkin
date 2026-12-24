@@ -5,11 +5,16 @@ import { readable, sampleAds, toRead } from "@/lib/blueprint/plan";
 import { listBatches, listBlueprints, patchBlueprint, type BlueprintStatus } from "@/lib/blueprint/store";
 import { claudeReady } from "@/lib/claude";
 import { capabilities } from "@/lib/plan";
+import { readNewAds } from "@/lib/radar/read-new";
+import { listWatched } from "@/lib/radar/store";
 import { loadAds } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 120;
+
+/** Competitors' ads read by one call; the page calls until none is left. */
+const RADAR_AT_ONCE = 12;
 
 const VERDICTS: Record<string, BlueprintStatus> = { correct: "verified", wrong: "wrong", reject: "rejected", undo: "extracted" };
 
@@ -19,13 +24,14 @@ async function admin() {
 }
 
 export async function GET() {
-  if (!(await admin())) return Response.json({ error: "Admin plan is required." }, { status: 403 });
-  return Response.json(await blueprintOverview());
+  const actor = await admin();
+  if (!actor) return Response.json({ error: "Admin plan is required." }, { status: 403 });
+  return Response.json(await blueprintOverview(actor.userId));
 }
 
 /**
  * send: one batch of ads to read. Each call is paid for, so it happens only on a click that named the price.
- * collect: saves one finished batch. review: a person's verdict on one reading.
+ * radar: reads a few of the watched competitors' ads, for the same kind of click. collect: saves one finished batch. review: a person's verdict on one reading.
  */
 export async function POST(request: Request) {
   const actor = await admin();
@@ -40,6 +46,7 @@ export async function POST(request: Request) {
       return Response.json({ ok: true });
     }
     if (!claudeReady()) return Response.json({ error: "ANTHROPIC_API_KEY is not set." }, { status: 503 });
+    if (body.action === "radar") return Response.json(await readNewAds(await listWatched(actor.userId), RADAR_AT_ONCE));
     const [{ ads }, known, batches] = await Promise.all([loadAds(), listBlueprints(true), listBatches()]);
     const running = batches.filter((batch) => batch.status === "running");
 

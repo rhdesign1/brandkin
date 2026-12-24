@@ -6,6 +6,7 @@ import { slotsById } from "@/lib/generate/canvas-store";
 import { storedKit } from "@/lib/generate/stored-kit";
 import type { RunChange } from "@/lib/generate/run-source";
 import type { Tightness } from "@/lib/generate/structure";
+import type { Category, Lean } from "@/lib/radar/category";
 import type { AskAd, AskAnswer, AskPlan, AskTurn } from "@/lib/ask/types";
 
 /** An ad the person put next to a question. */
@@ -23,6 +24,8 @@ export type AskRun = RunChange & {
   tightness?: Tightness;
   /** The ads in `from` were chosen from the ones Adkin offered for a type. */
   picked?: boolean;
+  /** Fit in with what the watched competitors do, or stand out from it. */
+  lean?: Lean;
 };
 
 /** Library ads a type may build on, shown before anything is made. */
@@ -30,6 +33,8 @@ export type AskOffer = {
   refs: { id: string; company: string; thumb: string; href?: string; layout: string }[];
   /** What the brand lacks for this type, and where to add it. */
   gaps: { need: string; text: string; action: string; href: string }[];
+  /** What the watched competitors do with this type; null when the Radar holds too few of their ads. */
+  category?: Category | null;
   /** Runs left today. */
   left: number;
   chosen: string[];

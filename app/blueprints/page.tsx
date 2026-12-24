@@ -13,7 +13,7 @@ export default async function BlueprintsPage() {
   if (!actor || !capabilities(actor.plan).inbox) redirect("/");
   return (
     <AppShell admin crumb={<Crumb items={["Blueprints"]} />} clerk={clerkConfigured()}>
-      <BlueprintReview first={await blueprintOverview()} />
+      <BlueprintReview first={await blueprintOverview(actor.userId)} />
     </AppShell>
   );
 }

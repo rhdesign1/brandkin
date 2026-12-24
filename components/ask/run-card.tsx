@@ -10,11 +10,12 @@ import { TypeChoice } from "@/components/ask/type-choice";
 import { GenHaze } from "@/components/generated-card";
 import { Hi, hi } from "@/components/hugeicon";
 import { RefThumb } from "@/components/ref-thumb";
-import { chooseType, isLive, leaveQueue, makePicked, offerAgain, pickRef, pickTightness, runAgain, showAd } from "@/lib/ask/runs";
+import { chooseType, isLive, leaveQueue, makePicked, offerAgain, pickLean, pickRef, pickTightness, runAgain, showAd } from "@/lib/ask/runs";
 import type { RunMessage } from "@/lib/ask/store";
 import { phaseAtLeast, type BuildPhase } from "@/lib/generate/build";
 import { useCurrentSession, useSlotsById, type CanvasSlot } from "@/lib/generate/canvas-store";
 import { openHere } from "@/lib/open-ad";
+import { categoryText, type Category, type Lean } from "@/lib/radar/category";
 
 const AgainIcon = hi(ReloadIcon);
 
@@ -56,11 +57,43 @@ function RunAd({ slot, order, message }: { slot: CanvasSlot; order: number; mess
   );
 }
 
+const LEAN_ITEMS: { value: Lean | "none"; label: string }[] = [{ value: "none", label: "Ignore them" }, { value: "follow", label: "Fit in" }, { value: "counter", label: "Stand out" }];
+
+/** What the watched competitors do with this type of ad, and whether the new ones go along. */
+function RunCategory({ category, lean, busy, onLean }: { category: Category; lean: Lean | null; busy: boolean; onLean: (lean: Lean | null) => void }) {
+  const { crowded, longest } = category;
+  return (
+    <section aria-label="Your competitors" className="grid gap-ws-5">
+      <div className="ask-text"><p className="font-medium">Your competitors</p></div>
+      <p className="ask-text">{categoryText(category)}</p>
+      {longest.length ? (
+        <div className="grid gap-ws-4">
+          <p className="text-[14px] leading-[20px] text-ws-muted">Running the longest, which hints that they work</p>
+          <div className="flex gap-ws-4">
+            {longest.map((ad) => (
+              <Link key={ad.id} href={ad.href} title={`${ad.company}, ${ad.days} days`} aria-label={`The ${ad.company} ad, running ${ad.days} days`} className="ask-ref" onClick={(event) => {
+                if (!(event.metaKey || event.ctrlKey || event.shiftKey) && openHere(`radar-${ad.id}`)) event.preventDefault();
+              }}>
+                <RefThumb src={ad.thumb} company={ad.company} className="size-full object-cover" />
+              </Link>
+            ))}
+          </div>
+        </div>
+      ) : null}
+      {crowded && lean !== "counter" ? <InlineAlert status="warning" orientation="vertical" persistent message={`${Math.round(crowded.share * 100)}% of these ads ${crowded.kind === "hook" ? "open with" : "use"} ${crowded.label}. One more may go unnoticed.`} /> : null}
+      <SegmentedControl aria-label="Next to your competitors, these ads should" size="sm" className="self-start" value={lean ?? "none"} onValueChange={(value) => { if (!busy) onLean(value === "follow" || value === "counter" ? value : null); }}>
+        {LEAN_ITEMS.map((item) => <SegmentedControl.Item key={item.value} value={item.value}>{item.label}</SegmentedControl.Item>)}
+      </SegmentedControl>
+    </section>
+  );
+}
+
 /** The library ads a type may build on. Up to four are chosen, and one button makes the ads. */
 function RunPick({ chat, message }: { chat: string; message: RunMessage }) {
   const { offer, run } = message;
   if (!offer) return <p className="ask-wait" role="status">Finding ads of this type</p>;
-  const { refs, chosen, gaps, left } = offer;
+  const { refs, chosen, gaps, left, category } = offer;
+  const busy = isLive(message.id);
   return (
     <>
       <div role="group" aria-label="Ads to build on" className="ask-offers">
@@ -75,17 +108,18 @@ function RunPick({ chat, message }: { chat: string; message: RunMessage }) {
         })}
       </div>
       <p className="ask-text">{chosen.length === 1 ? "All four ads follow this one and differ in what they say." : chosen.length ? `Each new ad follows one of these ${chosen.length}.` : "Choose at least one ad."}</p>
+      <SegmentedControl aria-label="How close to stay to these ads" size="sm" className="self-start" value={run.tightness === "looser" ? "looser" : "match"} onValueChange={(value) => pickTightness(chat, message.id, value === "looser" ? "looser" : "match")}>
+        <SegmentedControl.Item value="match">Close to them</SegmentedControl.Item>
+        <SegmentedControl.Item value="looser">Inspired by them</SegmentedControl.Item>
+      </SegmentedControl>
       {gaps.map((gap) => (
         <InlineAlert key={gap.need} status="info" orientation="vertical" persistent message={`${gap.text} Without it, these ads use another layout.`}>
           <InlineAlert.Action asChild><Link href={gap.href}>{gap.action}</Link></InlineAlert.Action>
         </InlineAlert>
       ))}
-      <SegmentedControl aria-label="How close to stay to these ads" size="sm" className="self-start" value={run.tightness === "looser" ? "looser" : "match"} onValueChange={(value) => pickTightness(chat, message.id, value === "looser" ? "looser" : "match")}>
-        <SegmentedControl.Item value="match">Close to them</SegmentedControl.Item>
-        <SegmentedControl.Item value="looser">Inspired by them</SegmentedControl.Item>
-      </SegmentedControl>
+      {category ? <RunCategory category={category} lean={run.lean ?? null} busy={busy} onLean={(lean) => pickLean(chat, message.id, lean)} /> : null}
       <div className="flex flex-wrap items-center gap-ws-4">
-        <Button type="button" size="sm" preset="filled" variant="primary" disabled={!chosen.length || left < 1} onClick={() => makePicked(chat, message.id)}>Make 4 ads</Button>
+        <Button type="button" size="sm" preset="filled" variant="primary" disabled={busy || !chosen.length || left < 1} onClick={() => makePicked(chat, message.id)}>Make 4 ads</Button>
         <Button type="button" size="sm" preset="border" variant="secondary" onClick={() => offerAgain(chat, message.id)}>Show other ads</Button>
       </div>
       <p className="text-[14px] leading-[20px] text-ws-muted">{left > 0 ? `Uses 1 of your ${left} ${left === 1 ? "run" : "runs"} left today.` : "You have used all your runs for today. You can make more ads tomorrow."}</p>

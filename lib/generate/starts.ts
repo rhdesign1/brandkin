@@ -8,6 +8,7 @@ import type { Stock } from "@/lib/generate/readiness";
 import { pickReferences, readBlueprint, toReference, type AdRequest, type ReferenceAd } from "@/lib/generate/references";
 import type { AdFormat, BrandKit } from "@/lib/generate/types";
 import { supabaseConfigured } from "@/lib/auth";
+import type { Tilt } from "@/lib/radar/category";
 import { canOpenAd } from "@/lib/search";
 import { loadAds } from "@/lib/store";
 import { supabaseRest } from "@/lib/supabase-rest";
@@ -46,7 +47,7 @@ async function nearIdeas(brief: string, type: number | null): Promise<Map<string
 }
 
 /** The library's best ads for what was asked, one per new ad, that this brand can fill. */
-export async function libraryStarts(input: { brief: string; kit: BrandKit | null; stock: Stock; format: AdFormat; request: AdRequest; count: number; seed: string }): Promise<{ references: ReferenceAd[]; words: LeakSource[] }> {
+export async function libraryStarts(input: { brief: string; kit: BrandKit | null; stock: Stock; format: AdFormat; request: AdRequest; count: number; seed: string; tilt?: Tilt | null }): Promise<{ references: ReferenceAd[]; words: LeakSource[] }> {
   const [{ ads }, blueprints] = await Promise.all([loadAds(), knownBlueprints()]);
   const near = blueprints.size ? await nearIdeas(input.brief, input.request.archetypeNo) : undefined;
   const references = pickReferences(ads.filter((ad) => canOpenAd(ad, defaultFilters())), { ...input, blueprints, near });

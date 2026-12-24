@@ -2,6 +2,8 @@ import { disagreements, type Blueprint, type Requirement } from "@/lib/blueprint
 import { readable, readingTokens, sampleAds, toRead } from "@/lib/blueprint/plan";
 import { listBatches, listBlueprints, type BlueprintRow, type BlueprintStatus } from "@/lib/blueprint/store";
 import { claudeCost, claudeModels, claudeReady } from "@/lib/claude";
+import { unreadAds } from "@/lib/radar/read-new";
+import { listWatched, radarStorage } from "@/lib/radar/store";
 import { FAMILIES, FAMILY_IDS, familyOf, isFamily } from "@/lib/render/families";
 import { loadAds } from "@/lib/store";
 import type { Ad } from "@/lib/types";
@@ -36,6 +38,8 @@ export type BlueprintOverview = {
   failed: number;
   left: number;
   running: number;
+  /** Ads of the competitors this admin watches that nobody has read yet, and what reading them costs. */
+  radar: { left: number; usd: number };
   spent: number;
   cost: { pilot: number; rest: number; second: number };
   models: { first: string; second: string };
@@ -77,8 +81,9 @@ export function familyList(ads: Ad[], rows: Map<string, BlueprintRow>): Blueprin
     .sort((a, b) => b.count - a.count);
 }
 
-export async function blueprintOverview(): Promise<BlueprintOverview> {
-  const { ads } = await loadAds();
+/** `userId` is the admin, for the competitors they watch. */
+export async function blueprintOverview(userId: string): Promise<BlueprintOverview> {
+  const [{ ads }, unread] = await Promise.all([loadAds(), radarStorage() ? listWatched(userId).then(unreadAds).then((list) => list.length).catch(() => 0) : 0]);
   const all = readable(ads);
   let table = true;
   const [rows, batches] = await Promise.all([listBlueprints(true), listBatches()]).catch(() => {
@@ -101,6 +106,7 @@ export async function blueprintOverview(): Promise<BlueprintOverview> {
     failed: all.filter((ad) => rows.get(ad.id)?.status === "failed").length,
     left,
     running: running.length,
+    radar: { left: unread, usd: claudeCost(models.reader, readingTokens(unread)) },
     spent: batches.reduce((sum, batch) => sum + batch.cost_usd, 0),
     cost: { pilot: price(models.reader, Math.min(PILOT, left)), rest: price(models.reader, left), second: price(models.secondReader, secondLeft) },
     models: { first: models.reader, second: models.secondReader },

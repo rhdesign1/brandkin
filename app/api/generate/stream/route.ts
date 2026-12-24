@@ -1,5 +1,6 @@
 import { generationActor } from "@/lib/generate/access";
 import { keepPicture } from "@/lib/generate/keep-picture";
+import { watchedCategory } from "@/lib/generate/competitor-refs";
 import { finishGeneration, logVariant, startGeneration } from "@/lib/generate/log";
 import { takeRun } from "@/lib/generate/quota";
 import { stockOf } from "@/lib/generate/readiness";
@@ -10,6 +11,7 @@ import { guardFor, libraryStarts, pickedStarts } from "@/lib/generate/starts";
 import { runKit } from "@/lib/generate/store";
 import { mergeStyle, readStyle, readUploads, uploadReference } from "@/lib/generate/style-read";
 import { proofsFor } from "@/lib/proof/store";
+import { LEANS, tiltOf, type Lean } from "@/lib/radar/category";
 import { asFamily } from "@/lib/render/design";
 import { ARCHETYPE_FULL } from "@/lib/taxonomy";
 import { AD_FORMATS, formatById } from "@/lib/generate/types";
@@ -51,6 +53,8 @@ export async function POST(request: Request) {
     /** A follow-up keeps the messages (headlines) and the layouts of the ads it changes. */
     messages?: unknown;
     layouts?: unknown;
+    /** Fit in with what the watched competitors do, or stand out from it. */
+    lean?: unknown;
     /** Read from the ads the person uploaded: their style, and how each is built. */
     style?: unknown;
     uploads?: unknown;
@@ -63,7 +67,7 @@ export async function POST(request: Request) {
   const direction = clip(body.direction, 40);
   if (!hasSource({ archetypeNo: ask.archetypeNo, from: ids, uploads: uploads.length })) return Response.json({ error: PICK_A_START, code: "needs_type" }, { status: 400 });
 
-  const [saved, picked] = await Promise.all([runKit(actor.userId, body.kit), pickedStarts(actor.userId, ids)]);
+  const [saved, picked, watched] = await Promise.all([runKit(actor.userId, body.kit), pickedStarts(actor.userId, ids), watchedCategory(actor.userId, ask.archetypeNo)]);
   if (ids.length && !picked.references.length && ask.archetypeNo == null) return Response.json({ error: "That ad is not available any more. Pick another one to build on." }, { status: 404 });
   const quota = takeRun(actor.userId, actor.plan);
   if (!quota.ok) return Response.json({ error: `You have used all ${quota.limit} runs for today. You can make more ads tomorrow.`, quota }, { status: 429 });
@@ -75,10 +79,11 @@ export async function POST(request: Request) {
   const runId = Date.now().toString(36);
   const proofs = await proofsFor(actor.userId, kit);
   const own = [...picked.references, ...uploads.slice(0, COUNT).map(uploadReference)];
+  const tilt = tiltOf(watched.category, LEANS.includes(body.lean as Lean) ? (body.lean as Lean) : null);
   // Without ads of the person's choice, a type builds on the library's best ads of that type.
   const { references, words } = own.length
     ? { references: own, words: picked.words }
-    : await libraryStarts({ brief: said, kit, stock: stockOf(kit, proofs), format: formats[0], request: ask, count: COUNT, seed: `${said}:${runId}` });
+    : await libraryStarts({ brief: said, kit, stock: stockOf(kit, proofs), format: formats[0], request: ask, count: COUNT, seed: `${said}:${runId}`, tilt });
   const layouts = texts(body.layouts, 20).flatMap((id) => asFamily(id) ?? []).slice(0, COUNT);
   const plan: RunPlan = {
     brief: ask.goal ? `${said.replace(/[.\s]+$/, "")}${said ? ". " : ""}Goal: ${goalById(ask.goal)?.label}` : said,
@@ -93,7 +98,8 @@ export async function POST(request: Request) {
     layouts: layouts.length ? layouts : direction === "stat" ? ["stat"] : [],
     messages: texts(body.messages, 240).slice(0, COUNT),
     direction,
-    guard: guardFor(words, kit, said),
+    tilt,
+    guard: guardFor([...words, ...watched.words], kit, said),
   };
   const [first] = planAds(plan);
   const shown = references.filter((reference) => reference.company);

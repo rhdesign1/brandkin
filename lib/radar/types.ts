@@ -74,6 +74,8 @@ export type RadarStructure = {
   visualDescription: string | null;
   /** How it is built, read from its picture once. Codes, boxes and roles only. */
   blueprint?: Blueprint | null;
+  /** The colour it is remembered by, as a word (lib/radar/colour.ts). */
+  colour?: string | null;
 };
 
 /** How many competitors each plan may watch. Trial sees the radar with a few, a plan opens the rest. */

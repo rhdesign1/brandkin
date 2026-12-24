@@ -1,11 +1,12 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { tooMany } from "@/lib/rate-limit";
 import { radarActor } from "@/lib/radar/access";
 import { radarProvider } from "@/lib/radar/provider";
+import { readNewAds } from "@/lib/radar/read-new";
 import { collectRuns, competitorById, listWatched, openRuns, syncCompetitor } from "@/lib/radar/store";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 /**
  * POST { competitorId? } reads a competitor's ads again (Refresh), at most once a day per company.
@@ -49,5 +50,7 @@ export async function GET() {
   const result = radarProvider().configured()
     ? await collectRuns(watched.map((item) => item.id))
     : { pending: 0, stored: 0 };
+  // Once every run is in, the ads that have run the longest are read for how they are built.
+  if (result.stored && !result.pending) after(() => readNewAds(watched).catch((error) => console.error("[radar] new ads were not read:", error)));
   return NextResponse.json({ ...result, competitors: result.stored ? await listWatched(actor.userId) : watched });
 }

@@ -176,6 +176,24 @@ export function BlueprintReview({ first }: { first: BlueprintOverview }) {
     }
   }
 
+  async function readRadar() {
+    setBusy("radar");
+    setError(null);
+    try {
+      for (let left = 1; left > 0; ) {
+        const answer = await call({ action: "radar" });
+        // Nothing read this time means the rest will not be read either.
+        left = answer.read ? Number(answer.left) || 0 : 0;
+        if (!answer.read && Number(answer.failed)) setError(`${answer.failed} of the competitors' ads could not be read. Try again later.`);
+        await refresh();
+      }
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not read the competitors' ads.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   const statusOf: Record<Exclude<View, "families">, string> = { open: "extracted", verified: "verified", wrong: "wrong", rejected: "rejected" };
   const shown = view === "families" ? [] : data.sample.filter((item) => item.status === statusOf[view] && item.blueprint);
   const queue = [...shown.filter((item) => !skipped.includes(item.id)), ...shown.filter((item) => skipped.includes(item.id))];
@@ -211,6 +229,9 @@ export function BlueprintReview({ first }: { first: BlueprintOverview }) {
           </p>
         </div>
         <div className="flex flex-wrap gap-ws-5">
+          {data.radar.left ? (
+            <Button size="md" preset="border" variant="secondary" disabled={!data.ready.key || Boolean(busy)} onClick={() => void readRadar()}>{busy === "radar" ? `Reading, ${data.radar.left} left…` : `Read ${data.radar.left} ads by competitors, about ${dollars(data.radar.usd)}`}</Button>
+          ) : null}
           {data.secondLeft && data.read >= 100 ? (
             <Button size="md" preset="border" variant="secondary" disabled={blocked || Boolean(busy)} onClick={() => void send("second", "second")}>{busy === "second" ? "Sending…" : `Second opinion on ${data.secondLeft}, about ${dollars(data.cost.second)}`}</Button>
           ) : null}

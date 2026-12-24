@@ -2,6 +2,7 @@ import { cleanWords, wordIssues, type WordRules } from "@/lib/generate/ad-words"
 import { typeName } from "@/lib/generate/concept";
 import { judge, type Critique } from "@/lib/generate/critic";
 import type { LeakSource } from "@/lib/generate/leak";
+import { nearLines } from "@/lib/generate/near";
 import { picturePrompt, pictureRatio } from "@/lib/generate/picture";
 import { generateSupportingImage } from "@/lib/generate/providers";
 import { rewriteCopy } from "@/lib/generate/run";
@@ -110,10 +111,22 @@ async function repaired(variant: GeneratedVariant, repair: Repair, input: Inspec
   return { ...(clean ?? next), headline: clean?.headline ?? variant.headline, lines: [variant.headline, ...(variant.lines ?? [])].filter((line) => line !== clean?.headline) };
 }
 
-export async function inspectAd(input: InspectInput): Promise<Inspected> {
+/** The ad under a headline that is not another company's idea in other words. A customer's words are nobody else's. */
+async function own(variant: GeneratedVariant, input: InspectInput): Promise<{ variant: GeneratedVariant; near: boolean }> {
+  if (designOf(variant).family === "quote") return { variant, near: false };
+  const others = (variant.lines ?? []).slice(0, 6);
+  const near = await nearLines([variant.headline, ...others], input.guard.texts);
+  if (!near.has(variant.headline)) return { variant: { ...variant, lines: variant.lines?.filter((line) => !near.has(line)) }, near: false };
+  const next = cleanWords({ ...variant, headline: "", lines: others.filter((line) => !near.has(line)) }, input);
+  return next?.headline ? { variant: next, near: false } : { variant, near: true };
+}
+
+export async function inspectAd(given: InspectInput): Promise<Inspected> {
   const started = Date.now();
+  const checked = await own(given.variant, given);
+  const input = { ...given, variant: checked.variant };
   const left = () => input.budgetMs - (Date.now() - started);
-  const said = wordIssues(input.variant, input);
+  const said: Issue[] = [...wordIssues(input.variant, input), ...(checked.near ? [{ code: "copied" as const, message: "The headline says the same as a competitor's ad.", blocking: true }] : [])];
   const clean = blocking(said).length ? cleanWords(input.variant, input) : input.variant;
   let usd = 0;
   const ended = (look: Look, passed: boolean, revised: boolean): Inspected => ({
@@ -131,7 +144,7 @@ export async function inspectAd(input: InspectInput): Promise<Inspected> {
       ms: Date.now() - started,
     },
   });
-  if (!clean) return ended({ variant: input.variant, png: null, issues: said, critique: null, missingFonts: [] }, false, false);
+  if (!clean || checked.near) return ended({ variant: input.variant, png: null, issues: said, critique: null, missingFonts: [] }, false, false);
 
   const look = async (variant: GeneratedVariant): Promise<Look> => {
     const drawn = await draw(variant, input);

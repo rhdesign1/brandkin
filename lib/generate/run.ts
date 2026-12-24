@@ -9,7 +9,9 @@ import { composeText, generateSupportingImage, providerStatus } from "@/lib/gene
 import { familiesFor, fitting, mediaFor, personOf, stockOf, type Stock } from "@/lib/generate/readiness";
 import { referenceBrief, type ReferenceAd } from "@/lib/generate/references";
 import { structureBrief, type Tightness } from "@/lib/generate/structure";
-import { palette } from "@/lib/generate/templates";
+import { darkGround, palette, type Ground } from "@/lib/generate/templates";
+import type { Tilt } from "@/lib/radar/category";
+import { hexColour } from "@/lib/radar/colour";
 import { quoteByline, type AdFormat, type BrandKit, type GeneratedVariant, type HookIdea, type VariantReference } from "@/lib/generate/types";
 import { mergeProofs, type BrandProof } from "@/lib/proof/proofs";
 import type { AdDesign } from "@/lib/render/design";
@@ -159,8 +161,8 @@ export type RunPlan = {
   /** A follow-up keeps the messages of the ads it changes, given by their headlines: one per ad, or one for all. */
   messages?: string[];
   direction?: string | null;
-  /** What the category does, in codes: to lean on or to leave alone. */
-  category?: string | null;
+  /** What the watched competitors do most, to lean on or to keep away from. */
+  tilt?: Tilt | null;
   /** Other companies' names and lines, for checking what was written. Never sent to a model. */
   guard?: Guard;
 };
@@ -168,10 +170,22 @@ export type RunPlan = {
 /** `wanted` is the layout of the ad it follows; `layout` the one the brand can fill. */
 export type AdPlan = { reference: ReferenceAd | null; archetypeNo: number; wanted: AdLayout; layout: AdLayout; params: RenderParams };
 
+/** The colour an ad stands on, as people would name it. */
+function groundColour(ground: Ground, kit: BrandKit | null): string | null {
+  const colors = palette(kit, ground);
+  return hexColour(ground === "page" ? colors.bg : ground === "dark" ? darkGround(colors) : colors.groundBase ?? colors.accent);
+}
+
+/** Another of the brand's own grounds, when this one has the colour the whole category uses. */
+function apartFrom(colour: string | null, ground: Ground, kit: BrandKit | null): Ground {
+  if (!colour || groundColour(ground, kit) !== colour) return ground;
+  return (["full", "dark", "page"] as const).find((other) => groundColour(other, kit) !== colour) ?? ground;
+}
+
 const nth = <T,>(items: T[] | undefined, index: number): T | null => (items?.length ? items[index % items.length] : null);
 
 /** Which ad each new one follows, and so its type and its layout. Nothing here changes a layout to make a set look varied. */
-export function planAds(input: Pick<RunPlan, "references" | "archetypeNo" | "layouts" | "kit" | "count" | "proofs" | "tightness"> & { brief?: string }, stock: Stock = stockOf(input.kit, input.proofs ?? mergeProofs(input.kit, null))): AdPlan[] {
+export function planAds(input: Pick<RunPlan, "references" | "archetypeNo" | "layouts" | "kit" | "count" | "proofs" | "tightness" | "tilt"> & { brief?: string }, stock: Stock = stockOf(input.kit, input.proofs ?? mergeProofs(input.kit, null))): AdPlan[] {
   const count = Math.min(8, Math.max(1, input.count ?? 4));
   const fidelity = input.tightness === "looser" ? "inspired" : "close";
   return Array.from({ length: count }, (_, index) => {
@@ -182,7 +196,8 @@ export function planAds(input: Pick<RunPlan, "references" | "archetypeNo" | "lay
     const ready = own.filter((id) => fitting(id, stock, input.brief) === id);
     const wanted = nth(input.layouts, index) ?? reference?.family ?? nth(ready.length ? ready : own, index) ?? "split";
     const layout = fitting(wanted, stock, input.brief);
-    return { reference, archetypeNo, wanted, layout, params: reference ? paramsOf(layout, reference.built, fidelity) : defaultParams(layout) };
+    const params = reference ? paramsOf(layout, reference.built, fidelity) : defaultParams(layout);
+    return { reference, archetypeNo, wanted, layout, params: { ...params, ground: apartFrom(input.tilt?.colour ?? null, params.ground, input.kit) } };
   });
 }
 
@@ -200,7 +215,7 @@ export function adPrompt(input: RunPlan, plan: AdPlan, index: number, count: num
     input.brief ? `Brief: ${input.brief.replace(/[.\s]+$/, "")}.` : "",
     message ? `Keep the message of this headline, which is the brand's own, and say it in new words: "${message}".` : "",
     brandFacts(input.kit, input.proofs),
-    input.category ?? "",
+    input.tilt?.line ?? "",
     `Variation ${index + 1} of ${count}.`,
     input.direction ? `Direction: ${DIRECTIONS[input.direction] ?? input.direction}.` : "",
   ].filter(Boolean).join(" ");

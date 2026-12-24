@@ -1,8 +1,9 @@
 import type { LeakSource } from "@/lib/generate/leak";
 import type { ReferenceAd } from "@/lib/generate/references";
 import { familyOf } from "@/lib/render/families";
-import { listRadarAdsWithStructure, listWatched, saveStructure } from "@/lib/radar/store";
-import { readAdStructure } from "@/lib/radar/structure";
+import { listRadarAdsWithStructure, listWatched, radarStorage, saveStructure } from "@/lib/radar/store";
+import { categoryOf, type Category, type ReadAd } from "@/lib/radar/category";
+import { readRadarAd } from "@/lib/radar/reading";
 import type { RadarAd, RadarStructure } from "@/lib/radar/types";
 
 /**
@@ -12,14 +13,14 @@ import type { RadarAd, RadarStructure } from "@/lib/radar/types";
  * and the brief built from it names none of them (referenceBrief).
  */
 
-/** A structure read takes a few seconds; a run does not wait longer for it. */
-const READ_TIMEOUT_MS = 6_000;
+/** Reading a picture takes about 15 seconds. The person picked this very ad, so the run waits for it, but no longer than this. */
+const READ_TIMEOUT_MS = 24_000;
 
 async function structureOf(ad: RadarAd & { structure: RadarStructure | null }): Promise<RadarStructure> {
   if (ad.structure) return ad.structure;
   const read = await Promise.race([
-    readAdStructure(ad),
-    new Promise<null>((resolve) => setTimeout(() => resolve(null), READ_TIMEOUT_MS)),
+    readRadarAd(ad, READ_TIMEOUT_MS),
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), READ_TIMEOUT_MS + 2_000)),
   ]);
   if (!read) return { archetypeNo: null, hookType: null, layout: null, textDensity: null, ctaType: null, visualDescription: null };
   // Kept, so the next run and Remix read it for free.
@@ -60,5 +61,17 @@ export async function pickedRadarReferences(userId: string, ids: string[]): Prom
   return {
     references: await Promise.all(ads.map(async (ad) => ({ ...asReference(ad, await structureOf(ad)), href: `/radar?ad=${encodeURIComponent(ad.id)}` }))),
     words: ads.map((ad) => ({ company: ad.company, texts: [ad.headline, ad.introText] })),
+  };
+}
+
+const thumbOf = (key: string) => `/api/media/preview/${encodeURIComponent(key)}?w=480`;
+
+/** What this person's competitors do, for one type of ad, and what they say. The lines are for checking new ads against, never for a prompt. */
+export async function watchedCategory(userId: string, type: number | null): Promise<{ category: Category | null; words: LeakSource[] }> {
+  if (!radarStorage()) return { category: null, words: [] };
+  const ads: ReadAd[] = await listWatched(userId).then(listRadarAdsWithStructure).catch(() => []);
+  return {
+    category: type === null ? null : categoryOf(ads, type, thumbOf),
+    words: ads.map((ad) => ({ company: ad.company, texts: [ad.headline] })),
   };
 }

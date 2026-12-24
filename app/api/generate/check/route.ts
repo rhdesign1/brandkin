@@ -1,5 +1,6 @@
 import { storedPicture } from "@/lib/blueprint/picture";
 import { generationActor } from "@/lib/generate/access";
+import { watchedCategory } from "@/lib/generate/competitor-refs";
 import { readVariant } from "@/lib/generate/history";
 import { inspectAd } from "@/lib/generate/inspect";
 import { keepPicture } from "@/lib/generate/keep-picture";
@@ -43,8 +44,8 @@ export async function POST(request: Request) {
 
   const brief = logged?.brief ?? (typeof body.brief === "string" ? body.brief.slice(0, 1200) : "");
   const kit = await runKit(actor.userId, body.kit);
-  const [proofs, { words, follows }] = await Promise.all([proofsFor(actor.userId, kit), followed(actor.userId, variant.basedOn)]);
-  const result = await inspectAd({ variant, kit, proofs, brief, guard: guardFor(words, kit, brief), userId: actor.userId, follows, keepImage: (url) => keepPicture(actor.userId, url), budgetMs: BUDGET_MS });
+  const [proofs, { words, follows }, watched] = await Promise.all([proofsFor(actor.userId, kit), followed(actor.userId, variant.basedOn), watchedCategory(actor.userId, null)]);
+  const result = await inspectAd({ variant, kit, proofs, brief, guard: guardFor([...words, ...watched.words], kit, brief), userId: actor.userId, follows, keepImage: (url) => keepPicture(actor.userId, url), budgetMs: BUDGET_MS });
   if (logged) await keepCheck(logId, result.variant, result.check);
   return answer(result.variant, result.check, result);
 }
