@@ -401,6 +401,8 @@ const DRAW: Record<FamilyId, (c: Ctx) => ReactNode> = {
           <Fit anchor={params.anchor} align={params.align} gap={2.6 * c.u}>
             <Text c={c} role="stat" zone="stat.figure" font="display" size={size} min={120} weight={heavy(c, 650)} style={{ lineHeight: 0.9, letterSpacing: "-0.05em", color: c.ground.accent, whiteSpace: "nowrap", textAlign: params.align, marginLeft: params.align === "left" ? "-0.04em" : undefined }}>{stat.figure}</Text>
             <Headline c={c} zone="stat.label" size={6.8} style={{ lineHeight: 1.12 }}>{stat.label || c.spec.headline}</Headline>
+            {/* The number and what it measures say nothing yet of what it means for the buyer: the headline does. */}
+            {stat.label && c.spec.headline && c.spec.headline !== stat.label ? <Text c={c} role="body" zone="headline" size={4.3} style={{ textAlign: params.align, color: soft(c.ground), lineHeight: 1.3, maxWidth: "24em", alignSelf: params.align === "center" ? "center" : undefined }}>{c.spec.headline}</Text> : null}
           </Fit>
           <div style={{ flex: "0 0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 4 * c.u, borderTop: `${Math.max(2, 0.18 * c.u)}px solid ${hairline(c.ground, 0.24)}`, paddingTop: 3 * c.u }}>
             {stat.source ? <div data-role="source" data-zone="stat.source" style={{ fontFamily: fontStack(c.spec.brand.text?.family), fontSize: Math.max(2.5 * c.u, c.px(24)), lineHeight: 1.3, color: soft(c.ground) }}>Source: {stat.source}</div> : <span />}

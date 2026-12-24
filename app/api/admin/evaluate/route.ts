@@ -6,7 +6,7 @@ import { makeBrief } from "@/lib/eval/make";
 import { evalOverview } from "@/lib/eval/overview";
 import { addEvalAds, addVersion, listEvalAds, listVersions, rateAd } from "@/lib/eval/store";
 import { RATINGS, type Rating } from "@/lib/eval/summary";
-import { claudeModels } from "@/lib/claude";
+import { judgeName } from "@/lib/generate/judge";
 import { copyModelId, imageModelId, imageSize, providerStatus } from "@/lib/generate/providers";
 import { runKit } from "@/lib/generate/store";
 import { readChoice, withModels } from "@/lib/generate/models";
@@ -64,9 +64,8 @@ export async function POST(request: Request) {
       const choice = readChoice(body.models);
       // What this version runs on, as the models themselves would be named.
       const names = await withModels(choice, async () => {
-        const models = claudeModels();
         const picture = choice.picture === "higgsfield" ? imageModelId("higgsfield") : choice.picture ?? imageModelId(providerStatus().image);
-        return { copy: choice.copy === "anthropic" ? choice.copyModel ?? copyModelId(process.env, "anthropic") : copyModelId(process.env, choice.copy ?? undefined), image: `${picture}${picture.startsWith("gemini") ? ` ${imageSize()}` : ""}`, director: models.director, critic: models.critic };
+        return { copy: choice.copy === "anthropic" ? choice.copyModel ?? copyModelId(process.env, "anthropic") : copyModelId(process.env, choice.copy ?? undefined), image: `${picture}${picture.startsWith("gemini") ? ` ${imageSize()}` : ""}`, planner: judgeName("planner"), director: judgeName("director"), critic: judgeName("critic") };
       });
       const id = randomUUID();
       await addVersion({

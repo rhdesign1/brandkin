@@ -1,4 +1,4 @@
-import { askClaude, claudeModels, claudeReady, imageBlock } from "@/lib/claude";
+import { askJudge, judgeReady } from "@/lib/generate/judge";
 import { safeDescription, type LeakSource } from "@/lib/generate/leak";
 import { modelChoice } from "@/lib/generate/models";
 import { FAMILIES, type FamilyId, type RenderParams } from "@/lib/render/families";
@@ -117,7 +117,7 @@ export type CriticInput = {
 
 /** Null when there is no key, no answer in time, or none that can be read: the ad then goes by the code checks alone. */
 export async function judge(input: CriticInput, timeoutMs: number): Promise<Critique | null> {
-  if (!claudeReady() || timeoutMs < 5_000) return null;
+  if (!judgeReady() || timeoutMs < 5_000) return null;
   const { default: sharp } = await import("sharp");
   const seen = await sharp(input.png).resize({ width: 1024, height: 1024, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 88 }).toBuffer();
   const text = [
@@ -126,10 +126,11 @@ export async function judge(input: CriticInput, timeoutMs: number): Promise<Crit
     input.brief ? `What was asked for: ${input.brief.slice(0, 500)}` : "",
     input.reference ? "Picture 2 is the ad it follows." : "It follows no other ad, so there is no picture 2.",
   ].filter(Boolean).join("\n");
-  const answer = await askClaude({
-    model: claudeModels().critic,
+  const answer = await askJudge({
+    role: "critic",
     system: SYSTEM,
-    content: [imageBlock(seen), ...(input.reference ? [imageBlock(input.reference)] : []), { type: "text", text }],
+    text,
+    images: [seen, ...(input.reference ? [input.reference] : [])],
     schema: SCHEMA,
     effort: modelChoice().criticEffort ?? "low",
     // Thinking counts into the limit, so there is room for it.

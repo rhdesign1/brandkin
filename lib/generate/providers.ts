@@ -622,6 +622,40 @@ export async function readDocumentJson(system: string, user: string, bytes: Buff
 
 export type InlineImage = { mime: string; data: string };
 
+/**
+ * A JSON answer from Gemini about a text and, when given, a few pictures: the judging and planning it does when Claude is
+ * not there. Google's strongest model is asked first and the proven one when that is refused. Null without a key or an answer.
+ */
+export async function geminiJson(system: string, user: string, images: InlineImage[] = [], options: { thinking?: ThinkingLevel; timeoutMs?: number; maxOutputTokens?: number } = {}): Promise<{ text: string; model: string } | null> {
+  const key = process.env.GEMINI_API_KEY?.trim();
+  if (!key || geminiPaused()) return null;
+  const signal = AbortSignal.timeout(options.timeoutMs ?? 30_000);
+  const body = JSON.stringify({
+    systemInstruction: { parts: [{ text: system }] },
+    contents: [{ role: "user", parts: [...images.map((image) => ({ inline_data: { mime_type: image.mime, data: image.data } })), { text: user }] }],
+    generationConfig: { maxOutputTokens: options.maxOutputTokens ?? 8192, responseMimeType: "application/json", thinkingConfig: { thinkingLevel: options.thinking ?? "LOW", includeThoughts: false } },
+  });
+  const ask = (name: string) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${name}:generateContent`, { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": key }, body, signal });
+  let model = GEMINI_COPY_MODEL;
+  let response = await ask(model);
+  if ((response.status === 400 || response.status === 404) && model !== GEMINI_READ_MODEL) {
+    console.error(`[gemini] ${model} answered ${response.status}: ${(await response.text().catch(() => "")).slice(0, 300)}; asking ${GEMINI_READ_MODEL}`);
+    model = GEMINI_READ_MODEL;
+    response = await ask(model);
+  }
+  if (!response.ok) {
+    if (response.status === 402 || response.status === 429) geminiPausedUntil = Date.now() + GEMINI_PAUSE_MS;
+    console.error(`[gemini] ${model} answered ${response.status}: ${(await response.text().catch(() => "")).slice(0, 300)}`);
+    return null;
+  }
+  const payload = (await response.json()) as GeminiPayload;
+  const usage = payload.usageMetadata;
+  spentTokens(model, usage?.promptTokenCount, (usage?.candidatesTokenCount ?? 0) + (usage?.thoughtsTokenCount ?? 0));
+  const text = geminiAnswer(payload);
+  if (!text) console.error(`[gemini] ${model} returned no text (finish: ${payload.candidates?.[0]?.finishReason ?? "none"})`);
+  return text ? { text, model } : null;
+}
+
 /** Look at a few images with Gemini and return its JSON answer. Null when Gemini is not configured or the call fails. */
 export async function readImagesJson(system: string, user: string, images: InlineImage[]): Promise<string | null> {
   const key = process.env.GEMINI_API_KEY?.trim();

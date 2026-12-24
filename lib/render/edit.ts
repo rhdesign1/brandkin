@@ -26,7 +26,11 @@ export function editGroups(variant: GeneratedVariant): EditGroup[] {
   const { stat, quote, note, before, after, table, items, details, messages, event, post, eyebrow } = extras;
 
   if ((family === "announcement" || family === "cover") && eyebrow !== undefined) main.push(field("eyebrow", "Small label", eyebrow));
-  if (family === "stat" && stat) main.push(field("stat.figure", "Number", stat.figure), field("stat.label", "What it means", stat.label || variant.headline, true), field("stat.source", "Source", stat.source));
+  if (family === "stat" && stat) {
+    // With words on what the number measures, the headline stands under them and says what it means for the buyer.
+    const both = Boolean(stat.label && variant.headline && variant.headline !== stat.label);
+    main.push(field("stat.figure", "Number", stat.figure), field("stat.label", both ? "What it measures" : "What it means", stat.label || variant.headline, true), ...(both ? [field("headline", "What it means", variant.headline, true)] : []), field("stat.source", "Source", stat.source));
+  }
   else main.push(field("headline", family === "quote" ? "Quote" : "Headline", variant.headline, family === "quote" || variant.headline.length > 60));
   if (body) main.push(field("body", "Body", variant.body, true));
   // The card takes the button's place.
@@ -98,7 +102,8 @@ export function withField(variant: GeneratedVariant, id: string, value: string):
 /** The ad with another of its headlines. The one it had stays among them. */
 export function withLine(variant: GeneratedVariant, line: string): Partial<GeneratedVariant> {
   const lines = variant.lines?.map((other) => (other === line ? variant.headline : other));
-  return { ...withField(variant, designOf(variant).family === "stat" ? "stat.label" : "headline", line), headline: line, lines };
+  const design = designOf(variant);
+  return { ...withField(variant, design.family === "stat" && !design.extras.stat?.label ? "stat.label" : "headline", line), headline: line, lines };
 }
 
 /**

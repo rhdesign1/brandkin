@@ -1,3 +1,5 @@
+import { claudeReady } from "@/lib/claude";
+import { judgeName } from "@/lib/generate/judge";
 import { assetSrc } from "@/lib/asset-src";
 import { ADS_PER_BRIEF, briefById, BRIEFS, TRIAL } from "@/lib/eval/briefs";
 import { EVAL_KITS } from "@/lib/eval/brands";
@@ -15,7 +17,8 @@ export type RatedItem = RateItem & { rating: Rating; comment: string | null; ver
 export type VersionView = { id: string; label: string; createdAt: string; made: number; left: string[]; spent: number; plain: Result; checked: Result };
 
 export type EvalOverview = {
-  ready: { table: boolean; models: boolean };
+  /** `claude` is false when its key is missing: another model then plans and checks, or none does. `judge` names who. */
+  ready: { table: boolean; models: boolean; claude: boolean; judge: string };
   briefs: number;
   trial: string[];
   adsPerBrief: number;
@@ -68,7 +71,7 @@ export async function evalOverview(userId: string): Promise<EvalOverview> {
   const total = views.reduce((sum, view) => sum + view.spent, 0);
   const last = views.filter((view) => view.checked.rated);
   return {
-    ready: { table: Boolean(stored), models: providerStatus().copy !== "mock" || process.env.NODE_ENV !== "production" },
+    ready: { table: Boolean(stored), models: providerStatus().copy !== "mock" || process.env.NODE_ENV !== "production", claude: claudeReady(), judge: judgeName("critic") },
     briefs: BRIEFS.length,
     trial: TRIAL,
     adsPerBrief: ADS_PER_BRIEF,

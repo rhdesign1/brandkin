@@ -1,4 +1,4 @@
-import { askClaude, claudeModels, claudeReady } from "@/lib/claude";
+import { askJudge, judgeReady } from "@/lib/generate/judge";
 import { FAMILIES, type FamilyId } from "@/lib/render/families";
 
 /**
@@ -8,7 +8,7 @@ import { FAMILIES, type FamilyId } from "@/lib/render/families";
 
 const SYSTEM = [
   "You are the creative director of a B2B ad campaign. Copywriters wrote several headlines for each ad of a set. Choose one headline for each ad.",
-  "Choose the line a busy buyer in this market would stop at and understand at once: specific, true to the brand facts, in the buyer's own words, right for the ad's layout. Pass over lines that are clever but vague, that could be about any product, or that promise more than the facts do.",
+  "Choose the line a busy buyer in this market would stop at and understand at once: specific, true to the brand facts, in the buyer's own words, right for the ad's layout, and saying what the ad was planned to say. Pass over lines that are clever but vague, that could be about any product, that promise more than the facts do, or that are two short parallel sentences where a plain one would do.",
   "The set is seen side by side. The chosen lines must differ in what they say and in how they open.",
   "headline is the number of the line as listed, counted from 0. Answer for every ad, in the order given.",
 ].join("\n");
@@ -25,13 +25,13 @@ const SCHEMA = {
   },
 };
 
-export type Shortlist = { family: FamilyId; type: string; headlines: string[] };
+export type Shortlist = { family: FamilyId; type: string; headlines: string[]; /** What the ad was planned to say. */ angle?: string | null };
 
 export function directorAsk(input: { brief: string; facts: string; ads: Shortlist[] }): string {
   return [
     input.facts,
     input.brief ? `Brief: ${input.brief}` : "",
-    ...input.ads.map((ad, index) => [`Ad ${index} (${ad.type}; ${FAMILIES[ad.family].about}):`, ...ad.headlines.map((line, at) => `  ${at}. ${line}`)].join("\n")),
+    ...input.ads.map((ad, index) => [`Ad ${index} (${ad.type}; ${FAMILIES[ad.family].about}):`, ...(ad.angle ? [`  It should say: ${ad.angle}`] : []), ...ad.headlines.map((line, at) => `  ${at}. ${line}`)].join("\n")),
   ].filter(Boolean).join("\n\n");
 }
 
@@ -45,8 +45,8 @@ export function readChoice(value: unknown, ads: Shortlist[]): (number | null)[] 
 }
 
 export async function chooseTogether(input: { brief: string; facts: string; ads: Shortlist[] }, timeoutMs: number): Promise<(number | null)[] | null> {
-  if (!claudeReady() || timeoutMs < 3_000 || input.ads.every((ad) => ad.headlines.length < 2)) return null;
-  const answer = await askClaude({ model: claudeModels().director, system: SYSTEM, content: directorAsk(input), schema: SCHEMA, effort: "low", maxTokens: 8000 }, { timeoutMs }).catch((error) => {
+  if (!judgeReady() || timeoutMs < 3_000 || input.ads.every((ad) => ad.headlines.length < 2)) return null;
+  const answer = await askJudge({ role: "director", system: SYSTEM, text: directorAsk(input), schema: SCHEMA, effort: "low", maxTokens: 8000 }, { timeoutMs }).catch((error) => {
     console.error("[director] no answer:", error instanceof Error ? error.message : error);
     return null;
   });

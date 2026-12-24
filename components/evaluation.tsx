@@ -272,6 +272,7 @@ export function Evaluation({ first }: { first: EvalOverview }) {
       {error ? <InlineAlert status="error" persistent message={error} /> : null}
       {!data.ready.table ? <InlineAlert status="info" persistent message="The evaluation tables are not in the database yet. Run the migration evaluation first." /> : null}
       {data.ready.table && !data.ready.models ? <InlineAlert status="info" persistent message="Making ads needs a key for a copy model on the server." /> : null}
+      {data.ready.models && !data.ready.claude ? <InlineAlert status="warning" persistent message={data.ready.judge === "none" ? "No model plans or checks the ads: the keys for Claude and Gemini are missing on the server." : `Claude's key is missing on the server (ANTHROPIC_API_KEY), so ${data.ready.judge} plans and checks the ads in its place.`} /> : null}
 
       {fresh && !making ? (
         <form className="flex max-w-[560px] flex-col gap-ws-9" onSubmit={(event) => { event.preventDefault(); void make(); }}>

@@ -1,0 +1,133 @@
+import { ARCHETYPE_NOTE, facetOf } from "@/lib/taxonomy";
+import { typeName } from "@/lib/generate/concept";
+import { askJudge, judgeReady } from "@/lib/generate/judge";
+import type { ReferenceAd } from "@/lib/generate/references";
+import type { BrandProof } from "@/lib/proof/proofs";
+import { FAMILIES, type FamilyId } from "@/lib/render/families";
+
+/**
+ * What each ad of a set says, decided before a word is written. The copy model writes well to a clear angle and badly to
+ * "make an ad for this brand": left alone it restates the product. So the strongest model first reads the brand's facts, the
+ * brief and how the followed ads are built, and gives every ad one thing to say, the fact it stands on and the picture that
+ * shows it. Without an answer in time the ads are written as before.
+ */
+
+export type AdAngle = {
+  /** The one thing this ad says, to whom. */
+  angle: string;
+  /** The proof it stands on, by its id. */
+  proofId: string | null;
+  /** How the headline opens, in general words. */
+  opening: string | null;
+  /** What the picture shows, for layouts that have one. */
+  scene: string | null;
+};
+
+const coded = (facet: string, code: string | null | undefined): string | null => {
+  const value = facetOf(facet)?.values.find((item) => item.code === code);
+  return value ? `${value.label_en ?? value.code}${value.definition ? ` (${value.definition})` : ""}` : null;
+};
+
+/**
+ * How the followed ad is built, in words a writer can use: its hook, the shape of its headline, its tone and length, and the
+ * kind of picture. Structure only. Its brand, wording and numbers were kept out when it was read.
+ */
+export function dnaOf(reference: ReferenceAd | null): string[] {
+  if (!reference) return [];
+  const read = reference.built.blueprint ?? null;
+  const hook = coded("hook_type", read?.copy.hookType ?? reference.hookType);
+  const layout = coded("layout", read?.layoutCode ?? reference.layout);
+  const slots = read?.copy.slots.map((slot) => `${slot.name} = ${slot.kind.replace(/_/g, " ")}, about ${slot.words} ${slot.words === 1 ? "word" : "words"}`).join("; ");
+  const words = read ? `${read.copy.headlineWords[0]} to ${read.copy.headlineWords[1]} words` : reference.headlineWords ? `about ${reference.headlineWords} words` : null;
+  const picture = read?.visual.kind && read.visual.kind !== "none" ? `${read.visual.kind.replace(/_/g, " ")}${read.visual.brief ? `: ${read.visual.brief}` : ""}` : reference.visualDescription;
+  return [
+    hook ? `Hook: ${hook}.` : "",
+    read?.copy.formula ? `Headline shape: ${read.copy.formula}${slots ? ` (${slots})` : ""}.` : "",
+    read ? `Tone: ${read.copy.tone}.` : "",
+    words ? `Headline length: ${words}${reference.usesNumber && !read ? ", built around a number from the brand's own proof" : ""}.` : "",
+    layout ? `Layout: ${layout}.` : "",
+    picture ? `Picture: ${picture}.` : "",
+  ].filter(Boolean);
+}
+
+const SYSTEM = [
+  "You plan a set of B2B ads before a copywriter writes them. For every ad you decide the one thing it says. The copywriter and the photographer see only your plan, the brand facts and the brief.",
+  "angle: one sentence that names the buyer, the moment or cost in their work, and what changes with the product. Build it only on the brand facts and the brief. Be specific to this product: an angle that would fit any company in its category has failed. Prefer the buyer's own situation and words over the product's features. Never invent a fact, a number, a customer or an offer.",
+  "proof: the key of the fact the ad stands on, such as P2, or an empty string. An ad whose layout is one huge number must name the fact that best answers the brief. Use each fact for one ad unless the brief asks for one message.",
+  "opening: how the headline should open and move, in general words, never the finished headline. When the ad follows another ad, keep to that ad's hook and headline shape; its shape is a pattern to fill with this brand's material. Two short parallel sentences (\"Not this. That.\") read as machine-written: use that shape only when it is the followed ad's own hook.",
+  "scene: only for a layout with a generated picture, otherwise an empty string. What the picture shows so the claim is seen at a glance: who, where, doing what, with one or two telling objects, as a photo editor briefs a photographer, in one or two sentences. Follow the kind of picture the followed ad uses. Real work in a real place for this buyer; no symbol or metaphor, no posed stock scene of people smiling at a laptop. Nothing in it carries writing and every screen faces away.",
+  "The ads are seen side by side, so each takes a different angle: one the cost of the problem, one the result, one how it works, one the proof. When the brief asks for one specific message, every ad keeps it and they differ in the angle onto it.",
+  "Answer for every ad, in the order given, counted from 0.",
+].join("\n");
+
+const SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["ads"],
+  properties: {
+    ads: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["ad", "angle", "proof", "opening", "scene"],
+        properties: { ad: { type: "integer" }, angle: { type: "string" }, proof: { type: "string" }, opening: { type: "string" }, scene: { type: "string" } },
+      },
+    },
+  },
+};
+
+export type PlanAd = { family: FamilyId; type: number; reference: ReferenceAd | null };
+export type PlanInput = { brief: string; facts: string; proofs: BrandProof[]; ads: PlanAd[]; tilt?: string | null; direction?: string | null };
+
+/** Short keys for the proofs, so the plan can name one without copying it. */
+export const proofKeys = (proofs: BrandProof[]) => proofs.slice(0, 12).map((proof, index) => ({ key: `P${index + 1}`, proof }));
+
+export function planAsk(input: PlanInput): string {
+  const keyed = proofKeys(input.proofs);
+  return [
+    input.facts,
+    keyed.length ? `Facts by key:\n${keyed.map(({ key, proof }) => `${key} (${proof.kind}): ${proof.text.slice(0, 260)}`).join("\n")}` : "The brand has confirmed no facts, so no ad may lead with a number or a quote.",
+    input.brief ? `Brief: ${input.brief}` : "",
+    input.tilt ?? "",
+    input.direction ? `Direction for the whole set: ${input.direction}.` : "",
+    ...input.ads.map((ad, index) => {
+      const family = FAMILIES[ad.family];
+      const note = ARCHETYPE_NOTE[ad.type];
+      return [
+        `Ad ${index}: ${typeName(ad.type)}${note ? ` (${note})` : ""}. Layout: ${family.about}. ${family.picture ? "It has a generated picture." : "It has no generated picture."}`,
+        ...(ad.reference ? ["It follows an ad built like this:", ...dnaOf(ad.reference).map((line) => `  ${line}`)] : []),
+      ].join("\n");
+    }),
+  ].filter(Boolean).join("\n\n");
+}
+
+const line = (value: unknown, max: number) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().replace(/^["'“”]+|["'“”]+$/g, "").slice(0, max).trim() : "");
+
+/** One angle per ad, or null where the plan has none that can be used. */
+export function readPlan(value: unknown, input: PlanInput): (AdAngle | null)[] {
+  const rows = (value as { ads?: Record<string, unknown>[] } | null)?.ads ?? [];
+  const keyed = proofKeys(input.proofs);
+  return input.ads.map((ad, index) => {
+    const row = rows.find((item) => item?.ad === index);
+    const angle = line(row?.angle, 400);
+    if (!row || angle.length < 20) return null;
+    const scene = line(row.scene, 420);
+    return {
+      angle,
+      proofId: keyed.find(({ key }) => key === line(row.proof, 8).toUpperCase())?.proof.id ?? null,
+      opening: line(row.opening, 300) || null,
+      scene: FAMILIES[ad.family].picture && scene.length >= 20 ? scene : null,
+    };
+  });
+}
+
+export async function planSet(input: PlanInput, timeoutMs: number): Promise<(AdAngle | null)[] | null> {
+  if (!judgeReady() || timeoutMs < 6_000 || !input.ads.length) return null;
+  const answer = await askJudge({ role: "planner", system: SYSTEM, text: planAsk(input), schema: SCHEMA, effort: "low", maxTokens: 8000 }, { timeoutMs }).catch((error) => {
+    console.error("[planner] no answer:", error instanceof Error ? error.message : error);
+    return null;
+  });
+  if (answer?.problem) console.error("[planner]", answer.problem);
+  return answer?.value ? readPlan(answer.value, input) : null;
+}

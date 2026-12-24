@@ -30,10 +30,10 @@ const PARTS: Record<Exclude<Slot, "quote" | "post">, { json: string; rule: strin
 const isPart = (slot: Slot): slot is keyof typeof PARTS => slot in PARTS;
 
 /** How many headlines are written for each ad; the best one is chosen across the whole set. */
-export const CANDIDATES = 4;
+export const CANDIDATES = 6;
 
 /** The rules for one layout. What the ad is about comes in the other message. */
-export function copySystem(id: FamilyId): string {
+export function copySystem(id: FamilyId, buttons: string[] = []): string {
   const family = FAMILIES[id];
   const parts = family.slots.filter(isPart);
   const fields = [
@@ -45,9 +45,9 @@ export function copySystem(id: FamilyId): string {
   ];
   return [
     `You write one B2B ad. Its layout: ${family.about}. Answer with JSON only: {${fields.join(",")}}.`,
-    `headlines: ${CANDIDATES} headlines for this one ad, at most ${Math.min(family.words, 14)} words each, each opening in a different way, the strongest first. Concrete words the buyer uses. No colon, no exclamation mark, no quotation marks, no emoji.`,
+    `headlines: ${CANDIDATES} headlines for this one ad, at most ${Math.min(family.words, 14)} words each, each opening in a different way, the strongest first. Each says one thing, in concrete words the buyer uses about their own work. A headline that a competitor could print unchanged is wrong: name what is particular to this product or this buyer. Avoid two short parallel sentences of the kind "Not this. That." unless the ad's hook asks for them. No colon, no exclamation mark, no quotation marks, no emoji.`,
     ...(id === "post" ? ["body: two or three short plain sentences that go on from the headline the way a person writes a post, at most 40 words. No hashtags and no emoji."] : family.body ? ["body: one short sentence that adds to the headline and never repeats it, at most 18 words."] : id === "poster" ? ["body: at most 12 words, or an empty string."] : []),
-    ...(family.cta ? ["cta: at most 3 words, what happens after the click."] : []),
+    ...(family.cta ? [buttons.length ? `cta: exactly one of these, as written: ${buttons.map((item) => `"${item}"`).join(", ")}. A button is a promise, so never write another.` : "cta: at most 3 words, what happens after the click."] : []),
     ...parts.map((part) => PARTS[part].rule),
     ...(family.picture ? ["picture: what the photo shows, 1 or 2 plain sentences that fit every one of the headlines: a moment the buyer lives through, who is there, where, what they do, one or two everyday objects. Real people at work, never a symbol, a metaphor or an empty room. Nothing in it carries writing and every screen faces away."] : []),
     "Use a digit only for a number that stands in the facts or the brief, exactly as written there. Write small counts as words. Never invent a fact, a customer, a price or a date.",

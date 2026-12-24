@@ -1,4 +1,5 @@
-import { askClaude, claude, claudeModels, claudeReady } from "@/lib/claude";
+import { claude, claudeReady } from "@/lib/claude";
+import { askJudge, judgeName } from "@/lib/generate/judge";
 import { composeText, higgsfieldCredentials } from "@/lib/generate/providers";
 import { runnerUser } from "@/lib/runner";
 
@@ -17,7 +18,8 @@ export async function GET(request: Request) {
   const keys = { anthropic: claudeReady(), openai: set("OPENAI_API_KEY"), gemini: set("GEMINI_API_KEY"), higgsfield: Boolean(higgsfieldCredentials()) };
   // What the Claude client finds when nothing is handed to it, which is how it failed.
   const lookup = Boolean((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.ANTHROPIC_API_KEY?.trim());
-  const base = { keys, clientFindsKeyAlone: lookup, clientHasKey: claudeReady() ? Boolean(claude().apiKey) : false, commit: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? null, node: process.version };
+  const judges = { planner: judgeName("planner"), director: judgeName("director"), critic: judgeName("critic") };
+  const base = { keys, judges, clientFindsKeyAlone: lookup, clientHasKey: claudeReady() ? Boolean(claude().apiKey) : false, commit: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? null, node: process.version };
   if (new URL(request.url).searchParams.get("ping") !== "1") return Response.json(base);
 
   const timed = async <T,>(work: () => Promise<T>) => {
@@ -29,19 +31,17 @@ export async function GET(request: Request) {
     }
   };
   const schema = { type: "object", additionalProperties: false, required: ["word"], properties: { word: { type: "string" } } };
-  const models = claudeModels();
-  const claudes = [...new Set([models.director, models.critic, models.secondReader])];
-  const [written, ...judged] = await Promise.all([
+  const [written, judged] = await Promise.all([
     timed(async () => {
       const started = Date.now();
       const answer = await composeText("Answer with JSON only: {\"word\":\"\"}", "Give one word for a calm sea.", { json: true, task: "copy", thinking: "LOW", timeoutMs: 40_000 });
       return { ok: Boolean(answer.text), provider: answer.provider, took: Date.now() - started };
     }),
-    ...claudes.map((model) => timed(async () => {
+    timed(async () => {
       const started = Date.now();
-      const answer = await askClaude({ model, system: "Answer in the schema.", content: "Give one word for a calm sea.", schema, effort: "low", maxTokens: 2000 }, { timeoutMs: 60_000 });
-      return { ok: Boolean(answer.value), model, problem: answer.problem, usd: answer.usd, took: Date.now() - started };
-    })),
+      const answer = await askJudge({ role: "critic", system: "Answer in the schema.", text: "Give one word for a calm sea.", schema, effort: "low", maxTokens: 2000 }, { timeoutMs: 60_000 });
+      return { ok: Boolean(answer?.value), by: answer?.by ?? null, problem: answer?.problem ?? null, usd: answer?.usd ?? 0, took: Date.now() - started };
+    }),
   ]);
-  return Response.json({ ...base, copy: written, claude: judged });
+  return Response.json({ ...base, copy: written, judge: judged });
 }

@@ -16,8 +16,15 @@ const PICTURES: Record<string, Record<string, number>> = {
 
 /** Runs the work and says what it cost. */
 export async function metered<T>(work: () => Promise<T>): Promise<{ value: T; spend: Spend }> {
+  const outer = running.getStore();
   const spend: Spend = { usd: 0, unpriced: [] };
-  return { value: await running.run(spend, work), spend };
+  const value = await running.run(spend, work);
+  // A part measured on its own still counts into the whole it belongs to.
+  if (outer) {
+    outer.usd += spend.usd;
+    for (const model of spend.unpriced) if (!outer.unpriced.includes(model)) outer.unpriced.push(model);
+  }
+  return { value, spend };
 }
 
 export function spent(model: string, usd: number | null | undefined): void {

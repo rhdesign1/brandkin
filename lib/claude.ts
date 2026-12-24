@@ -17,6 +17,8 @@ export const claudeModels = (env: Record<string, string | undefined> = process.e
   secondReader: env.BLUEPRINT_SECOND_MODEL || "claude-sonnet-5-6",
   /** Reads competitors' new ads at every sync, so it is the cheaper one. */
   radarReader: env.RADAR_READER_MODEL || "claude-sonnet-5-6",
+  /** Decides what each ad of a set says before it is written. */
+  planner: env.PLANNER_MODEL || BEST,
   /** Chooses the headlines of a set. */
   director: modelChoice().director || env.DIRECTOR_MODEL || BEST,
   /** Looks at the finished ad beside the one it follows. */

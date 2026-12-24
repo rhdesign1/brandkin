@@ -543,6 +543,8 @@ export type GeneratedVariant = AdCopy & {
   quoteBy?: string;
   /** Other headlines written for this ad that may be printed as well. */
   lines?: string[];
+  /** The one thing the ad was planned to say, when the set was planned. */
+  angle?: string;
 };
 
 /** What the checks said about an ad before it was shown. Kept in the log, never shown as a grade. */

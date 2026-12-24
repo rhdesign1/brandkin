@@ -1,15 +1,17 @@
 import { adIcons } from "@/lib/generate/ad-icons";
 import { phaseLabel, type BuildPhase } from "@/lib/generate/build";
 import { briefProof, chooseAlone, copySystem, NO_GUARD, numberSources, ownDraft, quoteParts, readDraft, statOf, typeName, vetted, vettedExtras, wordsOf, type Draft, type Guard } from "@/lib/generate/concept";
+import { ctaChoices, pickCta } from "@/lib/generate/cta";
 import { chooseTogether } from "@/lib/generate/director";
 import { layoutHasImage, setRule, withoutHeadline, type AdLayout } from "@/lib/generate/layouts";
 import { modelChoice } from "@/lib/generate/models";
 import { numbersIn, strayNumbers } from "@/lib/generate/numbers";
 import { picturePrompt, pictureRatio } from "@/lib/generate/picture";
+import { dnaOf, planSet, type AdAngle } from "@/lib/generate/plan";
 import { composeText, generateSupportingImage, providerStatus } from "@/lib/generate/providers";
 import { familiesFor, fitting, mediaFor, personOf, stockOf, type Stock } from "@/lib/generate/readiness";
-import { referenceBrief, type ReferenceAd } from "@/lib/generate/references";
-import { structureBrief, type Tightness } from "@/lib/generate/structure";
+import type { ReferenceAd } from "@/lib/generate/references";
+import type { Tightness } from "@/lib/generate/structure";
 import { darkGround, palette, type Ground } from "@/lib/generate/templates";
 import type { Tilt } from "@/lib/radar/category";
 import { hexColour } from "@/lib/radar/colour";
@@ -17,7 +19,7 @@ import { quoteByline, type AdFormat, type BrandKit, type GeneratedVariant, type 
 import { mergeProofs, type BrandProof } from "@/lib/proof/proofs";
 import type { AdDesign } from "@/lib/render/design";
 import { defaultParams, paramsOf, type RenderParams } from "@/lib/render/families";
-import { ARCHETYPE_FULL } from "@/lib/taxonomy";
+import { ARCHETYPE_FULL, ARCHETYPE_NOTE } from "@/lib/taxonomy";
 
 const ARCHETYPES = [1, 4, 3, 10, 7];
 
@@ -113,8 +115,9 @@ export type BuildEvent = {
 };
 
 /** The stream route may run two minutes; a picture gets what is left of this from the start of the run. */
-const IMAGE_BUDGET_MS = 75_000;
-const COPY_MS = 34_000;
+const IMAGE_BUDGET_MS = 100_000;
+const PLAN_MS = 22_000;
+const COPY_MS = 30_000;
 const CHOICE_MS = 14_000;
 
 function beat(ms: number) {
@@ -202,27 +205,39 @@ export function planAds(input: Pick<RunPlan, "references" | "archetypeNo" | "lay
   });
 }
 
-/** What the copy model reads about one ad. Of the reference ad it holds structure only. */
-export function adPrompt(input: RunPlan, plan: AdPlan, index: number, count: number): string {
+/** How close one ad stays to the single ad it follows. */
+const DISTANCE: Record<Tightness, string> = {
+  closer: "Stay close to its hook, its headline shape and its composition.",
+  match: "Follow its hook, its headline shape and its composition.",
+  looser: "Keep its ad type and hook, and vary the rest.",
+};
+
+/**
+ * What the copy model reads about one ad: its type, how the ad it follows is built, the brand's facts and, when the set was
+ * planned, the one thing this ad says. Of the followed ad it holds structure only.
+ */
+export function adPrompt(input: RunPlan, plan: AdPlan, index: number, count: number, angle: AdAngle | null = null, proof: BrandProof | null = null): string {
   const { reference } = plan;
-  const alone = input.references.length === 1;
   const message = nth(input.messages, index);
+  const note = ARCHETYPE_NOTE[plan.archetypeNo];
   return [
-    reference
-      ? alone
-        ? structureBrief({ adId: reference.id, archetypeNo: reference.archetypeNo, layout: reference.layout, hookType: reference.hookType, visualDescription: reference.visualDescription, tightness: input.tightness ?? "match" })
-        : referenceBrief(reference)
-      : `Ad type: ${typeName(plan.archetypeNo)}.`,
+    `Ad type: ${typeName(plan.archetypeNo)}${note ? ` (${note})` : ""}.`,
+    ...(reference
+      ? ["This ad follows the structure of a proven B2B ad. Take its structure only, never its brand, product, numbers or wording.", input.references.length === 1 ? DISTANCE[input.tightness ?? "match"] : "", ...dnaOf(reference)]
+      : []),
     input.brief ? `Brief: ${input.brief.replace(/[.\s]+$/, "")}.` : "",
     message ? `Keep the message of this headline, which is the brand's own, and say it in new words: "${message}".` : "",
     brandFacts(input.kit, input.proofs),
     input.tilt?.line ?? "",
+    angle ? `What this ad says: ${angle.angle.replace(/[.\s]+$/, "")}.` : "",
+    proof && plan.layout !== "stat" ? `It stands on this fact: "${proof.text.replace(/[.\s]+$/, "")}".` : "",
+    angle?.opening ? `How the headline opens: ${angle.opening.replace(/[.\s]+$/, "")}.` : "",
     `Variation ${index + 1} of ${count}.`,
     input.direction ? `Direction: ${DIRECTIONS[input.direction] ?? input.direction}.` : "",
   ].filter(Boolean).join(" ");
 }
 
-type Written = Draft & { writer: string | null; stat: BrandProof | null; quote: { proof: BrandProof; text: string } | null };
+type Written = Draft & { writer: string | null; stat: BrandProof | null; quote: { proof: BrandProof; text: string } | null; angle: string | null };
 
 /** Construction steps for the canvas: the copy of every ad side by side, one choice across the set, then the pictures. */
 export async function* streamBuild(input: RunPlan & {
@@ -244,37 +259,57 @@ export async function* streamBuild(input: RunPlan & {
   const numbers = asked ? [asked, ...stock.numbers] : stock.numbers;
   const quotes = quoteParts(stock.quotes);
 
+  // What each ad says is decided first, with the whole set and all the brand's facts in view. A follow-up already has its message.
+  const planned: Promise<(AdAngle | null)[] | null> = status.copy === "mock" || input.messages?.length
+    ? Promise.resolve(null)
+    : planSet({
+      brief: input.brief,
+      facts: brandFacts(input.kit, proofs),
+      proofs: stock.facts,
+      ads: plans.map((plan) => ({ family: plan.layout, type: plan.archetypeNo, reference: plan.reference })),
+      tilt: input.tilt?.line ?? null,
+      direction: input.direction ? DIRECTIONS[input.direction] ?? input.direction : null,
+    }, PLAN_MS).catch(() => null);
+
   async function write(index: number): Promise<Written> {
     const plan = plans[index];
     const { layout } = plan;
-    const own = ownDraft(input.kit, layout, index);
+    const angle = (await planned)?.[index] ?? null;
+    const buttons = ctaChoices(input.kit, input.brief, plan.archetypeNo);
+    const own = { ...ownDraft(input.kit, layout, index), cta: pickCta(null, buttons) };
+    const said = angle?.angle ?? null;
     // A quote is printed as it was said and names who said it: nothing to write.
-    const quote = layout === "quote" ? nth(quotes, index) : null;
-    if (quote) return { ...own, headlines: [quote.text], body: "", cta: "", extras: {}, writer: null, stat: null, quote };
-    const stat = layout === "stat" ? nth(numbers, index) : null;
+    const quote = layout === "quote" ? quotes.find((item) => item.proof.id === angle?.proofId) ?? nth(quotes, index) : null;
+    if (quote) return { ...own, headlines: [quote.text], body: "", cta: "", extras: {}, writer: null, stat: null, quote, angle: said };
+    // A number the person typed comes first; then the one the plan chose for what was asked; then each in turn.
+    const stat = layout === "stat" ? (asked && index === 0 ? asked : numbers.find((item) => item.id === angle?.proofId) ?? nth(numbers, index)) : null;
+    const proof = stock.facts.find((item) => item.id === angle?.proofId) ?? null;
     const composed = status.copy === "mock" ? null : await composeText(
-      copySystem(layout),
+      copySystem(layout, buttons),
       [
-        adPrompt(input, plan, index, plans.length),
-        setRule(layouts, index),
-        stat ? `The ad is this fact: "${stat.text}". Its number, ${stat.value}, is set very large on its own; the headlines say what it means for the buyer without repeating it.` : "",
+        adPrompt(input, plan, index, plans.length, angle, proof),
+        angle ? "" : setRule(layouts, index),
+        stat ? `The ad is this fact: "${stat.text}". Its number, ${stat.value}, is set very large on its own with a few words on what it measures; the headlines say what it means for the buyer without repeating the number.` : "",
       ].filter(Boolean).join(" "),
       { json: true, task: "copy", thinking: modelChoice().copyEffort ?? "LOW", timeoutMs: COPY_MS },
     ).catch(() => null);
     const draft = readDraft(composed?.text);
     const headlines = draft ? vetted(draft.headlines, layout, allowed, guard) : [];
     if (draft && !headlines.length) console.warn("[build] every headline broke a rule, the brand's own line is used");
-    if (!draft || !headlines.length) return { ...own, extras: vettedExtras(own.extras, allowed, guard), writer: null, stat, quote: null };
+    if (!draft || !headlines.length) return { ...own, extras: vettedExtras(own.extras, allowed, guard), writer: null, stat, quote: null, angle: said };
     const fine = (line: string) => vetted([line], layout, allowed, guard).length > 0;
     return {
       ...draft,
       headlines,
       body: draft.body && fine(draft.body) ? draft.body : "",
-      cta: draft.cta && fine(draft.cta) ? draft.cta : own.cta,
+      cta: pickCta(draft.cta, buttons),
       extras: vettedExtras(draft.extras, allowed, guard),
+      // The planned picture shows the planned claim; the writer's own idea of one stands in when there is no plan.
+      scene: angle?.scene ?? draft.scene,
       writer: composed?.provider ?? null,
       stat,
       quote: null,
+      angle: said,
     };
   }
 
@@ -284,7 +319,7 @@ export async function* streamBuild(input: RunPlan & {
   // The whole set is in view when each ad gets its headline.
   const chosen = Promise.all(written).then(async (drafts) => {
     const alone = chooseAlone(drafts.map((draft) => draft.headlines));
-    const together = await chooseTogether({ brief: input.brief, facts: brandFacts(input.kit, proofs), ads: drafts.map((draft, index) => ({ family: layouts[index], type: typeName(plans[index].archetypeNo), headlines: draft.headlines })) }, Math.min(CHOICE_MS, left() - 25_000));
+    const together = await chooseTogether({ brief: input.brief, facts: brandFacts(input.kit, proofs), ads: drafts.map((draft, index) => ({ family: layouts[index], type: typeName(plans[index].archetypeNo), headlines: draft.headlines, angle: draft.angle })) }, Math.min(CHOICE_MS, left() - 30_000));
     return drafts.map((draft, index) => draft.headlines[together?.[index] ?? alone[index]] ?? draft.headlines[0]);
   });
 
@@ -351,6 +386,7 @@ export async function* streamBuild(input: RunPlan & {
       ...(icons.length ? { icons } : {}),
       ...(draft.headlines.length > 1 && !quote ? { lines: draft.headlines.filter((line) => line !== headline) } : {}),
       ...(quote ? { quoteBy: quoteByline({ text: quote.text, name: quote.proof.person, role: quote.proof.role, company: quote.proof.company }) } : {}),
+      ...(draft.angle ? { angle: draft.angle } : {}),
       providers: { copy: quote ? "customer" : draft.writer ?? "mock", image: icons.length ? "icons" : image.url ? image.provider : "mock" },
       basedOn: reference?.company ? referenceOf(reference) : null,
     };
