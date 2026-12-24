@@ -2,6 +2,7 @@ import { after, NextResponse } from "next/server";
 import { signedInActor } from "@/lib/generate/access";
 import { extractBrandKit, readSiteLook } from "@/lib/generate/extract";
 import { kitFromFigma } from "@/lib/generate/figma";
+import { fillProfile } from "@/lib/generate/fill-profile";
 import { needsLook, withLook } from "@/lib/generate/look";
 import { withLogoVersions } from "@/lib/generate/logo-versions";
 import { asPaint } from "@/lib/generate/paint";
@@ -121,7 +122,7 @@ async function lookAtSite(userId: string, website: string, logo: string | null, 
 /**
  * Reads the brand's site again and takes from it what a crawl reads better than a person types: the type and the
  * customer quotes, how the site paints, and the logo, colors, proof and a name an older crawl got wrong when the kit
- * lacks them. Everything the person set or answered stays as it is.
+ * lacks them. What the profile is still missing is filled in. Everything the person set or answered stays as it is.
  */
 function refreshKit(userId: string, base: BrandKit | null, persist: boolean): Response {
   if (!base?.website) return NextResponse.json({ error: "The brand kit has no website to read." }, { status: 400 });
@@ -139,13 +140,15 @@ function refreshKit(userId: string, base: BrandKit | null, persist: boolean): Re
           const logo = own && own !== fresh.logo.primary ? await withLogoVersions({ ...base.logo, primary: own }) : fresh.logo;
           // An older crawl took the first part of the page title ("AI Customer Service Platform") as the name.
           const titleName = base.name.split(/\s+/).length > 3 && fresh.name && fresh.name !== base.name;
-          const merged: BrandKit = {
+          const looked: BrandKit = {
             ...withLook(base, { colors: fresh.colors, buttons: fresh.buttons, logo, paint: fresh.paint ?? { style: "solid", gradients: [] } }),
             ...(titleName ? { name: fresh.name } : {}),
             fonts: fresh.fonts.length ? fresh.fonts : base.fonts,
             quotes: fresh.quotes ?? [],
             proof: base.proof.length ? base.proof : fresh.proof,
           };
+          // What the profile still lacks (what you sell, to whom, the problem) is filled from the same reading.
+          const merged = fillProfile(looked, fresh).kit;
           if (persist) await saveBrandKit(userId, merged).catch(() => undefined);
           send({ kit: merged });
         }

@@ -13,7 +13,10 @@ const reached = new Set(Object.keys(ARCHETYPE_FULL).map(Number).flatMap((type) =
 assert.deepEqual(FAMILY_IDS.filter((id) => !reached.has(id)), [], "no family is out of reach");
 
 assert.equal(familyOf({ archetypeNo: 3, layout: "full_bleed_photo" }), "stat");
-assert.equal(familyOf({ archetypeNo: 1, layout: "full_bleed_photo" }), "photo_overlay");
+// An outcome over a photo is the photo with its result on a card; the same photo under a problem is the photo alone.
+assert.equal(familyOf({ archetypeNo: 1, layout: "full_bleed_photo" }), "photo_card");
+assert.equal(familyOf({ archetypeNo: 7, layout: "full_bleed_photo" }), "photo_overlay");
+assert.equal(familyOf({ archetypeNo: 1, layout: "split_text_visual" }), "split");
 assert.equal(familyOf({ archetypeNo: 13, layout: "modular_grid", visualTags: ["logo_wall"] }), "logo_wall");
 
 const blueprint = readBlueprint(rawBlueprint(), FIXTURE_SIZE, FIXTURE_AD).blueprint!;

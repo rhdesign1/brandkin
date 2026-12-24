@@ -9,6 +9,7 @@ import { RATINGS, type Rating } from "@/lib/eval/summary";
 import { judgeName } from "@/lib/generate/judge";
 import { copyModelId, imageModelId, imageSize, providerStatus } from "@/lib/generate/providers";
 import { runKit } from "@/lib/generate/store";
+import { coerceBrandKit } from "@/lib/generate/types";
 import { readChoice, withModels } from "@/lib/generate/models";
 import { capabilities } from "@/lib/plan";
 import { runnerUser } from "@/lib/runner";
@@ -59,7 +60,9 @@ export async function POST(request: Request) {
       const label = line(body.label, 120);
       if (!label) return Response.json({ error: "Say what is different in this version." }, { status: 400 });
       const [first] = versions;
-      const kit = first?.kit ?? (await runKit(userId, body.kit));
+      // The tester may hand over the account's brand as it would be with its profile filled in, to see what that changes.
+      const given = actor.runner ? coerceBrandKit(body.kit) : null;
+      const kit = given ?? first?.kit ?? (await runKit(userId, body.kit));
       if (!kit) return Response.json({ error: "Set up your brand first. Eight of the briefs are made for it." }, { status: 400 });
       const choice = readChoice(body.models);
       // What this version runs on, as the models themselves would be named.
@@ -71,7 +74,7 @@ export async function POST(request: Request) {
       await addVersion({
         id, user_id: userId, label, commit: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) ?? null,
         models: { ...names, ...(Object.keys(choice).length ? { choice: JSON.stringify(choice) } : {}) },
-        kit, proofs: first?.proofs ?? (await proofsFor(userId, "name" in kit ? (kit as Parameters<typeof proofsFor>[1]) : null)),
+        kit, proofs: (given ? null : first?.proofs) ?? (await proofsFor(userId, "name" in kit ? (kit as Parameters<typeof proofsFor>[1]) : null)),
         created_at: new Date().toISOString(),
       });
       return Response.json({ id });

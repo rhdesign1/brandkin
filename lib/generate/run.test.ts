@@ -14,13 +14,13 @@ const ad = (id: string, company: string, extra: Partial<Ad>) => ({
 const plan = (more: Partial<RunPlan>): RunPlan => ({ brief: "Ads for finance teams", kit: null, formats: [formatById("meta-1-1")], references: [], ...more });
 
 // A remix keeps one layout, the reference's.
-for (const [layout, expected] of [["split_text_visual", "split"], ["full_bleed_photo", "photo_overlay"], ["poster_type", "poster"], ["left_text_block", "stack"], ["device_frame", "split"]] as const) {
+for (const [layout, expected] of [["split_text_visual", "split"], ["full_bleed_photo", "photo_card"], ["poster_type", "poster"], ["left_text_block", "stack"], ["device_frame", "split"]] as const) {
   const plans = planAds(plan({ references: [toReference(ad("r", "Ramp", { layout }))] }));
   assert.deepEqual(plans.map((item) => item.layout), [expected, expected, expected, expected], layout);
 }
 // Several references: each ad follows its own.
 const three = [ad("a", "Ramp", {}), ad("b", "Brex", { layout: "full_bleed_photo" }), ad("c", "Mews", { layout: "poster_type" })].map((item) => toReference(item));
-assert.deepEqual(planAds(plan({ references: three })).map((item) => item.layout), ["split", "photo_overlay", "poster", "split"]);
+assert.deepEqual(planAds(plan({ references: three })).map((item) => item.layout), ["split", "photo_card", "poster", "split"]);
 // A follow-up keeps the layouts of the ads it changes.
 assert.deepEqual(planAds(plan({ references: three, layouts: ["stack"] })).map((item) => item.layout), ["stack", "stack", "stack", "stack"]);
 // A number ad needs a number in the reference, a quote ad a customer's words in the brand.

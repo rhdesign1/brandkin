@@ -92,6 +92,11 @@ export function familyOf(ad: Built): FamilyId {
   const layout = ad.blueprint?.layoutCode ?? ad.layout ?? "";
   const roles = new Set(ad.blueprint?.zones.map((zone) => zone.role));
   switch (type) {
+    // An outcome scene is a result or a message seen on a scene. Over a photo that is the card in front of it, which a
+    // plain photo with a headline lacks; the layouts that show the outcome in another way keep theirs.
+    case 1:
+      if (layout === "chat_thread" || roles.has("chat_bubble")) return "chat";
+      return layout === "full_bleed_photo" || layout === "video_frame_other" || layout === "native_post_mimic" || layout === "floating_card" || layout === "portrait_row" ? "photo_card" : BY_LAYOUT[layout] ?? "photo_card";
     case 2: return "before_after";
     case 3: return "stat";
     case 4: return "quote";
