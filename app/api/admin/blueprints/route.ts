@@ -1,0 +1,73 @@
+import { currentActor } from "@/lib/actor";
+import { BATCH_SIZE, collectBatch, sendBatch } from "@/lib/blueprint/batch";
+import { blueprintOverview, PILOT, SPOT_CHECK } from "@/lib/blueprint/overview";
+import { readable, sampleAds, toRead } from "@/lib/blueprint/plan";
+import { listBatches, listBlueprints, patchBlueprint, type BlueprintStatus } from "@/lib/blueprint/store";
+import { claudeReady } from "@/lib/claude";
+import { capabilities } from "@/lib/plan";
+import { loadAds } from "@/lib/store";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+export const maxDuration = 60;
+
+const VERDICTS: Record<string, BlueprintStatus> = { correct: "verified", wrong: "wrong", reject: "rejected", undo: "extracted" };
+
+async function admin() {
+  const actor = await currentActor();
+  return actor && capabilities(actor.plan).inbox ? actor : null;
+}
+
+export async function GET() {
+  if (!(await admin())) return Response.json({ error: "Admin plan is required." }, { status: 403 });
+  return Response.json(await blueprintOverview());
+}
+
+/**
+ * send: one batch of ads to read. Each call is paid for, so it happens only on a click that named the price.
+ * collect: saves one finished batch. review: a person's verdict on one reading.
+ */
+export async function POST(request: Request) {
+  const actor = await admin();
+  if (!actor) return Response.json({ error: "Admin plan is required." }, { status: 403 });
+  const body = (await request.json().catch(() => ({}))) as { action?: string; scope?: string; id?: string; verdict?: string; note?: string };
+  try {
+    if (body.action === "review") {
+      const status = VERDICTS[body.verdict ?? ""];
+      if (!status || typeof body.id !== "string") return Response.json({ error: "Unknown verdict." }, { status: 400 });
+      const note = typeof body.note === "string" ? body.note.trim().slice(0, 600) : "";
+      await patchBlueprint(body.id, { status, review_note: note || null, reviewed_by: actor.userId, reviewed_at: status === "extracted" ? null : new Date().toISOString() });
+      return Response.json({ ok: true });
+    }
+    if (!claudeReady()) return Response.json({ error: "ANTHROPIC_API_KEY is not set." }, { status: 503 });
+    const [{ ads }, known, batches] = await Promise.all([loadAds(), listBlueprints(true), listBatches()]);
+    const running = batches.filter((batch) => batch.status === "running");
+
+    if (body.action === "collect") {
+      // Oldest first: the first to be sent is the first to be done.
+      for (const batch of [...running].reverse()) {
+        const result = await collectBatch(batch, ads, known);
+        if (result) return Response.json({ collected: result, running: running.length - 1 });
+      }
+      return Response.json({ collected: null, running: running.length });
+    }
+
+    if (body.action === "send") {
+      const waiting = (pass: string) => new Set(running.filter((batch) => batch.pass === pass).flatMap((batch) => batch.ad_ids));
+      if (body.scope === "second") {
+        const twice = waiting("second");
+        const next = sampleAds(readable(ads).filter((ad) => known.get(ad.id)?.blueprint), SPOT_CHECK).filter((ad) => !known.get(ad.id)?.second_blueprint && !twice.has(ad.id));
+        const sent = await sendBatch(next, "second", actor.userId);
+        return Response.json({ ...sent, left: Math.max(0, next.length - BATCH_SIZE) });
+      }
+      const next = toRead(ads, known, waiting("first"));
+      const picked = body.scope === "pilot" ? sampleAds(next, PILOT) : next;
+      const sent = await sendBatch(picked, "first", actor.userId);
+      return Response.json({ ...sent, left: Math.max(0, picked.length - BATCH_SIZE) });
+    }
+    return Response.json({ error: "Unknown action." }, { status: 400 });
+  } catch (error) {
+    console.error("[blueprints]", error);
+    return Response.json({ error: error instanceof Error ? error.message.slice(0, 300) : "That did not work." }, { status: 500 });
+  }
+}
