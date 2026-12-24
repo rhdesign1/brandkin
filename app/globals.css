@@ -579,8 +579,8 @@ html[data-sidebar="open"] .side-account {
   display: flex;
   align-items: center;
   gap: 4px;
-  /* The 40 px toggle sits 6 px from the top and 6 px from the left; the Ask Adkin button is 10 px from the right. */
-  padding: 0 10px 0 6px;
+  /* The 40 px toggle sits 6 px from the top and 6 px from the left; Ask Adkin ends where the page's content ends, 16 px from the right. */
+  padding: 0 16px 0 6px;
   border-bottom: 1px solid #f0f0f0;
 }
 .mark-dot {
