@@ -96,6 +96,7 @@ export async function POST(request: Request) {
     references,
     tightness: body.tightness === "closer" || body.tightness === "looser" ? body.tightness : "match",
     archetypeNo: ask.archetypeNo,
+    found: !own.length,
     layouts: layouts.length ? layouts : direction === "stat" ? ["stat"] : [],
     messages: texts(body.messages, 240).slice(0, COUNT),
     direction,

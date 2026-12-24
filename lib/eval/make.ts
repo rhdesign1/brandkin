@@ -76,7 +76,7 @@ async function makeWith(input: { version: VersionRow; brief: EvalBrief; refs: st
   const started = Date.now();
   const made: { variant: GeneratedVariant; slot: number; ms: number }[] = [];
   const { spend } = await metered(async () => {
-    for await (const event of streamBuild({ brief: brief.text, kit, proofs, formats, count: ADS_PER_BRIEF, runId: `eval-${Date.now().toString(36)}`, references, tightness: "match", archetypeNo: brief.type, guard, keepImage })) {
+    for await (const event of streamBuild({ brief: brief.text, kit, proofs, formats, count: ADS_PER_BRIEF, runId: `eval-${Date.now().toString(36)}`, references, tightness: "match", archetypeNo: brief.type, found: true, guard, keepImage })) {
       if (event.phase === "done" && event.variant) made.push({ variant: event.variant, slot: event.index, ms: Date.now() - started });
     }
   });

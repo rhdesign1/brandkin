@@ -18,7 +18,7 @@ import { hexColour } from "@/lib/radar/colour";
 import { quoteByline, type AdFormat, type BrandKit, type GeneratedVariant, type HookIdea, type VariantReference } from "@/lib/generate/types";
 import { mergeProofs, type BrandProof } from "@/lib/proof/proofs";
 import type { AdDesign } from "@/lib/render/design";
-import { defaultParams, paramsOf, type RenderParams } from "@/lib/render/families";
+import { defaultParams, FAMILIES, paramsOf, type RenderParams } from "@/lib/render/families";
 import { ARCHETYPE_FULL, ARCHETYPE_NOTE } from "@/lib/taxonomy";
 
 const ARCHETYPES = [1, 4, 3, 10, 7];
@@ -160,6 +160,8 @@ export type RunPlan = {
   tightness?: Tightness;
   /** The ad type the person chose, when they chose one. */
   archetypeNo?: number | null;
+  /** The ads to build on were found for that type, not picked by the person. The type then comes before any one ad's layout. */
+  found?: boolean;
   /** A follow-up keeps the layouts of the ads it changes: one per ad, or one for all. */
   layouts?: AdLayout[];
   /** A follow-up keeps the messages of the ads it changes, given by their headlines: one per ad, or one for all. */
@@ -189,7 +191,7 @@ function apartFrom(colour: string | null, ground: Ground, kit: BrandKit | null):
 const nth = <T,>(items: T[] | undefined, index: number): T | null => (items?.length ? items[index % items.length] : null);
 
 /** Which ad each new one follows, and so its type and its layout. Nothing here changes a layout to make a set look varied. */
-export function planAds(input: Pick<RunPlan, "references" | "archetypeNo" | "layouts" | "kit" | "count" | "proofs" | "tightness" | "tilt"> & { brief?: string }, stock: Stock = stockOf(input.kit, input.proofs ?? mergeProofs(input.kit, null))): AdPlan[] {
+export function planAds(input: Pick<RunPlan, "references" | "archetypeNo" | "found" | "layouts" | "kit" | "count" | "proofs" | "tightness" | "tilt"> & { brief?: string }, stock: Stock = stockOf(input.kit, input.proofs ?? mergeProofs(input.kit, null))): AdPlan[] {
   const count = Math.min(8, Math.max(1, input.count ?? 4));
   const fidelity = input.tightness === "looser" ? "inspired" : "close";
   return Array.from({ length: count }, (_, index) => {
@@ -198,9 +200,11 @@ export function planAds(input: Pick<RunPlan, "references" | "archetypeNo" | "lay
     // Without an ad to follow, the layouts made for the type that this brand can fill, one after another.
     const own = familiesFor(archetypeNo);
     const ready = own.filter((id) => fitting(id, stock, input.brief) === id);
-    const wanted = nth(input.layouts, index) ?? reference?.family ?? nth(ready.length ? ready : own, index) ?? "split";
+    // An ad found for a type whose own layout is made for another type (its tag and its reading disagree) lends its hook, not its layout.
+    const follows = reference && !(input.found && input.archetypeNo != null && !FAMILIES[reference.family].types.includes(input.archetypeNo)) ? reference.family : null;
+    const wanted = nth(input.layouts, index) ?? follows ?? nth(ready.length ? ready : own, index) ?? "split";
     const layout = fitting(wanted, stock, input.brief);
-    const params = reference ? paramsOf(layout, reference.built, fidelity) : defaultParams(layout);
+    const params = reference && follows ? paramsOf(layout, reference.built, fidelity) : defaultParams(layout);
     return { reference, archetypeNo, wanted, layout, params: { ...params, ground: apartFrom(input.tilt?.colour ?? null, params.ground, input.kit) } };
   });
 }

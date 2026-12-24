@@ -61,3 +61,10 @@ async function main() {
   console.log("run ok");
 }
 void main();
+{
+  // An ad found for a type keeps that type's layout when its own was made for another type; one the person picked is followed as it is.
+  const photo = toReference(ad("x", "Ramp", { archetypeNo: 6, layout: "full_bleed_photo" }));
+  const other = { ...photo, family: "photo_card" as const };
+  assert.equal(planAds(plan({ references: [other], archetypeNo: 6, found: true }))[0].layout, "comparison");
+  assert.equal(planAds(plan({ references: [other], archetypeNo: 6 }))[0].layout, "photo_card");
+}
