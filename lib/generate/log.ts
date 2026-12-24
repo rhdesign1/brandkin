@@ -149,6 +149,7 @@ export async function logVariant(generationId: string, slot: number, variant: Ge
           basedOn: variant.basedOn ?? undefined,
           quoteBy: variant.quoteBy,
           icons: variant.icons,
+          design: variant.design,
         },
       }),
     });

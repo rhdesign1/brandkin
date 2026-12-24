@@ -21,13 +21,25 @@ export type AskRun = RunChange & {
   into: string | null;
   /** How close to stay to the one ad in `from`. */
   tightness?: Tightness;
+  /** The ads in `from` were chosen from the ones Adkin offered for a type. */
+  picked?: boolean;
+};
+
+/** Library ads a type may build on, shown before anything is made. */
+export type AskOffer = {
+  refs: { id: string; company: string; thumb: string; href?: string; layout: string }[];
+  /** What the brand lacks for this type, and where to add it. */
+  gaps: { need: string; text: string; action: string; href: string }[];
+  /** Runs left today. */
+  left: number;
+  chosen: string[];
 };
 
 export type RunMessage = {
   id: string;
   role: "run";
-  /** "type" waits for the ad type, "waiting" for the brand to be filled in, "queued" for the run before it. */
-  state: "type" | "waiting" | "queued" | "building" | "done" | "failed";
+  /** "type" waits for the ad type, "pick" for the ads to build on, "waiting" for the brand to be filled in, "queued" for the run before it. */
+  state: "type" | "pick" | "waiting" | "queued" | "building" | "done" | "failed";
   /** Above the ads: what is being made. */
   note: string;
   /** Under the ads: how it ended. */
@@ -37,6 +49,8 @@ export type RunMessage = {
   ads: string[];
   /** The library ads Adkin picked for the type, one per new ad. */
   refs: { id: string; company: string; thumb: string; href?: string }[];
+  /** In "pick": the ads on offer. Missing while they are looked up. */
+  offer?: AskOffer;
 };
 
 export type AskMessage =

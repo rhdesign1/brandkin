@@ -1,0 +1,66 @@
+import { knownBlueprints } from "@/lib/blueprint/store";
+import { embed } from "@/lib/embed";
+import { defaultFilters } from "@/lib/filters";
+import { pickedRadarReferences } from "@/lib/generate/competitor-refs";
+import type { Guard } from "@/lib/generate/concept";
+import { namesCompany, namesOf, type LeakSource } from "@/lib/generate/leak";
+import type { Stock } from "@/lib/generate/readiness";
+import { pickReferences, readBlueprint, toReference, type AdRequest, type ReferenceAd } from "@/lib/generate/references";
+import type { AdFormat, BrandKit } from "@/lib/generate/types";
+import { supabaseConfigured } from "@/lib/auth";
+import { canOpenAd } from "@/lib/search";
+import { loadAds } from "@/lib/store";
+import { supabaseRest } from "@/lib/supabase-rest";
+
+/** The ads a run may start from: the ones the person picked, or the library's best for a type. */
+
+/** Ads the person picked, each lending its structure: library ids, and `radar-<id>` for competitors' ads. In the picked order. */
+export async function pickedStarts(userId: string, ids: string[]): Promise<{ references: ReferenceAd[]; words: LeakSource[] }> {
+  if (!ids.length) return { references: [], words: [] };
+  const [radar, { ads }, blueprints] = await Promise.all([
+    pickedRadarReferences(userId, ids.filter((id) => id.startsWith("radar-")).map((id) => id.slice(6))).catch(() => ({ references: [], words: [] })),
+    loadAds(),
+    knownBlueprints(),
+  ]);
+  const own = ids.filter((id) => !id.startsWith("radar-")).flatMap((id) => ads.find((ad) => ad.id === id && canOpenAd(ad, defaultFilters())) ?? []);
+  return {
+    references: ids.flatMap((id): ReferenceAd[] => {
+      if (id.startsWith("radar-")) return radar.references.filter((item) => item.id === id.slice(6));
+      return own.filter((ad) => ad.id === id).map((ad) => toReference(ad, readBlueprint(blueprints.get(ad.id))));
+    }),
+    words: [...radar.words, ...own.map((ad) => ({ company: ad.company, texts: [ad.hook, ad.ocrText, ad.introText] }))],
+  };
+}
+
+/** How near the ideas of the read ads are to the brief. Empty without a brief, a key or anything to compare with. */
+async function nearIdeas(brief: string, type: number | null): Promise<Map<string, number>> {
+  if (brief.trim().length < 12 || !supabaseConfigured()) return new Map();
+  try {
+    const vector = (await embed([brief], 2_500))?.[0];
+    if (!vector) return new Map();
+    const { data } = await supabaseRest<{ ad_id: string; similarity: number }[]>("rpc/match_ad_blueprints", { method: "POST", body: JSON.stringify({ query: JSON.stringify(vector), wanted_type: type, how_many: 60 }) });
+    return new Map(data.map((row) => [row.ad_id, Number(row.similarity)]));
+  } catch {
+    return new Map();
+  }
+}
+
+/** The library's best ads for what was asked, one per new ad, that this brand can fill. */
+export async function libraryStarts(input: { brief: string; kit: BrandKit | null; stock: Stock; format: AdFormat; request: AdRequest; count: number; seed: string }): Promise<{ references: ReferenceAd[]; words: LeakSource[] }> {
+  const [{ ads }, blueprints] = await Promise.all([loadAds(), knownBlueprints()]);
+  const near = blueprints.size ? await nearIdeas(input.brief, input.request.archetypeNo) : undefined;
+  const references = pickReferences(ads.filter((ad) => canOpenAd(ad, defaultFilters())), { ...input, blueprints, near });
+  const chosen = new Set(references.map((item) => item.id));
+  return { references, words: ads.filter((ad) => chosen.has(ad.id)).map((ad) => ({ company: ad.company, texts: [ad.hook, ad.ocrText, ad.introText] })) };
+}
+
+/** What a new ad may not say: the names of the ads it follows and of competitors, and four words in a row of theirs. A name the brief itself uses is allowed. */
+export function guardFor(words: LeakSource[], kit: BrandKit | null, brief: string): Guard {
+  const own = kit?.name ?? "";
+  const allowed = [own, brief, ...(kit?.business.customers ?? []), ...(kit?.business.products.map((item) => item.name) ?? [])].join(" · ");
+  const names = [...words.map((item) => item.company), ...(kit?.business.competitors.map((item) => item.name) ?? [])].flatMap(namesOf);
+  return {
+    names: [...new Set(names)].filter((name) => !namesCompany(allowed, name)),
+    texts: words.flatMap((item) => item.texts).filter((text): text is string => Boolean(text)),
+  };
+}

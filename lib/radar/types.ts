@@ -1,3 +1,5 @@
+import type { Blueprint } from "@/lib/blueprint/shape";
+
 /** Competition Radar shapes shared by the server and the page. Competitors' ads live apart from the curated library. */
 
 export type RadarFormat = "single_image" | "video" | "carousel" | "document" | "text" | "other";
@@ -70,6 +72,8 @@ export type RadarStructure = {
   textDensity: string | null;
   ctaType: string | null;
   visualDescription: string | null;
+  /** How it is built, read from its picture once. Codes, boxes and roles only. */
+  blueprint?: Blueprint | null;
 };
 
 /** How many competitors each plan may watch. Trial sees the radar with a few, a plan opens the rest. */

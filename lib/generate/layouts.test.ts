@@ -1,45 +1,29 @@
 import assert from "node:assert/strict";
-import { facetOf } from "../taxonomy";
-import { angleOf, isAdLayout, LAYOUT_OF_CODE, layoutFor, layoutHasImage, planLayouts, setRule } from "./layouts";
+import { familyOf } from "../render/families";
+import { angleOf, layoutHasImage, layoutsThen, setRule } from "./layouts";
+import type { FamilyId } from "../render/families";
 
-// Four variants that all asked for the same layout still come back in four different ones, the first as asked.
-const four = planLayouts(["quote", "quote", "quote", "quote"]);
-assert.equal(four[0], "quote");
-assert.equal(new Set(four).size, 4);
+// Runs logged before layouts were kept come back in four different ones.
+assert.deepEqual(layoutsThen([1, 4, 3, 4]), ["photo_overlay", "quote", "stat", "poster"]);
+assert.equal(new Set(layoutsThen([4, 4, 4, 4])).size, 4);
+assert.equal(layoutsThen([null])[0], "photo_overlay");
 
-// Different asks are kept as they are.
-assert.deepEqual(planLayouts(["photo", "stat", "split", "type"]), ["photo", "stat", "split", "type"]);
-
-// The reference's own layout words win over its archetype.
-assert.equal(layoutFor(4, "Full-bleed photo with the headline overlaid on the bottom"), "photo");
-assert.equal(layoutFor(1, "Split: copy left, product right"), "split");
-assert.equal(layoutFor(3, null), "stat");
-assert.equal(layoutFor(null, null), "photo");
-
-// Every layout code of the library is mapped on purpose, and no code maps that the library does not have.
-const codes = (facetOf("layout")?.values ?? []).map((value) => value.code);
-assert.ok(codes.length >= 18);
-assert.deepEqual(codes.filter((code) => !isAdLayout(LAYOUT_OF_CODE[code])), []);
-assert.deepEqual(Object.keys(LAYOUT_OF_CODE).filter((code) => !codes.includes(code)), []);
-assert.equal(layoutFor(1, "comparison_columns"), "split");
-assert.equal(layoutFor(1, "poster_type"), "type");
-assert.equal(layoutFor(11, "full_bleed_photo"), "photo");
-assert.equal(layoutFor(9, "left_text_block"), "stack");
-// A number and a real quote win over the frame they came in; without them the frame stays.
-assert.equal(layoutFor(3, "split_text_visual", { number: true }), "stat");
-assert.equal(layoutFor(3, "split_text_visual"), "split");
-assert.equal(layoutFor(4, "centered_headline", { quote: true }), "quote");
-assert.equal(layoutFor(4, "centered_headline"), "type");
+// The frame the reference came in decides where its type does not.
+assert.equal(familyOf({ archetypeNo: 1, layout: "split_text_visual" }), "split");
+assert.equal(familyOf({ archetypeNo: 7, layout: "full_bleed_photo" }), "photo_overlay");
+assert.equal(familyOf({ archetypeNo: 1, layout: "left_text_block" }), "stack");
 
 // Four ads on one layout each get their own angle; a mixed set differs by layout already.
-const rules = [0, 1, 2, 3].map((index) => setRule(["split", "split", "split", "split"], index));
+const four: FamilyId[] = ["split", "split", "split", "split"];
+const rules = four.map((_, index) => setRule(four, index));
 assert.equal(new Set(rules).size, 4);
-assert.ok(rules.every((rule) => rule.includes("same layout")));
-assert.equal(angleOf(["photo", "split"], 0), null);
+assert.equal(angleOf(["photo_overlay", "split"], 0), null);
 assert.equal(setRule(["split"], 0), "");
+assert.ok(rules.every((rule) => rule.length > 0));
 
-// Type-only layouts cost no image.
+// Layouts of type, colour and the brand's own files cost no image.
 assert.equal(layoutHasImage("stat"), false);
-assert.equal(layoutHasImage("photo"), true);
+assert.equal(layoutHasImage("ui_crop"), false);
+assert.equal(layoutHasImage("photo_overlay"), true);
 
 console.log("layouts ok");

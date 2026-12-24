@@ -1,6 +1,9 @@
-import { layoutFor } from "@/lib/generate/layouts";
+import type { Blueprint } from "@/lib/blueprint/shape";
+import type { BlueprintRow } from "@/lib/blueprint/store";
 import { safeDescription } from "@/lib/generate/leak";
+import { fitting, lacks, type Stock } from "@/lib/generate/readiness";
 import type { Ad } from "@/lib/types";
+import { familyOf, type Built, type FamilyId } from "@/lib/render/families";
 import type { AdFormat, BrandKit } from "@/lib/generate/types";
 
 /** What the person asked for before a run. Every field is optional: empty means Adkin chooses. */
@@ -41,6 +44,9 @@ export type ReferenceAd = {
   funnelStage: string | null;
   headlineWords: number | null;
   usesNumber: boolean;
+  /** Which layout draws it, and what is known of how it is built: codes and, once read, its zones. Never words or pictures. */
+  family: FamilyId;
+  built: Built & { backgroundStyle?: string | null };
   /** A competitor's ad opens in the Radar; library ads leave this out. Never sent to a model. */
   href?: string;
   /** Why a competitor's ad counts as a winner. Never sent to a model. */
@@ -97,9 +103,13 @@ export function scoreAd(ad: Ad, input: { brief: string; kit: BrandKit | null; fo
   return score;
 }
 
-export function toReference(ad: Ad): ReferenceAd {
+/** `blueprint` is how the ad was read to be built, once it was. */
+export function toReference(ad: Ad, blueprint: Blueprint | null = null): ReferenceAd {
   const headline = ad.hook?.trim() || null;
+  const built = { archetypeNo: ad.archetypeNo, layout: ad.layout, visualTags: ad.visualTags ?? [], backgroundStyle: ad.backgroundStyle ?? null, blueprint };
   return {
+    family: familyOf(built),
+    built,
     id: ad.id,
     company: ad.company,
     storageKey: ad.storageKey ?? null,
@@ -116,23 +126,59 @@ export function toReference(ad: Ad): ReferenceAd {
   };
 }
 
+/** An ad worth building on: well made, with nothing broken in it, by the reading of its picture. */
+const CRAFT = 7;
+
+/** Was this ad's build read, and did nobody mark the reading as wrong? */
+export function readBlueprint(row: BlueprintRow | undefined): Blueprint | null {
+  return row && (row.status === "extracted" || row.status === "verified") ? row.blueprint : null;
+}
+
+/** What the picks may lean on beyond the library's tags. Each part may be missing. */
+export type PickHelp = {
+  /** How each ad is built, by its id. */
+  blueprints?: Map<string, BlueprintRow>;
+  /** What the brand has, so an ad it cannot fill does not come first. */
+  stock?: Stock;
+  /** How near each ad's idea is to the brief, 0 to 1. */
+  near?: Map<string, number>;
+};
+
 /**
  * Pick one library ad per variant. With an ad type chosen only ads of that type count, and other types fill in only where
  * the library has too few. The best matches come first, one per brand; near the top the picks also differ in layout (and in
  * type, when it is open), so four ads do not look alike.
  */
-export function pickReferences(ads: Ad[], input: { brief: string; kit: BrandKit | null; format: AdFormat; request: AdRequest; count: number; seed: string }): ReferenceAd[] {
+export function pickReferences(ads: Ad[], input: { brief: string; kit: BrandKit | null; format: AdFormat; request: AdRequest; count: number; seed: string } & PickHelp): ReferenceAd[] {
   const random = seeded(input.seed);
   const wanted = input.request.archetypeNo;
+  const { blueprints, stock, near } = input;
+  const fills = (ad: Ad) => {
+    if (!stock) return true;
+    const read = readBlueprint(blueprints?.get(ad.id));
+    const { family } = toReference(ad, read);
+    return fitting(family, stock, input.brief) === family && !lacks(read?.requires ?? [], stock, input.brief).length;
+  };
+  const extra = (ad: Ad) => {
+    const row = blueprints?.get(ad.id);
+    const read = readBlueprint(row);
+    return (read ? 1 + ((row?.craft_score ?? CRAFT) - CRAFT) * 0.5 + (row?.status === "verified" ? 1 : 0) : 0) + (near?.get(ad.id) ?? 0) * 4;
+  };
   const ranked = ads
     .filter((ad) => ad.reviewStatus !== "rejected" && !/video/i.test(ad.format ?? "") && ad.archetypeNo != null && (ad.layout || ad.visualDescription))
-    .map((ad) => ({ ad, score: scoreAd(ad, input) + random() * 1.5 }))
+    // One read as poorly made, or as wrong, is no example. One not read yet still counts by its tags.
+    .filter((ad) => { const row = blueprints?.get(ad.id); return !row || (row.status !== "wrong" && row.status !== "rejected" && (row.craft_score ?? CRAFT) >= CRAFT); })
+    .map((ad) => ({ ad, score: scoreAd(ad, input) + extra(ad) + random() * 1.5 }))
     .sort((a, b) => b.score - a.score)
     .map(({ ad }) => ad);
-  const ofType = wanted == null ? ranked : ranked.filter((ad) => ad.archetypeNo === wanted);
+  const typed = wanted == null ? ranked : ranked.filter((ad) => ad.archetypeNo === wanted);
+  // An ad whose layout the brand can fill comes before one it would have to change.
+  const ready = new Set(typed.filter(fills));
+  const ofType = [...typed.filter((ad) => ready.has(ad)), ...typed.filter((ad) => !ready.has(ad))];
   const picked: Ad[] = [];
   const brandOf = (ad: Ad) => ad.company.toLowerCase();
-  const kindOf = (ad: Ad) => (wanted == null ? String(ad.archetypeNo) : layoutFor(ad.archetypeNo, ad.layout));
+  const known = (ad: Ad) => readBlueprint(blueprints?.get(ad.id));
+  const kindOf = (ad: Ad) => (wanted == null ? String(ad.archetypeNo) : familyOf({ archetypeNo: ad.archetypeNo, layout: ad.layout, visualTags: ad.visualTags ?? [], blueprint: known(ad) }));
   const newBrand = (ad: Ad) => !picked.some((item) => brandOf(item) === brandOf(ad));
   const newKind = (ad: Ad) => !picked.some((item) => kindOf(item) === kindOf(ad));
   const take = (from: Ad[], fits: (ad: Ad) => boolean) => {
@@ -143,7 +189,7 @@ export function pickReferences(ads: Ad[], input: { brief: string; kit: BrandKit 
   take(ofType, newBrand);
   take(ofType, () => true);
   take(ranked, newBrand);
-  return picked.map(toReference);
+  return picked.map((ad) => toReference(ad, known(ad)));
 }
 
 /** Model instruction for one variant built on a library reference. */

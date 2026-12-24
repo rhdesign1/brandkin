@@ -1,5 +1,6 @@
 import type { AdIcon } from "@/lib/generate/ad-icons";
 import type { AdLayout } from "@/lib/generate/layouts";
+import type { AdDesign } from "@/lib/render/design";
 import { asPaint } from "@/lib/generate/paint";
 
 export type Platform = "Meta" | "LinkedIn";
@@ -117,7 +118,7 @@ export type Competitor = {
   libraryAds: number;
 };
 
-export type BrandAssetKind = "manual" | "ad" | "screenshot" | "customer-logo";
+export type BrandAssetKind = "manual" | "ad" | "screenshot" | "customer-logo" | "partner-logo" | "person" | "font";
 
 export type BrandAsset = {
   key: string;
@@ -126,6 +127,15 @@ export type BrandAsset = {
   mime: string;
   size: number;
   addedAt: string;
+  /** What it shows: the feature on a screenshot, the partner, the person's name and role. */
+  label?: string;
+  /** Pixels of a picture. */
+  width?: number;
+  height?: number;
+  /** The detail of a screenshot an ad may show alone, as shares of the picture. */
+  focus?: { x: number; y: number; w: number; h: number };
+  /** Which texts an uploaded font sets. */
+  font?: { role: "display" | "text"; weight: number };
 };
 
 /** What a brand manual says, read once by the model when the PDF is added. */
@@ -251,7 +261,26 @@ function records<T>(value: unknown, limit: number, read: (item: Record<string, u
 }
 
 const GOAL_IDS = new Set<string>(AD_GOALS.map((goal) => goal.id));
-const ASSET_KINDS = new Set<string>(["manual", "ad", "screenshot", "customer-logo"]);
+const ASSET_KINDS = new Set<string>(["manual", "ad", "screenshot", "customer-logo", "partner-logo", "person", "font"]);
+
+/** What the person said about a file, kept only when it is whole. */
+function assetNotes(item: Record<string, unknown>): Pick<BrandAsset, "label" | "width" | "height" | "focus" | "font"> {
+  const share = (value: unknown) => (typeof value === "number" && value >= 0 && value <= 1 ? value : null);
+  const pixels = (value: unknown) => (typeof value === "number" && value > 0 && value < 30_000 ? Math.round(value) : null);
+  const label = text(item.label, 90);
+  const width = pixels(item.width);
+  const height = pixels(item.height);
+  const raw = (item.focus ?? {}) as Record<string, unknown>;
+  const [x, y, w, h] = [share(raw.x), share(raw.y), share(raw.w), share(raw.h)];
+  const font = (item.font ?? {}) as Record<string, unknown>;
+  const weight = typeof font.weight === "number" && font.weight >= 100 && font.weight <= 900 ? Math.round(font.weight) : null;
+  return {
+    ...(label ? { label } : {}),
+    ...(width && height ? { width, height } : {}),
+    ...(x !== null && y !== null && w && h && x + w <= 1.001 && y + h <= 1.001 ? { focus: { x, y, w, h } } : {}),
+    ...(weight && (font.role === "display" || font.role === "text") ? { font: { role: font.role, weight } } : {}),
+  };
+}
 
 /** Bring a stored or posted business profile to the current shape. Unknown keys are dropped. */
 export function coerceBusiness(value: unknown): BusinessProfile {
@@ -301,6 +330,7 @@ export function coerceBusiness(value: unknown): BusinessProfile {
         mime: text(item.mime, 80),
         size: typeof item.size === "number" && item.size > 0 ? Math.round(item.size) : 0,
         addedAt: text(item.addedAt, 40),
+        ...assetNotes(item),
       };
     }),
     figmaLinks: stringList(raw.figmaLinks, 6).map((item) => item.trim()).filter((item) => /^https:\/\/(www\.)?figma\.com\//.test(item)),
@@ -496,7 +526,9 @@ export type GeneratedVariant = AdCopy & {
   logId?: string;
   /** The library ad whose structure this variant follows. */
   basedOn?: VariantReference | null;
-  /** How the card is laid out. Older variants have none and show as "stack". */
+  /** How the ad is built and what its layout says beyond headline, body and button. Older ads have only `layout`. */
+  design?: AdDesign;
+  /** The layout's name. The same as in `design`; the only one older ads have. */
   layout?: AdLayout;
   /** The channels or tools the ad names, drawn in place of a picture. */
   icons?: AdIcon[];

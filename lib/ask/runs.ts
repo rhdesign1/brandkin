@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 import type { AdSource } from "@/lib/ad-drag";
 import { isOrder, isQuestion, readChange, readType } from "@/lib/ask/order";
-import { ask, attachmentOf, change, id, load, newChat, openAsk, post, retry, set, type AskAttachment, type AskChat, type AskMessage, type AskRun, type RunMessage } from "@/lib/ask/store";
+import { ask, attachmentOf, change, id, load, newChat, openAsk, post, retry, set, type AskAttachment, type AskChat, type AskMessage, type AskOffer, type AskRun, type RunMessage } from "@/lib/ask/store";
 import type { AskPlan } from "@/lib/ask/types";
 import { applyBuild, beginRunIn, canvasSlots, currentSession, endRun, openSession, recentSets, setEditing, setOnboarding, slotsById, type CanvasSlot } from "@/lib/generate/canvas-store";
 import { DEFAULTS_EVENT, readDefaults, type GenerationDefaults } from "@/lib/generate/defaults";
@@ -26,6 +26,10 @@ let running: Job | null = null;
 let queue: Job[] = [];
 /** Waits until the brand is filled in; saving it starts the run. */
 let needsBrand: Job | null = null;
+/** Runs whose ads to build on are being looked up. */
+const offering = new Set<string>();
+/** Each look brings other ads. */
+let looks = 0;
 
 /* ── Size, goal and type ── */
 
@@ -94,7 +98,7 @@ function patch(job: Job, next: Partial<RunMessage>) {
 
 /** Is it being made or waiting in line here? A run left behind by a reload, or one in another tab, is not. */
 export function isLive(message: string): boolean {
-  return running?.message === message || queue.some((job) => job.message === message);
+  return running?.message === message || offering.has(message) || queue.some((job) => job.message === message);
 }
 
 function begin(job: Job) {
@@ -109,12 +113,86 @@ function begin(job: Job) {
     setOnboarding(true);
     return;
   }
+  if (run && needsPick(run)) {
+    void offer(job);
+    return;
+  }
   if (running) {
     queue = [...queue, job];
     patch(job, { state: "queued" });
     return;
   }
   void build(job);
+}
+
+/** A type with no ad to follow. A change to ads already made has its start. */
+function needsPick(run: AskRun): boolean {
+  return run.archetypeNo != null && !run.picked && !run.from?.length && !run.layouts?.length && !run.direction;
+}
+
+/** Looks up the ads this type may build on. When that fails the run starts on the ones the server picks, as it always could. */
+async function offer(job: Job) {
+  const run = messageOf(job)?.run;
+  if (!run || offering.has(job.message)) return;
+  offering.add(job.message);
+  patch(job, { state: "pick", text: "", offer: undefined, note: pickNote(run.archetypeNo ?? 1) });
+  const picked = runSetup();
+  let found: Omit<AskOffer, "chosen"> | null = null;
+  try {
+    const response = await fetch("/api/generate/options", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ brief: run.brief, archetypeNo: run.archetypeNo, goal: picked.goal, formatId: picked.format === ALL_FORMATS ? EVERY_SHAPE[0] : picked.format, seed: `${job.message}:${looks += 1}`, kit: storedKit() }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (response.ok) found = (await response.json()) as Omit<AskOffer, "chosen">;
+  } catch {
+    // The run goes on without the choice.
+  }
+  offering.delete(job.message);
+  if (!messageOf(job)) return;
+  if (!found?.refs?.length) {
+    patch(job, { note: typeNote(run.archetypeNo ?? 1), run: { ...run, picked: true } });
+    begin(job);
+    return;
+  }
+  patch(job, { offer: { ...found, chosen: found.refs.slice(0, COUNT).map((ref) => ref.id) } });
+}
+
+/** Takes an ad of the offer in or out. A fifth one takes the place of the one chosen longest ago. */
+export function pickRef(chat: string, message: string, ref: string) {
+  const job = { chat, message };
+  const found = messageOf(job)?.offer;
+  if (!found) return;
+  const chosen = found.chosen.includes(ref) ? found.chosen.filter((item) => item !== ref) : [...found.chosen, ref].slice(-COUNT);
+  patch(job, { offer: { ...found, chosen } });
+}
+
+export function pickTightness(chat: string, message: string, tightness: AskRun["tightness"]) {
+  const job = { chat, message };
+  const run = messageOf(job)?.run;
+  if (run) patch(job, { run: { ...run, tightness } });
+}
+
+/** Other ads of the same type. */
+export function offerAgain(chat: string, message: string) {
+  void offer({ chat, message });
+}
+
+/** Makes the ads on the ones that are chosen. */
+export function makePicked(chat: string, message: string) {
+  const job = { chat, message };
+  const found = messageOf(job);
+  if (!found?.offer?.chosen.length || isLive(message)) return;
+  const { refs, chosen } = found.offer;
+  patch(job, {
+    offer: undefined,
+    note: typeNote(found.run.archetypeNo ?? 1),
+    refs: refs.filter((ref) => chosen.includes(ref.id)).map(({ id: ref, company, thumb, href }) => ({ id: ref, company, thumb, ...(href ? { href } : {}) })),
+    // In the order they are shown, whatever order they were clicked in.
+    run: { ...found.run, picked: true, from: refs.map((ref) => ref.id).filter((ref) => chosen.includes(ref)) },
+  });
+  begin(job);
 }
 
 function start(run: AskRun, note: string, say: { text: string; attached?: AskAttachment[] } | null, chat?: string) {
@@ -265,6 +343,7 @@ function ofType(brief: string, title: string, type: number | null): { run: AskRu
   return { note: archetypeNo ? typeNote(archetypeNo) : "What kind of ads should these be?", run: { brief, title, into: null, archetypeNo } };
 }
 
+const pickNote = (archetypeNo: number) => `Four ads: ${ARCHETYPE_FULL[archetypeNo]}. These from the library are good ones to build on.`;
 const typeNote = (archetypeNo: number) => `Four ads: ${ARCHETYPE_FULL[archetypeNo]}. Each one follows a different ad from the library.`;
 
 /** The person said which type the waiting run is. */

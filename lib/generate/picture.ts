@@ -1,5 +1,6 @@
-import { NO_TEXT_RULE, type AdLayout } from "@/lib/generate/layouts";
-import { composeText, nearestRatio, type ImageRatio } from "@/lib/generate/providers";
+import { NO_TEXT_RULE } from "@/lib/generate/layouts";
+import { nearestRatio, type ImageRatio } from "@/lib/generate/providers";
+import type { FamilyId, RenderParams } from "@/lib/render/families";
 import type { AdFormat, BrandKit, VisualStyle } from "@/lib/generate/types";
 
 /** The picture style chosen in Brand, in words an image model follows. */
@@ -11,24 +12,25 @@ const STYLE: Record<VisualStyle["kind"], string> = {
   "3d": "Soft 3D render, matte materials, calm colors.",
 };
 
-/** How the picture is framed so the ad's words fit around it. */
-export function framing(layout: AdLayout): string {
-  return layout === "photo"
-    ? "Seen from a few steps away, natural light, with a calm, darker area across the bottom third."
-    : "Close, one clear subject in the middle, calm background, natural light.";
+/** How the picture is framed so the ad's words fit around it. The calm part is where the layout sets its text. */
+export function framing(id: FamilyId, params: Pick<RenderParams, "anchor">): string {
+  if (id === "photo_card") return "Seen from a few steps away, natural light, the people in the middle, with a calm, darker area across the top third and quiet surroundings at the bottom left.";
+  if (id !== "photo_overlay") return "Close, one clear subject in the middle, calm background, natural light.";
+  const calm = params.anchor === "top" ? "with a calm, darker area across the top third" : params.anchor === "middle" ? "soft and low in contrast, nothing small or busy in the middle" : "with a calm, darker area across the bottom third";
+  return `Seen from a few steps away, natural light, ${calm}.`;
 }
 
 /** Width over height of the place a layout gives its picture. */
-function boxRatio(layout: AdLayout, format: Pick<AdFormat, "width" | "height">): number {
+function boxRatio(id: FamilyId, params: Pick<RenderParams, "share">, format: Pick<AdFormat, "width" | "height">): number {
   const ratio = format.width / format.height;
-  if (layout === "photo") return ratio;
-  if (layout === "split") return ratio >= 1.05 ? ratio / 2 : ratio / 0.52;
-  return ratio / 0.45;
+  if (id === "photo_overlay" || id === "photo_card") return ratio;
+  if (id === "split") return ratio >= 0.95 ? ratio * Math.min(params.share, 0.54) : ratio / Math.min(params.share, 0.52);
+  return ratio / Math.min(0.56, Math.max(0.4, params.share));
 }
 
 /** The shape of an ad's picture. One picture serves every size of the ad, so with several sizes it is the shape between them. */
-export function pictureRatio(layout: AdLayout, formats: Pick<AdFormat, "width" | "height">[]): ImageRatio {
-  const logs = formats.map((format) => Math.log(boxRatio(layout, format)));
+export function pictureRatio(id: FamilyId, params: Pick<RenderParams, "share">, formats: Pick<AdFormat, "width" | "height">[]): ImageRatio {
+  const logs = formats.map((format) => Math.log(boxRatio(id, params, format)));
   return nearestRatio(Math.exp(logs.reduce((sum, value) => sum + value, 0) / Math.max(1, logs.length)));
 }
 
@@ -56,25 +58,9 @@ export function cleanScene(text: string | null | undefined, kit: BrandKit | null
   return line.length >= 20 ? line.slice(0, 420) : null;
 }
 
-/** The headline becomes a scene first: an image model alone answers a claim like "196% higher response rates" with a random object. */
-async function describeScene(headline: string, layout: AdLayout, kit: BrandKit | null): Promise<string | null> {
-  const { what, who, problem } = soldTo(kit);
-  const answer = await composeText(
-    [
-      "You brief a photographer for one B2B ad. Answer with the picture only: one or two plain sentences, at most 45 words.",
-      "Show a moment the buyer lives through that makes the headline clear to someone who does not read it: who is there, where, what they are doing, and the one or two everyday objects that tell the story.",
-      "Real people at real work, or the real tools of that work. Never a symbol, a metaphor, an abstract shape, a stone, a sphere or an empty room.",
-      "Nothing in the picture carries writing: screens face away, papers are out of focus. No brand names and no logos.",
-    ].join(" "),
-    [`Headline: ${headline}`, what ? `What is sold: ${what}` : "", who ? `Who buys it: ${who}` : "", problem ? `Their problem: ${problem}` : "", `Framing: ${framing(layout)}`].filter(Boolean).join("\n"),
-    { task: "copy", thinking: "LOW", timeoutMs: 8_000 },
-  ).catch(() => null);
-  return cleanScene(answer?.text, kit);
-}
-
-/** The prompt for an ad's picture, made from what the ad says. Without a headline yet, from what the brand does. */
-export async function picturePrompt(headline: string | null, layout: AdLayout, kit: BrandKit | null): Promise<string> {
-  const scene = (headline ? await describeScene(headline, layout, kit) : null) ?? plainScene(kit);
+/** The prompt for an ad's picture. `scene` comes with the ad's copy; without one it shows the buyer at work. */
+export function picturePrompt(scene: string | null, id: FamilyId, params: Pick<RenderParams, "anchor">, kit: BrandKit | null): string {
+  const shown = cleanScene(scene, kit) ?? plainScene(kit);
   const notes = sentence(kit?.visual.notes, 300);
-  return [STYLE[kit?.visual.kind ?? "mixed"], `${scene.replace(/[.\s]+$/, "")}.`, framing(layout), notes ? `Look: ${notes.replace(/[.\s]+$/, "")}.` : "", NO_TEXT_RULE].filter(Boolean).join(" ");
+  return [STYLE[kit?.visual.kind ?? "mixed"], `${shown.replace(/[.\s]+$/, "")}.`, framing(id, params), notes ? `Look: ${notes.replace(/[.\s]+$/, "")}.` : "", NO_TEXT_RULE].filter(Boolean).join(" ");
 }

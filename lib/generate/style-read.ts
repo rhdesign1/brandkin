@@ -1,4 +1,5 @@
 import type { ReferenceAd } from "@/lib/generate/references";
+import { familyOf } from "@/lib/render/families";
 import type { VisualStyle } from "@/lib/generate/types";
 import { ARCHETYPE_FULL, facetOf } from "@/lib/taxonomy";
 
@@ -69,7 +70,8 @@ export function readUploadAnswer(raw: string | null): UploadedAd[] {
 
 /** An uploaded ad as something to build on. It has no page to link to, so the new ads do not name it. */
 export function uploadReference(ad: UploadedAd, index: number): ReferenceAd {
-  return { ...ad, id: `upload-${index + 1}`, company: "", storageKey: null, ctaType: null, offerType: null, funnelStage: null, headlineWords: null, usesNumber: ad.archetypeNo === 3 };
+  const built = { archetypeNo: ad.archetypeNo, layout: ad.layout };
+  return { ...ad, family: familyOf(built), built, id: `upload-${index + 1}`, company: "", storageKey: null, ctaType: null, offerType: null, funnelStage: null, headlineWords: null, usesNumber: ad.archetypeNo === 3 };
 }
 
 /** The style as the browser sends it back with a run. */

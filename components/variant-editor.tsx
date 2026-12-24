@@ -2,17 +2,18 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Cancel01Icon, Download04Icon, RefreshIcon, SparklesIcon } from "@hugeicons/core-free-icons";
-import { Button, DropdownMenu, FormField, IconButton, SegmentedControl, TextInput, Textarea } from "@wideset/react";
+import { Button, DropdownMenu, FormField, IconButton, InlineAlert, SegmentedControl, TextInput, Textarea } from "@wideset/react";
 import { hi } from "@/components/hugeicon";
 import { BrandMark } from "@/components/brand-mark";
 import { VariantVote } from "@/components/variant-vote";
 import { AdPreview } from "@/components/ad-preview";
-import { adPngs } from "@/lib/generate/ad-image";
-import { cardLogo } from "@/lib/generate/ad-logo";
-import { archetypeHtml, drawnColors, fontFace, primaryButton } from "@/lib/generate/templates";
+import { downloadFiles } from "@/lib/generate/download";
+import { drawnColors } from "@/lib/generate/templates";
 import { logSignal } from "@/lib/generate/signals";
 import { storedKit } from "@/lib/generate/stored-kit";
-import { AD_FORMATS, type GeneratedVariant } from "@/lib/generate/types";
+import type { GeneratedVariant } from "@/lib/generate/types";
+import { designOf } from "@/lib/render/design";
+import { FAMILIES } from "@/lib/render/families";
 import { setEditing, updateVariant, useCanvasSlots, variantById } from "@/lib/generate/canvas-store";
 
 const CloseIcon = hi(Cancel01Icon);
@@ -20,15 +21,14 @@ const MoreIcon = hi(SparklesIcon);
 const RewriteIcon = hi(RefreshIcon);
 const ExportIcon = hi(Download04Icon);
 
-const LAYOUT_NAMES: Record<string, string> = { photo: "Photo", split: "Split", stat: "Big number", quote: "Quote", type: "Type only", stack: "Classic" };
 const COLOR_NAMES = { bg: "Background", fg: "Text", accent: "Accent" } as const;
 
 /** The generated ad, laid out like a library ad's detail: the ad on the left, its copy and actions on the right. */
 export function VariantEditor({ id, onMore }: { id: string; onMore: (variant: GeneratedVariant) => void }) {
   useCanvasSlots();
   const variant = variantById(id);
-  const [exporting, setExporting] = useState(false);
-  const [exportError, setExportError] = useState(false);
+  const [exporting, setExporting] = useState<string | null>(null);
+  const [exportNote, setExportNote] = useState<{ status: "error" | "info"; message: string } | null>(null);
   const [sizeId, setSizeId] = useState<string | null>(null);
   const origin = useRef<{ headline: string; body: string; cta: string; colors: GeneratedVariant["colors"] } | null>(null);
   useEffect(() => {
@@ -57,32 +57,31 @@ export function VariantEditor({ id, onMore }: { id: string; onMore: (variant: Ge
   if (!variant) return null;
   const kit = storedKit();
   const brand = kit?.name || "Your brand";
-  const layout = variant.layout ?? "stack";
-  const colors = drawnColors(variant.colors, kit, layout);
+  const design = designOf(variant);
+  const family = FAMILIES[design.family];
+  const colors = drawnColors(variant.colors, kit, design.params.ground);
   const sizes = variant.formats ?? [variant.format];
   const size = sizes.find((item) => item.id === sizeId) ?? variant.format;
   // The frame keeps the shape of the widest size, so a switch between sizes moves nothing else.
   const ratio = Math.max(...sizes.map((item) => item.width / item.height));
   const cardHeight = "min(calc(100vh - 8rem), 46rem)";
   const mediaWidth = `min(calc(${cardHeight} * ${ratio}), calc(100vw - var(--detail-panel) - 8rem))`;
-  const writer = variant.providers.copy === "openai" ? "Astra" : variant.providers.copy === "gemini" ? "Gemini" : variant.providers.copy === "anthropic" ? "Claude" : "Brand kit";
+  const writer = variant.providers.copy === "openai" ? "Astra" : variant.providers.copy === "gemini" ? "Gemini" : variant.providers.copy === "anthropic" ? "Claude" : variant.providers.copy === "customer" ? "Customer" : "Brand kit";
   const stats = [
-    { value: LAYOUT_NAMES[variant.layout ?? "stack"] ?? "Classic", label: "layout" },
+    { value: family.label, label: "layout" },
     { value: `${size.platform} ${size.label}`, label: "format" },
     { value: writer, label: "copy by" },
   ];
-  async function exportPng() {
+  async function exportAs(type: "png" | "html") {
+    const current = variantById(id) || variant!;
     if (exporting) return;
-    setExporting(true);
-    setExportError(false);
-    try {
-      await downloadPng(variantById(id) || variant!);
-    } catch (error) {
-      console.error("[export] png failed:", error);
-      setExportError(true);
-    } finally {
-      setExporting(false);
-    }
+    setExporting(type === "png" ? "Making the PNG images" : "Making the HTML files");
+    setExportNote(null);
+    const { failed, missingFonts } = await downloadFiles(current, type);
+    setExporting(null);
+    if (failed.length) setExportNote({ status: "error", message: failed.length === (current.formats?.length ?? 1) ? "The files could not be made. Try again." : `${failed.join(" and ")} could not be made. The other files are downloaded.` });
+    else if (missingFonts.length) setExportNote({ status: "info", message: `${missingFonts.join(" and ")} has no font file here, so the files use a similar font. Upload the font in Brand to use it.` });
+    if (failed.length < (current.formats?.length ?? 1)) logSignal({ generationId: current.generationId, variantId: current.logId, kind: "exported" });
   }
   function patch(next: Partial<GeneratedVariant>) {
     updateVariant(id, next);
@@ -160,15 +159,19 @@ export function VariantEditor({ id, onMore }: { id: string; onMore: (variant: Ge
                 <FormField label="Headline" htmlFor="variant-headline">
                   <TextInput id="variant-headline" value={variant.headline} onChange={(event) => patch(variant.quoteBy
                     // A customer's words changed are no longer theirs: the card then signs with the logo.
-                    ? { headline: event.target.value, quoteBy: undefined }
+                    ? { headline: event.target.value, quoteBy: undefined, design: { ...design, extras: { ...design.extras, quote: undefined }, media: { ...design.media, person: undefined } } }
                     : { headline: event.target.value })} />
                 </FormField>
-                <FormField label="Body" htmlFor="variant-body">
-                  <Textarea id="variant-body" rows={4} value={variant.body} onChange={(event) => patch({ body: event.target.value })} />
-                </FormField>
-                <FormField label="Button" htmlFor="variant-cta">
-                  <TextInput id="variant-cta" value={variant.cta} onChange={(event) => patch({ cta: event.target.value })} />
-                </FormField>
+                {family.body ? (
+                  <FormField label="Body" htmlFor="variant-body">
+                    <Textarea id="variant-body" rows={4} value={variant.body} onChange={(event) => patch({ body: event.target.value })} />
+                  </FormField>
+                ) : null}
+                {family.cta ? (
+                  <FormField label="Button" htmlFor="variant-cta">
+                    <TextInput id="variant-cta" value={variant.cta} onChange={(event) => patch({ cta: event.target.value })} />
+                  </FormField>
+                ) : null}
                 <fieldset className="flex flex-col gap-ws-5">
                   <legend className="mb-ws-5 text-[13px] leading-[16px] font-medium text-ws-ink">Colours</legend>
                   <div className="flex flex-wrap gap-ws-9">
@@ -192,8 +195,8 @@ export function VariantEditor({ id, onMore }: { id: string; onMore: (variant: Ge
               </div>
             </div>
 
-            {exportError ? <p role="alert" className="typography-body-md px-ws-14 pb-ws-9 text-ws-semantic-negative">The PNG images could not be made. Try again, or export the HTML files.</p> : null}
-            <span role="status" className="sr-only">{exporting ? "Making the PNG images" : ""}</span>
+            {exportNote ? <div className="px-ws-14 pb-ws-9"><InlineAlert status={exportNote.status} persistent message={exportNote.message} /></div> : null}
+            <span role="status" className="sr-only">{exporting ?? ""}</span>
             <div className="flex items-center gap-ws-5 border-t border-ws-static-subtle px-ws-14 py-ws-9">
               <Button
                 type="button"
@@ -227,12 +230,12 @@ export function VariantEditor({ id, onMore }: { id: string; onMore: (variant: Ge
               />
               <DropdownMenu>
                 <DropdownMenu.Trigger asChild>
-                  <IconButton icon={ExportIcon} aria-label="Export" title={exporting ? "Making the PNG images…" : "Export"} disabled={exporting} size="md" preset="border" variant="secondary" />
+                  <IconButton icon={ExportIcon} aria-label="Export" title={exporting ? `${exporting}…` : "Export"} disabled={Boolean(exporting)} size="md" preset="border" variant="secondary" />
                 </DropdownMenu.Trigger>
                 <DropdownMenu.Content side="top" align="end" sideOffset={8}>
                   <DropdownMenu.Label>Export every size</DropdownMenu.Label>
-                  <DropdownMenu.Item onSelect={() => void exportPng()}>PNG images</DropdownMenu.Item>
-                  <DropdownMenu.Item onSelect={() => downloadHtml(variantById(id) || variant)}>HTML files</DropdownMenu.Item>
+                  <DropdownMenu.Item onSelect={() => void exportAs("png")}>PNG images</DropdownMenu.Item>
+                  <DropdownMenu.Item onSelect={() => void exportAs("html")}>HTML files</DropdownMenu.Item>
                 </DropdownMenu.Content>
               </DropdownMenu>
             </div>
@@ -266,49 +269,6 @@ async function rewrite(id: string) {
       },
     });
   }
-}
-
-function save(blob: Blob, name: string) {
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob);
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
-}
-
-function downloadHtml(variant: GeneratedVariant) {
-  logSignal({ generationId: variant.generationId, variantId: variant.logId, kind: "exported" });
-  for (const format of AD_FORMATS) {
-    const kit = storedKit();
-    const layout = variant.layout ?? "stack";
-    const html = archetypeHtml({ archetypeNo: variant.archetypeNo, copy: variant, format, layout, colors: drawnColors(variant.colors, kit, layout), imageUrl: variant.imageUrl, icons: variant.icons, kit });
-    save(new Blob([html], { type: "text/html" }), `${variant.id}-${format.id}.html`);
-  }
-}
-
-/** Every size as a picture of the ad as it is on screen. */
-async function downloadPng(variant: GeneratedVariant) {
-  const kit = storedKit();
-  const layout = variant.layout ?? "stack";
-  const ad = {
-    layout,
-    headline: variant.headline,
-    body: variant.body,
-    cta: variant.cta,
-    colors: drawnColors(variant.colors, kit, layout),
-    logo: cardLogo(kit),
-    image: variant.imageUrl,
-    icons: variant.icons,
-    brand: kit?.name || "",
-    display: fontFace(kit, "display"),
-    text: fontFace(kit, "text"),
-    button: primaryButton(kit),
-    quoteBy: variant.quoteBy,
-  };
-  const files: { name: string; blob: Blob }[] = [];
-  for await (const { size, blob } of adPngs(ad, AD_FORMATS)) files.push({ name: `${variant.id}-${size.id}.png`, blob });
-  for (const file of files) save(file.blob, file.name);
-  logSignal({ generationId: variant.generationId, variantId: variant.logId, kind: "exported" });
 }
 
 function toHex(color: string): string {

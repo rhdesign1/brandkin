@@ -20,7 +20,7 @@ assert.deepEqual(iconsIn("The best teams chat"), []);
 assert.deepEqual(adIcons("196% higher response rates with Cue", "split", kit), ["whatsapp", "phone", "email", "chat", "messenger"]);
 // A headline that names two shows those two, whatever the brand lists.
 assert.deepEqual(adIcons("Why switch tabs between WhatsApp and email?", "split", kit), ["whatsapp", "email"]);
-assert.deepEqual(adIcons("Why switch tabs between WhatsApp and email?", "photo", kit), []);
+assert.deepEqual(adIcons("Why switch tabs between WhatsApp and email?", "photo_overlay", kit), []);
 assert.deepEqual(adIcons("Every shift covered by Monday", "stack", kit), []);
 assert.deepEqual(adIcons("Every shift covered by Monday", "split", plain), []);
 
@@ -39,7 +39,7 @@ assert.ok(!/script/.test(drawn.markup + drawn.background));
 assert.equal(iconPicture(["email"], { bg: "#ffffff", fg: "#101820", accent: "#fefefe" }).background, "#101820");
 
 // The four ads of a set are about four things, and only one carries the number.
-const set = ["stat", "photo", "type", "split"] as const;
+const set = ["stat", "photo_overlay", "poster", "split"] as const;
 assert.equal(new Set(set.map((_, index) => setRule([...set], index))).size, 4);
 assert.ok(!/leave numbers out/.test(setRule([...set], 0)));
 assert.ok(/leave numbers out/.test(setRule([...set], 1)));
@@ -55,6 +55,8 @@ assert.equal(withoutHeadline("One inbox.", "One inbox"), "One inbox.");
 assert.match(plainScene(kit), /Heads of support at work/);
 assert.equal(cleanScene('"A support lead answers a ringing phone while Cue runs on a laptop. Rescue."', kit), "A support lead answers a ringing phone while the product runs on a laptop. Rescue.");
 assert.equal(cleanScene("ok", kit), null);
-assert.notEqual(framing("photo"), framing("split"));
+assert.notEqual(framing("photo_overlay", { anchor: "bottom" }), framing("split", { anchor: "bottom" }));
+// The calm part of a photo is where its words go.
+assert.notEqual(framing("photo_overlay", { anchor: "top" }), framing("photo_overlay", { anchor: "bottom" }));
 
 console.log("ad icons ok");

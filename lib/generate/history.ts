@@ -1,5 +1,6 @@
 import { asAdIcons } from "@/lib/generate/ad-icons";
-import { isAdLayout, layoutFor, planLayouts } from "@/lib/generate/layouts";
+import { layoutsThen, type AdLayout } from "@/lib/generate/layouts";
+import { asDesign, asFamily, asPicture } from "@/lib/render/design";
 import { safeGradient } from "@/lib/generate/paint";
 import { AD_FORMATS, formatById, type GeneratedVariant, type VariantReference } from "@/lib/generate/types";
 
@@ -39,45 +40,52 @@ export function historyTitle(brief: string, referenced: boolean): string {
   return brief.split(" Change from the last round:")[0].trim().slice(0, 120) || "Ads in your brand";
 }
 
+/** One ad as it was logged, or as a browser sends it back for a file: every part checked, nothing taken as it is. */
+export function readVariant(saved: { id: string; generationId?: string; headline: string | null; body: string | null; cta: string | null; archetypeNo: number | null; output: Record<string, unknown> | null; layout?: AdLayout }): GeneratedVariant {
+  const output = saved.output ?? {};
+  const colors = (output.colors ?? {}) as Partial<GeneratedVariant["colors"]>;
+  const ground = safeGradient(colors.ground);
+  const formatId = text(output.formatId);
+  const sizes = (Array.isArray(output.formatIds) ? output.formatIds : []).map(text).filter(known);
+  const design = asDesign(output.design);
+  const reference = asReference(output.basedOn);
+  const icons = asAdIcons(output.icons);
+  const hex = (value: unknown, fallback: string) => (/^#[0-9a-f]{6}$/i.test(text(value)) ? text(value) : fallback);
+  return {
+    id: saved.id,
+    logId: saved.id,
+    ...(saved.generationId ? { generationId: saved.generationId } : {}),
+    hook: "",
+    archetypeNo: saved.archetypeNo ?? 1,
+    archetype: text(output.archetype),
+    format: known(formatId) ? formatById(formatId) : formatById("li-1-1"),
+    ...(sizes.length > 1 ? { formats: sizes.map(formatById) } : {}),
+    headline: saved.headline ?? "",
+    body: saved.body ?? "",
+    cta: saved.cta ?? "",
+    colors: {
+      bg: hex(colors.bg, "#ffffff"),
+      fg: hex(colors.fg, "#111111"),
+      accent: hex(colors.accent, "#111111"),
+      ...(ground ? { ground, groundBase: hex(colors.groundBase, "#111111"), groundText: hex(colors.groundText, "#ffffff") } : {}),
+    },
+    imagePrompt: text(output.imagePrompt),
+    imageUrl: asPicture(output.imageUrl),
+    providers: { copy: "", image: "", ...(output.providers as Partial<GeneratedVariant["providers"]> | undefined) },
+    ...(design ? { design, layout: design.family } : { layout: asFamily(output.layout) ?? saved.layout }),
+    ...(reference ? { basedOn: reference } : {}),
+    ...(text(output.quoteBy) ? { quoteBy: text(output.quoteBy) } : {}),
+    ...(icons.length ? { icons } : {}),
+  };
+}
+
 export function historySets(rows: HistoryRow[]): HistorySet[] {
   return rows.flatMap((row) => {
     const saved = [...(row.generation_variants ?? [])].sort((a, b) => a.slot - b.slot);
     if (!saved.length) return [];
     // Runs logged before layouts were kept get the layouts the run would have planned from their archetypes.
-    const planned = planLayouts(saved.map((item) => layoutFor(item.archetype_no)));
-    const variants = saved.map((item, index): GeneratedVariant => {
-      const output = item.output ?? {};
-      const colors = (output.colors ?? {}) as Partial<GeneratedVariant["colors"]>;
-      const ground = safeGradient(colors.ground);
-      const formatId = text(output.formatId);
-      const sizes = (Array.isArray(output.formatIds) ? output.formatIds : []).map(text).filter(known);
-      return {
-        id: item.id,
-        logId: item.id,
-        generationId: row.id,
-        hook: "",
-        archetypeNo: item.archetype_no ?? 1,
-        archetype: text(output.archetype),
-        format: known(formatId) ? formatById(formatId) : formatById("li-1-1"),
-        ...(sizes.length > 1 ? { formats: sizes.map(formatById) } : {}),
-        headline: item.headline ?? "",
-        body: item.body ?? "",
-        cta: item.cta ?? "",
-        colors: {
-          bg: text(colors.bg) || "#ffffff",
-          fg: text(colors.fg) || "#111111",
-          accent: text(colors.accent) || "#111111",
-          ...(ground ? { ground, groundBase: text(colors.groundBase) || undefined, groundText: text(colors.groundText) || undefined } : {}),
-        },
-        imagePrompt: text(output.imagePrompt),
-        imageUrl: text(output.imageUrl) || null,
-        providers: { copy: "", image: "", ...(output.providers as Partial<GeneratedVariant["providers"]> | undefined) },
-        layout: isAdLayout(output.layout) ? output.layout : planned[index],
-        ...(asReference(output.basedOn) ? { basedOn: asReference(output.basedOn) } : {}),
-        ...(text(output.quoteBy) ? { quoteBy: text(output.quoteBy) } : {}),
-        ...(asAdIcons(output.icons).length ? { icons: asAdIcons(output.icons) } : {}),
-      };
-    });
+    const planned = layoutsThen(saved.map((item) => item.archetype_no));
+    const variants = saved.map((item, index) => readVariant({ id: item.id, generationId: row.id, headline: item.headline, body: item.body, cta: item.cta, archetypeNo: item.archetype_no, output: item.output, layout: planned[index] }));
     return [{ generationId: row.id, title: historyTitle(row.brief, Boolean(row.reference_ad_id)), at: Date.parse(row.created_at) || 0, variants }];
   });
 }

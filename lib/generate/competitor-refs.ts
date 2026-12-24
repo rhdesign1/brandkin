@@ -1,4 +1,6 @@
+import type { LeakSource } from "@/lib/generate/leak";
 import type { ReferenceAd } from "@/lib/generate/references";
+import { familyOf } from "@/lib/render/families";
 import { listRadarAdsWithStructure, listWatched, saveStructure } from "@/lib/radar/store";
 import { readAdStructure } from "@/lib/radar/structure";
 import type { RadarAd, RadarStructure } from "@/lib/radar/types";
@@ -26,7 +28,10 @@ async function structureOf(ad: RadarAd & { structure: RadarStructure | null }): 
 }
 
 function asReference(ad: RadarAd, structure: RadarStructure): ReferenceAd {
+  const built = { archetypeNo: structure.archetypeNo, layout: structure.layout, blueprint: structure.blueprint ?? null };
   return {
+    family: familyOf(built),
+    built,
     id: ad.id,
     company: ad.company,
     storageKey: ad.storageKey,
@@ -44,10 +49,16 @@ function asReference(ad: RadarAd, structure: RadarStructure): ReferenceAd {
   };
 }
 
-/** The structure of competitors' ads the person picked. Only ads of competitors they watch come back. */
-export async function pickedRadarReferences(userId: string, ids: string[]): Promise<ReferenceAd[]> {
-  if (!ids.length) return [];
+/**
+ * The structure of competitors' ads the person picked. Only ads of competitors they watch come back. `words` is what those
+ * ads say, for checking that a new ad repeats none of it.
+ */
+export async function pickedRadarReferences(userId: string, ids: string[]): Promise<{ references: ReferenceAd[]; words: LeakSource[] }> {
+  if (!ids.length) return { references: [], words: [] };
   const wanted = new Set(ids);
   const ads = (await listRadarAdsWithStructure(await listWatched(userId))).filter((ad) => wanted.has(ad.id));
-  return Promise.all(ads.map(async (ad) => ({ ...asReference(ad, await structureOf(ad)), href: `/radar?ad=${encodeURIComponent(ad.id)}` })));
+  return {
+    references: await Promise.all(ads.map(async (ad) => ({ ...asReference(ad, await structureOf(ad)), href: `/radar?ad=${encodeURIComponent(ad.id)}` }))),
+    words: ads.map((ad) => ({ company: ad.company, texts: [ad.headline, ad.introText] })),
+  };
 }

@@ -13,7 +13,7 @@ const [set] = historySets([row, { ...row, id: "g2", generation_variants: [] }]);
 assert.equal(historySets([row, { ...row, id: "g2", generation_variants: [] }]).length, 1);
 assert.deepEqual(set.variants.map((item) => item.headline), ["H0", "H1", "H2", "H3"]);
 // A kept layout, size and byline win; older rows get a planned layout.
-assert.deepEqual(set.variants.map((item) => item.layout), ["photo", "stack", "stat", "type"]);
+assert.deepEqual(set.variants.map((item) => item.layout), ["photo_overlay", "stack", "stat", "poster"]);
 assert.equal(set.variants[1].format.id, "meta-4-5");
 assert.equal(set.variants[1].quoteBy, "Jana, Acme");
 assert.equal(set.variants[0].imageUrl, "https://example.com/a.png");

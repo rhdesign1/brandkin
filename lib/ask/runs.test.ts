@@ -12,16 +12,21 @@ Object.assign(globalThis, {
   sessionStorage: storage(),
 });
 
-type Sent = { brief: string; direction?: string; from?: string[]; layouts?: string[]; messages?: string[]; formatIds?: string[]; request?: { archetypeNo?: number } };
+type Sent = { brief: string; direction?: string; from?: string[]; tightness?: string; layouts?: string[]; messages?: string[]; formatIds?: string[]; request?: { archetypeNo?: number } };
 const sent: Sent[] = [];
 let release: () => void = () => undefined;
 let hold = false;
 let fail = false;
-const variant = (index: number) => ({ id: `v${index}`, generationId: `g${sent.length}`, headline: `Run ${sent.length} ad ${index + 1}`, body: "", cta: "", archetypeNo: 3, archetype: "Number with a source", layout: "type", format: { width: 1080, height: 1080 }, basedOn: { id: "lib1", company: "Attio", thumb: "" }, providers: { copy: "gemini", image: "none" } });
+let none = false;
+const variant = (index: number) => ({ id: `v${index}`, generationId: `g${sent.length}`, headline: `Run ${sent.length} ad ${index + 1}`, body: "", cta: "", archetypeNo: 3, archetype: "Number with a source", layout: "poster", format: { width: 1080, height: 1080 }, basedOn: { id: "lib1", company: "Attio", thumb: "" }, providers: { copy: "gemini", image: "none" } });
 
 Object.assign(globalThis, {
   fetch: async (url: string, init?: { body?: string }) => {
     if (url === "/api/ask") return Response.json({ title: "Shorter", text: "Shorter lines, coming up.", ads: [], after: "", make: false, run: { brief: "Ads on the trial with short headlines.", from: [], like: null, change: true } });
+    if (url === "/api/generate/options") {
+      const refs = ["o1", "o2", "o3", "o4", "o5"].map((id) => ({ id, company: id, thumb: "", layout: "Split" }));
+      return none ? Response.json({ error: "no" }, { status: 500 }) : Response.json({ refs, gaps: [], left: 5 });
+    }
     assert.equal(url, "/api/generate/stream");
     sent.push(JSON.parse(init?.body ?? "{}") as Sent);
     if (fail) return Response.json({ error: "You have used all 5 runs for today. You can make more ads tomorrow." }, { status: 429 });
@@ -68,7 +73,7 @@ async function main() {
   await wait();
   assert.deepEqual(sent[1].messages, ["Run 1 ad 2"]);
   // It stays on the ad and the layout the first run was built on.
-  assert.deepEqual([sent[1].from, sent[1].layouts, sent[1].request?.archetypeNo], [["lib1"], ["type"], 3]);
+  assert.deepEqual([sent[1].from, sent[1].layouts, sent[1].request?.archetypeNo], [["lib1"], ["poster"], 3]);
   assert.equal(last().set, first);
   runs.send("bolder");
   await wait();
@@ -94,6 +99,18 @@ async function main() {
   runs.setRunSetup({ format: runs.ALL_FORMATS });
   runs.chooseType(chat().id, last().id, 2);
   await wait(20);
+  // A type shows the ads it may build on; nothing is made until the person says so.
+  assert.equal(last().state, "pick");
+  assert.deepEqual(last().offer?.chosen, ["o1", "o2", "o3", "o4"]);
+  assert.equal(sent.length, 4);
+  runs.pickRef(chat().id, last().id, "o1");
+  runs.pickRef(chat().id, last().id, "o5");
+  runs.pickRef(chat().id, last().id, "o1");
+  runs.pickTightness(chat().id, last().id, "looser");
+  runs.makePicked(chat().id, last().id);
+  await wait(20);
+  assert.deepEqual(sent[4].from, ["o1", "o3", "o4", "o5"]);
+  assert.equal(sent[4].tightness, "looser");
   assert.equal(sent[4].request?.archetypeNo, 2);
   assert.equal(sent[4].formatIds?.length, 4);
   const agencies = last();
@@ -115,6 +132,8 @@ async function main() {
 
   // A run that brought nothing says why and leaves no empty set behind.
   fail = true;
+  // Without an answer about what to build on, the server picks as before.
+  none = true;
   const sets = canvas.recentSets().length;
   runs.send("Make comparison ads for banks");
   await wait();

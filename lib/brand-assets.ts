@@ -10,6 +10,9 @@ export const ASSET_RULES: Record<BrandAssetKind, { types: string[]; maxBytes: nu
   ad: { types: ["image/png", "image/jpeg", "image/webp", "image/gif", "video/mp4", "video/quicktime", "video/webm"], maxBytes: 60 * MB },
   screenshot: { types: ["image/png", "image/jpeg", "image/webp"], maxBytes: 20 * MB },
   "customer-logo": { types: ["image/png", "image/jpeg", "image/webp", "image/svg+xml"], maxBytes: 5 * MB },
+  "partner-logo": { types: ["image/png", "image/jpeg", "image/webp", "image/svg+xml"], maxBytes: 5 * MB },
+  person: { types: ["image/png", "image/jpeg", "image/webp"], maxBytes: 20 * MB },
+  font: { types: ["font/woff2", "font/otf", "font/ttf"], maxBytes: 3 * MB },
 };
 
 const EXTENSIONS: Record<string, string> = {
@@ -22,6 +25,9 @@ const EXTENSIONS: Record<string, string> = {
   "video/mp4": "mp4",
   "video/quicktime": "mov",
   "video/webm": "webm",
+  "font/woff2": "woff2",
+  "font/otf": "otf",
+  "font/ttf": "ttf",
 };
 
 export function ownerPrefix(userId: string): string {

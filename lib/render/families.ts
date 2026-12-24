@@ -53,7 +53,7 @@ export const FAMILIES: Record<FamilyId, Family> = {
   announcement: family("announcement", "Announcement", "What is new, with the date or place", { types: [10], slots: ["eyebrow", "event"], words: 10 }),
   cover: family("cover", "Cover", "A report, guide or session shown as a cover", { types: [10], slots: ["eyebrow", "event"], body: false, words: 10 }),
   chat: family("chat", "Conversation", "Two or three messages between people", { types: [12, 1, 7], slots: ["messages"], body: false, words: 9 }),
-  post: family("post", "Native post", "Looks like a post someone wrote", { types: [12], slots: ["post"], body: false, cta: false, words: 14 }),
+  post: family("post", "Native post", "Looks like a post someone wrote", { types: [12], slots: ["post"], cta: false, words: 14 }),
   lockup: family("lockup", "Two logos", "Your logo beside a partner's", { types: [13], needs: ["partner_logo"], body: false, words: 10 }),
   logo_wall: family("logo_wall", "Customer logos", "A line over the logos of your customers", { types: [13, 3], needs: ["customer_logos"], body: false, words: 10 }),
 };

@@ -1,36 +1,13 @@
 "use client";
 
-import { AdFace } from "@/components/ad-face";
+import { AdCanvas } from "@/components/ad-canvas";
 import { useStoredKit } from "@/components/use-brand-kit";
-import { cardLogo } from "@/lib/generate/ad-logo";
-import { drawnColors, fontFace, primaryButton } from "@/lib/generate/templates";
+import { adSpec } from "@/lib/render/design";
 import type { AdFormat, GeneratedVariant } from "@/lib/generate/types";
 
 /** A finished ad drawn in one size. It fills the box it is put in, whose shape must be the size's. */
-export function AdPreview({ variant, size, logoUrl }: { variant: GeneratedVariant; size: Pick<AdFormat, "width" | "height">; logoUrl?: string | null }) {
-  const kit = useStoredKit();
-  const layout = variant.layout ?? "stack";
-  const colors = drawnColors(variant.colors, kit, layout);
-  return (
-    <span className="absolute inset-0 text-left" style={{ background: colors.bg, color: colors.fg, containerType: "size" }}>
-      <AdFace
-        layout={layout}
-        headline={variant.headline}
-        body={variant.body}
-        cta={variant.cta}
-        colors={colors}
-        logo={cardLogo(kit, logoUrl)}
-        image={variant.imageUrl || null}
-        icons={variant.icons}
-        brand={kit?.name || ""}
-        display={fontFace(kit, "display")}
-        text={fontFace(kit, "text")}
-        button={primaryButton(kit)}
-        ratio={size.width / size.height}
-        quoteBy={variant.quoteBy}
-      />
-    </span>
-  );
+export function AdPreview({ variant, size }: { variant: GeneratedVariant; size: Pick<AdFormat, "width" | "height"> }) {
+  return <AdCanvas spec={adSpec(variant, useStoredKit())} width={size.width} height={size.height} />;
 }
 
 /** The same ad in its other sizes, small and side by side. Nothing when it has one size. */

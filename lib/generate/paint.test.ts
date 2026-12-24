@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { needsLook, withLook, type SiteLook } from "./look";
 import { asPaint, brandGradients, madeUpColors, readGradient, readPaint, safeGradient, type RawPaint } from "./paint";
-import { archetypeHtml, drawnColors, palette } from "./templates";
-import { coerceBrandKit, formatById, type BrandKit } from "./types";
+import { drawnColors, palette } from "./templates";
+import { coerceBrandKit, type BrandKit } from "./types";
 
 const zone = (base: string, image: string | null, y: number, height: number, width = 1280): RawPaint => ({ image, base, width, height, seen: { x: 0, y, w: Math.min(1280, width), h: height }, kind: "zone" });
 const button = (base: string, image: string | null, y: number): RawPaint => ({ image, base, width: 130, height: 40, seen: { x: 40, y, w: 130, h: 40 }, kind: "button" });
@@ -52,26 +52,26 @@ const colors = [color("#ffffff", "background", "page", "light", "#1b1b1b"), colo
 const cueKit = kitOf({ colors, paint: cue });
 
 // The gradient goes on the ads set on a full color; the others keep the light page.
-assert.equal(palette(cueKit, 3, "type").ground, cue.gradients[0].css);
-assert.ok(palette(cueKit, 1, "stat").ground);
-assert.equal(palette(cueKit, 1, "quote").bg, "#ffffff");
+assert.equal(palette(cueKit, "full").ground, cue.gradients[0].css);
+assert.ok(palette(cueKit, "dark").ground);
+assert.equal(palette(cueKit, "page").bg, "#ffffff");
 // A brand in solid colors gets no gradient anywhere, and its dark surface for the figure.
 const solidKit = kitOf({ colors, paint: { style: "solid", gradients: cue.gradients } });
-assert.equal(palette(solidKit, 0, "type").ground, undefined);
-assert.equal(palette(solidKit, 0, "stat").bg, "#3321cc");
+assert.equal(palette(solidKit, "full").ground, undefined);
+assert.equal(palette(solidKit, "dark").bg, "#3321cc");
 // The person moved the brand to green: the violet gradient of the old site is out.
 assert.deepEqual(brandGradients({ colors: [color("#ffffff", "background", "page", "light"), color("#12a150", "accent", "cta")] as BrandKit["colors"], paint: cue }), []);
 // The grey of body copy is too weak for a headline.
-assert.equal(palette(kitOf({ colors: [color("#08090a", "background", "page", "dark", "#8a8f98"), color("#5e6ad2", "accent", "cta")] }), 0, "quote").fg, "#ffffff");
+assert.equal(palette(kitOf({ colors: [color("#08090a", "background", "page", "dark", "#8a8f98"), color("#5e6ad2", "accent", "cta")] }), "page").fg, "#ffffff");
 
 // Colors Adkin made up never count as the brand's.
 const invented = [color("#f4efe6", "background", "page", "light"), color("#1c2430", "accent", "cta")];
 assert.ok(madeUpColors(invented as BrandKit["colors"]));
 assert.ok(!madeUpColors([]));
 const old = { bg: "#f4efe6", fg: "#1c2430", accent: "#1c2430" };
-assert.equal(drawnColors(old, cueKit, "quote").bg, "#ffffff");
-assert.equal(drawnColors(old, kitOf({ colors: invented }), "quote").bg, "#f4efe6");
-assert.deepEqual(drawnColors({ bg: "#ffffff", fg: "#111111", accent: "#4c3df5" }, cueKit, "type"), { bg: "#ffffff", fg: "#111111", accent: "#4c3df5" });
+assert.equal(drawnColors(old, cueKit, "page").bg, "#ffffff");
+assert.equal(drawnColors(old, kitOf({ colors: invented }), "page").bg, "#f4efe6");
+assert.deepEqual(drawnColors({ bg: "#ffffff", fg: "#111111", accent: "#4c3df5" }, cueKit, "full"), { bg: "#ffffff", fg: "#111111", accent: "#4c3df5" });
 
 // A look at the site replaces made-up colors, keeps chosen ones and gives the kit's own logo its versions.
 const look: SiteLook = { colors: colors as BrandKit["colors"], buttons: [], logo: { primary: "https://x.y/logo.png", light: "data:light", dark: null, icon: null, madeFrom: "https://x.y/logo.png" }, paint: cue };
@@ -87,7 +87,4 @@ assert.equal(chosen.colors[0].hex, "#12a150");
 assert.equal(chosen.logo.primary, "https://x.y/own.png");
 assert.equal(chosen.logo.light, null);
 assert.equal(coerceBrandKit(JSON.parse(JSON.stringify(seen)))?.paint?.gradients.length, cue.gradients.length);
-
-const html = archetypeHtml({ archetypeNo: 7, layout: "type", copy: { headline: "H", body: "B", cta: "C" }, format: formatById("meta-1-1"), colors: palette(seen, 0, "type"), imageUrl: null, kit: seen });
-assert.ok(html.includes(cue.gradients[0].css) && html.includes("data:light"));
 console.log("paint ok");

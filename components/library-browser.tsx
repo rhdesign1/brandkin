@@ -230,8 +230,8 @@ export function LibraryBrowser({
         ad.platform = slot.variant.format.platform;
         ad.archetypeNo = slot.variant.archetypeNo;
       } else {
-        ad.company = slot.headline || "Generating";
-        ad.hook = slot.headline || "Generating";
+        ad.company = "Generating";
+        ad.hook = "Generating";
         ad.width = slot.width || 1080;
         ad.height = slot.height || 1350;
       }

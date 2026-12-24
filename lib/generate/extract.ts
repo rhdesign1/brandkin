@@ -1,3 +1,4 @@
+import { launchBrowser } from "@/lib/render/browser";
 import sharp from "sharp";
 import { NOT_A_BUTTON, assignButtons, assignColors, assignFonts, guessVisual } from "@/lib/generate/kit-shape";
 import { classifyPalette } from "@/lib/generate/intent";
@@ -57,23 +58,6 @@ type PageFacts = {
 };
 
 const CHROME = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
-
-async function launchBrowser() {
-  try {
-    const { chromium } = await import("playwright");
-    return await chromium.launch({ headless: true });
-  } catch {
-    // Playwright's browser binary is not on Vercel. The Sparticuz build is.
-  }
-  const pack = await import("@sparticuz/chromium");
-  const { chromium: core } = await import("playwright-core");
-  const chromium = pack.default;
-  return core.launch({
-    args: chromium.args,
-    executablePath: await chromium.executablePath(),
-    headless: true,
-  });
-}
 
 async function jpegData(buffer: Buffer, height?: number): Promise<string> {
   try {

@@ -7,6 +7,7 @@ const nextConfig: NextConfig = {
   // The packed Chromium binary is read from disk at runtime, so file tracing misses it.
   outputFileTracingIncludes: {
     "/api/generate/kit": ["./node_modules/@sparticuz/chromium/bin/**"],
+    "/api/generate/export": ["./node_modules/@sparticuz/chromium/bin/**"],
   },
   async headers() {
     return [

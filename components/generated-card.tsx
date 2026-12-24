@@ -2,14 +2,7 @@
 
 import { motion, useReducedMotion } from "motion/react";
 import { VariantVote } from "@/components/variant-vote";
-import { phaseAtLeast, type BuildPhase } from "@/lib/generate/build";
-import { AdFace } from "@/components/ad-face";
-import { OtherSizes } from "@/components/ad-preview";
-import { cardLogo } from "@/lib/generate/ad-logo";
-import { drawnColors, fontFace, primaryButton } from "@/lib/generate/templates";
-import { useBrandFonts } from "@/lib/brand-fonts";
-import type { BrandKit } from "@/lib/generate/types";
-import { useStoredKit } from "@/components/use-brand-kit";
+import { AdPreview, OtherSizes } from "@/components/ad-preview";
 import type { CanvasSlot } from "@/lib/generate/canvas-store";
 import { RefThumb } from "@/components/ref-thumb";
 
@@ -27,7 +20,6 @@ function DotMatrix() {
     </span>
   );
 }
-
 
 /** Which of the four cards in a run this is, for a small stagger as they appear. */
 function orderOf(id: string): number {
@@ -62,29 +54,11 @@ export function GenHaze({ shown, order, still }: { shown: boolean; order: number
   );
 }
 
-/*
- * While a card builds it sits in a soft, slowly drifting colour haze (the brand's colours plus the composer's glow),
- * with a light sweep across it. The ad develops inside: every phase sharpens it a little, and the haze lifts when it is done.
- */
+/** While an ad is made its card is a soft, slowly drifting haze of colour. The finished ad then comes in whole. */
 export function GeneratedCard({ slot, onOpen }: { slot: CanvasSlot; onOpen?: () => void }) {
   const reduce = useReducedMotion();
-  const phase = slot.phase || "frame";
-  const headline = slot.headline || slot.variant?.headline || "";
-  const body = slot.body || slot.variant?.body || "";
-  const cta = slot.cta || slot.variant?.cta || "";
-  const image = slot.imageUrl || slot.variant?.imageUrl || null;
-  const layout = slot.variant?.layout ?? slot.layout ?? "stack";
-  const kit = useStoredKit();
-  const colors = drawnColors(slot.colors || slot.variant?.colors, kit, layout);
-  const display = fontFace(kit, "display");
-  const textFont = fontFace(kit, "text");
-  useBrandFonts([display, textFont].filter((font) => font !== null));
-  const button = primaryButton(kit);
-  const done = slot.state === "ready";
-  const show = (target: BuildPhase) => phaseAtLeast(phase, target);
-  const fade = reduce ? { duration: 0 } : { duration: 0.45, ease: "easeOut" as const };
-  // Nothing of the ad shows until it is finished: the card stays a moving gradient, then the whole ad comes in at once.
-  const blur = reduce || done ? 0 : 12;
+  const { variant } = slot;
+  const done = slot.state === "ready" && Boolean(variant);
 
   return (
     <motion.div
@@ -96,48 +70,25 @@ export function GeneratedCard({ slot, onOpen }: { slot: CanvasSlot; onOpen?: () 
     <button
       type="button"
       data-build={slot.id}
-      data-phase={phase}
+      data-phase={slot.phase}
       data-generated={done ? slot.id : undefined}
-      data-archetype={done ? slot.variant?.archetypeNo : undefined}
+      data-archetype={done ? variant?.archetypeNo : undefined}
+      aria-label={done ? `Open the ad: ${variant?.headline}` : undefined}
       onClick={done ? onOpen : undefined}
       className={`relative w-full overflow-hidden rounded-xl text-left ${done ? "" : "gen-building"}`}
-      style={{ aspectRatio: `${slot.width} / ${slot.height}`, color: colors.fg, background: "#f3f2f0", containerType: "size" }}
+      style={{ aspectRatio: `${slot.width} / ${slot.height}`, background: "#f3f2f0" }}
     >
-      <motion.div className="absolute inset-0" initial={false} animate={{ opacity: done ? 1 : 0 }} transition={fade} style={{ background: colors.bg }} />
-      <motion.div
-        className="absolute inset-0"
-        initial={false}
-        animate={{ filter: `blur(${blur}px)`, opacity: done ? 1 : 0 }}
-        transition={reduce ? { duration: 0 } : { duration: done ? 0.8 : 0.3, ease: "easeOut" }}
-      >
-        {show("blocks") && !show("headline") ? (
-          <motion.div className="absolute inset-0 flex flex-col gap-3 p-4 pt-10" initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={fade}>
-            <span className="h-5 w-4/5 rounded-sm bg-current opacity-20" />
-            <span className="h-2 w-full rounded-sm bg-current opacity-15" />
-            <span className="h-2 w-3/4 rounded-sm bg-current opacity-15" />
-            <span className="mt-auto h-6 w-24 rounded-full bg-current opacity-20" />
-          </motion.div>
-        ) : null}
-        <motion.div className="absolute inset-0" initial={false} animate={show("review") && !reduce ? { scale: [1.015, 1] } : { scale: 1 }} transition={{ duration: reduce ? 0 : 0.35 }}>
-          <AdFace
-            layout={layout}
-            headline={headline}
-            body={body}
-            cta={cta}
-            colors={colors}
-            logo={show("logo") ? cardLogo(kit, slot.logoUrl) : null}
-            image={show("visual") ? image : null}
-            icons={slot.variant?.icons}
-            brand={kit?.name || ""}
-            display={display}
-            text={textFont}
-            button={button}
-            ratio={slot.width / slot.height}
-            quoteBy={slot.variant?.quoteBy}
-            showCopy={show("headline")}
-          />
-        </motion.div>
-      </motion.div>
+      {done && variant ? (
+        <motion.span
+          aria-hidden
+          className="absolute inset-0 block"
+          initial={reduce ? false : { filter: "blur(12px)", opacity: 0 }}
+          animate={{ filter: "blur(0px)", opacity: 1 }}
+          transition={reduce ? { duration: 0 } : { duration: 0.8, ease: "easeOut" }}
+        >
+          <AdPreview variant={variant} size={slot} />
+        </motion.span>
+      ) : null}
       {/* A white ad on the white page still shows where it ends. */}
       <span aria-hidden className="pointer-events-none absolute inset-0 rounded-xl border border-ws-static-subtle" />
       <GenHaze shown={!done} order={orderOf(slot.id)} still={reduce ?? false} />

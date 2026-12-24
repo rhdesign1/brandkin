@@ -42,6 +42,9 @@ export function contentTypeFor(filename: string): string {
   if (ext === "mov") return "video/quicktime";
   if (ext === "pdf") return "application/pdf";
   if (ext === "svg") return "image/svg+xml";
+  if (ext === "woff2") return "font/woff2";
+  if (ext === "otf") return "font/otf";
+  if (ext === "ttf") return "font/ttf";
   return "application/octet-stream";
 }
 

@@ -3,25 +3,16 @@
 import { useSyncExternalStore } from "react";
 import type { BuildPhase } from "@/lib/generate/build";
 import type { BuildEvent } from "@/lib/generate/run";
-import type { AdLayout } from "@/lib/generate/layouts";
 import type { HistorySet } from "@/lib/generate/history";
-import type { AdColors, GeneratedVariant } from "@/lib/generate/types";
+import type { GeneratedVariant } from "@/lib/generate/types";
 
 export type CanvasSlot = {
   id: string;
   state: "building" | "ready";
   phase: BuildPhase;
   status: string;
-  headline: string;
-  body: string;
-  cta: string;
   width: number;
   height: number;
-  colors?: AdColors;
-  logoUrl?: string | null;
-  imageUrl?: string | null;
-  imagePending?: boolean;
-  layout?: AdLayout;
   variant?: GeneratedVariant;
 };
 
@@ -68,7 +59,6 @@ function lighten(item: RecentSet): RecentSet {
     ...item,
     slots: item.slots.map((slot) => ({
       ...slot,
-      imageUrl: drop(slot.imageUrl),
       variant: slot.variant ? { ...slot.variant, imageUrl: drop(slot.variant.imageUrl) } : slot.variant,
     })),
   };
@@ -149,14 +139,8 @@ export function addHistory(sets: HistorySet[]) {
         state: "ready",
         phase: "done",
         status: "Reviewing",
-        headline: variant.headline,
-        body: variant.body,
-        cta: variant.cta,
         width: variant.format.width,
         height: variant.format.height,
-        colors: variant.colors,
-        imageUrl: variant.imageUrl,
-        layout: variant.layout,
         variant,
       })),
     }));
@@ -320,13 +304,8 @@ export function hydrateStudio() {
           ...slot,
           phase: "done" as const,
           status: "Reviewing",
-          headline: slot.variant?.headline || "",
-          body: slot.variant?.body || "",
-          cta: slot.variant?.cta || "",
           width: slot.variant?.format.width || slot.width || 1080,
           height: slot.variant?.format.height || slot.height || 1080,
-          colors: slot.variant?.colors,
-          imageUrl: slot.variant?.imageUrl ?? null,
         }))
       : [];
   } catch {
@@ -351,9 +330,6 @@ export function beginRun(count = 4, size: Size = { width: 1080, height: 1350 }):
     state: "building" as const,
     phase: "frame" as const,
     status: "Picking archetype",
-    headline: "",
-    body: "",
-    cta: "",
     width: size.width,
     height: size.height,
   }));
@@ -389,14 +365,6 @@ function applied(items: CanvasSlot[], id: string, event: BuildEvent): CanvasSlot
   return items.map((slot) => {
     if (slot.id !== id) return slot;
     const next: CanvasSlot = { ...slot, phase: event.phase, status: event.status };
-    if (event.colors) next.colors = event.colors;
-    if (event.layout) next.layout = event.layout;
-    if (event.headline != null) next.headline = event.headline;
-    if (event.body != null) next.body = event.body;
-    if (event.cta != null) next.cta = event.cta;
-    if (event.logoUrl !== undefined) next.logoUrl = event.logoUrl;
-    if (event.imageUrl !== undefined) next.imageUrl = event.imageUrl;
-    if (event.imagePending != null) next.imagePending = event.imagePending;
     if (event.width) next.width = event.width;
     if (event.height) next.height = event.height;
     if (event.phase === "done" && event.variant) {

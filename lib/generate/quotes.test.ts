@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { googleFamily } from "@/lib/brand-fonts";
 import { brandName, verifiedQuotes } from "@/lib/generate/extract";
-import { pickQuote } from "@/lib/generate/run";
+import { quoteParts } from "@/lib/generate/concept";
+import { stockOf } from "@/lib/generate/readiness";
 import { asQuotes, coerceBrandKit, quoteByline } from "@/lib/generate/types";
+import { mergeProofs } from "@/lib/proof/proofs";
 
 const page = [
   "“Cuedesk cut our first response time in half and the team finally works from one inbox.” Jana Novak, Head of Support, Acme",
@@ -33,9 +35,13 @@ const kit = coerceBrandKit({
     { text: "Our customers get answers on the channel they already use.", name: "Petr", role: "", company: "Beta" },
   ],
 });
-assert.equal(pickQuote(kit, 0)?.name, "Jana");
-assert.equal(pickQuote(kit, 1)?.name, "Petr");
-assert.equal(pickQuote(null, 0), null);
+const parts = quoteParts(stockOf(kit, mergeProofs(kit, null)).quotes);
+assert.deepEqual(parts.map((part) => part.proof.person), ["Jana", "Petr"]);
+// One long quote is cut at whole sentences only, and every piece stands in it word for word.
+const long = "We moved four hundred agents onto it in a week and nobody asked for training. Our customers now get an answer in the channel they wrote from. I would not go back to five inboxes, not for any price.";
+const cut = quoteParts([{ id: "q", kind: "quote", text: long.repeat(2), value: "", person: "Eva", role: "", company: "Acme", sourceUrl: "", sourceNote: "", verified: true }]);
+assert.ok(cut.length >= 3 && cut.every((part) => long.repeat(2).includes(part.text) && /[.!?]$/.test(part.text)));
+assert.deepEqual(quoteParts([]), []);
 
 // Site copies of Inter load the Google family.
 assert.equal(googleFamily("Inter Display"), "Inter");

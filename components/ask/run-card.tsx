@@ -3,20 +3,17 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useReducedMotion } from "motion/react";
-import { Button } from "@wideset/react";
-import { ReloadIcon } from "@hugeicons/core-free-icons";
+import { Button, InlineAlert, SegmentedControl } from "@wideset/react";
+import { ReloadIcon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { AdPreview } from "@/components/ad-preview";
 import { TypeChoice } from "@/components/ask/type-choice";
 import { GenHaze } from "@/components/generated-card";
-import { hi } from "@/components/hugeicon";
+import { Hi, hi } from "@/components/hugeicon";
 import { RefThumb } from "@/components/ref-thumb";
-import { useStoredKit } from "@/components/use-brand-kit";
-import { chooseType, isLive, leaveQueue, runAgain, showAd } from "@/lib/ask/runs";
+import { chooseType, isLive, leaveQueue, makePicked, offerAgain, pickRef, pickTightness, runAgain, showAd } from "@/lib/ask/runs";
 import type { RunMessage } from "@/lib/ask/store";
-import { useBrandFonts } from "@/lib/brand-fonts";
 import { phaseAtLeast, type BuildPhase } from "@/lib/generate/build";
 import { useCurrentSession, useSlotsById, type CanvasSlot } from "@/lib/generate/canvas-store";
-import { fontFace } from "@/lib/generate/templates";
 import { openHere } from "@/lib/open-ad";
 
 const AgainIcon = hi(ReloadIcon);
@@ -37,11 +34,7 @@ function stepOf(slots: CanvasSlot[], picked: boolean): string {
 
 /** One ad of a run, small: the haze while it is made, then the finished ad. A click opens it. */
 function RunAd({ slot, order, message }: { slot: CanvasSlot; order: number; message: RunMessage }) {
-  const kit = useStoredKit();
   const reduce = useReducedMotion() ?? false;
-  const display = fontFace(kit, "display");
-  const text = fontFace(kit, "text");
-  useBrandFonts([display, text].filter((font) => font !== null));
   const { variant } = slot;
   const done = slot.state === "ready" && Boolean(variant);
   return (
@@ -56,10 +49,47 @@ function RunAd({ slot, order, message }: { slot: CanvasSlot; order: number; mess
       onClick={() => showAd(message, slot.id)}
     >
       {done && variant ? (
-        <span aria-hidden><AdPreview variant={variant} size={slot} logoUrl={slot.logoUrl} /></span>
+        <span aria-hidden><AdPreview variant={variant} size={slot} /></span>
       ) : null}
       <GenHaze shown={!done} order={order} still={reduce} />
     </Button>
+  );
+}
+
+/** The library ads a type may build on. Up to four are chosen, and one button makes the ads. */
+function RunPick({ chat, message }: { chat: string; message: RunMessage }) {
+  const { offer, run } = message;
+  if (!offer) return <p className="ask-wait" role="status">Finding ads of this type</p>;
+  const { refs, chosen, gaps, left } = offer;
+  return (
+    <>
+      <div role="group" aria-label="Ads to build on" className="ask-offers">
+        {refs.map((ref) => {
+          const on = chosen.includes(ref.id);
+          return (
+            <Button key={ref.id} type="button" preset="ghost" variant="secondary" className="ask-offer" aria-pressed={on} aria-label={`The ${ref.company} ad, ${ref.layout.toLowerCase()}`} title={`${ref.company} · ${ref.layout}`} onClick={() => pickRef(chat, message.id, ref.id)}>
+              <RefThumb src={ref.thumb} company={ref.company} className="size-full object-cover" />
+              {on ? <span aria-hidden className="ask-chosen"><Hi icon={Tick02Icon} size={12} /></span> : null}
+            </Button>
+          );
+        })}
+      </div>
+      <p className="ask-text">{chosen.length === 1 ? "All four ads follow this one and differ in what they say." : chosen.length ? `Each new ad follows one of these ${chosen.length}.` : "Choose at least one ad."}</p>
+      {gaps.map((gap) => (
+        <InlineAlert key={gap.need} status="info" orientation="vertical" persistent message={`${gap.text} Without it, these ads use another layout.`}>
+          <InlineAlert.Action asChild><Link href={gap.href}>{gap.action}</Link></InlineAlert.Action>
+        </InlineAlert>
+      ))}
+      <SegmentedControl aria-label="How close to stay to these ads" size="sm" className="self-start" value={run.tightness === "looser" ? "looser" : "match"} onValueChange={(value) => pickTightness(chat, message.id, value === "looser" ? "looser" : "match")}>
+        <SegmentedControl.Item value="match">Close to them</SegmentedControl.Item>
+        <SegmentedControl.Item value="looser">Inspired by them</SegmentedControl.Item>
+      </SegmentedControl>
+      <div className="flex flex-wrap items-center gap-ws-4">
+        <Button type="button" size="sm" preset="filled" variant="primary" disabled={!chosen.length || left < 1} onClick={() => makePicked(chat, message.id)}>Make 4 ads</Button>
+        <Button type="button" size="sm" preset="border" variant="secondary" onClick={() => offerAgain(chat, message.id)}>Show other ads</Button>
+      </div>
+      <p className="text-[14px] leading-[20px] text-ws-muted">{left > 0 ? `Uses 1 of your ${left} ${left === 1 ? "run" : "runs"} left today.` : "You have used all your runs for today. You can make more ads tomorrow."}</p>
+    </>
   );
 }
 
@@ -71,13 +101,13 @@ export function RunCard({ chat, message }: { chat: string; message: RunMessage }
   const live = isLive(message.id);
   const ready = slots.filter((slot) => slot.state === "ready").length;
   const { state, refs } = message;
-  const cut = !live && (state === "building" || state === "queued");
+  const cut = !live && (state === "building" || state === "queued" || (state === "pick" && !message.offer));
   const sizes = slots.find((slot) => slot.variant?.formats)?.variant?.formats?.length ?? 1;
   const here = pathname === "/generated" && session === message.set;
   return (
     <div className="ask-answer">
       <div className="ask-text"><p>{message.note}</p></div>
-      {refs.length && !message.run.from ? (
+      {refs.length && (!message.run.from || message.run.picked) ? (
         <div className="grid gap-ws-4">
           <p className="text-[14px] leading-[20px] text-ws-muted">Built on these ads from the library</p>
           <div className="flex gap-ws-4">
@@ -108,6 +138,7 @@ export function RunCard({ chat, message }: { chat: string; message: RunMessage }
           <p className="ask-text">Or drag an ad you like into this chat, and the new ones follow its layout.</p>
         </>
       ) : null}
+      {state === "pick" && !cut ? <RunPick chat={chat} message={message} /> : null}
       {state === "done" && slots.length && sizes > 1 ? <p className="ask-text">Each ad comes in {sizes} sizes. Open one to see them all.</p> : null}
       {state === "waiting" ? <p className="ask-text">Your brand is not filled in yet. The ads start as soon as you save it.</p> : null}
       {cut ? <p className="ask-text">{ready ? `This was cut short after ${ready} of 4 ads.` : "This was cut short, or it runs in another tab."}</p> : null}
