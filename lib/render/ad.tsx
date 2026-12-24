@@ -87,10 +87,10 @@ function panelOf(spec: AdSpec): Ground {
 
 const PHOTO: Ground = { css: INK, base: INK, ink: "#ffffff", accent: "#ffffff", onAccent: INK, photo: true };
 
-type TextProps = { c: Ctx; role: string; size: number; min?: number; font?: "display" | "text"; weight?: number; style?: CSSProperties; children: ReactNode };
+type TextProps = { c: Ctx; role: string; /** The part of the ad this text is, as lib/render/edit.ts names it. */ zone?: string; size: number; min?: number; font?: "display" | "text"; weight?: number; style?: CSSProperties; children: ReactNode };
 
 /** One text that may shrink to stay whole. `size` is in units, `min` in pixels at 1080 wide. */
-function Text({ c, role, size, min, font = "text", weight, style, children }: TextProps) {
+function Text({ c, role, zone, size, min, font = "text", weight, style, children }: TextProps) {
   const kit = c.spec.brand[font];
   const heavy = weight ?? (font === "display" ? kit?.weight ?? 600 : 400);
   const from = Math.max(size * c.u, c.px(min ?? (font === "display" ? 40 : 28)));
@@ -99,6 +99,7 @@ function Text({ c, role, size, min, font = "text", weight, style, children }: Te
     <div
       data-fit=""
       data-role={role}
+      data-zone={zone}
       data-size={from.toFixed(2)}
       data-min={least.toFixed(2)}
       style={{
@@ -117,10 +118,10 @@ function Text({ c, role, size, min, font = "text", weight, style, children }: Te
   );
 }
 
-function Headline({ c, size, min, style, children, role = "headline", weight }: { c: Ctx; size: number; min?: number; style?: CSSProperties; children?: ReactNode; role?: string; weight?: number }) {
+function Headline({ c, size, min, style, children, role = "headline", zone = "headline", weight }: { c: Ctx; size: number; min?: number; style?: CSSProperties; children?: ReactNode; role?: string; zone?: string; weight?: number }) {
   const { params, headline } = c.spec;
   return (
-    <Text c={c} role={role} font="display" size={size * params.scale} min={min} weight={weight} style={{ textAlign: params.align, textTransform: params.upper ? "uppercase" : undefined, ...style }}>
+    <Text c={c} role={role} zone={zone} font="display" size={size * params.scale} min={min} weight={weight} style={{ textAlign: params.align, textTransform: params.upper ? "uppercase" : undefined, ...style }}>
       {children ?? headline}
     </Text>
   );
@@ -128,7 +129,7 @@ function Headline({ c, size, min, style, children, role = "headline", weight }: 
 
 function Body({ c, size = 3.7, color, style }: { c: Ctx; size?: number; color?: string; style?: CSSProperties }) {
   if (!c.spec.body) return null;
-  return <Text c={c} role="body" size={size} style={{ textAlign: c.spec.params.align, color: color ?? soft(c.ground), maxWidth: "34em", ...style }}>{c.spec.body}</Text>;
+  return <Text c={c} role="body" zone="body" size={size} style={{ textAlign: c.spec.params.align, color: color ?? soft(c.ground), maxWidth: "34em", ...style }}>{c.spec.body}</Text>;
 }
 
 /** Quieter than the headline and still readable: at least 4.5 to 1 on its ground. */
@@ -170,7 +171,7 @@ function Cta({ c, ground = c.ground, align = "left" }: { c: Ctx; ground?: Ground
   if (!ground.photo && contrast(button.text, fill) < 4.5) fill = carrying(fill);
   const label = outline ? ground.ink : HEX.test(button.text) && fill.toLowerCase() === button.fill?.toLowerCase() && contrast(button.text, fill) >= 4.5 ? button.text : readable(fill);
   return (
-    <div data-role="cta" style={{ flex: "0 0 auto", alignSelf: align === "center" ? "center" : "flex-start", display: "inline-flex", alignItems: "center", whiteSpace: "nowrap", fontFamily: fontStack(text?.family), fontSize: Math.max(3.4 * c.u, c.px(28)), lineHeight: 1.2, fontWeight: 550, letterSpacing: "-0.01em", padding: `${1.9 * c.u}px ${3.4 * c.u}px`, background: outline ? "transparent" : fill, color: label, border: outline ? `${Math.max(2, 0.22 * c.u)}px solid ${ground.ink}` : "none", borderRadius: button.shape === "pill" ? 999 : button.shape === "square" ? 0 : Math.min(button.radiusPx, 14) * 0.32 * c.u, textTransform: button.casing === "upper" ? "uppercase" : undefined }}>
+    <div data-role="cta" data-zone="cta" style={{ flex: "0 0 auto", alignSelf: align === "center" ? "center" : "flex-start", display: "inline-flex", alignItems: "center", whiteSpace: "nowrap", fontFamily: fontStack(text?.family), fontSize: Math.max(3.4 * c.u, c.px(28)), lineHeight: 1.2, fontWeight: 550, letterSpacing: "-0.01em", padding: `${1.9 * c.u}px ${3.4 * c.u}px`, background: outline ? "transparent" : fill, color: label, border: outline ? `${Math.max(2, 0.22 * c.u)}px solid ${ground.ink}` : "none", borderRadius: button.shape === "pill" ? 999 : button.shape === "square" ? 0 : Math.min(button.radiusPx, 14) * 0.32 * c.u, textTransform: button.casing === "upper" ? "uppercase" : undefined }}>
       {cta}{button.hasIcon ? " →" : ""}
     </div>
   );
@@ -194,7 +195,7 @@ function Decoration({ c, ground }: { c: Ctx; ground: Ground }) {
   if (kind === "grid") {
     const step = 9 * c.u;
     const mask = "radial-gradient(75% 75% at 50% 50%, #000 0%, transparent 100%)";
-    return <div aria-hidden="true" style={{ position: "absolute", inset: 0, backgroundImage: `linear-gradient(${line} 2px, transparent 2px), linear-gradient(90deg, ${line} 2px, transparent 2px)`, backgroundSize: `${step}px ${step}px`, backgroundPosition: "50% 50%", maskImage: mask, WebkitMaskImage: mask }} />;
+    return <div data-shot="Grid" aria-hidden="true" style={{ position: "absolute", inset: 0, backgroundImage: `linear-gradient(${line} 2px, transparent 2px), linear-gradient(90deg, ${line} 2px, transparent 2px)`, backgroundSize: `${step}px ${step}px`, backgroundPosition: "50% 50%", maskImage: mask, WebkitMaskImage: mask }} />;
   }
   return (
     <div aria-hidden="true" style={{ position: "absolute", inset: 0 }}>
@@ -208,7 +209,7 @@ function Picture({ c, style }: { c: Ctx; style?: CSSProperties }) {
   const { icons, image, colors } = c.spec;
   if (icons.length) {
     const { background, markup } = iconPicture(icons, colors);
-    return <div aria-hidden="true" style={{ position: "relative", overflow: "hidden", containerType: "size", background, ...style }} dangerouslySetInnerHTML={{ __html: markup }} />;
+    return <div data-shot="Picture" aria-hidden="true" style={{ position: "relative", overflow: "hidden", containerType: "size", background, ...style }} dangerouslySetInnerHTML={{ __html: markup }} />;
   }
   if (image) return <img data-what="picture" src={image} alt="" style={{ display: "block", objectFit: "cover", minWidth: 0, minHeight: 0, ...style }} />;
   return <div aria-hidden="true" style={{ background: groundOf(c.spec, "full").css, ...style }} />;
@@ -311,8 +312,8 @@ const DRAW: Record<FamilyId, (c: Ctx) => ReactNode> = {
               <div data-fit-inner="" style={{ display: "flex", alignItems: "center", gap: 2.6 * c.u }}>
                 <span style={{ width: 8 * c.u, height: 8 * c.u, borderRadius: "50%", background: card.accent, display: "grid", placeItems: "center", flex: "0 0 auto" }}><Mark c={c} kind="yes" color={card.onAccent} /></span>
                 <div style={{ minWidth: 0 }}>
-                  <Text c={c} role="note" size={3.9} weight={600} style={{ lineHeight: 1.2 }}>{note.title}</Text>
-                  {note.detail ? <Text c={c} role="body" size={3} style={{ color: soft(card), marginTop: 0.4 * c.u }}>{note.detail}</Text> : null}
+                  <Text c={c} role="note" zone="note.title" size={3.9} weight={600} style={{ lineHeight: 1.2 }}>{note.title}</Text>
+                  {note.detail ? <Text c={c} role="body" zone="note.detail" size={3} style={{ color: soft(card), marginTop: 0.4 * c.u }}>{note.detail}</Text> : null}
                 </div>
               </div>
             </div>
@@ -398,11 +399,11 @@ const DRAW: Record<FamilyId, (c: Ctx) => ReactNode> = {
         <Area c={c} gap={4 * c.u}>
           <Logo c={c} align={params.align} />
           <Fit anchor={params.anchor} align={params.align} gap={2.6 * c.u}>
-            <Text c={c} role="stat" font="display" size={size} min={120} weight={heavy(c, 650)} style={{ lineHeight: 0.9, letterSpacing: "-0.05em", color: c.ground.accent, whiteSpace: "nowrap", textAlign: params.align, marginLeft: params.align === "left" ? "-0.04em" : undefined }}>{stat.figure}</Text>
-            <Headline c={c} size={6.8} style={{ lineHeight: 1.12 }}>{stat.label || c.spec.headline}</Headline>
+            <Text c={c} role="stat" zone="stat.figure" font="display" size={size} min={120} weight={heavy(c, 650)} style={{ lineHeight: 0.9, letterSpacing: "-0.05em", color: c.ground.accent, whiteSpace: "nowrap", textAlign: params.align, marginLeft: params.align === "left" ? "-0.04em" : undefined }}>{stat.figure}</Text>
+            <Headline c={c} zone="stat.label" size={6.8} style={{ lineHeight: 1.12 }}>{stat.label || c.spec.headline}</Headline>
           </Fit>
           <div style={{ flex: "0 0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 4 * c.u, borderTop: `${Math.max(2, 0.18 * c.u)}px solid ${hairline(c.ground, 0.24)}`, paddingTop: 3 * c.u }}>
-            {stat.source ? <div data-role="source" style={{ fontFamily: fontStack(c.spec.brand.text?.family), fontSize: Math.max(2.5 * c.u, c.px(24)), lineHeight: 1.3, color: soft(c.ground) }}>Source: {stat.source}</div> : <span />}
+            {stat.source ? <div data-role="source" data-zone="stat.source" style={{ fontFamily: fontStack(c.spec.brand.text?.family), fontSize: Math.max(2.5 * c.u, c.px(24)), lineHeight: 1.3, color: soft(c.ground) }}>Source: {stat.source}</div> : <span />}
             <Cta c={c} />
           </div>
         </Area>
@@ -426,8 +427,8 @@ const DRAW: Record<FamilyId, (c: Ctx) => ReactNode> = {
             {person ? <img data-what="portrait" src={person} alt="" style={{ width: face, height: face, borderRadius: "50%", objectFit: "cover", flex: "0 0 auto" }} /> : null}
             {quote ? (
               <div style={{ minWidth: 0, fontFamily: fontStack(c.spec.brand.text?.family) }}>
-                <div data-role="attribution" style={{ fontSize: Math.max(3.7 * c.u, c.px(30)), lineHeight: 1.3, fontWeight: 600 }}>{quote.name || quote.company}</div>
-                {quote.name && (quote.role || quote.company) ? <div data-role="attribution" style={{ fontSize: Math.max(3.1 * c.u, c.px(28)), lineHeight: 1.35, color: soft(c.ground) }}>{[quote.role, quote.company].filter(Boolean).join(", ")}</div> : null}
+                <div data-role="attribution" data-zone={quote.name ? "quote.name" : "quote.company"} style={{ fontSize: Math.max(3.7 * c.u, c.px(30)), lineHeight: 1.3, fontWeight: 600 }}>{quote.name || quote.company}</div>
+                {quote.name && (quote.role || quote.company) ? <div data-role="attribution" data-zone={quote.role ? "quote.role" : "quote.company"} style={{ fontSize: Math.max(3.1 * c.u, c.px(28)), lineHeight: 1.35, color: soft(c.ground) }}>{[quote.role, quote.company].filter(Boolean).join(", ")}</div> : null}
               </div>
             ) : <Logo c={c} />}
           </div>
@@ -477,12 +478,12 @@ const DRAW: Record<FamilyId, (c: Ctx) => ReactNode> = {
     const point = most < 26 ? 5 : most < 40 ? 4.4 : 3.9;
     const panel = (side: typeof before, ground: Ground, kind: "yes" | "no") => (
       <div style={{ flex: "1 1 0", minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column", gap: 2.4 * c.u, background: ground.css, color: ground.ink, borderRadius: Math.max(c.radius, 1.8 * c.u), padding: 3.6 * c.u, boxSizing: "border-box" }}>
-        <div data-role="label" style={{ flex: "0 0 auto", fontFamily: fontStack(c.spec.brand.text?.family), fontSize: Math.max(3 * c.u, c.px(28)), lineHeight: 1.3, fontWeight: 600, color: kind === "no" ? soft(ground, 0.66) : ground.ink }}>{side.label || (kind === "no" ? "Before" : `With ${c.spec.brand.name}`)}</div>
+        <div data-role="label" data-zone={`${kind === "no" ? "before" : "after"}.label`} style={{ flex: "0 0 auto", fontFamily: fontStack(c.spec.brand.text?.family), fontSize: Math.max(3 * c.u, c.px(28)), lineHeight: 1.3, fontWeight: 600, color: kind === "no" ? soft(ground, 0.66) : ground.ink }}>{side.label || (kind === "no" ? "Before" : `With ${c.spec.brand.name}`)}</div>
         <Fit anchor={column ? "middle" : "bottom"} gap={2 * c.u}>
-          {side.lines.slice(0, 3).map((item) => (
-            <div key={item} style={{ display: "flex", gap: 1.6 * c.u, alignItems: "flex-start", minWidth: 0 }}>
+          {side.lines.slice(0, 3).map((item, index) => (
+            <div key={`${index}-${item}`} style={{ display: "flex", gap: 1.6 * c.u, alignItems: "flex-start", minWidth: 0 }}>
               <Mark c={c} kind={kind} color={kind === "yes" ? ground.ink : soft(ground, 0.6)} size={point * 1.16} />
-              <Text c={c} role="point" size={point} weight={500} style={{ lineHeight: 1.18, color: kind === "no" ? soft(ground) : ground.ink, minWidth: 0 }}>{item}</Text>
+              <Text c={c} role="point" zone={`${kind === "no" ? "before" : "after"}.lines.${index}`} size={point} weight={500} style={{ lineHeight: 1.18, color: kind === "no" ? soft(ground) : ground.ink, minWidth: 0 }}>{item}</Text>
             </div>
           ))}
         </Fit>
@@ -505,9 +506,9 @@ const DRAW: Record<FamilyId, (c: Ctx) => ReactNode> = {
     const line = `${Math.max(2, 0.16 * c.u)}px solid ${hairline(c.ground)}`;
     const own = groundOf(c.spec, c.spec.params.ground === "full" ? "page" : "full");
     const cell: CSSProperties = { flex: "1 1 0", minWidth: 0, padding: `0 ${2 * c.u}px`, display: "flex", alignItems: "center", boxSizing: "border-box" };
-    const say = (value: string, ground: Ground, strong: boolean) => /^(yes|no)$/i.test(value)
-      ? <Mark c={c} kind={/^yes$/i.test(value) ? "yes" : "no"} color={strong ? ground.ink : soft(ground, 0.6)} size={4.8} />
-      : <Text c={c} role="cell" size={size} weight={strong ? 600 : 400} style={{ lineHeight: 1.2, color: strong ? ground.ink : soft(ground), minWidth: 0 }}>{value}</Text>;
+    const say = (value: string, zone: string, ground: Ground, strong: boolean) => /^(yes|no)$/i.test(value)
+      ? <span data-zone={zone}><Mark c={c} kind={/^yes$/i.test(value) ? "yes" : "no"} color={strong ? ground.ink : soft(ground, 0.6)} size={4.8} /></span>
+      : <Text c={c} role="cell" zone={zone} size={size} weight={strong ? 600 : 400} style={{ lineHeight: 1.2, color: strong ? ground.ink : soft(ground), minWidth: 0 }}>{value}</Text>;
     const r = Math.max(c.radius, 1.8 * c.u);
     const rows = table.rows.slice(0, c.beside ? 4 : 5);
     const last = rows.length - 1;
@@ -520,9 +521,9 @@ const DRAW: Record<FamilyId, (c: Ctx) => ReactNode> = {
           <Fit anchor="top" gap={0} fill>
               {[{ label: "", us: table.us || brand.name, them: table.them }, ...rows].map((row, index) => (
                 <div key={`${index}-${row.label}`} style={{ display: "flex", alignItems: "stretch", flex: "1 0 auto", borderBottom: index <= last ? line : "none" }}>
-                  <div style={{ ...cell, flex: "1.25 1 0", paddingLeft: 0 }}>{row.label ? <Text c={c} role="cell" size={size} weight={500} style={{ lineHeight: 1.2, minWidth: 0 }}>{row.label}</Text> : null}</div>
-                  <div style={{ ...cell, background: own.base, color: own.ink, borderRadius: index === 0 ? `${r}px ${r}px 0 0` : index > last ? `0 0 ${r}px ${r}px` : 0, marginBottom: index <= last ? -Math.max(2, 0.16 * c.u) : 0, paddingTop: c.u, paddingBottom: c.u }}>{index ? say(row.us, own, true) : <Text c={c} role="cell" size={size} weight={650} style={{ lineHeight: 1.2, minWidth: 0 }}>{row.us}</Text>}</div>
-                  <div style={cell}>{index ? say(row.them, c.ground, false) : <Text c={c} role="cell" size={size * 0.94} style={{ lineHeight: 1.2, color: soft(c.ground), minWidth: 0 }}>{row.them}</Text>}</div>
+                  <div style={{ ...cell, flex: "1.25 1 0", paddingLeft: 0 }}>{row.label ? <Text c={c} role="cell" zone={`table.rows.${index - 1}.label`} size={size} weight={500} style={{ lineHeight: 1.2, minWidth: 0 }}>{row.label}</Text> : null}</div>
+                  <div style={{ ...cell, background: own.base, color: own.ink, borderRadius: index === 0 ? `${r}px ${r}px 0 0` : index > last ? `0 0 ${r}px ${r}px` : 0, marginBottom: index <= last ? -Math.max(2, 0.16 * c.u) : 0, paddingTop: c.u, paddingBottom: c.u }}>{index ? say(row.us, `table.rows.${index - 1}.us`, own, true) : <Text c={c} role="cell" zone="table.us" size={size} weight={650} style={{ lineHeight: 1.2, minWidth: 0 }}>{row.us}</Text>}</div>
+                  <div style={cell}>{index ? say(row.them, `table.rows.${index - 1}.them`, c.ground, false) : <Text c={c} role="cell" zone="table.them" size={size * 0.94} style={{ lineHeight: 1.2, color: soft(c.ground), minWidth: 0 }}>{row.them}</Text>}</div>
                 </div>
               ))}
           </Fit>
@@ -539,9 +540,9 @@ const DRAW: Record<FamilyId, (c: Ctx) => ReactNode> = {
     const list = (
       <Fit anchor={c.wide ? "middle" : "bottom"} gap={0}>
         {shown.map((item, index) => (
-          <div key={item} style={{ display: "flex", alignItems: "center", gap: 2.6 * c.u, padding: `${(c.tall ? 3 : 2.1) * c.u}px 0`, borderTop: index || !c.wide ? `${Math.max(2, 0.16 * c.u)}px solid ${hairline(c.ground)}` : "none" }}>
+          <div key={`${index}-${item}`} style={{ display: "flex", alignItems: "center", gap: 2.6 * c.u, padding: `${(c.tall ? 3 : 2.1) * c.u}px 0`, borderTop: index || !c.wide ? `${Math.max(2, 0.16 * c.u)}px solid ${hairline(c.ground)}` : "none" }}>
             <span style={{ width: 6 * c.u, height: 6 * c.u, borderRadius: "50%", background: c.ground.accent, display: "grid", placeItems: "center", flex: "0 0 auto" }}><Mark c={c} kind="yes" color={c.ground.onAccent} size={3.6} /></span>
-            <Text c={c} role="point" size={point} weight={500} style={{ lineHeight: 1.2, minWidth: 0 }}>{item}</Text>
+            <Text c={c} role="point" zone={c.spec.extras.items ? `items.${index}` : `details.${index}.title`} size={point} weight={500} style={{ lineHeight: 1.2, minWidth: 0 }}>{item}</Text>
           </div>
         ))}
       </Fit>
@@ -583,10 +584,10 @@ const DRAW: Record<FamilyId, (c: Ctx) => ReactNode> = {
             {shown.map((item, index) => {
               const ground = index === 0 ? full : quiet;
               return (
-                <div key={item.title} style={{ minWidth: 0, minHeight: 0, display: "flex", background: ground.css, color: ground.ink, borderRadius: Math.max(c.radius, 1.8 * c.u), padding: 3.2 * c.u, boxSizing: "border-box" }}>
+                <div key={`${index}-${item.title}`} style={{ minWidth: 0, minHeight: 0, display: "flex", background: ground.css, color: ground.ink, borderRadius: Math.max(c.radius, 1.8 * c.u), padding: 3.2 * c.u, boxSizing: "border-box" }}>
                   <Fit anchor="bottom" gap={0.8 * c.u}>
-                    <Text c={c} role="point" size={item.title.length < 16 ? 5 : 4.4} weight={600} style={{ lineHeight: 1.16, letterSpacing: "-0.015em" }}>{item.title}</Text>
-                    {item.detail ? <Text c={c} role="body" size={3.1} style={{ color: index === 0 ? soft(ground, 0.86) : soft(ground), lineHeight: 1.32 }}>{item.detail}</Text> : null}
+                    <Text c={c} role="point" zone={c.spec.extras.details ? `details.${index}.title` : `items.${index}`} size={item.title.length < 16 ? 5 : 4.4} weight={600} style={{ lineHeight: 1.16, letterSpacing: "-0.015em" }}>{item.title}</Text>
+                    {item.detail ? <Text c={c} role="body" zone={`details.${index}.detail`} size={3.1} style={{ color: index === 0 ? soft(ground, 0.86) : soft(ground), lineHeight: 1.32 }}>{item.detail}</Text> : null}
                   </Fit>
                 </div>
               );
@@ -599,18 +600,18 @@ const DRAW: Record<FamilyId, (c: Ctx) => ReactNode> = {
 
   announcement(c) {
     const { extras: { eyebrow, event }, params } = c.spec;
-    const facts = [event?.when, event?.where].filter((item): item is string => Boolean(item));
+    const facts = (["when", "where"] as const).flatMap((key) => (event?.[key] ? { key, text: event[key] } : []));
     return (
       <Sheet c={c}>
         <Area c={c} gap={4 * c.u}>
           <Logo c={c} align={params.align} />
           <Fit anchor={params.anchor} align={params.align} gap={3.4 * c.u}>
-            {eyebrow ? <div style={{ alignSelf: params.align === "center" ? "center" : "flex-start", border: `${Math.max(2, 0.2 * c.u)}px solid ${hairline(c.ground, 0.4)}`, borderRadius: 999, padding: `${1.1 * c.u}px ${2.4 * c.u}px` }}><Text c={c} role="eyebrow" size={3.1} weight={550} style={{ lineHeight: 1.2 }}>{eyebrow}</Text></div> : null}
+            {eyebrow ? <div style={{ alignSelf: params.align === "center" ? "center" : "flex-start", border: `${Math.max(2, 0.2 * c.u)}px solid ${hairline(c.ground, 0.4)}`, borderRadius: 999, padding: `${1.1 * c.u}px ${2.4 * c.u}px` }}><Text c={c} role="eyebrow" zone="eyebrow" size={3.1} weight={550} style={{ lineHeight: 1.2 }}>{eyebrow}</Text></div> : null}
             <Headline c={c} size={sized(c, 12, 9.8, 8.4)} weight={heavy(c, 500)} />
             <Body c={c} size={3.9} color={soft(c.ground, 0.84)} />
           </Fit>
           <div style={{ flex: "0 0 auto", display: "flex", alignItems: "center", justifyContent: params.align === "center" && !facts.length ? "center" : "space-between", gap: 4 * c.u, ...(facts.length ? { borderTop: `${Math.max(2, 0.18 * c.u)}px solid ${hairline(c.ground, 0.28)}`, paddingTop: 3 * c.u } : {}) }}>
-            {facts.length ? <div style={{ fontFamily: fontStack(c.spec.brand.text?.family), fontSize: Math.max(3.5 * c.u, c.px(28)), lineHeight: 1.35, minWidth: 0, textWrap: "balance" }}>{facts.map((fact, index) => <div key={fact} data-role="fact" style={index ? { color: soft(c.ground, 0.84) } : { fontWeight: 600 }}>{fact}</div>)}</div> : null}
+            {facts.length ? <div style={{ fontFamily: fontStack(c.spec.brand.text?.family), fontSize: Math.max(3.5 * c.u, c.px(28)), lineHeight: 1.35, minWidth: 0, textWrap: "balance" }}>{facts.map((fact, index) => <div key={fact.key} data-role="fact" data-zone={`event.${fact.key}`} style={index ? { color: soft(c.ground, 0.84) } : { fontWeight: 600 }}>{fact.text}</div>)}</div> : null}
             <Cta c={c} />
           </div>
         </Area>
@@ -633,8 +634,8 @@ const DRAW: Record<FamilyId, (c: Ctx) => ReactNode> = {
         <div style={{ position: "absolute", inset: 0, background: cover.css, color: cover.ink, borderRadius: 1.2 * c.u, boxShadow: shadow(c), padding: 4 * c.u, boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 2 * c.u }}>
           <Logo c={c} ground={cover} size={3.8} />
           <Fit anchor="bottom" gap={1.6 * c.u}>
-            {eyebrow ? <Text c={c} role="eyebrow" size={2.8} weight={500} style={{ color: soft(cover, 0.84), lineHeight: 1.2 }}>{eyebrow}</Text> : null}
-            <Text c={c} role="cover" font="display" size={6} min={34} style={{ lineHeight: 1.06 }}>{event?.title || c.spec.headline}</Text>
+            {eyebrow ? <Text c={c} role="eyebrow" zone="eyebrow" size={2.8} weight={500} style={{ color: soft(cover, 0.84), lineHeight: 1.2 }}>{eyebrow}</Text> : null}
+            <Text c={c} role="cover" zone={event?.title ? "event.title" : "headline"} font="display" size={6} min={34} style={{ lineHeight: 1.06 }}>{event?.title || c.spec.headline}</Text>
           </Fit>
         </div>
       </div>
@@ -645,7 +646,7 @@ const DRAW: Record<FamilyId, (c: Ctx) => ReactNode> = {
         {c.beside ? <Logo c={inner} ground={page} size={4.6} /> : null}
         <Fit anchor={c.beside ? "middle" : "top"} gap={2 * c.u}>
           <Headline c={inner} size={c.beside ? sized(c, 7.4, 6.6, 5.8) : sized(c, 8.6, 7.6, 6.6)} style={{ textAlign: "left" }} />
-          {facts ? <Text c={inner} role="fact" size={3.5} style={{ color: soft(page) }}>{facts}</Text> : null}
+          {facts ? <Text c={inner} role="fact" zone={event?.when ? "event.when" : "event.where"} size={3.5} style={{ color: soft(page) }}>{facts}</Text> : null}
         </Fit>
         <Cta c={inner} />
       </div>
@@ -669,9 +670,9 @@ const DRAW: Record<FamilyId, (c: Ctx) => ReactNode> = {
               const named = !index || all[index - 1].from !== message.from;
               return (
                 <div key={`${index}-${message.text}`} style={{ alignSelf: own ? "flex-end" : "flex-start", maxWidth: "80%", minWidth: 0 }}>
-                  {named ? <div data-role="name" style={{ fontFamily: fontStack(brand.text?.family), fontSize: Math.max(2.5 * c.u, c.px(24)), lineHeight: 1.3, color: soft(c.ground), marginBottom: 0.8 * c.u, textAlign: own ? "right" : "left" }}>{message.name || (own ? brand.name : "Customer")}</div> : null}
+                  {named ? <div data-role="name" data-zone={`messages.${index}.name`} style={{ fontFamily: fontStack(brand.text?.family), fontSize: Math.max(2.5 * c.u, c.px(24)), lineHeight: 1.3, color: soft(c.ground), marginBottom: 0.8 * c.u, textAlign: own ? "right" : "left" }}>{message.name || (own ? brand.name : "Customer")}</div> : null}
                   <div style={{ background: own ? c.ground.accent : quiet, color: own ? c.ground.onAccent : c.ground.ink, borderRadius: own ? `${r}px ${r}px ${0.8 * c.u}px ${r}px` : `${r}px ${r}px ${r}px ${0.8 * c.u}px`, padding: `${2 * c.u}px ${3 * c.u}px` }}>
-                    <Text c={c} role="message" size={3.7} style={{ lineHeight: 1.32 }}>{message.text}</Text>
+                    <Text c={c} role="message" zone={`messages.${index}.text`} size={3.7} style={{ lineHeight: 1.32 }}>{message.text}</Text>
                   </div>
                 </div>
               );
@@ -699,13 +700,13 @@ const DRAW: Record<FamilyId, (c: Ctx) => ReactNode> = {
             <div style={{ display: "flex", alignItems: "center", gap: 2.2 * c.u, flex: "0 0 auto" }}>
               {icon ? <img data-logo="" data-what="logo" src={icon} alt="" style={{ width: face, height: face, borderRadius: "50%", objectFit: "contain", border: `2px solid ${hairline(card, 0.1)}`, boxSizing: "border-box", background: "#ffffff", padding: 0.8 * c.u }} /> : <span data-logo="" style={{ width: face, height: face, borderRadius: "50%", background: card.accent, color: readable(card.accent), display: "grid", placeItems: "center", fontFamily: fontStack(brand.text?.family), fontSize: 4 * c.u, fontWeight: 600 }}>{name.slice(0, 1).toUpperCase()}</span>}
               <div style={{ fontFamily: fontStack(brand.text?.family), minWidth: 0 }}>
-                <div data-role="name" style={{ fontSize: Math.max(3.6 * c.u, c.px(30)), lineHeight: 1.25, fontWeight: 600 }}>{name}</div>
-                {post?.role || brand.site ? <div data-role="attribution" style={{ fontSize: Math.max(2.8 * c.u, c.px(26)), lineHeight: 1.3, color: soft(card) }}>{post?.role || brand.site}</div> : null}
+                <div data-role="name" data-zone="post.name" style={{ fontSize: Math.max(3.6 * c.u, c.px(30)), lineHeight: 1.25, fontWeight: 600 }}>{name}</div>
+                {post?.role || brand.site ? <div data-role="attribution" data-zone="post.role" style={{ fontSize: Math.max(2.8 * c.u, c.px(26)), lineHeight: 1.3, color: soft(card) }}>{post?.role || brand.site}</div> : null}
               </div>
             </div>
             <Fit anchor="top" gap={2.6 * c.u} style={{ flex: "0 1 auto" }}>
-              <Text c={inner} role="headline" size={headline.length + body.length < 180 ? 7 : 5.8} weight={550} style={{ lineHeight: 1.2, letterSpacing: "-0.018em" }}>{headline}</Text>
-              {body ? <Text c={inner} role="body" size={headline.length + body.length < 180 ? 4.6 : 4} style={{ lineHeight: 1.42 }}>{body}</Text> : null}
+              <Text c={inner} role="headline" zone="headline" size={headline.length + body.length < 180 ? 7 : 5.8} weight={550} style={{ lineHeight: 1.2, letterSpacing: "-0.018em" }}>{headline}</Text>
+              {body ? <Text c={inner} role="body" zone="body" size={headline.length + body.length < 180 ? 4.6 : 4} style={{ lineHeight: 1.42 }}>{body}</Text> : null}
             </Fit>
           </div>
         </Area>

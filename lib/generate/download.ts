@@ -14,8 +14,10 @@ export function exportSizes(variant: Pick<GeneratedVariant, "formats">): AdForma
   return variant.formats?.length ? variant.formats : AD_FORMATS;
 }
 
+export type FileType = "png" | "svg" | "html";
+
 /** Every size of an ad as a file, drawn on the server the same way as the preview. Two at a time, saved in order. */
-export async function downloadFiles(variant: GeneratedVariant, type: "png" | "html"): Promise<{ failed: string[]; missingFonts: string[] }> {
+export async function downloadFiles(variant: GeneratedVariant, type: FileType): Promise<{ failed: string[]; missingFonts: string[] }> {
   const sizes = exportSizes(variant);
   const missing = new Set<string>();
   const kit = storedKit();

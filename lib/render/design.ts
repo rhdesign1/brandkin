@@ -82,6 +82,8 @@ export function adSpec(variant: GeneratedVariant, kit: BrandKit | null, keptLogo
   const design = designOf(variant);
   return {
     ...design,
+    // Read the same way a file's are: while a row is being typed, the preview shows what the file will.
+    extras: asExtras(design.extras),
     headline: variant.headline,
     body: variant.body,
     cta: variant.cta,

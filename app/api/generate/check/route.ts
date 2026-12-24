@@ -4,7 +4,7 @@ import { watchedCategory } from "@/lib/generate/competitor-refs";
 import { readVariant } from "@/lib/generate/history";
 import { inspectAd } from "@/lib/generate/inspect";
 import { keepPicture } from "@/lib/generate/keep-picture";
-import { keepCheck, loggedAd } from "@/lib/generate/log";
+import { keepVariant, loggedAd } from "@/lib/generate/log";
 import { sentVariant } from "@/lib/generate/sent-variant";
 import { guardFor, pickedStarts } from "@/lib/generate/starts";
 import { runKit } from "@/lib/generate/store";
@@ -46,6 +46,6 @@ export async function POST(request: Request) {
   const kit = await runKit(actor.userId, body.kit);
   const [proofs, { words, follows }, watched] = await Promise.all([proofsFor(actor.userId, kit), followed(actor.userId, variant.basedOn), watchedCategory(actor.userId, null)]);
   const result = await inspectAd({ variant, kit, proofs, brief, guard: guardFor([...words, ...watched.words], kit, brief), userId: actor.userId, follows, keepImage: (url) => keepPicture(actor.userId, url), budgetMs: BUDGET_MS });
-  if (logged) await keepCheck(logId, result.variant, result.check);
+  if (logged) await keepVariant(logId, result.variant, result.check);
   return answer(result.variant, result.check, result);
 }

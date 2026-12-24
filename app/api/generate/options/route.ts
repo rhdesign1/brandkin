@@ -6,6 +6,7 @@ import { goalById } from "@/lib/generate/references";
 import { referenceOf } from "@/lib/generate/run";
 import { libraryStarts } from "@/lib/generate/starts";
 import { runKit } from "@/lib/generate/store";
+import { tasteFor } from "@/lib/generate/taste-store";
 import { AD_FORMATS, formatById } from "@/lib/generate/types";
 import { proofsFor } from "@/lib/proof/store";
 import { LEANS, tiltOf, type Lean } from "@/lib/radar/category";
@@ -26,13 +27,12 @@ export async function POST(request: Request) {
   if (type === null) return Response.json({ error: "Choose an ad type first." }, { status: 400 });
   const brief = typeof body.brief === "string" ? body.brief.slice(0, 1200) : "";
   const kit = await runKit(actor.userId, body.kit);
-  const [proofs, { category }] = await Promise.all([proofsFor(actor.userId, kit), watchedCategory(actor.userId, type)]);
+  const [proofs, { category }, taste, quota] = await Promise.all([proofsFor(actor.userId, kit), watchedCategory(actor.userId, type), tasteFor(actor.userId), quotaSnapshot(actor.userId, actor.plan)]);
   const stock = stockOf(kit, proofs);
   const lean = LEANS.includes(body.lean as Lean) ? (body.lean as Lean) : null;
   const formatId = AD_FORMATS.find((format) => format.id === body.formatId)?.id ?? "meta-1-1";
   const goal = typeof body.goal === "string" && goalById(body.goal) ? body.goal : null;
-  const { references } = await libraryStarts({ brief, kit, stock, format: formatById(formatId), request: { goal, archetypeNo: type }, tilt: tiltOf(category, lean), count: OFFERED, seed: typeof body.seed === "string" ? body.seed.slice(0, 60) : `${brief}:${type}` });
-  const quota = quotaSnapshot(actor.userId, actor.plan);
+  const { references } = await libraryStarts({ brief, kit, stock, format: formatById(formatId), request: { goal, archetypeNo: type }, tilt: tiltOf(category, lean), taste, count: OFFERED, seed: typeof body.seed === "string" ? body.seed.slice(0, 60) : `${brief}:${type}` });
   return Response.json({
     refs: references.filter((ref) => ref.archetypeNo === type).map((ref) => ({ ...referenceOf(ref), layout: FAMILIES[ref.family].label })),
     gaps: gapsFor(type, stock, brief),

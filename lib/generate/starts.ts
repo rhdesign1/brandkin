@@ -6,6 +6,7 @@ import type { Guard } from "@/lib/generate/concept";
 import { namesCompany, namesOf, type LeakSource } from "@/lib/generate/leak";
 import type { Stock } from "@/lib/generate/readiness";
 import { pickReferences, readBlueprint, toReference, type AdRequest, type ReferenceAd } from "@/lib/generate/references";
+import type { Taste } from "@/lib/generate/taste";
 import type { AdFormat, BrandKit } from "@/lib/generate/types";
 import { supabaseConfigured } from "@/lib/auth";
 import type { Tilt } from "@/lib/radar/category";
@@ -47,7 +48,7 @@ async function nearIdeas(brief: string, type: number | null): Promise<Map<string
 }
 
 /** The library's best ads for what was asked, one per new ad, that this brand can fill. */
-export async function libraryStarts(input: { brief: string; kit: BrandKit | null; stock: Stock; format: AdFormat; request: AdRequest; count: number; seed: string; tilt?: Tilt | null }): Promise<{ references: ReferenceAd[]; words: LeakSource[] }> {
+export async function libraryStarts(input: { brief: string; kit: BrandKit | null; stock: Stock; format: AdFormat; request: AdRequest; count: number; seed: string; tilt?: Tilt | null; taste?: Taste | null }): Promise<{ references: ReferenceAd[]; words: LeakSource[] }> {
   const [{ ads }, blueprints] = await Promise.all([loadAds(), knownBlueprints()]);
   const near = blueprints.size ? await nearIdeas(input.brief, input.request.archetypeNo) : undefined;
   const references = pickReferences(ads.filter((ad) => canOpenAd(ad, defaultFilters())), { ...input, blueprints, near });

@@ -2822,3 +2822,13 @@ p.ask-text {
     border-left: 0;
   }
 }
+
+/* In the editor every text of the ad can be clicked, which goes to its field. */
+.ad-zones [data-zone] {
+  cursor: text;
+  border-radius: 2px;
+}
+.ad-zones [data-zone]:hover {
+  outline: 3px solid color-mix(in srgb, currentColor 45%, transparent);
+  outline-offset: 6px;
+}

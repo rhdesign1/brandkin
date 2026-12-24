@@ -9,8 +9,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const actor = await generationActor();
   if ("error" in actor) return NextResponse.json({ error: actor.error }, { status: actor.status });
-  const quota = quotaSnapshot(actor.userId, actor.plan);
-  const kit = await loadBrandKit(actor.userId).catch(() => null);
+  const [quota, kit] = await Promise.all([quotaSnapshot(actor.userId, actor.plan), loadBrandKit(actor.userId).catch(() => null)]);
   return NextResponse.json({
     plan: actor.plan,
     quota,

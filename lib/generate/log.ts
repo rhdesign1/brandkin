@@ -177,11 +177,21 @@ export async function loggedAd(userId: string, generationId: string, variantId: 
   return ad ? { brief: run.brief ?? "", headline: ad.headline, body: ad.body, cta: ad.cta, archetypeNo: ad.archetype_no, output: ad.output } : null;
 }
 
-/** Keeps what the check said, with the ad as the check left it. The ad was read through loggedAd, so it is this person's. */
-export async function keepCheck(variantId: string, variant: GeneratedVariant, check: AdCheck): Promise<void> {
-  if (!supabaseConfigured() || !isUuid(variantId)) return;
-  await supabaseRest(`generation_variants?id=eq.${variantId}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify(rowOf(variant, check)) })
-    .catch((error) => console.error("[log] check not kept:", error));
+/** Keeps the ad as it is now, with what the check said. The ad was read through loggedAd, so it is this person's. */
+export async function keepVariant(variantId: string, variant: GeneratedVariant, check?: AdCheck): Promise<boolean> {
+  if (!supabaseConfigured() || !isUuid(variantId)) return false;
+  return supabaseRest(`generation_variants?id=eq.${variantId}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify(rowOf(variant, check)) })
+    .then(() => true, (error) => {
+      console.error("[log] ad not kept:", error);
+      return false;
+    });
+}
+
+/** The next free place in a run, or null when the run is not this person's. */
+export async function nextSlot(userId: string, generationId: string): Promise<number | null> {
+  if (!supabaseConfigured() || !isUuid(generationId)) return null;
+  const { data } = await supabaseRest<{ generation_variants: { slot: number }[] }[]>(`generations?id=eq.${generationId}&user_id=eq.${encodeURIComponent(userId)}&select=id,generation_variants(slot)`);
+  return data?.[0] ? Math.max(-1, ...data[0].generation_variants.map((item) => item.slot)) + 1 : null;
 }
 
 /** The person's latest runs with their ads, newest first. Empty when nothing is stored or the read fails. */

@@ -1,25 +1,55 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { Cancel01Icon, Download04Icon, RefreshIcon, SparklesIcon } from "@hugeicons/core-free-icons";
-import { Button, DropdownMenu, FormField, IconButton, InlineAlert, SegmentedControl, TextInput, Textarea } from "@wideset/react";
+import { Button, DropdownMenu, FormField, IconButton, InlineAlert, SegmentedControl, Select, TextInput, Textarea } from "@wideset/react";
 import { hi } from "@/components/hugeicon";
 import { BrandMark } from "@/components/brand-mark";
 import { VariantVote } from "@/components/variant-vote";
 import { AdPreview } from "@/components/ad-preview";
-import { downloadFiles } from "@/lib/generate/download";
+import { downloadFiles, type FileType } from "@/lib/generate/download";
 import { drawnColors } from "@/lib/generate/templates";
 import { logSignal } from "@/lib/generate/signals";
 import { storedKit } from "@/lib/generate/stored-kit";
 import type { GeneratedVariant } from "@/lib/generate/types";
 import { designOf } from "@/lib/render/design";
-import { FAMILIES } from "@/lib/render/families";
+import { canDraw, editDiff, editGroups, hasAlign, hasGround, inLayout, layoutsFor, settled, withField, withLine, withParams, type EditField } from "@/lib/render/edit";
+import { FAMILIES, type FamilyId, type RenderParams } from "@/lib/render/families";
+import { saveEdit } from "@/lib/generate/kept-ads";
 import { setEditing, updateVariant, useCanvasSlots, variantById } from "@/lib/generate/canvas-store";
 
 const CloseIcon = hi(Cancel01Icon);
 const MoreIcon = hi(SparklesIcon);
 const RewriteIcon = hi(RefreshIcon);
 const ExportIcon = hi(Download04Icon);
+
+const GROUNDS: { value: RenderParams["ground"]; label: string }[] = [{ value: "page", label: "Light" }, { value: "dark", label: "Dark" }, { value: "full", label: "Brand colour" }];
+
+/** One text of the ad. Left empty where the layout needs it, it comes back as it was. */
+function ZoneField({ id, field }: { id: string; field: EditField }) {
+  const before = useRef(field.value);
+  const name = `zone-${field.id.replace(/\./g, "-")}`;
+  const shared = {
+    id: name,
+    "data-field": field.id,
+    value: field.value,
+    onFocus: () => { before.current = field.value; },
+    onBlur: () => {
+      const now = variantById(id);
+      const next = now && settled(now, field.id, before.current);
+      if (next) updateVariant(id, next);
+    },
+  };
+  const change = (value: string) => {
+    const now = variantById(id);
+    if (now) updateVariant(id, withField(now, field.id, value));
+  };
+  return (
+    <FormField label={field.label} htmlFor={name}>
+      {field.long ? <Textarea {...shared} rows={3} onChange={(event) => change(event.target.value)} /> : <TextInput {...shared} onChange={(event) => change(event.target.value)} />}
+    </FormField>
+  );
+}
 
 const COLOR_NAMES = { bg: "Background", fg: "Text", accent: "Accent" } as const;
 
@@ -30,11 +60,12 @@ export function VariantEditor({ id, onMore }: { id: string; onMore: (variant: Ge
   const [exporting, setExporting] = useState<string | null>(null);
   const [exportNote, setExportNote] = useState<{ status: "error" | "info"; message: string } | null>(null);
   const [sizeId, setSizeId] = useState<string | null>(null);
-  const origin = useRef<{ headline: string; body: string; cta: string; colors: GeneratedVariant["colors"] } | null>(null);
+  const origin = useRef<GeneratedVariant | null>(null);
+  const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const current = variantById(id);
     if (!current) return;
-    origin.current = { headline: current.headline, body: current.body, cta: current.cta, colors: { ...current.colors } };
+    origin.current = current;
     logSignal({ generationId: current.generationId, variantId: current.logId, kind: "opened" });
   }, [id]);
   useEffect(() => {
@@ -59,6 +90,7 @@ export function VariantEditor({ id, onMore }: { id: string; onMore: (variant: Ge
   const brand = kit?.name || "Your brand";
   const design = designOf(variant);
   const family = FAMILIES[design.family];
+  const layouts = layoutsFor(variant);
   const colors = drawnColors(variant.colors, kit, design.params.ground);
   const sizes = variant.formats ?? [variant.format];
   const size = sizes.find((item) => item.id === sizeId) ?? variant.format;
@@ -72,10 +104,10 @@ export function VariantEditor({ id, onMore }: { id: string; onMore: (variant: Ge
     { value: `${size.platform} ${size.label}`, label: "format" },
     { value: writer, label: "copy by" },
   ];
-  async function exportAs(type: "png" | "html") {
+  async function exportAs(type: FileType) {
     const current = variantById(id) || variant!;
     if (exporting) return;
-    setExporting(type === "png" ? "Making the PNG images" : "Making the HTML files");
+    setExporting({ png: "Making the PNG images", svg: "Making the files for Figma", html: "Making the HTML files" }[type]);
     setExportNote(null);
     const { failed, missingFonts } = await downloadFiles(current, type);
     setExporting(null);
@@ -86,22 +118,27 @@ export function VariantEditor({ id, onMore }: { id: string; onMore: (variant: Ge
   function patch(next: Partial<GeneratedVariant>) {
     updateVariant(id, next);
   }
-  function diffNow(): Record<string, unknown> | null {
+  /** Logs what was changed since the last time and keeps the ad as it is now. */
+  function keepEdit() {
     const current = variantById(id);
-    const start = origin.current;
-    if (!current || !start) return null;
-    const diff: Record<string, unknown> = {};
-    if (current.headline !== start.headline) diff.headline = { from: start.headline, to: current.headline };
-    if (current.body !== start.body) diff.body = { from: start.body, to: current.body };
-    if (current.cta !== start.cta) diff.cta = { from: start.cta, to: current.cta };
-    if (JSON.stringify(current.colors) !== JSON.stringify(start.colors)) diff.colors = { from: start.colors, to: current.colors };
-    return Object.keys(diff).length ? diff : null;
+    if (!current || !origin.current) return;
+    const diff = editDiff(origin.current, current);
+    if (!diff) return;
+    origin.current = current;
+    logSignal({ generationId: current.generationId, variantId: current.logId, kind: "edited", diff });
+    saveEdit(current);
   }
   function close() {
-    const current = variantById(id);
-    const diff = diffNow();
-    if (diff && current) logSignal({ generationId: current.generationId, variantId: current.logId, kind: "edited", diff });
+    keepEdit();
     setEditing(null);
+  }
+  /** A click on a text of the ad goes to its field. */
+  function toField(event: MouseEvent) {
+    const zone = (event.target as Element).closest<HTMLElement>("[data-zone]")?.dataset.zone;
+    const field = zone ? panel.current?.querySelector<HTMLElement>(`[data-field="${zone}"]`) : null;
+    if (!field) return;
+    field.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    field.focus({ preventScroll: true });
   }
   return (
     <div className="fixed inset-0 z-50">
@@ -115,13 +152,13 @@ export function VariantEditor({ id, onMore }: { id: string; onMore: (variant: Ge
           style={{ height: cardHeight }}
         >
           <div className="grid shrink-0 place-items-center bg-ws-static-background" style={{ width: mediaWidth }}>
-            <div className="relative overflow-hidden" style={{ width: `min(100%, calc(${cardHeight} * ${size.width / size.height}))`, aspectRatio: size.width / size.height }}>
+            <div className="ad-zones relative overflow-hidden" onClick={toField} style={{ width: `min(100%, calc(${cardHeight} * ${size.width / size.height}))`, aspectRatio: size.width / size.height }}>
               <AdPreview variant={variant} size={size} />
             </div>
           </div>
 
           <div className="flex w-(--detail-panel) shrink-0 flex-col">
-            <div className="flex min-h-0 flex-1 flex-col gap-ws-12 overflow-y-auto p-ws-14">
+            <div ref={panel} className="flex min-h-0 flex-1 flex-col gap-ws-12 overflow-y-auto p-ws-14">
               <div className="flex items-start gap-ws-7">
                 <div className="flex min-w-0 flex-1 items-center gap-ws-5 pt-ws-4">
                   {kit?.logo.icon || kit?.logo.primary ? (
@@ -156,21 +193,41 @@ export function VariantEditor({ id, onMore }: { id: string; onMore: (variant: Ge
               ) : null}
 
               <div className="flex flex-col gap-ws-9">
-                <FormField label="Headline" htmlFor="variant-headline">
-                  <TextInput id="variant-headline" value={variant.headline} onChange={(event) => patch(variant.quoteBy
-                    // A customer's words changed are no longer theirs: the card then signs with the logo.
-                    ? { headline: event.target.value, quoteBy: undefined, design: { ...design, extras: { ...design.extras, quote: undefined }, media: { ...design.media, person: undefined } } }
-                    : { headline: event.target.value })} />
-                </FormField>
-                {family.body ? (
-                  <FormField label="Body" htmlFor="variant-body">
-                    <Textarea id="variant-body" rows={4} value={variant.body} onChange={(event) => patch({ body: event.target.value })} />
+                {editGroups(variant).map((group, index) => group.title ? (
+                  <fieldset key={`${index}-${group.title}`} className="flex flex-col">
+                    <legend className="mt-ws-5 mb-ws-7 typography-subtitle-sm text-ws-static-strong">{group.title}</legend>
+                    <div className="flex flex-col gap-ws-7">{group.fields.map((field) => <ZoneField key={field.id} id={id} field={field} />)}</div>
+                  </fieldset>
+                ) : group.fields.map((field) => <ZoneField key={field.id} id={id} field={field} />))}
+                {variant.lines?.length ? (
+                  <div className="flex flex-col gap-ws-4">
+                    <p className="text-[13px] leading-[16px] font-medium text-ws-ink">Other headlines for this ad</p>
+                    {variant.lines.map((line) => (
+                      <Button key={line} type="button" size="sm" preset="border" variant="secondary" className="h-auto w-full justify-start py-ws-4 text-left whitespace-normal" onClick={() => patch(withLine(variant, line))}>{line}</Button>
+                    ))}
+                  </div>
+                ) : null}
+                {layouts.length > 1 ? (
+                  <FormField label="Layout" htmlFor="variant-layout">
+                    <Select id="variant-layout" options={layouts.map((value) => ({ value, label: FAMILIES[value].label }))} value={design.family} onValueChange={(value) => { if (canDraw(value as FamilyId, variant)) patch(inLayout(variant, value as FamilyId)); }} />
                   </FormField>
                 ) : null}
-                {family.cta ? (
-                  <FormField label="Button" htmlFor="variant-cta">
-                    <TextInput id="variant-cta" value={variant.cta} onChange={(event) => patch({ cta: event.target.value })} />
-                  </FormField>
+                {hasGround(design.family) ? (
+                  <div className="flex flex-col gap-ws-5">
+                  <p className="text-[13px] leading-[16px] font-medium text-ws-ink">Background</p>
+                  <SegmentedControl aria-label="Background" size="sm" className="self-start" value={design.params.ground} onValueChange={(value) => patch(withParams(variant, { ground: value as RenderParams["ground"] }))}>
+                    {GROUNDS.map((ground) => <SegmentedControl.Item key={ground.value} value={ground.value}>{ground.label}</SegmentedControl.Item>)}
+                  </SegmentedControl>
+                  </div>
+                ) : null}
+                {hasAlign(design.family) ? (
+                  <div className="flex flex-col gap-ws-5">
+                  <p className="text-[13px] leading-[16px] font-medium text-ws-ink">Text</p>
+                  <SegmentedControl aria-label="Text alignment" size="sm" className="self-start" value={design.params.align} onValueChange={(value) => patch(withParams(variant, { align: value as RenderParams["align"] }))}>
+                    <SegmentedControl.Item value="left">Left</SegmentedControl.Item>
+                    <SegmentedControl.Item value="center">Centred</SegmentedControl.Item>
+                  </SegmentedControl>
+                  </div>
                 ) : null}
                 <fieldset className="flex flex-col gap-ws-5">
                   <legend className="mb-ws-5 text-[13px] leading-[16px] font-medium text-ws-ink">Colours</legend>
@@ -206,8 +263,7 @@ export function VariantEditor({ id, onMore }: { id: string; onMore: (variant: Ge
                 className="flex-1"
                 onClick={() => {
                   const current = variantById(id) || variant;
-                  const diff = diffNow();
-                  if (diff) logSignal({ generationId: current.generationId, variantId: current.logId, kind: "edited", diff });
+                  keepEdit();
                   logSignal({ generationId: current.generationId, variantId: current.logId, kind: "more_like_this" });
                   onMore(current);
                 }}
@@ -224,8 +280,9 @@ export function VariantEditor({ id, onMore }: { id: string; onMore: (variant: Ge
                 variant="secondary"
                 onClick={() => void rewrite(id).then(() => {
                   const current = variantById(id);
-                  if (!current || !origin.current) return;
-                  origin.current = { headline: current.headline, body: current.body, cta: current.cta, colors: { ...current.colors } };
+                  if (!current) return;
+                  origin.current = current;
+                  saveEdit(current);
                 })}
               />
               <DropdownMenu>
@@ -235,6 +292,7 @@ export function VariantEditor({ id, onMore }: { id: string; onMore: (variant: Ge
                 <DropdownMenu.Content side="top" align="end" sideOffset={8}>
                   <DropdownMenu.Label>Export every size</DropdownMenu.Label>
                   <DropdownMenu.Item onSelect={() => void exportAs("png")}>PNG images</DropdownMenu.Item>
+                  <DropdownMenu.Item onSelect={() => void exportAs("svg")}>Layers for Figma (SVG)</DropdownMenu.Item>
                   <DropdownMenu.Item onSelect={() => void exportAs("html")}>HTML files</DropdownMenu.Item>
                 </DropdownMenu.Content>
               </DropdownMenu>

@@ -3,6 +3,7 @@ import type { BlueprintRow } from "@/lib/blueprint/store";
 import { safeDescription } from "@/lib/generate/leak";
 import { fitting, lacks, type Stock } from "@/lib/generate/readiness";
 import type { Ad } from "@/lib/types";
+import { tasteBoost, type Taste } from "@/lib/generate/taste";
 import { familyOf, type Built, type FamilyId } from "@/lib/render/families";
 import type { AdFormat, BrandKit } from "@/lib/generate/types";
 import type { Tilt } from "@/lib/radar/category";
@@ -145,6 +146,8 @@ export type PickHelp = {
   near?: Map<string, number>;
   /** The category's most common opening and layout: to lean on, or to keep away from. */
   tilt?: Tilt | null;
+  /** What people did with earlier ads. */
+  taste?: Taste | null;
 };
 
 /**
@@ -155,7 +158,7 @@ export type PickHelp = {
 export function pickReferences(ads: Ad[], input: { brief: string; kit: BrandKit | null; format: AdFormat; request: AdRequest; count: number; seed: string } & PickHelp): ReferenceAd[] {
   const random = seeded(input.seed);
   const wanted = input.request.archetypeNo;
-  const { blueprints, stock, near, tilt } = input;
+  const { blueprints, stock, near, tilt, taste } = input;
   const fills = (ad: Ad) => {
     if (!stock) return true;
     const read = readBlueprint(blueprints?.get(ad.id));
@@ -176,11 +179,12 @@ export function pickReferences(ads: Ad[], input: { brief: string; kit: BrandKit 
     const same = usual(ad);
     return ((same.layout ? 3 : 0) + (same.hook ? 2 : 0)) * (tilt.lean === "follow" ? 1 : -1);
   };
+  const liked = (ad: Ad) => (taste ? tasteBoost(taste, { id: ad.id, family: toReference(ad, readBlueprint(blueprints?.get(ad.id))).family, type: ad.archetypeNo }, wanted != null) : 0);
   const ranked = ads
     .filter((ad) => ad.reviewStatus !== "rejected" && !/video/i.test(ad.format ?? "") && ad.archetypeNo != null && (ad.layout || ad.visualDescription))
     // One read as poorly made, or as wrong, is no example. One not read yet still counts by its tags.
     .filter((ad) => { const row = blueprints?.get(ad.id); return !row || (row.status !== "wrong" && row.status !== "rejected" && (row.craft_score ?? CRAFT) >= CRAFT); })
-    .map((ad) => ({ ad, score: scoreAd(ad, input) + extra(ad) + leaning(ad) + random() * 1.5 }))
+    .map((ad) => ({ ad, score: scoreAd(ad, input) + extra(ad) + leaning(ad) + liked(ad) + random() * 1.5 }))
     .sort((a, b) => b.score - a.score)
     .map(({ ad }) => ad);
   const same = wanted == null ? ranked : ranked.filter((ad) => ad.archetypeNo === wanted);

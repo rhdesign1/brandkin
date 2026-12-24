@@ -15,7 +15,7 @@ export default async function AccountPage() {
       admin={actor.plan === "admin"}
       plan={actor.plan}
       userId={actor.userId}
-      usage={quotaSnapshot(actor.userId, actor.plan)}
+      usage={await quotaSnapshot(actor.userId, actor.plan)}
     />
   );
 }

@@ -9,6 +9,7 @@ import { adPrompt, planAds, referenceOf, streamBuild, type RunPlan } from "@/lib
 import { hasSource, PICK_A_START } from "@/lib/generate/run-source";
 import { guardFor, libraryStarts, pickedStarts } from "@/lib/generate/starts";
 import { runKit } from "@/lib/generate/store";
+import { tasteFor } from "@/lib/generate/taste-store";
 import { mergeStyle, readStyle, readUploads, uploadReference } from "@/lib/generate/style-read";
 import { proofsFor } from "@/lib/proof/store";
 import { LEANS, tiltOf, type Lean } from "@/lib/radar/category";
@@ -69,7 +70,7 @@ export async function POST(request: Request) {
 
   const [saved, picked, watched] = await Promise.all([runKit(actor.userId, body.kit), pickedStarts(actor.userId, ids), watchedCategory(actor.userId, ask.archetypeNo)]);
   if (ids.length && !picked.references.length && ask.archetypeNo == null) return Response.json({ error: "That ad is not available any more. Pick another one to build on." }, { status: 404 });
-  const quota = takeRun(actor.userId, actor.plan);
+  const quota = await takeRun(actor.userId, actor.plan);
   if (!quota.ok) return Response.json({ error: `You have used all ${quota.limit} runs for today. You can make more ads tomorrow.`, quota }, { status: 429 });
 
   const kit = saved && { ...saved, visual: mergeStyle(saved.visual, readStyle(body.style)) };
@@ -77,13 +78,13 @@ export async function POST(request: Request) {
   if (!formats.length) formats.push(formatById("meta-1-1"));
   const said = clip(body.brief, 1200) ?? "";
   const runId = Date.now().toString(36);
-  const proofs = await proofsFor(actor.userId, kit);
+  const [proofs, taste] = await Promise.all([proofsFor(actor.userId, kit), tasteFor(actor.userId)]);
   const own = [...picked.references, ...uploads.slice(0, COUNT).map(uploadReference)];
   const tilt = tiltOf(watched.category, LEANS.includes(body.lean as Lean) ? (body.lean as Lean) : null);
   // Without ads of the person's choice, a type builds on the library's best ads of that type.
   const { references, words } = own.length
     ? { references: own, words: picked.words }
-    : await libraryStarts({ brief: said, kit, stock: stockOf(kit, proofs), format: formats[0], request: ask, count: COUNT, seed: `${said}:${runId}`, tilt });
+    : await libraryStarts({ brief: said, kit, stock: stockOf(kit, proofs), format: formats[0], request: ask, count: COUNT, seed: `${said}:${runId}`, tilt, taste });
   const layouts = texts(body.layouts, 20).flatMap((id) => asFamily(id) ?? []).slice(0, COUNT);
   const plan: RunPlan = {
     brief: ask.goal ? `${said.replace(/[.\s]+$/, "")}${said ? ". " : ""}Goal: ${goalById(ask.goal)?.label}` : said,
