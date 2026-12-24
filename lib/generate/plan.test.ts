@@ -51,6 +51,8 @@ assert.deepEqual(ctaChoices(kit([])), ["Book a demo", "See how it works", "Learn
 assert.equal(ctaChoices(kit(["Start free"]))[0], "Start free");
 assert.equal(ctaChoices(kit([]), "Ads for RevOps. Goal: Free trial")[0], "Start free trial");
 assert.equal(ctaChoices(kit(["Book a demo"]), "Invite finance leaders to our online session on 21 January", 10)[0], "Save your seat");
+// What a crawl took for buttons: an arrow, the menu, the price switch. Only what says what to do is a button.
+assert.deepEqual(ctaChoices(kit(["→ Find out more", "Integrations", "Platform", "1,500", "5,000"])), ["Find out more", "See how it works", "Learn more"]);
 const buttons = ctaChoices(kit([]));
 assert.equal(pickCta("Start free", buttons), "Book a demo");
 assert.equal(pickCta("Download the demo", buttons), "Book a demo");

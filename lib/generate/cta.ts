@@ -17,11 +17,15 @@ const BY_GOAL: Record<string, string[]> = {
 /** Promises nothing the brand has not said. */
 const PLAIN = ["See how it works", "Learn more"];
 
+/** A site's "buttons" also hold its menu and its price switches. A button on an ad says what to do. */
+const ACTION = /^(book|get|start|try|see|talk|request|contact|find out|learn|watch|download|sign up|join|register|schedule|explore|read|compare|view|discover|claim|apply|subscribe|buy|shop|order|take|meet|chat|call|speak|save|reserve|create|build|open)\b/i;
+const tidy = (item: string) => item.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "").replace(/\s+/g, " ").trim();
+
 const same = (a: string, b: string) => a.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ") === b.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ");
 
 /** The buttons an ad of this brand may carry, the best first: the brand's own, then the goal's, then plain ones. */
 export function ctaChoices(kit: BrandKit | null, brief = "", type: number | null = null): string[] {
-  const own = (kit?.ctas ?? []).map((item) => item.trim()).filter((item) => item.length >= 2 && item.length <= 24);
+  const own = (kit?.ctas ?? []).map(tidy).filter((item) => item.length >= 4 && item.length <= 24 && item.split(" ").length <= 4 && ACTION.test(item));
   const goal = Object.keys(BY_GOAL).find((id) => new RegExp(`Goal: ${goalById(id)?.label}`, "i").test(brief));
   const event = type === 10 && /\b(webinar|session|event|conference|workshop|meetup|summit)\b/i.test(brief);
   const out = [...(event ? BY_GOAL.event : []), ...(goal ? BY_GOAL[goal] : []), ...own, ...(own.length || goal ? [] : ["Book a demo"]), ...PLAIN];
