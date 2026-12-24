@@ -1937,6 +1937,82 @@ html:root {
   outline-offset: 6px;
 }
 
+/* The brand's own pictures for ads: a small picture with its name under it. */
+.ad-file {
+  display: grid;
+  gap: 4px;
+  width: 96px;
+  border-radius: 8px;
+  text-align: left;
+  cursor: pointer;
+}
+.ad-file-picture {
+  display: grid;
+  place-items: center;
+  height: 64px;
+  overflow: hidden;
+  border: 1px solid var(--ws-line);
+  border-radius: 8px;
+  background: var(--ws-soft);
+  transition: border-color 120ms ease;
+}
+.ad-file:hover .ad-file-picture {
+  border-color: var(--ws-quiet);
+}
+.ad-file:focus-visible {
+  outline: 2px solid var(--ws-ink);
+  outline-offset: 2px;
+}
+.ad-file-picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+.ad-file:is([data-kind="customer-logo"], [data-kind="partner-logo"]) img {
+  padding: 12px;
+  object-fit: contain;
+  object-position: center;
+}
+.ad-file-name {
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ad-file-name[data-blank] {
+  color: var(--ws-hint);
+  font-weight: 400;
+}
+/* A screen with one part marked: the rest of it steps back. */
+.focus-pick {
+  position: relative;
+  width: fit-content;
+  margin-inline: auto;
+  overflow: hidden;
+  border: 1px solid var(--ws-line);
+  border-radius: 8px;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+.focus-pick:focus-visible {
+  outline: 2px solid var(--ws-ink);
+  outline-offset: 2px;
+}
+.focus-pick img {
+  display: block;
+  max-width: 100%;
+  max-height: 46vh;
+}
+.focus-box {
+  position: absolute;
+  border-radius: 4px;
+  box-shadow: 0 0 0 2px #ffffff, 0 0 0 2000px rgb(0 0 0 / 0.45);
+  pointer-events: none;
+}
+
 /* The sections of an edit panel: a 15/20 heading that folds, fields 20 px apart. */
 .panel-sections [data-slot="accordion-item"] {
   border-bottom: 1px solid var(--ws-line);

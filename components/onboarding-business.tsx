@@ -38,6 +38,7 @@ import {
   PlayIcon,
   Upload04Icon,
 } from "@hugeicons/core-free-icons";
+import { fontMime } from "@/lib/generate/font-files";
 import { Hi, hi } from "@/components/hugeicon";
 import { BothMarks, LinkedInMark, MetaMark } from "@/components/brand-marks";
 import {
@@ -302,7 +303,7 @@ export function sizeLabel(bytes: number): string {
 }
 
 export async function uploadOne(file: File, kind: BrandAssetKind): Promise<BrandAsset> {
-  const mime = file.type || (file.name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "");
+  const mime = (kind === "font" ? fontMime(file.name) : file.type) || (file.name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "");
   const sign = await fetch("/api/brand/assets", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

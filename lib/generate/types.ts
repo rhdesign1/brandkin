@@ -41,7 +41,11 @@ export type KitFont = {
   letterSpacing: string | null;
   source: "google" | "adobe" | "self-hosted" | "system";
   cssUrl: string | null;
+  /** Font files the person uploaded for it. Added when an ad is drawn, never saved here: they live among the brand's files. */
+  files?: FontFace[];
 };
+
+export type FontFace = { src: string; weight: number; variable?: boolean };
 
 export type KitButton = {
   role: "primary" | "secondary";
@@ -120,6 +124,9 @@ export type Competitor = {
 
 export type BrandAssetKind = "manual" | "ad" | "screenshot" | "customer-logo" | "partner-logo" | "person" | "font";
 
+/** All of a brand's files together. */
+export const MAX_BRAND_FILES = 80;
+
 export type BrandAsset = {
   key: string;
   kind: BrandAssetKind;
@@ -135,7 +142,7 @@ export type BrandAsset = {
   /** The detail of a screenshot an ad may show alone, as shares of the picture. */
   focus?: { x: number; y: number; w: number; h: number };
   /** Which texts an uploaded font sets. */
-  font?: { role: "display" | "text"; weight: number };
+  font?: { role: "display" | "text"; weight: number; /** One file for every weight. */ variable?: boolean };
 };
 
 /** What a brand manual says, read once by the model when the PDF is added. */
@@ -278,7 +285,7 @@ function assetNotes(item: Record<string, unknown>): Pick<BrandAsset, "label" | "
     ...(label ? { label } : {}),
     ...(width && height ? { width, height } : {}),
     ...(x !== null && y !== null && w && h && x + w <= 1.001 && y + h <= 1.001 ? { focus: { x, y, w, h } } : {}),
-    ...(weight && (font.role === "display" || font.role === "text") ? { font: { role: font.role, weight } } : {}),
+    ...(weight && (font.role === "display" || font.role === "text") ? { font: { role: font.role, weight, ...(font.variable === true ? { variable: true } : {}) } } : {}),
   };
 }
 
@@ -319,7 +326,7 @@ export function coerceBusiness(value: unknown): BusinessProfile {
         libraryAds: typeof item.libraryAds === "number" && item.libraryAds > 0 ? Math.round(item.libraryAds) : 0,
       };
     }),
-    assets: records(raw.assets, 40, (item) => {
+    assets: records(raw.assets, MAX_BRAND_FILES, (item) => {
       const key = text(item.key, 200);
       const kind = typeof item.kind === "string" && ASSET_KINDS.has(item.kind) ? item.kind as BrandAssetKind : null;
       if (!key || !kind) return null;

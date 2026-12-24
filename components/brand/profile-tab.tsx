@@ -5,6 +5,7 @@ import { BrandButton, USAGE_LABEL, answerRows, buttonsOf, hostOf } from "@/compo
 import { BrandCard, EditButton, FactTable, Hint, PlainLogo } from "@/components/brand/parts";
 import type { BrandPanel } from "@/lib/brand-strength";
 import { fontStack } from "@/lib/brand-fonts";
+import { withFontFiles } from "@/lib/generate/font-files";
 import type { BrandKit } from "@/lib/generate/types";
 
 const names = (items: { name: string }[]) => items.map((item) => item.name.trim()).filter(Boolean).join(", ") || null;
@@ -32,6 +33,8 @@ export function ProfileTab({ kit, onEdit }: { kit: BrandKit; onEdit: (panel: Bra
   const { business } = kit;
   const display = kit.fonts.find((font) => font.role === "display" && font.family) ?? kit.fonts.find((font) => font.family);
   const text = kit.fonts.find((font) => font.role === "text" && font.family) ?? display;
+  const drawn = withFontFiles(kit);
+  const familyOf = (font: typeof display) => drawn[kit.fonts.findIndex((item) => item === font)]?.family ?? "";
   const [primary, secondary] = buttonsOf(kit);
   const answers = Object.fromEntries(answerRows(business));
   const answer = (key: string) => (answers[key] === "Not set" ? null : answers[key]);
@@ -62,8 +65,8 @@ export function ProfileTab({ kit, onEdit }: { kit: BrandKit; onEdit: (panel: Bra
           </Tile>
           <Tile title="Buttons">
             <div className="flex flex-wrap items-center gap-ws-5">
-              <BrandButton button={primary} label={kit.ctas[0] || "Get started"} font={text?.family || ""} />
-              <BrandButton button={secondary} label="Learn more" font={text?.family || ""} />
+              <BrandButton button={primary} label={kit.ctas[0] || "Get started"} font={familyOf(text)} />
+              <BrandButton button={secondary} label="Learn more" font={familyOf(text)} />
             </div>
           </Tile>
           <Tile title="Colors">
@@ -83,7 +86,7 @@ export function ProfileTab({ kit, onEdit }: { kit: BrandKit; onEdit: (panel: Bra
               <ul className="flex min-w-0 flex-wrap gap-x-ws-13 gap-y-ws-7">
                 {([["Headlines", display], ["Text", text ?? display]] as const).map(([role, font]) => (
                   <li key={role} className="flex min-w-0 items-center gap-ws-7">
-                    <span className="text-[26px] leading-[32px] text-ws-ink" style={{ fontFamily: fontStack(font.family), fontWeight: font.weight }} aria-hidden>Aa</span>
+                    <span className="text-[26px] leading-[32px] text-ws-ink" style={{ fontFamily: fontStack(familyOf(font)), fontWeight: font.weight }} aria-hidden>Aa</span>
                     <TwoLines top={font.family} bottom={role} />
                   </li>
                 ))}

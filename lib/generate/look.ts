@@ -19,7 +19,8 @@ export function withLook(kit: BrandKit, look: SiteLook): BrandKit {
   const own = kit.logo.primary ?? kit.logo.icon;
   const fromLook = look.logo.primary ?? look.logo.icon;
   // The versions for dark and light grounds belong to one picture: they go in only when it is this kit's logo.
-  const versions = own && fromLook && look.logo.madeFrom === logoKey(own);
+  // Versions it already has may be the person's own, so they stay.
+  const versions = own && fromLook && look.logo.madeFrom === logoKey(own) && kit.logo.madeFrom !== logoKey(own);
   return {
     ...kit,
     paint: look.paint,

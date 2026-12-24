@@ -1,13 +1,15 @@
 "use client";
 
 import { useRef, useState, type ChangeEvent } from "react";
-import { Button, IconButton } from "@wideset/react";
+import { Button, IconButton, InlineAlert } from "@wideset/react";
 import { Delete02Icon, Upload01Icon } from "@hugeicons/core-free-icons";
 import { BrandCard, EditButton, FactTable, Hint } from "@/components/brand/parts";
 import { hi } from "@/components/hugeicon";
+import { ProofLines } from "@/components/brand/proof-lines";
 import { ManualSummary, sizeLabel, uploadOne } from "@/components/onboarding-business";
 import type { BrandPanel } from "@/lib/brand-strength";
-import { quoteByline, type BrandAsset, type BrandKit, type ManualReading } from "@/lib/generate/types";
+import type { BrandAsset, BrandKit, ManualReading } from "@/lib/generate/types";
+import { useProofs } from "@/lib/proof/client";
 
 const UploadIcon = hi(Upload01Icon);
 const RemoveIcon = hi(Delete02Icon);
@@ -21,8 +23,9 @@ function Lines({ items }: { items: string[] }) {
 /** What the brand says and how: the words every ad starts from, and what backs them up. */
 export function VoiceTab({ kit, onEdit, onUpdate }: { kit: BrandKit; onEdit: (panel: BrandPanel) => void; onUpdate: Update }) {
   const { business } = kit;
-  const quotes = kit.quotes ?? [];
-  const proof = [...kit.proof, ...kit.claims].filter((line) => line.trim());
+  const { ready, proofs, change, failed } = useProofs(kit);
+  const lines = proofs.filter((proof) => proof.kind === "number" || proof.kind === "claim");
+  const quotes = proofs.filter((proof) => proof.kind === "quote");
   const rules = business.notes.split("\n").filter((line) => line.trim());
   return (
     <div className="grid gap-ws-9">
@@ -40,20 +43,12 @@ export function VoiceTab({ kit, onEdit, onUpdate }: { kit: BrandKit; onEdit: (pa
         />
       </BrandCard>
       <BrandCard title="Proof" detail="Ads only use numbers, quotes and names from here." action={<EditButton label="Edit proof" onClick={() => onEdit("proof")} />}>
+        {failed ? <InlineAlert className="mb-ws-7" status="error" persistent message="That did not save. Check your connection and try again." /> : null}
         <FactTable
           label="Proof"
           rows={[
-            { label: "Numbers", hint: "Add numbers and results you can stand behind.", value: proof.length ? <Lines items={proof} /> : null },
-            { label: "Customer quotes", hint: "Quote ads print a real quote word for word.", value: quotes.length ? (
-              <ul className="grid gap-ws-7">
-                {quotes.map((quote, index) => (
-                  <li key={`${quote.text}-${index}`}>
-                    {`“${quote.text}”`}
-                    <span className="block font-normal text-ws-muted">{quoteByline(quote)}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : null },
+            { label: "Numbers", hint: "Add numbers and results you can stand behind.", value: lines.length ? <ProofLines proofs={lines} ready={ready} onChange={change} /> : null },
+            { label: "Customer quotes", hint: "Quote ads print a real quote word for word.", value: quotes.length ? <ProofLines proofs={quotes} ready={ready} onChange={change} /> : null },
             { label: "Customers", hint: "Names an ad may show as social proof.", value: business.customers.length ? business.customers.join(", ") : null },
           ]}
         />

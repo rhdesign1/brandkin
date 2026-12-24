@@ -15,6 +15,7 @@ import { VoiceTab } from "@/components/brand/voice-tab";
 import { BrandFonts } from "@/components/onboarding-bento";
 import { useBrandLook } from "@/components/use-brand-kit";
 import { asBrandTab, brandStrength, type BrandPanel, type BrandTab, type StrengthItem } from "@/lib/brand-strength";
+import { withFontFiles } from "@/lib/generate/font-files";
 import { keepKit } from "@/lib/generate/stored-kit";
 import { coerceBrandKit, type BrandKit } from "@/lib/generate/types";
 
@@ -196,7 +197,7 @@ export function BrandView({ initial, initialTab, clerk, admin, profile }: { init
       admin={admin}
       profile={profile}
     >
-      <BrandFonts fonts={kit.fonts} />
+      <BrandFonts fonts={withFontFiles(kit)} />
       <Tabs value={tab} onValueChange={(value) => openTab(asBrandTab(value))} activationMode="manual" className="page">
         <header className="page-head">
           <h1 className="page-title">Brand</h1>

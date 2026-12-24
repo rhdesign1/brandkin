@@ -1,9 +1,9 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Accordion, Button, FormField, IconButton, MultiSelect, Select, TextInput, Textarea, Tile } from "@wideset/react";
 import { Add01Icon, Delete02Icon, Tick02Icon, Upload01Icon } from "@hugeicons/core-free-icons";
-import { logoFromFile } from "@/components/logo-upload";
+import { logoContrast, logoFromFile, logoVersionFromFile } from "@/components/logo-upload";
 import { FILTER_TRIGGER, FilterChevron } from "@/components/filter-column-icons";
 import { Hi, hi } from "@/components/hugeicon";
 import { ButtonsEditor, ColorsEditor, TypeEditor, VisualEditor, isHex, setBusiness, type EditorProps } from "@/components/onboarding-bento";
@@ -12,6 +12,8 @@ import { PlainLogo } from "@/components/brand/parts";
 import { PanelFrame } from "@/components/panel-frame";
 import { applyEdits } from "@/lib/brand-edits";
 import type { BrandPanel } from "@/lib/brand-strength";
+import { adLogo } from "@/lib/generate/ad-logo";
+import { darkGround, palette } from "@/lib/generate/templates";
 import { asQuotes, emptyLogo, type AdGoal, type BrandKit, type KitQuote, type Platform, type SellsTo } from "@/lib/generate/types";
 
 const AddIcon = hi(Add01Icon);
@@ -287,18 +289,60 @@ function BusinessGroup({ kit, onChange, problems }: GroupProps) {
 
 function LogoField({ kit, onChange }: EditorProps) {
   const file = useRef<HTMLInputElement>(null);
+  const known = Boolean(kit.logo.primary || kit.logo.icon);
   return (
-    <div className="flex items-center gap-ws-7" data-field="logo">
-      <PlainLogo kit={kit} />
-      <Button type="button" size="sm" preset="border" variant="secondary" onClick={() => file.current?.click()}>
-        <Button.Icon icon={UploadIcon} />
-        {kit.logo.primary || kit.logo.icon ? "Replace logo" : "Upload logo"}
-      </Button>
-      <input ref={file} type="file" accept="image/*,.svg" className="sr-only" tabIndex={-1} aria-label="Upload a logo" onChange={(event) => {
+    <div className="grid gap-ws-9" data-field="logo">
+      <div className="flex items-center gap-ws-7">
+        <PlainLogo kit={kit} />
+        <Button type="button" size="sm" preset="border" variant="secondary" onClick={() => file.current?.click()}>
+          <Button.Icon icon={UploadIcon} />
+          {known ? "Replace logo" : "Upload logo"}
+        </Button>
+        <input ref={file} type="file" accept="image/*,.svg" className="sr-only" tabIndex={-1} aria-label="Upload a logo" onChange={(event) => {
+          const picked = event.target.files?.[0];
+          event.target.value = "";
+          if (!picked) return;
+          void logoFromFile(picked, kit.logo || emptyLogo()).then((logo) => onChange({ ...kit, logo }), () => undefined);
+        }} />
+      </div>
+      {known ? (
+        <div className="grid grid-cols-2 gap-ws-5">
+          <LogoGround kit={kit} ground="light" onChange={onChange} />
+          <LogoGround kit={kit} ground="dark" onChange={onChange} />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** The logo as ads print it on a light or a dark ground, and a way to give the brand's own version for it. */
+function LogoGround({ kit, ground, onChange }: EditorProps & { ground: "light" | "dark" }) {
+  const file = useRef<HTMLInputElement>(null);
+  const logo = adLogo(kit.logo, ground === "dark");
+  const colors = palette(kit, ground === "dark" ? "dark" : "page");
+  const under = ground === "dark" ? darkGround(colors) : colors.bg;
+  const src = logo?.chip ? null : logo?.src ?? null;
+  const [seen, setSeen] = useState<{ src: string; value: number | null } | null>(null);
+  useEffect(() => {
+    let gone = false;
+    if (src) void logoContrast(src, under).then((value) => { if (!gone) setSeen({ src, value }); });
+    return () => { gone = true; };
+  }, [src, under]);
+  const weak = Boolean(src && seen?.src === src && seen.value !== null && seen.value < 1.8);
+  return (
+    <div className="grid content-start gap-ws-5">
+      <div className="grid h-[72px] place-items-center rounded-ws-container-sm border border-ws-line px-ws-7" style={{ background: under }}>
+        {logo ? <span className={logo.chip ? "rounded-ws-control-md bg-ws-static-container px-ws-5 py-ws-3" : undefined}><img src={logo.src} alt={`${kit.name} logo on a ${ground} background`} className="max-h-[28px] max-w-full object-contain" /></span> : null}
+      </div>
+      <div className="flex items-center justify-between gap-ws-5 text-[13px] leading-[18px]">
+        <span className="text-ws-muted">{ground === "dark" ? "On dark" : "On light"}</span>
+        <Button type="button" size="xs" preset="ghost" variant="secondary" aria-label={`Upload the logo for ${ground} backgrounds`} onClick={() => file.current?.click()}>Replace</Button>
+      </div>
+      {weak ? <p className="text-[13px] leading-[18px] text-ws-semantic-negative">{`Hard to see here. Upload the version you use on ${ground} backgrounds.`}</p> : null}
+      <input ref={file} type="file" accept="image/*,.svg" className="sr-only" tabIndex={-1} aria-label={`Logo for ${ground} backgrounds`} onChange={(event) => {
         const picked = event.target.files?.[0];
         event.target.value = "";
-        if (!picked) return;
-        void logoFromFile(picked, kit.logo || emptyLogo()).then((logo) => onChange({ ...kit, logo }), () => undefined);
+        if (picked) void logoVersionFromFile(picked, kit.logo, ground).then((next) => onChange({ ...kit, logo: next }), () => undefined);
       }} />
     </div>
   );

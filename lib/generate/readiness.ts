@@ -77,18 +77,17 @@ export function familiesFor(type: number): FamilyId[] {
 export type Gap = { need: Requirement; /** What is missing and what happens without it. */ text: string; action: string; href: string };
 
 export function gapOf(need: Requirement, stock: Stock): Gap {
-  const proof = "/brand?tab=voice&edit=proof";
   const files = "/brand?tab=ads";
   switch (need) {
     case "proof_number":
     case "proof_source":
       return stock.open.numbers
         ? { need, text: `Number ads need a number you have confirmed. ${stock.open.numbers === 1 ? "One from your site is" : `${stock.open.numbers} from your site are`} waiting for you.`, action: "Confirm a number", href: "/brand?tab=voice" }
-        : { need, text: "Number ads need a real number about your product and where it comes from.", action: "Add a number", href: proof };
+        : { need, text: "Number ads need a real number about your product and where it comes from.", action: "Add a number", href: "/brand?add=proof" };
     case "quote":
       return stock.open.quotes
         ? { need, text: "Quote ads need a customer quote you have confirmed.", action: "Confirm a quote", href: "/brand?tab=voice" }
-        : { need, text: "Quote ads need a real quote with the customer's name and company.", action: "Add a quote", href: proof };
+        : { need, text: "Quote ads need a real quote with the customer's name and company.", action: "Add a quote", href: "/brand?add=quotes" };
     case "product_screenshot":
       return { need, text: "Product ads show your real screen. Adkin never draws one.", action: "Add a screenshot", href: files };
     case "customer_logos":

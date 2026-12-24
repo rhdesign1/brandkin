@@ -3,12 +3,14 @@
 import { useState, type ReactNode } from "react";
 import { Button, Card, Chip, FormField, IconButton, InlineAlert, LinkButton, TextInput, Textarea, Tile } from "@wideset/react";
 import { Add01Icon, Cancel01Icon, Delete02Icon, PencilEdit02Icon, Tick02Icon, Upload04Icon, UserIcon } from "@hugeicons/core-free-icons";
+import { FontFiles } from "@/components/brand/font-files";
 import { logoFromFile } from "@/components/logo-upload";
 import { Hi, hi } from "@/components/hugeicon";
 import { Footer, Heading, ListEditor, TextBlock, type ReadingState } from "@/components/onboarding-business";
 import { PanelFrame } from "@/components/panel-frame";
 import { OnboardingSplit } from "@/components/onboarding-stage";
 import { fontStack, useBrandFonts } from "@/lib/brand-fonts";
+import { withFontFiles } from "@/lib/generate/font-files";
 import { AD_GOALS, emptyLogo, emptyVisual, type BrandKit, type BusinessProfile, type KitButton, type KitColor, type KitFont, type KitLogo, type VisualStyle } from "@/lib/generate/types";
 
 /** What the crawl streams before the whole kit is ready: the look arrives first. */
@@ -532,9 +534,10 @@ export function TypeEditor({ kit, onChange }: EditorProps) {
     const exists = kit.fonts.some((font) => font.role === role);
     onChange({ ...kit, fonts: exists ? kit.fonts.map((font) => (font.role === role ? { ...font, family } : font)) : [...kit.fonts, { ...ensure(role), family }] });
   }
+  const drawn = withFontFiles(kit);
   return (
     <div className="grid gap-ws-12">
-      <BrandFonts fonts={kit.fonts} />
+      <BrandFonts fonts={drawn} />
       {(["display", "text"] as const).map((role) => {
         const font = ensure(role);
         return (
@@ -542,7 +545,8 @@ export function TypeEditor({ kit, onChange }: EditorProps) {
             <FormField label={role === "display" ? "Headlines" : "Body text"} htmlFor={`font-${role}`}>
               <TextInput id={`font-${role}`} placeholder={role === "display" ? "e.g. Inter Display" : "e.g. Inter"} value={font.family} onChange={(event) => update(role, event.target.value)} />
             </FormField>
-            <p className="mt-ws-7 truncate" style={{ fontFamily: fontStack(font.family), fontWeight: font.weight, fontSize: role === "display" ? 28 : 16, lineHeight: 1.2 }}>{role === "display" ? "The quick brown fox" : "The quick brown fox jumps over the lazy dog."}</p>
+            <p className="mt-ws-7 truncate" style={{ fontFamily: fontStack(drawn.find((item) => item.role === role)?.family ?? font.family), fontWeight: font.weight, fontSize: role === "display" ? 28 : 16, lineHeight: 1.2 }}>{role === "display" ? "The quick brown fox" : "The quick brown fox jumps over the lazy dog."}</p>
+            <FontFiles kit={kit} role={role} onChange={onChange} />
           </div>
         );
       })}

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { ownsAsset } from "@/lib/brand-assets";
 import { signedInActor } from "@/lib/generate/access";
-import { contentTypeFor, readLocalMedia, signedMediaUrl } from "@/lib/media";
+import { contentTypeFor, readLocalMedia, readStoredMedia, signedMediaUrl } from "@/lib/media";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +12,8 @@ export async function GET(_request: Request, context: { params: Promise<{ key: s
   const { key: parts } = await context.params;
   const key = parts.map((part) => decodeURIComponent(part)).join("/");
   if (!ownsAsset(actor.userId, key)) return NextResponse.json({ error: "Not found." }, { status: 404 });
-  const local = await readLocalMedia(key);
+  // A font goes out from here: a licensed file gets no address of its own, and a browser would refuse one from elsewhere.
+  const local = contentTypeFor(key).startsWith("font/") ? await readStoredMedia(key) : await readLocalMedia(key);
   if (local) {
     return new NextResponse(new Uint8Array(local), {
       headers: {

@@ -1,3 +1,4 @@
+import { withFontFiles } from "@/lib/generate/font-files";
 import { contrast, isChromatic, luminance } from "@/lib/generate/kit-shape";
 import { brandGradients, madeUpColors } from "@/lib/generate/paint";
 import type { AdColors, BrandKit, KitButton, KitFont } from "@/lib/generate/types";
@@ -27,6 +28,13 @@ export function palette(kit: BrandKit | null, ground: Ground): AdColors {
   return { bg, fg, accent, ...(gradient ? { ground: gradient.css, groundBase: gradient.base, groundText: gradient.text } : {}) };
 }
 
+export const INK = "#111216";
+
+/** The dark an ad stands on: the brand's own darkest colour, or a plain ink where it has none. */
+export function darkGround(colors: Pick<AdColors, "bg" | "fg" | "accent">): string {
+  return [colors.bg, colors.fg, colors.accent].find((color) => luminance(color) < 0.3) ?? INK;
+}
+
 /** Ads made before the brand's site was read were painted in made-up colors. They take the brand's real ones once those are known. */
 export function drawnColors(colors: AdColors | null | undefined, kit: BrandKit | null, ground: Ground): AdColors {
   const real = kit && kit.colors.length > 0 && !madeUpColors(kit.colors);
@@ -35,7 +43,8 @@ export function drawnColors(colors: AdColors | null | undefined, kit: BrandKit |
 }
 
 export function fontFace(kit: BrandKit | null, role: "display" | "text"): KitFont | null {
-  return kit?.fonts.find((item) => item.role === role) ?? kit?.fonts[0] ?? null;
+  const fonts = withFontFiles(kit);
+  return fonts.find((item) => item.role === role) ?? fonts[0] ?? null;
 }
 
 /**

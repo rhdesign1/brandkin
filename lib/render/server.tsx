@@ -48,7 +48,7 @@ async function open(html: string, size: Size): Promise<{ page: Page; close: () =
 /** Draws an ad in one size: its picture, its page as a file, and what the checks say about it. */
 export async function drawAd(input: { spec: AdSpec; size: Size; userId: string; check?: boolean; title?: string }): Promise<DrawnAd> {
   const { size } = input;
-  const [{ spec, lost }, fonts] = await Promise.all([withPictures(input.spec, input.userId), fontCss(input.spec, adText(input.spec))]);
+  const [{ spec, lost }, fonts] = await Promise.all([withPictures(input.spec, input.userId), fontCss(input.spec, adText(input.spec), input.userId)]);
   // The ad's own picture or screen missing would leave a hole: better no file than a wrong one.
   if (lost.some((what) => what === "picture" || what === "screenshot")) throw new Error(`The ad's ${lost[0]} could not be read.`);
   const { page, close } = await open(await adDocument(spec, size, fonts.css, input.title), size);

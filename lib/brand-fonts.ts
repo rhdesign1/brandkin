@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { uploadedFaces } from "@/lib/generate/font-files";
 import { googleSheets, isSystemFont } from "@/lib/generate/font-stack";
 import type { KitFont } from "@/lib/generate/types";
 
@@ -37,10 +38,26 @@ function loadFromGoogle(family: string, weight: number) {
   })());
 }
 
-export function useBrandFonts(fonts: Pick<KitFont, "family" | "weight" | "cssUrl">[]) {
-  const signature = fonts.map((font) => `${font.family}|${font.weight}|${font.cssUrl ?? ""}`).join("§");
+const uploaded = new Map<string, globalThis.FontFace>();
+
+/** Loads the font files the person uploaded. Only they can read them. */
+function loadUploaded(fonts: Pick<KitFont, "family" | "files">[]) {
+  for (const { family, weight, src } of uploadedFaces(fonts)) {
+    const key = `${family}|${weight}|${src}`;
+    if (uploaded.has(key)) continue;
+    const face = new FontFace(family, `url("${src}")`, { weight, display: "swap" });
+    uploaded.set(key, face);
+    document.fonts.add(face);
+    void face.load().catch(() => { document.fonts.delete(face); uploaded.delete(key); });
+  }
+}
+
+export function useBrandFonts(fonts: Pick<KitFont, "family" | "weight" | "cssUrl" | "files">[]) {
+  const signature = fonts.map((font) => `${font.family}|${font.weight}|${font.cssUrl ?? ""}|${(font.files ?? []).map((file) => `${file.src}:${file.weight}`).join(",")}`).join("§");
   useEffect(() => {
+    loadUploaded(fonts);
     for (const font of fonts) {
+      if (font.files?.length) continue;
       if (font.cssUrl) addStylesheet(font.cssUrl);
       else if (font.family && !isSystemFont(font.family)) loadFromGoogle(font.family, font.weight);
     }

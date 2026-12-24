@@ -5,7 +5,7 @@ import { iconPicture } from "@/lib/generate/ad-icon-art";
 import { adLogo } from "@/lib/generate/ad-logo";
 import { contrast, luminance } from "@/lib/generate/kit-shape";
 import { safeGradient } from "@/lib/generate/paint";
-import { safeTracking } from "@/lib/generate/templates";
+import { darkGround, INK, safeTracking } from "@/lib/generate/templates";
 import type { AdSpec, Screen } from "@/lib/render/design";
 import type { FamilyId } from "@/lib/render/families";
 import { isTall, safeInsets } from "@/lib/render/zones";
@@ -36,7 +36,6 @@ type Ctx = {
 };
 
 const HEX = /^#[0-9a-f]{6}$/i;
-const INK = "#111216";
 const hex = (value: string | null | undefined, fallback: string) => (value && HEX.test(value) ? value : fallback);
 /** White or near black, for text on a colour: white while it can be read, since that is how sites use their colours. */
 const readable = (bg: string) => (contrast(bg, "#ffffff") >= 3 ? "#ffffff" : INK);
@@ -72,7 +71,7 @@ function groundOf(spec: AdSpec, kind = spec.params.ground): Ground {
     return { ...on(gradient ? `${gradient}, ${base}` : base, base, gradient ? hex(spec.colors.groundText, readable(base)) : readable(base)), uneven: Boolean(gradient) };
   }
   if (kind === "dark") {
-    const base = [bg, fg, accent].find((color) => luminance(color) < 0.3) ?? INK;
+    const base = darkGround({ bg, fg, accent });
     return on(base, base, "#ffffff");
   }
   return on(bg, bg, contrast(fg, bg) >= 4.5 ? fg : readable(bg));

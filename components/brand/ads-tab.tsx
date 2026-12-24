@@ -3,12 +3,13 @@
 import { useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import { Button, IconButton, InlineAlert, Table } from "@wideset/react";
 import { Delete02Icon, Upload01Icon } from "@hugeicons/core-free-icons";
+import { AdFiles } from "@/components/brand/ad-files";
 import { AddPopup } from "@/components/brand/add-popup";
 import { BrandCard, Hint, SoftTable } from "@/components/brand/parts";
 import { hi } from "@/components/hugeicon";
 import { hostOf } from "@/components/onboarding-bento";
 import { assetUrl, uploadOne } from "@/components/onboarding-business";
-import type { BrandKit } from "@/lib/generate/types";
+import { MAX_BRAND_FILES, type BrandKit } from "@/lib/generate/types";
 
 const RemoveIcon = hi(Delete02Icon);
 const UploadIcon = hi(Upload01Icon);
@@ -43,10 +44,10 @@ export function AdsTab({ kit, onUpdate }: { kit: BrandKit; onUpdate: (update: (k
   async function addFiles(files: File[]) {
     setErrors([]);
     const usable = files.filter((file) => ACCEPT.split(",").includes(file.type));
-    const free = MAX_FILES - assets.length;
+    const free = Math.min(MAX_FILES - ads.length, MAX_BRAND_FILES - assets.length);
     const failed: string[] = [];
     if (usable.length < files.length) failed.push("Only images and videos fit here. Brand guidelines go under Voice.");
-    if (usable.length > free) failed.push(`You can keep ${MAX_FILES} files. Remove some to add more.`);
+    if (usable.length > free) failed.push(`You can keep ${MAX_FILES} ads. Remove some to add more.`);
     const batch = usable.slice(0, Math.max(0, free));
     setUploading(batch.length);
     for (const file of batch) {
@@ -145,6 +146,7 @@ export function AdsTab({ kit, onUpdate }: { kit: BrandKit; onUpdate: (update: (k
           </Table.Body>
         </SoftTable>
       </BrandCard>
+      <AdFiles kit={kit} onUpdate={onUpdate} />
     </div>
   );
 }

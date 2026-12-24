@@ -1,6 +1,7 @@
 "use client";
 
 import { logoKey } from "@/lib/generate/ad-logo";
+import { contrast } from "@/lib/generate/kit-shape";
 import { readLogo } from "@/lib/generate/logo-pixels";
 import type { KitLogo } from "@/lib/generate/types";
 
@@ -43,5 +44,43 @@ export async function logoFromFile(file: File, before: KitLogo): Promise<KitLogo
   } catch {
     // A picture the browser cannot draw is kept as it came.
     return plain;
+  }
+}
+
+/** The brand's own version of its logo for a dark or a light ground, in place of the one Adkin drew. */
+export async function logoVersionFromFile(file: File, before: KitLogo, ground: "dark" | "light"): Promise<KitLogo> {
+  const own = before.primary ?? before.icon;
+  const src = await dataUrl(file);
+  if (!own) return logoFromFile(file, before);
+  // Versions drawn from another picture do not belong to this logo.
+  const current = before.madeFrom === logoKey(own);
+  const versions = { light: current ? before.light : null, dark: current ? before.dark : null };
+  return { ...before, ...versions, [ground === "dark" ? "light" : "dark"]: src, madeFrom: logoKey(own) };
+}
+
+/** How well a logo stands out from a ground, from 1 (gone) up. Null where the browser may not look at its pixels. */
+export async function logoContrast(src: string, ground: string): Promise<number | null> {
+  try {
+    const image = new Image();
+    if (/^https?:/.test(src)) image.crossOrigin = "anonymous";
+    image.src = src;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = 160;
+    canvas.height = Math.max(1, Math.round(160 / ((image.naturalWidth || 160) / (image.naturalHeight || 80))));
+    const ink = canvas.getContext("2d");
+    if (!ink) return null;
+    ink.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const { data } = ink.getImageData(0, 0, canvas.width, canvas.height);
+    let sum = 0;
+    let count = 0;
+    for (let at = 0; at < data.length; at += 4) {
+      if (data[at + 3] < 128) continue;
+      sum += contrast(ground, `#${[data[at], data[at + 1], data[at + 2]].map((value) => value.toString(16).padStart(2, "0")).join("")}`);
+      count += 1;
+    }
+    return count ? sum / count : null;
+  } catch {
+    return null;
   }
 }

@@ -3,6 +3,7 @@ import { assetKey } from "@/lib/asset-src";
 import { ownsAsset } from "@/lib/brand-assets";
 import { faceFits, familyNames, fontUrls } from "@/lib/generate/font-face";
 import { cleanFamily, fallbackFamily, googleFamily, googleSheets, isSystemFont } from "@/lib/generate/font-stack";
+import { uploadedFaces } from "@/lib/generate/font-files";
 import { logoKey } from "@/lib/generate/ad-logo";
 import { publicSiteUrl } from "@/lib/generate/scrape";
 import type { KitFont } from "@/lib/generate/types";
@@ -133,16 +134,30 @@ async function filesOf(font: Pick<KitFont, "family" | "weight" | "cssUrl">, text
   return [];
 }
 
+/** The files the person uploaded for the ad's fonts. A file that cannot be read is left out, and the font is then looked for elsewhere. */
+async function uploadedFiles(spec: AdSpec, userId: string): Promise<FontFile[]> {
+  const faces = uploadedFaces([spec.brand.display, spec.brand.text].filter((font) => font !== null));
+  const read = await Promise.all(faces.map(async ({ family, weight, src }): Promise<FontFile | null> => {
+    const key = assetKey(src);
+    const bytes = key !== null && ownsAsset(userId, key) ? await readStoredMedia(key).catch(() => null) : null;
+    return bytes && key ? { family: family.toLowerCase(), weight, style: "normal", src: dataUrl(bytes, contentTypeFor(key)), range: "" } : null;
+  }));
+  return read.filter((face) => face !== null);
+}
+
 /** The fonts of an ad as @font-face rules with the files inside, and the brand's fonts nobody has a file of. */
-export async function fontCss(spec: AdSpec, text: string): Promise<{ css: string; missing: string[] }> {
+export async function fontCss(spec: AdSpec, text: string, userId: string): Promise<{ css: string; missing: string[] }> {
   const all = `${text}${text.toUpperCase()}`;
   const fonts = [spec.brand.display, spec.brand.text].filter((font) => font !== null).filter((font, index, list) => list.findIndex((item) => item.family === font.family && item.weight === font.weight) === index);
   const missing: string[] = [];
+  const uploaded = await uploadedFiles(spec, userId);
   const own = await Promise.all(fonts.map(async (font) => {
+    const files = uploaded.filter((face) => face.family === cleanFamily(font.family).toLowerCase());
+    if (files.length) return files;
     if (isSystemFont(font.family)) return [];
-    const files = await filesOf(font, all);
-    if (!files.length) missing.push(font.family);
-    return files;
+    const found = await filesOf(font, all);
+    if (!found.length) missing.push(font.family);
+    return found;
   }));
   const standIns = [...new Set(["Inter", ...fonts.map((font) => fallbackFamily(font.family))])].filter((family) => !own.flat().some((face) => face.family === family.toLowerCase()));
   const other = await Promise.all(standIns.map((family) => filesOf({ family, weight: 500, cssUrl: null }, all)));
