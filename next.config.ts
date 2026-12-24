@@ -9,6 +9,7 @@ const nextConfig: NextConfig = {
     "/api/generate/kit": ["./node_modules/@sparticuz/chromium/bin/**"],
     "/api/generate/check": ["./node_modules/@sparticuz/chromium/bin/**"],
     "/api/generate/export": ["./node_modules/@sparticuz/chromium/bin/**"],
+    "/api/admin/evaluate": ["./node_modules/@sparticuz/chromium/bin/**", "./lib/eval/assets/**"],
   },
   async headers() {
     return [

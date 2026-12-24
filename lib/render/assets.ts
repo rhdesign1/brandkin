@@ -1,6 +1,7 @@
 import sharp from "sharp";
 import { assetKey } from "@/lib/asset-src";
 import { ownsAsset } from "@/lib/brand-assets";
+import { evalFile } from "@/lib/eval/files";
 import { faceFits, familyNames, fontUrls } from "@/lib/generate/font-face";
 import { cleanFamily, fallbackFamily, googleFamily, googleSheets, isSystemFont } from "@/lib/generate/font-stack";
 import { uploadedFaces } from "@/lib/generate/font-files";
@@ -41,7 +42,7 @@ export async function readPicture(userId: string, src: string): Promise<string |
   if (src.startsWith("data:")) return src;
   const key = assetKey(src);
   if (key !== null) {
-    const bytes = ownsAsset(userId, key) ? await readStoredMedia(key).catch(() => null) : null;
+    const bytes = ownsAsset(userId, key) ? await readStoredMedia(key).catch(() => null) : await evalFile(key);
     if (!bytes) return null;
     const type = contentTypeFor(key);
     if (type === "image/svg+xml") return dataUrl(bytes, type);

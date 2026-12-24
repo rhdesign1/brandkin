@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { kitProofs, mergeProofs, proofKey, type BrandProof } from "../proof/proofs";
 import { FAMILY_IDS } from "../render/families";
-import { briefProof, chooseAlone, copySystem, lineProblem, numberSources, ownDraft, readDraft, statOf, vetted, vettedExtras } from "./concept";
+import { briefProof, chooseAlone, copySystem, lineProblem, numberSources, ownDraft, readDraft, short, statOf, vetted, vettedExtras } from "./concept";
 import { readChoice } from "./director";
 import { figureIn, labelOf, numbersIn, strayNumbers } from "./numbers";
 import { familiesFor, fitting, gapsFor, stockOf } from "./readiness";
@@ -85,5 +85,11 @@ assert.equal(briefProof("Make 4 ads for banks"), null);
 
 // The brand's own lines never repeat what the person typed.
 assert.ok(ownDraft(kit, "checklist", 0).extras.items?.length === 3);
+// A cut text ends where a part of the sentence ends, or is left out.
+assert.equal(short("Every task of the month with its owner and due date.", 9), "Every task of the month with its owner");
+assert.equal(short("Matches accounts to the bank and flags differences", 9), "Matches accounts to the bank and flags differences");
+assert.equal(short("Plans the day, moves jobs and tells every customer who waits", 5), "Plans the day, moves jobs");
+assert.equal(short("Plans the day, moves jobs and tells every customer who waits", 4), "Plans the day");
+assert.equal(short("One very long name without any natural end", 4), "");
 assert.ok(!ownDraft(null, "split", 0).headlines.includes("Make 4 ads"));
 console.log("concept ok");

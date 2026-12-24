@@ -81,6 +81,7 @@ export function AccountMenu({
           </DropdownMenu.Item>
         ) : null}
         {admin ? <DropdownMenu.Item onSelect={() => router.push("/blueprints")}>Blueprints</DropdownMenu.Item> : null}
+        {admin ? <DropdownMenu.Item onSelect={() => router.push("/evaluate")}>Evaluation</DropdownMenu.Item> : null}
         <DropdownMenu.Item onSelect={() => router.push("/account")}>Settings</DropdownMenu.Item>
         <DropdownMenu.Separator />
         <DropdownMenu.Item variant="danger" onSelect={onSignOut}>Sign out</DropdownMenu.Item>

@@ -1,4 +1,8 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { claudeCost } from "@/lib/claude-price";
+import { spent } from "@/lib/generate/cost";
+
+export { claudeCost };
 
 /** Claude, for the work that needs eyes or judgement: reading ads, choosing copy, checking finished ads. Server only. */
 
@@ -12,14 +16,6 @@ export const claudeModels = (env: Record<string, string | undefined> = process.e
   /** Looks at the finished ad beside the one it follows. */
   critic: env.CRITIC_MODEL || "claude-sonnet-5-6",
 });
-
-/** Dollars per million tokens, in and out. A batch costs half. */
-const PRICES: [string, number, number][] = [["opus", 4, 20], ["sonnet", 2, 10], ["haiku", 0.1, 0.5]];
-
-export function claudeCost(model: string, tokens: { input: number; output: number }, batch = false): number {
-  const [, input, output] = PRICES.find(([name]) => model.includes(name)) ?? PRICES[0];
-  return ((tokens.input * input + tokens.output * output) / 1_000_000) * (batch ? 0.5 : 1);
-}
 
 export const claudeReady = () => Boolean(process.env.ANTHROPIC_API_KEY);
 
@@ -66,7 +62,9 @@ export async function askClaude(ask: ClaudeAsk, options: { timeoutMs?: number } 
   const message = await claude().messages.create(claudeParams(ask), { timeout: options.timeoutMs ?? 30_000, maxRetries: 1 });
   const usage = message.usage;
   const input = usage.input_tokens + (usage.cache_creation_input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0);
-  return { ...claudeAnswer(message), usd: claudeCost(ask.model, { input, output: usage.output_tokens }) };
+  const usd = claudeCost(ask.model, { input, output: usage.output_tokens });
+  spent(ask.model, usd);
+  return { ...claudeAnswer(message), usd };
 }
 
 export function imageBlock(bytes: Buffer, type: "image/jpeg" | "image/png" = "image/jpeg"): Anthropic.ImageBlockParam {

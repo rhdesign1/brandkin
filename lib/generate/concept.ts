@@ -132,7 +132,16 @@ export function chooseAlone(sets: string[][]): number[] {
 }
 
 const firstSentence = (text: string | null | undefined) => (text ?? "").split(/(?<=[.!?])\s/)[0]?.trim() ?? "";
-const short = (text: string, words: number) => text.replace(/[.\s]+$/, "").split(/\s+/).slice(0, words).join(" ");
+const JOINS = /^(and|or|so|with|for|while|when|that|which|because|but|by|from|in|on|to)$/i;
+/** The text within so many words, ended where a part of the sentence ends. Empty when it has no such place. */
+export function short(text: string, words: number): string {
+  const all = text.replace(/[.\s]+$/, "").split(/\s+/).filter(Boolean);
+  if (all.length <= words) return all.join(" ");
+  for (let at = words; at >= 3; at -= 1) {
+    if (JOINS.test(all[at]) || /[,;:]$/.test(all[at - 1])) return all.slice(0, at).join(" ").replace(/[,;:]$/, "");
+  }
+  return "";
+}
 
 /** The number an ad stands on and where it comes from. Words the model wrote about it are used when they carry no number of their own. */
 export function statOf(proof: BrandProof, label: string | undefined, kit: BrandKit | null): NonNullable<AdExtras["stat"]> {
@@ -157,9 +166,12 @@ export function ownDraft(kit: BrandKit | null, id: FamilyId, index: number): Dra
   const products = business?.products ?? [];
   const slots = FAMILIES[id].slots;
   const extras: AdExtras = {};
-  if (slots.includes("items") && products.length >= 3) extras.items = products.slice(0, 5).map((item) => short(item.name, 6));
+  if (slots.includes("items") && products.length >= 3) {
+    const items = products.map((item) => short(item.name, 6)).filter(Boolean).slice(0, 5);
+    if (items.length >= 3) extras.items = items;
+  }
   if (slots.includes("details")) {
-    const details = products.filter((item) => item.detail).slice(0, 4).map((item) => ({ title: short(item.name, 4), detail: short(item.detail, 9) }));
+    const details = products.map((item) => ({ title: short(item.name, 4), detail: short(item.detail, 9) })).filter((item) => item.title && item.detail).slice(0, 4);
     if (details.length >= 2) extras.details = details;
   }
   return {

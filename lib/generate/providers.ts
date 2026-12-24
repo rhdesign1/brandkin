@@ -1,3 +1,5 @@
+import { claudeCost } from "@/lib/claude-price";
+import { spent, spentPicture, spentTokens } from "@/lib/generate/cost";
 import type { ProviderStatus } from "@/lib/generate/types";
 
 /** Higgsfield issues a key id and a secret. Accept either `id:secret` or the two env vars from their docs. */
@@ -84,7 +86,10 @@ export function providerStatus(env: NodeJS.ProcessEnv = process.env): ProviderSt
 }
 
 type GeminiPart = { text?: string; thought?: boolean };
-type GeminiPayload = { candidates?: { content?: { parts?: GeminiPart[] }; finishReason?: string }[] };
+type GeminiPayload = {
+  candidates?: { content?: { parts?: GeminiPart[] }; finishReason?: string }[];
+  usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number };
+};
 
 function geminiAnswer(payload: GeminiPayload): string | null {
   const parts = payload.candidates?.[0]?.content?.parts ?? [];
@@ -125,6 +130,8 @@ async function geminiText(system: string, user: string, options: { json: boolean
     return null;
   }
   const payload = (await response.json()) as GeminiPayload;
+  const usage = payload.usageMetadata;
+  spentTokens(model, usage?.promptTokenCount, (usage?.candidatesTokenCount ?? 0) + (usage?.thoughtsTokenCount ?? 0));
   const answer = geminiAnswer(payload);
   if (!answer) console.error(`[gemini] ${model} returned no text (finish: ${payload.candidates?.[0]?.finishReason ?? "none"})`);
   return answer;
@@ -273,7 +280,8 @@ async function anthropicText(system: string, user: string, maxTokens = 1200, sig
     console.error(`[anthropic] ${model} answered ${response.status}: ${(await response.text().catch(() => "")).slice(0, 400)}`);
     return null;
   }
-  const payload = (await response.json()) as { content?: { type: string; text?: string }[]; stop_reason?: string };
+  const payload = (await response.json()) as { content?: { type: string; text?: string }[]; stop_reason?: string; usage?: { input_tokens?: number; output_tokens?: number } };
+  spent(model, claudeCost(model, { input: payload.usage?.input_tokens ?? 0, output: payload.usage?.output_tokens ?? 0 }));
   const text = payload.content?.find((block) => block.type === "text")?.text ?? null;
   if (!text) console.error(`[anthropic] ${model} returned no text (stop: ${payload.stop_reason ?? "none"})`);
   return text;
@@ -362,6 +370,7 @@ type OpenAIPayload = {
   incomplete_details?: { reason?: string };
   output_text?: string;
   output?: { type?: string; content?: { type?: string; text?: string }[] }[];
+  usage?: { input_tokens?: number; output_tokens?: number };
 };
 
 /** The answer's text: the message items' output_text parts, skipping reasoning items. */
@@ -391,6 +400,7 @@ async function openaiText(system: string, user: string, options: { maxOutputToke
     return null;
   }
   const payload = (await response.json()) as OpenAIPayload;
+  spentTokens(process.env.OPENAI_MODEL?.trim() || OPENAI_COPY_MODEL, payload.usage?.input_tokens, payload.usage?.output_tokens);
   const answer = openaiAnswer(payload);
   if (!answer) console.error(`[openai] returned no text (status: ${payload.status ?? "none"}, ${payload.incomplete_details?.reason ?? ""})`);
   else console.log(`[openai] answered in ${Date.now() - started} ms`);
@@ -499,12 +509,13 @@ async function geminiImage(prompt: string, ratio: ImageRatio): Promise<string | 
   const key = process.env.GEMINI_API_KEY?.trim();
   if (!key) return null;
   const model = imageModelId("gemini");
+  const imageSize = process.env.GEMINI_IMAGE_SIZE?.trim() || "1K";
   const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: "POST",
     headers: { "content-type": "application/json", "x-goog-api-key": key },
     body: JSON.stringify({
       contents: [{ role: "user", parts: [{ text: prompt }] }],
-      generationConfig: { responseModalities: ["TEXT", "IMAGE"], imageConfig: { aspectRatio: ratio, imageSize: process.env.GEMINI_IMAGE_SIZE?.trim() || "1K" } },
+      generationConfig: { responseModalities: ["TEXT", "IMAGE"], imageConfig: { aspectRatio: ratio, imageSize } },
     }),
     signal: AbortSignal.timeout(45_000),
   }).catch((error) => { console.error("[gemini] picture failed:", error); return null; });
@@ -515,6 +526,7 @@ async function geminiImage(prompt: string, ratio: ImageRatio): Promise<string | 
   }
   const payload = await response.json() as { candidates?: { content?: { parts?: { inlineData?: { mimeType?: string; data?: string } }[] } }[] };
   const inline = payload.candidates?.[0]?.content?.parts?.find((part) => part.inlineData?.data)?.inlineData;
+  if (inline?.data) spentPicture(model, imageSize);
   return inline?.data ? `data:${inline.mimeType || "image/png"};base64,${inline.data}` : null;
 }
 
@@ -523,6 +535,7 @@ export async function generateSupportingImage(prompt: string, ratio: ImageRatio 
   const drawn = await geminiImage(prompt, ratio);
   if (drawn) return { url: drawn, provider: "gemini" };
   const url = higgsfieldCredentials() ? await higgsfieldImage(prompt).catch(() => null) : null;
+  if (url) spentPicture(HIGGSFIELD_MODEL);
   return url ? { url, provider: "higgsfield" } : { url: null, provider: "mock" };
 }
 
