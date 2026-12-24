@@ -23,13 +23,16 @@ export const claudeModels = (env: Record<string, string | undefined> = process.e
   critic: modelChoice().critic || env.CRITIC_MODEL || BEST,
 });
 
-export const claudeReady = () => Boolean(process.env.ANTHROPIC_API_KEY);
+const claudeKey = () => process.env.ANTHROPIC_API_KEY?.trim() || null;
+
+export const claudeReady = () => Boolean(claudeKey());
 
 let made: Anthropic | null = null;
 
 export function claude(): Anthropic {
   const workspace = process.env.ANTHROPIC_WORKSPACE_ID;
-  made ??= new Anthropic({ maxRetries: 2, ...(workspace ? { defaultHeaders: { "anthropic-workspace-id": workspace } } : {}) });
+  // The key is handed over here. Left to find it alone, the client found none on the server and no request was ever sent.
+  made ??= new Anthropic({ apiKey: claudeKey(), maxRetries: 2, ...(workspace ? { defaultHeaders: { "anthropic-workspace-id": workspace } } : {}) });
   return made;
 }
 
