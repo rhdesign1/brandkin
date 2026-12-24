@@ -65,7 +65,11 @@ export function lacks(needs: Requirement[], stock: Stock, brief = ""): Requireme
 /** What a layout becomes for a brand that cannot fill it. */
 const INSTEAD: Partial<Record<FamilyId, FamilyId>> = { ui_crop: "split", stat: "headline", quote: "headline", lockup: "headline", logo_wall: "headline" };
 
+/** A cover shows a report, a guide or a session. With none in what was asked for, it would announce one that does not exist. */
+const HAS_COVER = /\b(guide|report|e-?book|playbook|white ?paper|study|webinar|session|template|handbook|benchmark|survey|course|newsletter)\b/i;
+
 export function fitting(id: FamilyId, stock: Stock, brief = ""): FamilyId {
+  if (id === "cover" && !HAS_COVER.test(brief)) return "headline";
   return lacks(FAMILIES[id].needs, stock, brief).length ? INSTEAD[id] ?? "headline" : id;
 }
 

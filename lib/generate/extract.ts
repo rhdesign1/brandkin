@@ -2,6 +2,7 @@ import { launchBrowser } from "@/lib/render/browser";
 import sharp from "sharp";
 import { NOT_A_BUTTON, assignButtons, assignColors, assignFonts, guessVisual } from "@/lib/generate/kit-shape";
 import { classifyPalette } from "@/lib/generate/intent";
+import { asButton } from "@/lib/generate/cta";
 import { composeText } from "@/lib/generate/providers";
 import { withLogoVersions } from "@/lib/generate/logo-versions";
 import type { SiteLook } from "@/lib/generate/look";
@@ -766,7 +767,8 @@ export async function* extractBrandKit(website: string, figmaUrl: string | null)
     const rawCtas = [...home.ctas, ...extraPages.flatMap((item) => item.facts.ctas)].filter((item) => !NOT_A_BUTTON.test(item.trim()));
     const preferred = rawCtas.filter((item) => /get started|start |sign up|book|try |contact|request|join|open |demo/i.test(item));
     const rest = rawCtas.filter((item) => !preferred.includes(item) && !/^(product|resources|customers|pricing|now|changelog|skip to content|login|log in|sign in|blog|about|company|careers)$/i.test(item.trim()));
-    const ctas = uniqueTexts([...preferred, ...rest]).slice(0, 6);
+    // The page's "buttons" also hold its menu and its price switch. Only what says what to do is kept.
+    const ctas = uniqueTexts([...preferred, ...rest].flatMap((item) => asButton(item) ?? [])).slice(0, 6);
     const primaryLogo = home.logoSvg
       ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(home.logoSvg)}`
       : home.logoUrl;

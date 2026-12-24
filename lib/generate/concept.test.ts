@@ -107,3 +107,11 @@ console.log("concept ok");
   assert.equal(statOf(proof("Customers close the month in 4 days instead of 11", "4"), "days to close, down from 12", null).label, "instead of 11");
   assert.equal(statOf(proof("Customers close the month in 4 days instead of 11", "4"), "4 days to close the month", null).label, "instead of 11");
 }
+{
+  // A line comes as plain words: what was struck out is gone, what was bold is only said.
+  assert.deepEqual(readDraft('{"headlines":["~~Taking ETA calls~~ Fieldwharf sends **on-the-way** texts"]}')?.headlines, ["Fieldwharf sends on-the-way texts"]);
+  // What trails after the number is no label; the headline then stands under the number.
+  const proof = { id: "p", kind: "number" as const, text: "Our response rates and NPS scores have increased by 196% and 14%, respectively", value: "196%", person: "", role: "", company: "", sourceUrl: "", sourceNote: "", verified: true };
+  assert.equal(statOf(proof, undefined, null).label, "");
+  assert.equal(statOf(proof, "higher response rates on WhatsApp", null).label, "higher response rates on WhatsApp");
+}

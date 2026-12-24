@@ -52,10 +52,12 @@ export function copySystem(id: FamilyId, buttons: string[] = []): string {
     ...(family.picture ? ["picture: what the photo shows, 1 or 2 plain sentences that fit every one of the headlines: a moment the buyer lives through, who is there, where, what they do, one or two everyday objects. Real people at work, never a symbol, a metaphor or an empty room. Nothing in it carries writing and every screen faces away."] : []),
     "Use a digit only for a number that stands in the facts or the brief, exactly as written there. Write small counts as words. Never invent a fact, a customer, a price or a date.",
     "Never use another company's name or wording. Never repeat the person's request as a headline.",
+    "A customer's name may stand as proof and never as the one the ad speaks to, unless the brief names the company to reach. Never attach a fact to a named customer unless the fact itself names that customer. Never speak of a report, a guide, a case study or an event that the brief or the facts do not mention.",
   ].join("\n");
 }
 
-const clean = (value: unknown, max: number) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().replace(/^["'“”]+|["'“”]+$/g, "").slice(0, max).trim() : "");
+/** A model's line as plain words: without the marks of a formatting language (struck out, bold, code) it sometimes writes in. */
+const clean = (value: unknown, max: number) => (typeof value === "string" ? value.replace(/~~[^~]*~~/g, " ").replace(/\*\*|__|`/g, "").replace(/\s+/g, " ").trim().replace(/^["'“”]+|["'“”]+$/g, "").slice(0, max).trim() : "");
 
 export function readDraft(text: string | null | undefined): Draft | null {
   if (!text) return null;
@@ -145,7 +147,9 @@ export function short(text: string, words: number): string {
 
 /** The number an ad stands on and where it comes from. Words the model wrote about it are used when they carry no number of their own. */
 export function statOf(proof: BrandProof, label: string | undefined, kit: BrandKit | null): NonNullable<AdExtras["stat"]> {
-  const own = labelOf(proof.text, proof.value);
+  // What is left of the fact after its number is no label when it only trails on ("and 14%, respectively").
+  const rest0 = labelOf(proof.text, proof.value);
+  const own = /^(and|or|but|respectively)\b|\brespectively\b/i.test(rest0) ? "" : rest0;
   // The writer's words are used when every number in them is the fact's own and none is the big one said again.
   const big = numbersIn(proof.value)[0]?.value;
   const said = label && !strayNumbers([label], [proof.text]).length && !numbersIn(label).some((item) => item.value === big) ? label : own;

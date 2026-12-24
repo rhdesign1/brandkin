@@ -133,7 +133,9 @@ const CRAFT = 7;
 
 /** Was this ad's build read, and did nobody mark the reading as wrong? */
 export function readBlueprint(row: BlueprintRow | undefined): Blueprint | null {
-  return row && (row.status === "extracted" || row.status === "verified") ? row.blueprint : null;
+  if (!row?.blueprint || (row.status !== "extracted" && row.status !== "verified")) return null;
+  // The type in the row is the one that stands: a person's, where they gave one. The layout is then chosen by it, as it was when the row was saved.
+  return row.archetype_no && row.archetype_no !== row.blueprint.archetypeNo ? { ...row.blueprint, archetypeNo: row.archetype_no } : row.blueprint;
 }
 
 /** What the picks may lean on beyond the library's tags. Each part may be missing. */
@@ -187,7 +189,10 @@ export function pickReferences(ads: Ad[], input: { brief: string; kit: BrandKit 
     .map((ad) => ({ ad, score: scoreAd(ad, input) + extra(ad) + leaning(ad) + liked(ad) + random() * 1.5 }))
     .sort((a, b) => b.score - a.score)
     .map(({ ad }) => ad);
-  const same = wanted == null ? ranked : ranked.filter((ad) => ad.archetypeNo === wanted);
+  // Where the reading of an ad's picture says another type than its tag, one of the two is wrong: such an ad is no example of the type asked for while others are there.
+  const agrees = (ad: Ad) => { const row = blueprints?.get(ad.id); return !row?.blueprint || (row.archetype_no ?? row.blueprint.archetypeNo) === ad.archetypeNo; };
+  const tagged = wanted == null ? ranked : ranked.filter((ad) => ad.archetypeNo === wanted);
+  const same = wanted == null ? ranked : [...tagged.filter(agrees), ...tagged.filter((ad) => !agrees(ad))];
   // To stand out, the layout the whole category uses is left out, as long as enough others are there.
   const apart = tilt?.lean === "counter" ? same.filter((ad) => !usual(ad).layout) : same;
   const typed = apart.length >= input.count ? apart : same;

@@ -3,6 +3,7 @@ import type { Ad } from "../types";
 import type { BrandProof } from "../proof/proofs";
 import { ctaChoices, pickCta } from "./cta";
 import { dnaOf, planAsk, proofKeys, readPlan, type PlanInput } from "./plan";
+import { fitting, stockOf } from "./readiness";
 import { toReference } from "./references";
 import { coerceBrandKit } from "./types";
 
@@ -58,4 +59,11 @@ assert.equal(pickCta("Start free", buttons), "Book a demo");
 assert.equal(pickCta("Download the demo", buttons), "Book a demo");
 assert.equal(pickCta("learn more", buttons), "Learn more");
 assert.equal(pickCta(null, ctaChoices(kit(["Start free"]))), "Start free");
+
+{
+  // A cover needs a document or a session in what was asked for; without one it would announce something that does not exist.
+  const stock = stockOf(null, []);
+  assert.equal(fitting("cover", stock, "Lead with the strongest number we can prove"), "headline");
+  assert.equal(fitting("cover", stock, "Promote our 2027 benchmark report for finance leaders"), "cover");
+}
 console.log("plan ok");

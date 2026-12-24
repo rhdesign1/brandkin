@@ -707,8 +707,8 @@ const DRAW: Record<FamilyId, (c: Ctx) => ReactNode> = {
               </div>
             </div>
             <Fit anchor="top" gap={2.6 * c.u} style={{ flex: "0 1 auto" }}>
-              <Text c={inner} role="headline" zone="headline" size={headline.length + body.length < 180 ? 7 : 5.8} weight={550} style={{ lineHeight: 1.2, letterSpacing: "-0.018em" }}>{headline}</Text>
-              {body ? <Text c={inner} role="body" zone="body" size={headline.length + body.length < 180 ? 4.6 : 4} style={{ lineHeight: 1.42 }}>{body}</Text> : null}
+              <Text c={inner} role="headline" zone="headline" size={(headline.length + body.length < 180 ? 7 : 5.8) * (c.tall ? 1.3 : 1)} weight={550} style={{ lineHeight: 1.2, letterSpacing: "-0.018em" }}>{headline}</Text>
+              {body ? <Text c={inner} role="body" zone="body" size={(headline.length + body.length < 180 ? 4.6 : 4) * (c.tall ? 1.3 : 1)} style={{ lineHeight: 1.42 }}>{body}</Text> : null}
             </Fit>
           </div>
         </Area>
