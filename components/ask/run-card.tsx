@@ -144,6 +144,16 @@ export function RunCard({ chat, message }: { chat: string; message: RunMessage }
       {cut ? <p className="ask-text">{ready ? `This was cut short after ${ready} of 4 ads.` : "This was cut short, or it runs in another tab."}</p> : null}
       {state === "done" && !slots.length ? <p className="ask-text">These ads are no longer kept in this browser.</p> : null}
       {message.text ? <p className="ask-text">{message.text}</p> : null}
+      {state === "done" && message.fonts?.length ? (
+        <InlineAlert status="info" orientation="vertical" persistent message={`${message.fonts.join(" and ")} has no font file here, so these ads use a similar font.`}>
+          <InlineAlert.Action asChild><Link href="/brand?add=fonts">Upload the font</Link></InlineAlert.Action>
+        </InlineAlert>
+      ) : null}
+      {state === "done" && message.noLogo ? (
+        <InlineAlert status="info" orientation="vertical" persistent message="Your logo could not be loaded, so these ads show your name instead.">
+          <InlineAlert.Action asChild><Link href="/brand?add=logo">Upload the logo</Link></InlineAlert.Action>
+        </InlineAlert>
+      ) : null}
       {live && state === "queued" ? <Button type="button" size="sm" preset="border" variant="secondary" className="self-start" onClick={() => leaveQueue(chat, message.id)}>Cancel</Button> : null}
       {state === "waiting" ? <Button type="button" size="sm" preset="border" variant="secondary" className="self-start" onClick={() => runAgain(chat, message.id)}>Set up your brand</Button> : null}
       {cut || state === "failed" ? (

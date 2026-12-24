@@ -18,6 +18,8 @@ let release: () => void = () => undefined;
 let hold = false;
 let fail = false;
 let none = false;
+/** What the check says about each ad of the run, by its place. */
+let verdicts: { passed: boolean; safe?: boolean; score?: number; fonts?: string[] }[] = [];
 const variant = (index: number) => ({ id: `v${index}`, generationId: `g${sent.length}`, headline: `Run ${sent.length} ad ${index + 1}`, body: "", cta: "", archetypeNo: 3, archetype: "Number with a source", layout: "poster", format: { width: 1080, height: 1080 }, basedOn: { id: "lib1", company: "Attio", thumb: "" }, providers: { copy: "gemini", image: "none" } });
 
 Object.assign(globalThis, {
@@ -26,6 +28,12 @@ Object.assign(globalThis, {
     if (url === "/api/generate/options") {
       const refs = ["o1", "o2", "o3", "o4", "o5"].map((id) => ({ id, company: id, thumb: "", layout: "Split" }));
       return none ? Response.json({ error: "no" }, { status: 500 }) : Response.json({ refs, gaps: [], left: 5 });
+    }
+    if (url === "/api/generate/check") {
+      const { variant } = JSON.parse(init?.body ?? "{}") as { variant: { id: string; headline: string } };
+      const verdict = verdicts[Number(variant.id.slice(-1))];
+      if (!verdict) return Response.json({ error: "no" }, { status: 500 });
+      return Response.json({ variant: { ...variant, headline: `${variant.headline}, checked` }, safe: true, score: null, missingFonts: verdict.fonts ?? [], ...verdict });
     }
     assert.equal(url, "/api/generate/stream");
     sent.push(JSON.parse(init?.body ?? "{}") as Sent);
@@ -145,6 +153,28 @@ async function main() {
   await wait();
   assert.equal(sent.at(-1)?.request?.archetypeNo, 6);
   assert.equal(last().state, "done");
+
+  // Only what passes the check is shown, as the check left it, and the card says what is missing.
+  verdicts = [{ passed: true, fonts: ["Satoshi"] }, { passed: false }, { passed: true }, { passed: true }];
+  runs.remix(ad);
+  await wait();
+  assert.equal(last().ads.length, 3);
+  assert.match(last().text, /^Three of four ads are ready\. The rest did not pass/);
+  assert.deepEqual(last().fonts, ["Satoshi"]);
+  assert.ok(canvas.slotsById(last().ads).every((slot) => slot.variant?.headline.endsWith("checked") && slot.variant.generationId));
+  // When none passes, the best one without a fault is shown and named as that. One with a fault never is.
+  verdicts = [{ passed: false, score: 3.2 }, { passed: false, safe: false, score: 5 }, { passed: false, score: 3.8 }, { passed: false }];
+  runs.remix(ad);
+  await wait();
+  assert.equal(last().ads.length, 1);
+  assert.match(canvas.slotsById(last().ads)[0].variant?.headline ?? "", /ad 3, checked/);
+  assert.match(last().text, /best of them/);
+  verdicts = [0, 1, 2, 3].map(() => ({ passed: false, safe: false }));
+  runs.remix(ad);
+  await wait();
+  assert.equal(last().state, "failed");
+  assert.match(last().text, /passed the check/);
+  verdicts = [];
 
   // Opening a set brings its chat back.
   store.newChat();

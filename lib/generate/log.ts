@@ -2,7 +2,7 @@ import { supabaseConfigured } from "@/lib/auth";
 import { copyModelId, imageModelId, providerStatus } from "@/lib/generate/providers";
 import { supabaseRest } from "@/lib/supabase-rest";
 import type { HistoryRow } from "@/lib/generate/history";
-import type { BrandKit, GeneratedVariant } from "@/lib/generate/types";
+import type { AdCheck, BrandKit, GeneratedVariant } from "@/lib/generate/types";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -120,43 +120,68 @@ export async function startGeneration(input: {
   }
 }
 
+/** An ad as its row keeps it. */
+function rowOf(variant: GeneratedVariant, check?: AdCheck) {
+  return {
+    headline: variant.headline,
+    body: variant.body,
+    cta: variant.cta,
+    archetype_no: variant.archetypeNo,
+    image_prompt: variant.imagePrompt,
+    output: {
+      headline: variant.headline,
+      body: variant.body,
+      cta: variant.cta,
+      archetype: variant.archetype,
+      colors: variant.colors,
+      imagePrompt: variant.imagePrompt,
+      imageUrl: variant.imageUrl,
+      providers: variant.providers,
+      layout: variant.layout,
+      formatId: variant.format.id,
+      formatIds: variant.formats?.map((format) => format.id),
+      basedOn: variant.basedOn ?? undefined,
+      quoteBy: variant.quoteBy,
+      icons: variant.icons,
+      design: variant.design,
+      lines: variant.lines,
+      check,
+    },
+  };
+}
+
 export async function logVariant(generationId: string, slot: number, variant: GeneratedVariant): Promise<string | null> {
   if (!supabaseConfigured() || !isUuid(generationId)) return null;
   try {
     const { data } = await supabaseRest<{ id: string }[]>("generation_variants", {
       method: "POST",
       headers: { Prefer: "return=representation" },
-      body: JSON.stringify({
-        generation_id: generationId,
-        slot,
-        headline: variant.headline,
-        body: variant.body,
-        cta: variant.cta,
-        archetype_no: variant.archetypeNo,
-        image_prompt: variant.imagePrompt,
-        output: {
-          headline: variant.headline,
-          body: variant.body,
-          cta: variant.cta,
-          archetype: variant.archetype,
-          colors: variant.colors,
-          imagePrompt: variant.imagePrompt,
-          imageUrl: variant.imageUrl,
-          providers: variant.providers,
-          layout: variant.layout,
-          formatId: variant.format.id,
-          formatIds: variant.formats?.map((format) => format.id),
-          basedOn: variant.basedOn ?? undefined,
-          quoteBy: variant.quoteBy,
-          icons: variant.icons,
-          design: variant.design,
-        },
-      }),
+      body: JSON.stringify({ generation_id: generationId, slot, ...rowOf(variant) }),
     });
     return data[0]?.id ?? null;
   } catch {
     return null;
   }
+}
+
+export type LoggedAd = { brief: string; headline: string | null; body: string | null; cta: string | null; archetypeNo: number | null; output: Record<string, unknown> | null };
+
+/** One logged ad of this person, with what was asked for. */
+export async function loggedAd(userId: string, generationId: string, variantId: string): Promise<LoggedAd | null> {
+  if (!supabaseConfigured() || !isUuid(generationId) || !isUuid(variantId)) return null;
+  const { data } = await supabaseRest<HistoryRow[]>(
+    `generations?id=eq.${generationId}&user_id=eq.${encodeURIComponent(userId)}&generation_variants.id=eq.${variantId}&select=id,brief,generation_variants!inner(id,slot,headline,body,cta,archetype_no,output)`,
+  );
+  const [run] = data ?? [];
+  const [ad] = run?.generation_variants ?? [];
+  return ad ? { brief: run.brief ?? "", headline: ad.headline, body: ad.body, cta: ad.cta, archetypeNo: ad.archetype_no, output: ad.output } : null;
+}
+
+/** Keeps what the check said, with the ad as the check left it. The ad was read through loggedAd, so it is this person's. */
+export async function keepCheck(variantId: string, variant: GeneratedVariant, check: AdCheck): Promise<void> {
+  if (!supabaseConfigured() || !isUuid(variantId)) return;
+  await supabaseRest(`generation_variants?id=eq.${variantId}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify(rowOf(variant, check)) })
+    .catch((error) => console.error("[log] check not kept:", error));
 }
 
 /** The person's latest runs with their ads, newest first. Empty when nothing is stored or the read fails. */

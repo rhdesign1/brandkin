@@ -49,6 +49,10 @@ export type RunMessage = {
   ads: string[];
   /** The library ads Adkin picked for the type, one per new ad. */
   refs: { id: string; company: string; thumb: string; href?: string }[];
+  /** Brand fonts nobody has a file of. The ads are set in a similar one, and the card says so. */
+  fonts?: string[];
+  /** The logo could not be read, so the ads show the brand's name. */
+  noLogo?: boolean;
   /** In "pick": the ads on offer. Missing while they are looked up. */
   offer?: AskOffer;
 };

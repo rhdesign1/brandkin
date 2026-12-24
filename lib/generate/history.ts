@@ -2,7 +2,7 @@ import { asAdIcons } from "@/lib/generate/ad-icons";
 import { layoutsThen, type AdLayout } from "@/lib/generate/layouts";
 import { asDesign, asFamily, asPicture } from "@/lib/render/design";
 import { safeGradient } from "@/lib/generate/paint";
-import { AD_FORMATS, formatById, type GeneratedVariant, type VariantReference } from "@/lib/generate/types";
+import { AD_FORMATS, formatById, type AdCheck, type GeneratedVariant, type VariantReference } from "@/lib/generate/types";
 
 /** A run as the generation log keeps it. */
 export type HistoryRow = {
@@ -50,6 +50,7 @@ export function readVariant(saved: { id: string; generationId?: string; headline
   const design = asDesign(output.design);
   const reference = asReference(output.basedOn);
   const icons = asAdIcons(output.icons);
+  const lines = (Array.isArray(output.lines) ? output.lines : []).map((line) => text(line).slice(0, 200)).filter(Boolean).slice(0, 6);
   const hex = (value: unknown, fallback: string) => (/^#[0-9a-f]{6}$/i.test(text(value)) ? text(value) : fallback);
   return {
     id: saved.id,
@@ -76,12 +77,22 @@ export function readVariant(saved: { id: string; generationId?: string; headline
     ...(reference ? { basedOn: reference } : {}),
     ...(text(output.quoteBy) ? { quoteBy: text(output.quoteBy) } : {}),
     ...(icons.length ? { icons } : {}),
+    ...(lines.length ? { lines } : {}),
   };
+}
+
+type Saved = HistoryRow["generation_variants"][number];
+const checkOf = (item: Saved) => (item.output?.check ?? null) as Partial<AdCheck> | null;
+
+/** The ads of a run that were shown: the ones that passed the check, or the best one where none did. */
+function shownOf(saved: Saved[]): Saved[] {
+  const passed = saved.filter((item) => checkOf(item)?.passed !== false);
+  return passed.length ? passed : [...saved].sort((a, b) => (checkOf(b)?.score ?? 0) - (checkOf(a)?.score ?? 0)).slice(0, 1);
 }
 
 export function historySets(rows: HistoryRow[]): HistorySet[] {
   return rows.flatMap((row) => {
-    const saved = [...(row.generation_variants ?? [])].sort((a, b) => a.slot - b.slot);
+    const saved = shownOf([...(row.generation_variants ?? [])].sort((a, b) => a.slot - b.slot));
     if (!saved.length) return [];
     // Runs logged before layouts were kept get the layouts the run would have planned from their archetypes.
     const planned = layoutsThen(saved.map((item) => item.archetype_no));

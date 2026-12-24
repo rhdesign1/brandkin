@@ -541,6 +541,22 @@ export type GeneratedVariant = AdCopy & {
   icons?: AdIcon[];
   /** Who said the quote, when a quote card prints a customer's words from the brand's site. */
   quoteBy?: string;
+  /** Other headlines written for this ad that may be printed as well. */
+  lines?: string[];
+};
+
+/** What the checks said about an ad before it was shown. Kept in the log, never shown as a grade. */
+export type AdCheck = {
+  passed: boolean;
+  /** Nothing about it is wrong, whatever the critic thought of it. */
+  safe: boolean;
+  /** The critic's average from 1 to 5. Null when only code looked at it. */
+  score: number | null;
+  scores?: Record<string, number>;
+  notes: string[];
+  revised: boolean;
+  usd: number;
+  ms: number;
 };
 
 export type VariantReference = {

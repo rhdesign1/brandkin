@@ -333,6 +333,7 @@ export async function* streamBuild(input: RunPlan & {
       design,
       layout,
       ...(icons.length ? { icons } : {}),
+      ...(draft.headlines.length > 1 && !quote ? { lines: draft.headlines.filter((line) => line !== headline) } : {}),
       ...(quote ? { quoteBy: quoteByline({ text: quote.text, name: quote.proof.person, role: quote.proof.role, company: quote.proof.company }) } : {}),
       providers: { copy: quote ? "customer" : draft.writer ?? "mock", image: icons.length ? "icons" : image.url ? image.provider : "mock" },
       basedOn: reference?.company ? referenceOf(reference) : null,
@@ -343,10 +344,10 @@ export async function* streamBuild(input: RunPlan & {
 }
 
 /** A second copy pass. Does not call an image model and does not spend a generation run. Numbers stay the ones the ad already had. */
-export async function rewriteCopy(current: { headline: string; body: string; cta: string }, kit: BrandKit | null, proofs?: BrandProof[]): Promise<{ headline: string; body: string; cta: string; provider: string } | null> {
+export async function rewriteCopy(current: { headline: string; body: string; cta: string }, kit: BrandKit | null, proofs?: BrandProof[], notes = ""): Promise<{ headline: string; body: string; cta: string; provider: string } | null> {
   const composed = await composeText(
     "Rewrite this B2B ad in the brand's voice. JSON only: {\"headline\":\"\",\"body\":\"\",\"cta\":\"\"}. Keep the same offer and about the same length. A field that is empty stays empty. Use no fact or number that is not given here. No hashtags.",
-    `Headline: ${current.headline}. Body: ${current.body}. CTA: ${current.cta}. ${brandFacts(kit, proofs)}`,
+    `Headline: ${current.headline}. Body: ${current.body}. CTA: ${current.cta}. ${notes ? `What to change: ${notes} ` : ""}${brandFacts(kit, proofs)}`,
     { json: true, task: "copy", thinking: "LOW" },
   ).catch(() => null);
   const text = composed?.text ?? null;

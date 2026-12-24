@@ -5,7 +5,7 @@ import { FAMILIES } from "@/lib/render/families";
 import type { SeenAd, SeenText } from "@/lib/render/fit";
 import { safeInsets } from "@/lib/render/zones";
 
-export type IssueCode = "overflow" | "contrast" | "small_text" | "picture" | "logo" | "font" | "safe_zone" | "missing" | "number" | "name" | "quote";
+export type IssueCode = "overflow" | "contrast" | "small_text" | "picture" | "logo" | "font" | "safe_zone" | "missing" | "number" | "name" | "copied" | "quote";
 export type Issue = { code: IssueCode; message: string; /** Must be put right before the ad is shown. */ blocking: boolean };
 
 type Size = { width: number; height: number };
@@ -45,8 +45,10 @@ export async function checkAd(input: { seen: SeenAd; bare: Buffer; spec: AdSpec;
   const at1080 = (px: number) => (px * 1080) / size.width;
 
   if (seen.over) add("overflow", "The text does not fit its place.");
-  for (const what of [...new Set([...seen.broken, ...input.lost])]) add(what === "logo" || what === "icon" ? "logo" : "picture", `The ${what} did not load.`, what !== "icon");
-  if (!seen.logo.shown) add("logo", "The brand's logo is not on the ad.");
+  for (const what of [...new Set(seen.broken)]) add(what === "logo" ? "logo" : "picture", `The ${what} did not load.`);
+  // What was lost on the way is not drawn at all. The brand's name stands in for its logo, and a portrait or one customer of many can be missed.
+  for (const what of input.lost.filter((item) => item !== "icon")) add(what === "logo" ? "logo" : "picture", `The ${what} could not be read.`, what === "partner logo" || (what === "customer logo" && (spec.media.customers?.length ?? 0) < 3));
+  if (!seen.logo.shown) add("logo", "Neither the brand's logo nor its name is on the ad.", Boolean(spec.brand.logo || spec.brand.name));
   for (const font of input.missingFonts) add("font", `${font} has no font file, so a similar font is used.`, false);
   if (FAMILIES[spec.family].cta && !spec.cta.trim()) add("missing", "The button has no text.", false);
 

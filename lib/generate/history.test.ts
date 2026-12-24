@@ -23,4 +23,9 @@ assert.equal(historyTitle("Write a new ad in the brand kit's voice. Copy the str
 assert.equal(historyTitle("Write a new ad in the brand kit's voice. Copy the structure only.", true), "Based on an ad you picked");
 assert.equal(historyTitle("Stats ad Change from the last round: bigger number", false), "Stats ad");
 
+// Ads the check held back stay out of Recents; where none passed, the best one was shown.
+const checked = (slot: number, passed: boolean, score: number | null) => variant(slot, 1, { check: { passed, score }, lines: ["Another line"] });
+assert.deepEqual(historySets([{ ...row, generation_variants: [checked(0, true, 4.2), checked(1, false, 3), variant(2, 1)] }])[0].variants.map((item) => item.headline), ["H0", "H2"]);
+assert.deepEqual(historySets([{ ...row, generation_variants: [checked(0, false, 3.1), checked(1, false, 3.6)] }])[0].variants.map((item) => [item.headline, item.lines?.[0]]), [["H1", "Another line"]]);
+
 console.log("history ok");

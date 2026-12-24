@@ -211,6 +211,28 @@ function pointAt(setId: string) {
   if (window.location.pathname === "/generated") window.history.replaceState(null, "", `/generated?s=${setId}`);
 }
 
+type Checked = { variant: GeneratedVariant; passed: boolean; safe: boolean; score: number | null; missingFonts: string[]; noLogo?: boolean };
+
+/** The last check of a finished ad, and its one repair. The words were checked as they were written, so when the check cannot run the ad is shown. */
+async function checked(variant: GeneratedVariant, brief: string): Promise<Checked> {
+  try {
+    const response = await fetch("/api/generate/check", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ variant, brief, kit: storedKit() }),
+      signal: AbortSignal.timeout(125_000),
+    });
+    if (!response.ok) throw new Error(`The check answered ${response.status}`);
+    const found = (await response.json()) as Checked;
+    return { ...found, variant: { ...variant, ...found.variant, id: variant.id, generationId: variant.generationId, logId: variant.logId, format: variant.format } };
+  } catch (error) {
+    console.warn("[check] not done, the ad is shown as it was made:", error instanceof Error ? error.message : error);
+    return { variant, passed: true, safe: true, score: null, missingFonts: [] };
+  }
+}
+
+const COUNTED = ["No", "One", "Two", "Three", "Four"];
+
 type StreamLine = BuildEvent & { error?: string; references?: RunMessage["refs"] };
 
 async function build(job: Job) {
@@ -230,6 +252,22 @@ async function build(job: Job) {
   patch(job, { state: "building", set: setId, ads: ids, text: "", refs: [] });
   let failed = "";
   let samples = 0;
+  const checks: Promise<void>[] = [];
+  /** Ads that did not pass. They stay out of sight. */
+  const held: { event: BuildEvent; found: Checked }[] = [];
+  const fonts = new Set<string>();
+  let noLogo = false;
+  const show = (event: BuildEvent, variant: GeneratedVariant) => {
+    applyBuild(ids[event.index], { ...event, variant });
+    if (variant.providers.copy === "mock") samples += 1;
+  };
+  const inspect = async (event: BuildEvent, variant: GeneratedVariant) => {
+    const found = await checked(variant, run.brief);
+    found.missingFonts.forEach((font) => fonts.add(font));
+    noLogo ||= Boolean(found.noLogo);
+    if (found.passed) show(event, found.variant);
+    else held.push({ event, found });
+  };
   try {
     const response = await fetch("/api/generate/stream", {
       method: "POST",
@@ -261,8 +299,8 @@ async function build(job: Job) {
       while (events.length) {
         const event = events.shift();
         if (!event || !ids[event.index]) continue;
-        applyBuild(ids[event.index], event);
-        if (event.phase === "done" && event.variant?.providers.copy === "mock") samples += 1;
+        if (event.phase === "done" && event.variant) checks.push(inspect(event, event.variant));
+        else applyBuild(ids[event.index], event);
         if (!still && events.length) await new Promise((resolve) => setTimeout(resolve, event.phase === "headline" ? 36 : 180));
       }
       playing = false;
@@ -280,13 +318,20 @@ async function build(job: Job) {
   } catch (caught) {
     failed = caught instanceof TypeError ? "The connection was lost. Try again." : caught instanceof Error ? caught.message : "The ads could not be made just now. Try again.";
   }
+  await Promise.all(checks);
+  // None passed: the best of those without a fault is shown, and said to be just that.
+  const spare = checks.length && held.length === checks.length ? held.filter(({ found }) => found.safe).sort((a, b) => (b.found.score ?? 0) - (a.found.score ?? 0))[0] : undefined;
+  if (spare) show(spare.event, spare.found.variant);
   const made = slotsById(ids).filter((slot) => slot.state === "ready").map((slot) => slot.id);
   endRun(setId, ids);
   running = null;
   set({ running: false, ready: !load().open && made.length > 0 });
   patch(job, made.length
-    ? { state: "done", ads: made, text: made.length < COUNT ? `${made.length} of ${COUNT} ads are ready. ${failed || "The rest did not finish."}` : samples === made.length ? "The copy model did not answer, so these use lines from your brand. Try again in a while for new ones." : "" }
-    : { state: "failed", ads: [], set: null, text: failed || "Nothing came back this time. Try again in a moment." });
+    ? { state: "done", ads: made, fonts: [...fonts], noLogo, text: [
+      made.length === COUNT ? "" : spare ? "None of the four ads passed the check. This is the best of them." : held.length === COUNT - made.length ? `${COUNTED[made.length]} of four ads ${made.length === 1 ? "is" : "are"} ready. The rest did not pass the check, so they are not shown.` : `${COUNTED[made.length]} of four ads ${made.length === 1 ? "is" : "are"} ready. ${failed || "The rest did not finish."}`,
+      samples === made.length ? "The copy model did not answer, so these use lines from your brand. Try again in a while for new ones." : "",
+    ].filter(Boolean).join(" ") }
+    : { state: "failed", ads: [], set: null, text: failed || (held.length ? "None of the four ads passed the check, so none is shown. Try again, or choose other ads to build on." : "Nothing came back this time. Try again in a moment.") });
   next();
 }
 

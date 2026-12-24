@@ -2,7 +2,7 @@ import React from "react";
 import type { Page } from "playwright-core";
 import { fontCss, withPictures } from "@/lib/render/assets";
 import { Ad } from "@/lib/render/ad";
-import { sharedBrowser } from "@/lib/render/browser";
+import { inTurn, sharedBrowser } from "@/lib/render/browser";
 import { checkAd, type Issue } from "@/lib/render/check";
 import type { AdSpec } from "@/lib/render/design";
 import { fitAd, seeAd, type SeenAd } from "@/lib/render/fit";
@@ -45,12 +45,19 @@ async function open(html: string, size: Size): Promise<{ page: Page; close: () =
   return { page, close: () => context.close().catch(() => undefined) };
 }
 
+/** The ad's picture or screen is not there any more. */
+export class LostPicture extends Error {}
+
 /** Draws an ad in one size: its picture, its page as a file, and what the checks say about it. */
-export async function drawAd(input: { spec: AdSpec; size: Size; userId: string; check?: boolean; title?: string }): Promise<DrawnAd> {
+export function drawAd(input: { spec: AdSpec; size: Size; userId: string; check?: boolean; title?: string }): Promise<DrawnAd> {
+  return inTurn(() => draw(input));
+}
+
+async function draw(input: { spec: AdSpec; size: Size; userId: string; check?: boolean; title?: string }): Promise<DrawnAd> {
   const { size } = input;
   const [{ spec, lost }, fonts] = await Promise.all([withPictures(input.spec, input.userId), fontCss(input.spec, adText(input.spec), input.userId)]);
   // The ad's own picture or screen missing would leave a hole: better no file than a wrong one.
-  if (lost.some((what) => what === "picture" || what === "screenshot")) throw new Error(`The ad's ${lost[0]} could not be read.`);
+  if (lost.some((what) => what === "picture" || what === "screenshot")) throw new LostPicture(`The ad's ${lost[0]} could not be read.`);
   const { page, close } = await open(await adDocument(spec, size, fonts.css, input.title), size);
   try {
     const unloaded = await page.evaluate(async () => {

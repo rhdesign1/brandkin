@@ -15,6 +15,10 @@ export function higgsfieldCredentials(env: NodeJS.ProcessEnv = process.env): { i
 
 export const GEMINI_COPY_MODEL = "gemini-4-neon";
 
+/** Claude steps in when the others do not answer. It thinks before it writes, and the thinking counts into the token limit. */
+export const CLAUDE_COPY_MODEL = "claude-sonnet-5-6";
+const CLAUDE_THINKING_TOKENS = 3000;
+
 const THINKING_LEVELS = new Set(["LOW", "MEDIUM", "HIGH", "XHIGH"]);
 
 /** Gemini said it is out of credit or over its rate limit: skip it for a while, so each call goes straight to Claude. */
@@ -53,7 +57,7 @@ export function adCopyBackend(env: NodeJS.ProcessEnv = process.env): ProviderSta
 /** The model id behind a backend, by default the one that writes the ad copy. */
 export function copyModelId(env: NodeJS.ProcessEnv = process.env, backend: string = adCopyBackend(env)): string {
   if (backend === "gemini") return env.GEMINI_MODEL?.trim() || GEMINI_COPY_MODEL;
-  if (backend === "anthropic") return env.ANTHROPIC_MODEL?.trim() || "claude-sonnet-4-5";
+  if (backend === "anthropic") return env.ANTHROPIC_MODEL?.trim() || CLAUDE_COPY_MODEL;
   if (backend === "openai") return env.OPENAI_MODEL?.trim() || OPENAI_COPY_MODEL;
   return "mock";
 }
@@ -247,7 +251,7 @@ export async function* composeDeltas(system: string, user: string, options: { th
 async function anthropicText(system: string, user: string, maxTokens = 1200, signal?: AbortSignal): Promise<string | null> {
   const key = process.env.ANTHROPIC_API_KEY?.trim();
   if (!key) return null;
-  const model = process.env.ANTHROPIC_MODEL?.trim() || "claude-sonnet-4-5";
+  const model = process.env.ANTHROPIC_MODEL?.trim() || CLAUDE_COPY_MODEL;
   const response = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
@@ -259,7 +263,8 @@ async function anthropicText(system: string, user: string, maxTokens = 1200, sig
     signal,
     body: JSON.stringify({
       model,
-      max_tokens: maxTokens,
+      max_tokens: maxTokens + CLAUDE_THINKING_TOKENS,
+      output_config: { effort: "low" },
       system,
       messages: [{ role: "user", content: user }],
     }),
@@ -278,7 +283,7 @@ async function anthropicText(system: string, user: string, maxTokens = 1200, sig
 async function* anthropicDeltas(system: string, user: string): AsyncGenerator<string> {
   const key = process.env.ANTHROPIC_API_KEY?.trim();
   if (!key) return;
-  const model = process.env.ANTHROPIC_MODEL?.trim() || "claude-sonnet-4-5";
+  const model = process.env.ANTHROPIC_MODEL?.trim() || CLAUDE_COPY_MODEL;
   const response = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
@@ -289,7 +294,8 @@ async function* anthropicDeltas(system: string, user: string): AsyncGenerator<st
     },
     body: JSON.stringify({
       model,
-      max_tokens: 200,
+      max_tokens: 200 + CLAUDE_THINKING_TOKENS,
+      output_config: { effort: "low" },
       stream: true,
       system,
       messages: [{ role: "user", content: user }],
