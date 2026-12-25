@@ -4,7 +4,7 @@ import { clerkConfigured } from "@/lib/auth";
 import { briefById } from "@/lib/eval/briefs";
 import { makeBrief } from "@/lib/eval/make";
 import { evalOverview } from "@/lib/eval/overview";
-import { addEvalAds, addVersion, listEvalAds, listVersions, rateAd, tidyVersion } from "@/lib/eval/store";
+import { addEvalAds, addVersion, dropBrief, listEvalAds, listVersions, rateAd, tidyVersion } from "@/lib/eval/store";
 import { RATINGS, type Rating } from "@/lib/eval/summary";
 import { judgeName } from "@/lib/generate/judge";
 import { copyModelId, imageModelId, imageSize, providerStatus } from "@/lib/generate/providers";
@@ -91,6 +91,8 @@ export async function POST(request: Request) {
       const brief = briefById(line(body.brief, 60));
       const version = versions.find((row) => row.id === body.version);
       if (!brief || !version) return Response.json({ error: "Unknown brief or version." }, { status: 400 });
+      // Made again on request: the brief's unrated ads in this version go first.
+      if (body.redo === true) await dropBrief(userId, version.id, brief.id);
       const ads = await listEvalAds(userId);
       if (ads.some((ad) => ad.version_id === version.id && ad.brief_id === brief.id)) return Response.json({ ok: true });
       // The first version that made this brief decides which library ads it follows.

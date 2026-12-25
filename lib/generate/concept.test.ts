@@ -92,7 +92,7 @@ assert.equal(short("Plans the day, moves jobs and tells every customer who waits
 assert.equal(short("Plans the day, moves jobs and tells every customer who waits", 4), "Plans the day");
 assert.equal(short("One very long name without any natural end", 4), "");
 assert.ok(!ownDraft(null, "split", 0).headlines.includes("Make 4 ads"));
-console.log("concept ok");
+
 // A unit that follows the number is set large with it; anything else stays in the words under it.
 {
   const proof = (text: string, value: string) => ({ id: "p", kind: "number" as const, text, value, person: "", role: "", company: "", sourceUrl: "", sourceNote: "", verified: true });
@@ -115,3 +115,11 @@ console.log("concept ok");
   assert.equal(statOf(proof, undefined, null).label, "");
   assert.equal(statOf(proof, "higher response rates on WhatsApp", null).label, "higher response rates on WhatsApp");
 }
+{
+  // The writer names what the big number measures without the number. Those words are kept, and set under the number with its unit.
+  const draft = readDraft('{"headlines":["Close the month before the second week starts"],"stat":{"label":"days to close the month, down from 11"}}');
+  assert.equal(draft?.statLabel, "days to close the month, down from 11");
+  const proof = { id: "p", kind: "number" as const, text: "Customers close in 4 days instead of 11", value: "4", person: "", role: "", company: "", sourceUrl: "", sourceNote: "", verified: true };
+  assert.deepEqual(statOf(proof, draft?.statLabel, null), { figure: "4 days", label: "to close the month, down from 11", source: "" });
+}
+console.log("concept ok");

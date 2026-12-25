@@ -8,7 +8,7 @@ import { FAMILIES, type FamilyId, type Slot } from "@/lib/render/families";
 
 /** What one ad says: asked for as a whole from the copy model, checked here, and written from the brand's own lines when no model answers. */
 
-export type Draft = { headlines: string[]; body: string; cta: string; extras: AdExtras; scene: string | null };
+export type Draft = { headlines: string[]; body: string; cta: string; extras: AdExtras; scene: string | null; /** What the writer says the big number measures. It comes without the number, so it is no whole stat yet. */ statLabel?: string };
 
 /** Names and lines of other companies, for the checks only. They never reach a model. */
 export type Guard = { names: string[]; texts: string[] };
@@ -70,7 +70,8 @@ export function readDraft(text: string | null | undefined): Draft | null {
   const headlines = [...new Set((Array.isArray(raw.headlines) ? raw.headlines : [raw.headline]).map((item) => clean(item, 160)).filter(Boolean))];
   if (!headlines.length) return null;
   const scene = clean(raw.picture, 420);
-  return { headlines, body: clean(raw.body, 240), cta: clean(raw.cta, 32), extras: asExtras(raw), scene: scene.length >= 20 ? scene : null };
+  const stat = raw.stat && typeof raw.stat === "object" ? (raw.stat as Record<string, unknown>) : null;
+  return { headlines, body: clean(raw.body, 240), cta: clean(raw.cta, 32), extras: asExtras(raw), scene: scene.length >= 20 ? scene : null, statLabel: clean(stat?.label, 120) };
 }
 
 /** Everything written on an ad. */

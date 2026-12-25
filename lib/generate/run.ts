@@ -293,7 +293,7 @@ export async function* streamBuild(input: RunPlan & {
       [
         adPrompt(input, plan, index, plans.length, angle, proof),
         angle ? "" : setRule(layouts, index),
-        stat ? `The ad is this fact: "${stat.text}". Its number, ${stat.value}, stands very large, and stat.label reads on from it. The headlines are one more line under the two: they say what the fact means for the buyer's work, and repeat neither the number nor the words of the fact. Someone who reads only the number, the label and that line must know what was measured: where the fact's own words leave it out (which work took the days, what rose by the percent), the label names it, and if the label cannot, the headline does.` : "",
+        stat ? `The ad is this fact: "${stat.text}". Its number, ${stat.value}, stands very large, and stat.label reads on from it. The headlines are one more line under the two: they say what the fact means for the buyer's work, and repeat neither the number nor the words of the fact. Someone who reads only the number, the label and that line must know what was measured: where the fact's own words leave it out (which work took the days, what rose by the percent), the label names it, and if the label cannot, the headline does. ${stat.value} is the only number shown large: where the plan speaks of another number of the same fact, the label and the line still say what ${stat.value} measures.` : "",
       ].filter(Boolean).join(" "),
       { json: true, task: "copy", thinking: modelChoice().copyEffort ?? "LOW", timeoutMs },
     ).catch(() => null);
@@ -315,6 +315,7 @@ export async function* streamBuild(input: RunPlan & {
       body: draft.body && fine(draft.body) ? draft.body : "",
       cta: pickCta(draft.cta, buttons),
       extras: vettedExtras(draft.extras, allowed, guard),
+      statLabel: draft.statLabel && fine(draft.statLabel) ? draft.statLabel : "",
       // The planned picture shows the planned claim; the writer's own idea of one stands in when there is no plan.
       scene: angle?.scene ?? draft.scene,
       writer: composed?.provider ?? null,
@@ -367,7 +368,7 @@ export async function* streamBuild(input: RunPlan & {
       params,
       extras: {
         ...draft.extras,
-        ...(stat ? { stat: statOf(stat, draft.extras.stat?.label, input.kit) } : {}),
+        ...(stat ? { stat: statOf(stat, draft.statLabel || draft.extras.stat?.label, input.kit) } : {}),
         ...(quote ? { quote: { name: quote.proof.person, role: quote.proof.role, company: quote.proof.company } } : {}),
         ...(post?.name ? { post } : {}),
         ...(draft.extras.table ? { table: { ...draft.extras.table, us: input.kit?.name || draft.extras.table.us } } : {}),

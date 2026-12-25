@@ -78,6 +78,18 @@ export async function tidyVersion(userId: string, id: string, change: { label?: 
   else await supabaseRest(`eval_versions?id=eq.${encodeURIComponent(id)}&${mine(userId)}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify(patch) });
 }
 
+/** A brief's ads in one version, taken away so that it can be made again. An ad that was already rated stays, and so does its brief. */
+export async function dropBrief(userId: string, version: string, brief: string): Promise<void> {
+  if (!supabaseConfigured()) {
+    const all = here().ads;
+    if (!all.some((row) => row.version_id === version && row.brief_id === brief && row.rating)) all.splice(0, all.length, ...all.filter((row) => !(row.version_id === version && row.brief_id === brief && row.user_id === userId)));
+    return;
+  }
+  const { data: rated } = await supabaseRest<{ id: string }[]>(`eval_ads?version_id=eq.${encodeURIComponent(version)}&brief_id=eq.${encodeURIComponent(brief)}&${mine(userId)}&rating=not.is.null&select=id&limit=1`);
+  if (rated?.length) return;
+  await supabaseRest(`eval_ads?version_id=eq.${encodeURIComponent(version)}&brief_id=eq.${encodeURIComponent(brief)}&${mine(userId)}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+}
+
 /** The ads of one brief. When two windows made it at once, the first one counts. */
 export async function addEvalAds(rows: EvalAdRow[]): Promise<void> {
   if (!supabaseConfigured()) here().ads.push(...rows);
