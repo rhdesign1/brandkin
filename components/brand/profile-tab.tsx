@@ -12,8 +12,8 @@ const names = (items: { name: string }[]) => items.map((item) => item.name.trim(
 
 function Tile({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="flex min-h-[104px] min-w-0 flex-col justify-between gap-ws-9 rounded-ws-container-sm bg-ws-soft px-ws-8 py-ws-7">
-      <h3 className="text-[13px] leading-[24px] font-medium text-ws-muted">{title}</h3>
+    <div className="soft-box flex min-h-[104px] min-w-0 flex-col justify-between gap-ws-8 px-ws-8 pt-ws-8 pb-ws-9">
+      <h3 className="text-[14px] leading-[20px] text-ws-muted">{title}</h3>
       <div className="flex min-h-[40px] items-center">{children}</div>
     </div>
   );
@@ -40,7 +40,7 @@ export function ProfileTab({ kit, onEdit }: { kit: BrandKit; onEdit: (panel: Bra
   const answer = (key: string) => (answers[key] === "Not set" ? null : answers[key]);
   const host = hostOf(kit.website);
   return (
-    <div className="grid gap-ws-9">
+    <div>
       <BrandCard title="Business" detail="What every ad says about you." action={<EditButton label="Edit business" onClick={() => onEdit("business")} />}>
         <FactTable
           label="Business"

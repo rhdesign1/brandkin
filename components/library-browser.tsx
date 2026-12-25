@@ -1,12 +1,13 @@
 "use client";
 
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Bookmark01Icon, RepeatIcon } from "@hugeicons/core-free-icons";
 import { Button, IconButton } from "@wideset/react";
 import { EmptyState } from "@/components/empty-state";
 import { hi } from "@/components/hugeicon";
 import { BookmarkSolid, solidIcon } from "@/components/side-icons";
+import { useColumns } from "@/components/use-columns";
 import { VirtualColumn } from "@/components/virtual-column";
 import { AdModal, mediaSrc } from "@/components/ad-modal";
 import { BrandMark } from "@/components/brand-mark";
@@ -42,25 +43,6 @@ function preloadMedia(ad: Ad) {
   if (!ad.storageKey) return;
   const image = new Image();
   image.src = mediaSrc(ad);
-}
-
-function columnCount(width: number): number {
-  if (width >= 1536) return 6;
-  if (width >= 1280) return 5;
-  if (width >= 1024) return 4;
-  if (width >= 640) return 3;
-  return 2;
-}
-
-function useColumnCount(): number {
-  return useSyncExternalStore(
-    (onChange) => {
-      window.addEventListener("resize", onChange);
-      return () => window.removeEventListener("resize", onChange);
-    },
-    () => columnCount(window.innerWidth),
-    () => 5,
-  );
 }
 
 const AdCard = memo(function AdCard({
@@ -200,7 +182,7 @@ export function LibraryBrowser({
   onlySaved?: boolean;
   onlyGenerated?: boolean;
 }) {
-  const columns = useColumnCount();
+  const [grid, columns] = useColumns();
   const [ratios, setRatios] = useState<Record<string, number>>({});
   const assign = useRef<{ count: number; map: Map<string, number> }>({ count: 0, map: new Map() });
   const onRatio = useCallback((id: string, ratio: number) => {
@@ -523,7 +505,7 @@ export function LibraryBrowser({
           />
         )
       ) : (
-        <div>
+        <div ref={grid}>
           {slots.length ? (
             <div className="mb-3 flex items-center justify-between text-sm">
               <p>{slots.some((slot) => slot.state !== "ready") ? `Building ${slots.filter((slot) => slot.state === "ready").length} of ${slots.length}` : `${slots.length} generated in the grid`}</p>

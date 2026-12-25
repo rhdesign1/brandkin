@@ -85,8 +85,9 @@ export function AdsTab({ kit, onUpdate }: { kit: BrandKit; onUpdate: (update: (k
   };
 
   return (
-    <div className="grid gap-ws-9">
+    <div>
       <BrandCard
+        shown
         title="Ads you use now"
         detail={<span aria-live="polite">{uploading ? `Uploading ${uploading} ${uploading === 1 ? "file" : "files"}…` : "Upload the ads you are running."}</span>}
         action={(
@@ -102,7 +103,7 @@ export function AdsTab({ kit, onUpdate }: { kit: BrandKit; onUpdate: (update: (k
           {ads.length ? (
             <ul className="grid grid-cols-2 gap-ws-7 sm:grid-cols-4">
               {ads.map((asset) => (
-                <li key={asset.key} className="group/ad relative aspect-square overflow-hidden rounded-ws-container-sm bg-ws-soft">
+                <li key={asset.key} className="group/ad relative aspect-square overflow-hidden rounded-ws-card bg-ws-soft">
                   {asset.mime.startsWith("video/")
                     ? <video src={assetUrl(asset.key)} className="size-full object-contain" controls muted playsInline preload="metadata" aria-label={asset.name} />
                     : <a href={assetUrl(asset.key)} target="_blank" rel="noreferrer" className="block size-full"><img src={assetUrl(asset.key)} alt={asset.name} loading="lazy" className="size-full object-cover" /></a>}
@@ -113,11 +114,12 @@ export function AdsTab({ kit, onUpdate }: { kit: BrandKit; onUpdate: (update: (k
               ))}
             </ul>
           ) : (
-            <div className="grid min-h-[120px] place-items-center rounded-ws-container-sm border border-dashed border-ws-static-base bg-ws-soft p-ws-9 text-center text-[13px] leading-[18px] text-ws-hint">Drop images or videos here.</div>
+            <div className="grid min-h-[120px] place-items-center rounded-ws-card border border-dashed border-ws-static-base bg-ws-soft p-ws-9 text-center text-[13px] leading-[18px] text-ws-hint">Drop images or videos here.</div>
           )}
         </div>
       </BrandCard>
       <BrandCard
+        shown
         title="Links"
         detail="Or point to where your ads live."
         action={<AddPopup id="ad-link" button="Add link" label="Link to your ads" placeholder="facebook.com/ads/library/…" onAdd={addLink} />}

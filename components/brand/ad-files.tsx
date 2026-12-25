@@ -10,6 +10,7 @@ import { MAX_BRAND_FILES, type BrandAsset, type BrandKit } from "@/lib/generate/
 
 const UploadIcon = hi(Upload01Icon);
 type Kind = "screenshot" | "customer-logo" | "partner-logo" | "person";
+type Shown = Kind | "photo" | "illustration";
 type Focus = NonNullable<BrandAsset["focus"]>;
 
 const PHOTOS = "image/png,image/jpeg,image/webp";
@@ -20,7 +21,7 @@ const KINDS: { kind: Kind; label: string; hint: string; accept: string; max: num
   { kind: "person", label: "People", hint: "A photo of the person who said a quote.", accept: PHOTOS, max: 8, ask: true, blank: "Unnamed person" },
 ];
 
-async function measured(asset: BrandAsset, file: File): Promise<BrandAsset> {
+export async function measured(asset: BrandAsset, file: File): Promise<BrandAsset> {
   try {
     const picture = await createImageBitmap(file);
     const { width, height } = picture;
@@ -76,7 +77,8 @@ export function AdFiles({ kit, onUpdate }: { kit: BrandKit; onUpdate: (update: (
         </Table.Head>
         <Table.Body>
           {KINDS.map((item) => {
-            const own = assets.filter((asset) => asset.kind === item.kind);
+            // A picture read off the site shows here once the person has said yes to it, in Visuals.
+            const own = assets.filter((asset) => asset.kind === item.kind && asset.verified !== false);
             return (
               <Table.Row key={item.kind}>
                 <Table.Cell className="soft-muted">{item.label}</Table.Cell>
@@ -128,7 +130,7 @@ function UploadButton({ label, accept, busy, disabled, onFiles }: { label: strin
 }
 
 /** What a file shows. On a screen also the one detail an ad may show alone. */
-function FileDetails({ asset, onClose, onSave, onRemove }: { asset: BrandAsset | null; onClose: () => void; onSave: (patch: Partial<BrandAsset>) => void; onRemove: () => void }) {
+export function FileDetails({ asset, onClose, onSave, onRemove }: { asset: BrandAsset | null; onClose: () => void; onSave: (patch: Partial<BrandAsset>) => void; onRemove: () => void }) {
   // Kept while the dialog fades out, and filled in anew for each file.
   const [shown, setShown] = useState<BrandAsset | null>(null);
   const [name, setName] = useState("");
@@ -142,8 +144,12 @@ function FileDetails({ asset, onClose, onSave, onRemove }: { asset: BrandAsset |
     setFocus(asset.focus ?? null);
   }
   if (!shown) return null;
-  const kind = shown.kind as Kind;
+  const kind = shown.kind as Shown;
+  // A photo or a drawing is looked at whole; a logo or a face only needs to be recognised.
+  const picture = kind === "photo" || kind === "illustration";
   const text = {
+    photo: { title: "Photo", label: "What it shows", placeholder: "The product on a desk", helper: "A few words, so the right ad picks it." },
+    illustration: { title: "Illustration", label: "What it shows", placeholder: "Channels flowing into one inbox", helper: "A few words, so the right ad picks it." },
     screenshot: { title: "Product screen", label: "What it shows", placeholder: "Shared inbox", helper: "The feature, in a few words." },
     "customer-logo": { title: "Customer logo", label: "Company", placeholder: "Company name", helper: undefined },
     "partner-logo": { title: "Partner logo", label: "Partner", placeholder: "Company name", helper: undefined },
@@ -151,7 +157,7 @@ function FileDetails({ asset, onClose, onSave, onRemove }: { asset: BrandAsset |
   }[kind];
   return (
     <Modal open={asset !== null} onOpenChange={(next) => { if (!next) onClose(); }}>
-      <Modal.Content className={kind === "screenshot" ? "w-[640px]" : "w-[440px]"}>
+      <Modal.Content className={kind === "screenshot" || picture ? "w-[640px]" : "w-[440px]"}>
         <Modal.Header>
           <Modal.Title>{text.title}</Modal.Title>
           <Modal.Description className="sr-only">{shown.name}</Modal.Description>
@@ -160,7 +166,7 @@ function FileDetails({ asset, onClose, onSave, onRemove }: { asset: BrandAsset |
           <Modal.Body className="grid gap-ws-9">
             {kind === "screenshot"
               ? <FocusPicker src={assetUrl(shown.key)} value={focus} onChange={setFocus} />
-              : <div className="grid h-[120px] place-items-center rounded-ws-container-sm bg-ws-soft p-ws-9"><img src={assetUrl(shown.key)} alt="" className="max-h-[96px] max-w-full rounded-ws-control-md object-contain" /></div>}
+              : <div className={`soft-box grid place-items-center ${picture ? "p-ws-5" : "h-[120px] p-ws-9"}`}><img src={assetUrl(shown.key)} alt="" className={`max-w-full rounded-ws-control-md object-contain ${picture ? "max-h-[360px]" : "max-h-[96px]"}`} /></div>}
             <FormField label={text.label} htmlFor="ad-file-name" helperText={text.helper}>
               <TextInput id="ad-file-name" autoComplete="off" placeholder={text.placeholder} maxLength={60} value={name} onChange={(event) => setName(event.target.value)} />
             </FormField>

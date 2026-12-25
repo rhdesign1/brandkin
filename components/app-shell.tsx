@@ -306,6 +306,7 @@ export function AppShell({
   crumb,
   actions,
   brand,
+  panel,
   children,
   admin: adminProp,
   pending: pendingProp,
@@ -321,6 +322,8 @@ export function AppShell({
   setup?: SetupStep[];
   brand?: ShellBrand | null;
   rail?: ReactNode;
+  /** What stands left of the page under the bar: a section's own tabs. It is one width everywhere. */
+  panel?: ReactNode;
   children: ReactNode;
   admin?: boolean;
   pending?: number | null;
@@ -366,7 +369,10 @@ export function AppShell({
           <div className="scroll-hide flex items-center gap-ws-5 whitespace-nowrap max-sm:min-w-0 max-sm:overflow-x-auto max-sm:[&>*]:shrink-0">{actions}</div>
           <AskButton />
         </div>
-        <div className={scroll ? "min-h-0 flex-1 overflow-auto" : "flex min-h-0 flex-1 overflow-hidden"}>{children}</div>
+        <div className="app-body">
+          {panel}
+          <div className={scroll ? "min-h-0 min-w-0 flex-1 overflow-auto" : "flex min-h-0 min-w-0 flex-1 overflow-hidden"}>{children}</div>
+        </div>
         </div>
         <AskColumn />
       </div>

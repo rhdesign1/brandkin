@@ -25,10 +25,17 @@
     /* The Brand section's palette (Figma 238:315), shared by the whole app: hairlines, soft fills and four text greys. */
     --ws-line: #efefef;
     --ws-soft: #fafafa;
-    --ws-ink: #2a2a2a;
-    --ws-muted: #737373;
-    --ws-hint: #8a8a8a;
+    --ws-ink: #222222;
+    --ws-body: #383838;
+    --ws-muted: #666666;
+    --ws-hint: #929292;
     --ws-quiet: #969696;
+    --ws-faint: #a6a6a6;
+    /* The line around a soft grey container, a shade darker than a hairline on white, so the container does not melt into the page. */
+    --ws-edge: #e8e8e8;
+    /* One width for the panel left of a page, whatever it holds (a section's tabs, the library's filters), and one for the chat on the right. */
+    --panel-left: 232px;
+    --panel-right: 360px;
     /* Every subtle Wideset stroke is that same hairline: 6.3 % black reads #efefef on white. */
     --ws-static-stroke-subtle: rgb(0 0 0 / 0.063);
   /* Picked rows in menus and tables are grey, not Wideset's violet. */
@@ -301,6 +308,7 @@ html[data-sidebar="open"] .side-logo {
   margin-top: 8px;
   display: flex;
   flex-direction: column;
+  gap: 2px;
   flex: none;
 }
 html[data-sidebar="open"] .side-nav,
@@ -313,29 +321,28 @@ html[data-sidebar="open"] .side-foot {
   justify-content: center;
   gap: 8px;
   width: 40px;
-  height: 40px;
+  height: 36px;
   flex: none;
-  margin-bottom: 16px;
-  border-radius: 10px;
+  margin-bottom: 10px;
+  border-radius: 8px;
   background: rgb(0 0 0 / 0.03);
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.04);
-  color: var(--ws-static-text-faint);
+  color: var(--ws-faint);
   font-size: 14px;
-  line-height: 17px;
+  line-height: 20px;
   font-weight: 500;
   letter-spacing: -0.28px;
   cursor: pointer;
   transition: background 120ms ease;
 }
 .side-search .side-label {
-  color: #6e6e6e;
+  color: var(--ws-hint);
 }
 html[data-sidebar="open"] .side-search {
   width: 100%;
-  height: 40px;
   justify-content: flex-start;
-  gap: 14px;
-  padding-left: 10px;
+  gap: 10px;
+  padding-left: 8px;
 }
 .side-search:hover {
   background: rgb(0 0 0 / 0.05);
@@ -343,14 +350,15 @@ html[data-sidebar="open"] .side-search {
 .side-link {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 10px;
   width: 40px;
-  height: 40px;
+  height: 36px;
   flex: none;
-  border-radius: 10px;
-  color: #767676;
+  border-radius: 8px;
+  /* The label is darker than its icon, so the words lead and the icon only marks the row. */
+  color: var(--ws-body);
   font-size: 14px;
-  line-height: 17px;
+  line-height: 20px;
   font-weight: 500;
   letter-spacing: -0.28px;
   white-space: nowrap;
@@ -358,22 +366,30 @@ html[data-sidebar="open"] .side-search {
 }
 html[data-sidebar="open"] .side-link {
   width: 100%;
-  padding-right: 8px;
+  padding: 0 8px;
 }
 .side-link:hover {
   background: rgb(0 0 0 / 0.05);
-  color: #0f0f0f;
+  color: var(--ws-ink);
 }
 .side-link[data-on] {
-  color: #0f0f0f;
+  color: var(--ws-ink);
 }
 .side-icon {
   position: relative;
   display: grid;
   place-items: center;
   width: 40px;
-  height: 40px;
+  height: 36px;
   flex: none;
+  color: var(--ws-muted);
+}
+html[data-sidebar="open"] .side-icon {
+  width: 20px;
+  height: 20px;
+}
+.side-link:is(:hover, [data-on]) .side-icon {
+  color: var(--ws-ink);
 }
 .side-dot {
   position: absolute;
@@ -633,7 +649,7 @@ html[data-sidebar="open"] .side-account {
   font-family: var(--font-display) !important;
   font-size: var(--text-ws-700) !important;
   line-height: var(--leading-ws-850) !important;
-  font-weight: 500 !important;
+  font-weight: var(--weight-display) !important;
   letter-spacing: -0.02em !important;
   color: var(--ws-static-text-strong) !important;
 }
@@ -1432,12 +1448,17 @@ html[data-sidebar="open"] .side-account {
   src: local("Saans-TRIAL-HeavyItalic"), local("Saans-TRIAL Heavy Italic"), local("Saans-HeavyItalic"), local("Saans Heavy Italic");
 }
 html:root {
-  /* Inter for everything; Saans for headings only. */
+  /* Inter for everything in the app, headings too (Figma 286:315). Saans is kept for a marketing page, which asks for it with .marketing. */
   --font-ws-sans: var(--font-inter), Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-ws-sans);
+  --weight-display: 600;
+}
+.marketing {
   --font-display: "Adkin Saans", var(--font-ws-sans);
+  --weight-display: 500;
 }
 
-/* Headings in Saans, Medium (Figma 30:2). Saans is static, so the weight is a real cut, not Inter's 520. */
+/* Headings: Inter semibold in the app, Saans Medium on a marketing page. */
 .typography-title-sm,
 .typography-title-md,
 .typography-title-lg,
@@ -1445,7 +1466,7 @@ html:root {
 [data-slot="modal-title"][data-slot="modal-title"],
 .font-heading {
   font-family: var(--font-display);
-  font-weight: 500;
+  font-weight: var(--weight-display);
 }
 
 /* Segmented controls: only the selected item is strong; the rest read as regular labels. */
@@ -1634,11 +1655,10 @@ html:root {
   height: 20px;
 }
 
-/* One line for every icon: 1.25 px on screen, as in the main navigation (1.5 in a 24 px box, drawn at 20 px).
-   Without this the line shrinks with the icon, and a 12 px chevron ends up almost half as thick. */
+/* An icon's line follows its size (Robin, 25 Dec): 1.5 in a 24 px box, so 1.25 px at 20 px in the main navigation, 1 px at 16 px
+   and 0.75 px at 12 px. A small icon with the navigation's line reads heavier than the text beside it. */
 .line-icon :where(path, circle, ellipse, line, rect, polyline) {
-  vector-effect: non-scaling-stroke;
-  stroke-width: 1.25px;
+  stroke-width: 1.5;
 }
 
 /* Wideset's own small arrows and crosses are filled shapes, 1 px thick at 12 px: a hair of outline makes them match. */
@@ -1781,16 +1801,17 @@ html:root {
   height: 16px;
 }
 
-/* ── Pages with a title: 28 px sides, 24 px under the bar, a 22/28 Saans heading ── */
+/* ── Pages with a title (Figma 286:315): 32 px sides, 28 px under the bar, a 20/28 semibold heading with one muted line under it ── */
 .page {
   width: 100%;
   max-width: 1280px;
   margin-inline: auto;
-  padding: 24px 28px 40px;
+  padding: 28px 32px 40px;
+  container: page / inline-size;
 }
 .page-head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
   min-height: 32px;
@@ -1800,10 +1821,16 @@ html:root {
   flex: none;
   color: var(--ws-ink);
   font-family: var(--font-display);
-  font-size: 22px;
+  font-size: 20px;
   line-height: 28px;
-  font-weight: 500;
-  letter-spacing: -0.44px;
+  font-weight: var(--weight-display);
+  letter-spacing: -0.02em;
+}
+.page-sub {
+  margin-top: 2px;
+  color: var(--ws-hint);
+  font-size: 14px;
+  line-height: 20px;
 }
 @media (max-width: 639px) {
   .page {
@@ -1819,8 +1846,8 @@ html:root {
 /* ── Hairline tables (Brand) ── A grey tray with a header row; the rows are one white sheet with 8 px corners in it. */
 .soft-table {
   overflow: hidden;
-  border: 1px solid var(--ws-line);
-  border-radius: 8px;
+  border: 0.5px solid var(--ws-edge);
+  border-radius: var(--radius-ws-card);
   background: var(--ws-soft);
 }
 .soft-table table {
@@ -1837,28 +1864,28 @@ html:root {
   text-align: left;
 }
 .soft-table th {
-  height: 40px;
+  height: 42px;
   padding: 0 12px;
-  color: var(--ws-muted);
+  color: var(--ws-quiet);
   line-height: 16px;
 }
 .soft-table td {
   height: 48px;
-  padding: 10px 12px;
-  border-top: 1px solid var(--ws-line);
+  padding: 16px 12px;
+  border-top: 0.5px solid var(--ws-edge);
   background: #fff;
-  color: var(--ws-ink);
-  line-height: 18px;
+  color: #2a2a2a;
+  line-height: 16px;
   overflow-wrap: anywhere;
 }
 .soft-key {
-  width: 172px;
+  width: 168px;
 }
 .soft-site {
   width: 148px;
 }
 .soft-table td:is(.soft-muted, .soft-site) {
-  color: var(--ws-muted);
+  color: #6e6e6e;
 }
 .soft-table td.soft-site {
   font-weight: 400;
@@ -1871,11 +1898,11 @@ html:root {
   margin-block: -4px;
 }
 /* Where a white sheet meets a grey row, its corners are round. */
-.soft-table :is(tbody tr:first-child, .soft-band + tr) td:first-child { border-top-left-radius: 8px; }
-.soft-table :is(tbody tr:first-child, .soft-band + tr) td:last-child { border-top-right-radius: 8px; }
-.soft-table tr:has(+ .soft-band) td { border-bottom: 1px solid var(--ws-line); }
-.soft-table tr:has(+ .soft-band) td:first-child { border-bottom-left-radius: 8px; }
-.soft-table tr:has(+ .soft-band) td:last-child { border-bottom-right-radius: 8px; }
+.soft-table :is(tbody tr:first-child, .soft-band + tr) td:first-child { border-top-left-radius: var(--radius-ws-card); }
+.soft-table :is(tbody tr:first-child, .soft-band + tr) td:last-child { border-top-right-radius: var(--radius-ws-card); }
+.soft-table tr:has(+ .soft-band) td { border-bottom: 0.5px solid var(--ws-edge); }
+.soft-table tr:has(+ .soft-band) td:first-child { border-bottom-left-radius: var(--radius-ws-card); }
+.soft-table tr:has(+ .soft-band) td:last-child { border-bottom-right-radius: var(--radius-ws-card); }
 .soft-table .soft-band td {
   height: 40px;
   padding-block: 4px;
@@ -1913,27 +1940,27 @@ html:root {
   font-size: 14px;
   line-height: 20px;
   font-weight: 500;
-  color: #0f0f0f;
+  color: var(--ws-ink);
 }
 .strength [data-slot="progress-bar-value"] {
   font-size: 14px;
   line-height: 20px;
-  font-weight: 500;
-  color: #6e6e6e;
+  font-weight: 400;
+  color: var(--ws-muted);
 }
 .strength [data-slot="progress-bar-description"] {
   font-size: 13px;
   line-height: 18px;
-  font-weight: 500;
-  color: #6e6e6e;
+  font-weight: 400;
+  color: var(--ws-hint);
 }
 .strength-link.strength-link {
   height: auto;
   padding: 0;
-  font-size: 13px;
-  line-height: 18px;
-  font-weight: 500;
-  letter-spacing: -0.26px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+  letter-spacing: -0.02em;
   color: var(--ws-ink);
 }
 /* Files dropped on the ads card. */
@@ -2416,9 +2443,40 @@ html:root {
   box-shadow: 0 var(--spacing-ws-1) var(--spacing-ws-3) color-mix(in srgb, var(--text-color-ws-static-strong) 5%, transparent);
 }
 
-/* Every switcher (Wideset SegmentedControl) in the Figma 168:1549 style: a 4% black track,
-   the picked option a white chip with a hairline and a soft shadow, the rest muted. */
-[data-slot="segmented-control"][data-slot="segmented-control"] {
+/* Every switcher (Wideset SegmentedControl) after Figma 232:561: as square as the buttons beside it. A #f2f2f2 track with a
+   hairline and 5 px corners; the picked option a white chip with 4 px corners and a soft shadow; labels 13/16 medium with no
+   tracking, as on buttons. Setup and sign in keep their rounder switch, beside their round buttons. */
+[data-slot="segmented-control"][data-slot="segmented-control"]:not(:where(.adkin-flow) *) {
+  height: 32px;
+  padding: 2px;
+  gap: 0;
+  border-radius: 5px;
+  background: #f2f2f2;
+  box-shadow: inset 0 0 0 0.5px #e9e9e9, inset 0 1px 0 rgb(255 255 255 / 0.5);
+}
+[data-slot="segmented-control-item"][data-slot="segmented-control-item"]:not(:where(.adkin-flow) *) {
+  height: 28px;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-radius: 4px;
+  color: var(--ws-control-ink, #2a2a2a);
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+[data-slot="segmented-control-item"][data-state="unchecked"]:not(:where(.adkin-flow) *):hover {
+  background: rgb(0 0 0 / 0.03);
+}
+/* The picked option is the item itself, or Wideset's sliding chip behind it when motion is on: both get the same chip. */
+[data-slot="segmented-control-item"][data-state="checked"][data-state="checked"]:not(:where(.adkin-flow) *),
+[data-slot="segmented-control"]:not(:where(.adkin-flow) *) > span[aria-hidden] {
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 0 0 0.5px #e9e9e9, 0 4px 6px rgb(0 0 0 / 0.03), 0 1px 1px rgb(0 0 0 / 0.04);
+}
+/* Setup and sign in: the switch as it was (Figma 168:1549). */
+:where(.adkin-flow) [data-slot="segmented-control"][data-slot="segmented-control"] {
   height: 32px;
   padding: 2px;
   gap: 0;
@@ -2426,7 +2484,7 @@ html:root {
   background: rgb(0 0 0 / 0.04);
   box-shadow: none;
 }
-[data-slot="segmented-control-item"][data-slot="segmented-control-item"] {
+:where(.adkin-flow) [data-slot="segmented-control-item"][data-slot="segmented-control-item"] {
   height: 28px;
   padding-top: 0;
   padding-bottom: 0;
@@ -2436,14 +2494,14 @@ html:root {
   font-weight: 500;
   letter-spacing: -0.28px;
 }
-[data-slot="segmented-control-item"][data-state="unchecked"] {
+:where(.adkin-flow) [data-slot="segmented-control-item"][data-state="unchecked"] {
   color: #737378;
 }
-[data-slot="segmented-control-item"][data-state="unchecked"]:hover {
+:where(.adkin-flow) [data-slot="segmented-control-item"][data-state="unchecked"]:hover {
   color: #0f0f0f;
   background: transparent;
 }
-[data-slot="segmented-control-item"][data-state="checked"][data-state="checked"] {
+:where(.adkin-flow) [data-slot="segmented-control-item"][data-state="checked"][data-state="checked"] {
   color: #0f0f0f;
   background: #fff;
   box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.06), 0 1px 2px rgb(0 0 0 / 0.06);
@@ -2490,7 +2548,7 @@ html:root {
 }
 .ask {
   flex: none;
-  width: 360px;
+  width: var(--panel-right);
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -2837,4 +2895,291 @@ p.ask-text {
 .ad-zones [data-zone]:hover {
   outline: 3px solid color-mix(in srgb, currentColor 45%, transparent);
   outline-offset: 6px;
+}
+
+
+/* ── The panel left of a page (Figma 286:315) ── One width whatever it holds: a section's tabs or the library's filters. */
+.sub-panel {
+  width: var(--panel-left);
+  flex: none;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 16px 12px;
+  border-right: 1px solid #f0f0f0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.sub-title {
+  padding: 4px 8px 12px;
+  color: var(--ws-ink);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.sub-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 32px;
+  flex: none;
+  padding: 0 8px;
+  border-radius: 8px;
+  color: var(--ws-ink);
+  font-size: 14px;
+  line-height: 18px;
+  letter-spacing: -0.02em;
+  text-align: left;
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+.sub-link svg {
+  flex: none;
+  color: var(--ws-muted);
+}
+.sub-link:hover {
+  background: rgb(0 0 0 / 0.03);
+}
+.sub-link[data-on] {
+  background: #f6f6f6;
+}
+.sub-link[data-on] svg {
+  color: var(--ws-ink);
+}
+.sub-link > span:first-of-type {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sub-count {
+  flex: none;
+  color: var(--ws-faint);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── A section of a page ── A 16/24 semibold title with a muted line under it; what it can do shows on hover, and always on touch. */
+.sect + .sect {
+  margin-top: 36px;
+}
+.sect-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  margin-bottom: 14px;
+}
+.sect-title {
+  color: var(--ws-ink);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.sect-sub {
+  color: var(--ws-hint);
+  font-size: 14px;
+  line-height: 20px;
+}
+.sect-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+.sect-actions[data-quiet] {
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.sect:is(:hover, :focus-within) .sect-actions[data-quiet] {
+  opacity: 1;
+}
+@media (pointer: coarse) {
+  .sect-actions[data-quiet] { opacity: 1; }
+}
+
+/* A grey container always carries its edge, so it does not melt into the page. */
+.soft-box {
+  border: 0.5px solid var(--ws-edge);
+  border-radius: var(--radius-ws-card);
+  background: var(--ws-soft);
+}
+
+/* Under a page's header: what the page holds, and a 264 px column beside it for what helps with it. */
+.page-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 264px;
+  align-items: start;
+  gap: 32px;
+  margin-top: 28px;
+}
+.strength-short {
+  display: none;
+}
+/* The page's own width decides, not the window's: a panel open on either side (a section's tabs, the filters, the chat)
+   leaves less of it. Too narrow for two columns, the side column goes on top and keeps to its short form. */
+@container page (max-width: 759px) {
+  .page-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+    margin-top: 20px;
+  }
+  .page-body > aside {
+    order: -1;
+  }
+  .strength-short {
+    display: block;
+  }
+  .strength-full {
+    display: none;
+  }
+}
+
+/* The frame under the top bar: the left panel, then the page. On a narrow screen the panel lies across the top as a row. */
+.app-body {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
+}
+@media (max-width: 899px) {
+  .app-body {
+    flex-direction: column;
+  }
+  .sub-panel {
+    width: 100%;
+    flex-direction: row;
+    gap: 4px;
+    padding: 8px 12px;
+    border-right: 0;
+    border-bottom: 1px solid #f0f0f0;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  .sub-title {
+    display: none;
+  }
+  .sub-link {
+    width: auto;
+  }
+  .sub-link > span:first-of-type {
+    flex: none;
+  }
+}
+
+/* ── Brand pictures (Figma 288:315) ── Three to a row; what a picture can do shows when it is pointed at or focused, and always on touch. */
+.visuals {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(176px, 45%), 1fr));
+  gap: 20px;
+}
+.visual {
+  min-width: 0;
+}
+.visual-frame {
+  position: relative;
+  aspect-ratio: 3 / 2;
+}
+.visual-thumb {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-ws-card);
+  background: var(--ws-soft);
+  cursor: pointer;
+}
+.visual-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* The edge lies over the picture, so a white screen still ends somewhere; pointing at the card dims it under the buttons. */
+.visual-thumb::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: transparent;
+  box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.1);
+  transition: background 120ms ease;
+}
+.visual-check {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.08), 0 1px 2px rgb(0 0 0 / 0.08);
+  color: var(--ws-ink);
+  pointer-events: none;
+}
+.visual-use {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.visual-use > * {
+  pointer-events: auto;
+}
+.visual-remove.visual-remove {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  border-radius: 999px;
+}
+.visual-use,
+.visual-remove.visual-remove {
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.visual:is(:hover, :focus-within) :is(.visual-use, .visual-remove) {
+  opacity: 1;
+}
+.visual:is(:hover, :focus-within) .visual-thumb::after {
+  background: rgb(0 0 0 / 0.24);
+}
+@media (pointer: coarse) {
+  .visual-use,
+  .visual-remove.visual-remove {
+    opacity: 1;
+  }
+}
+.visual-name {
+  margin-top: 8px;
+  overflow: hidden;
+  color: var(--ws-ink);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.visual-all.visual-all {
+  height: auto;
+  padding: 0;
+  color: var(--ws-muted);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+.visual-all.visual-all:hover {
+  color: var(--ws-ink);
 }

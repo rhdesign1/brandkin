@@ -10,16 +10,20 @@ import type { BrandKit } from "@/lib/generate/types";
 
 const EditIcon = hi(PencilEdit02Icon);
 
-/** One subject of the brand: its name, what ads do with it, one action, then the content. */
-export function BrandCard({ title, detail, action, children }: { title: string; detail: ReactNode; action?: ReactNode; children: ReactNode }) {
+/**
+ * One subject of the brand: its name, what ads do with it, one action, then the content. It stands on the page itself,
+ * with no frame around it. An action that only edits shows when the section is pointed at or focused, and always on touch;
+ * `shown` keeps one in view that adds something.
+ */
+export function BrandCard({ title, detail, action, shown = false, children }: { title: string; detail: ReactNode; action?: ReactNode; shown?: boolean; children: ReactNode }) {
   return (
-    <section className="rounded-ws-card border border-ws-line p-ws-9">
-      <div className="mb-ws-8 flex items-center justify-between gap-ws-9">
+    <section className="sect">
+      <div className="sect-head">
         <div className="min-w-0">
-          <h2 className="text-[18px] leading-[24px] font-medium text-ws-ink">{title}</h2>
-          <p className="text-[13px] leading-[18px] text-ws-muted">{detail}</p>
+          <h2 className="sect-title">{title}</h2>
+          <p className="sect-sub">{detail}</p>
         </div>
-        {action ? <div className="flex shrink-0 items-center gap-ws-5">{action}</div> : null}
+        {action ? <div className="sect-actions" data-quiet={shown ? undefined : ""}>{action}</div> : null}
       </div>
       {children}
     </section>

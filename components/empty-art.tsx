@@ -1,6 +1,6 @@
 import type { IconSvgElement } from "@hugeicons/react";
 import { Hi } from "@/components/hugeicon";
-import { Bookmark01Icon, FilterIcon, Plug01Icon, Radar01Icon, Search01Icon, SparklesIcon, Tick02Icon, ViewOffSlashIcon } from "@hugeicons/core-free-icons";
+import { Bookmark01Icon, FilterIcon, Image01Icon, Plug01Icon, Radar01Icon, Search01Icon, SparklesIcon, Tick02Icon, ViewOffSlashIcon } from "@hugeicons/core-free-icons";
 
 /** Two marks Hugeicons has no bare version of: an exclamation mark and an open ring that turns. */
 const AlertMark: IconSvgElement = [
@@ -33,6 +33,7 @@ const FIGURES = {
   quiet: { icon: ViewOffSlashIcon, fan: { sides: noAd, middle: company } },
   failed: { icon: AlertMark, fan: { sides: noAd, middle: company } },
   setup: { icon: Plug01Icon, fan: { sides: noCompany, middle: noCompany } },
+  pictures: { icon: Image01Icon, fan: { sides: noAd, middle: ad } },
 } satisfies Record<string, Figure>;
 
 export type EmptyArtName = keyof typeof FIGURES;

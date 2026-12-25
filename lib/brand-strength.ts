@@ -1,9 +1,9 @@
 import type { BrandKit } from "@/lib/generate/types";
 
-export type BrandTab = "profile" | "voice" | "competitors" | "ads";
+export type BrandTab = "profile" | "voice" | "visuals" | "competitors" | "ads";
 
 export function asBrandTab(value: unknown): BrandTab {
-  return value === "voice" || value === "competitors" || value === "ads" ? value : "profile";
+  return value === "voice" || value === "visuals" || value === "competitors" || value === "ads" ? value : "profile";
 }
 
 /** The panels the brand is edited in, one per table. */

@@ -28,7 +28,7 @@ export function VoiceTab({ kit, onEdit, onUpdate }: { kit: BrandKit; onEdit: (pa
   const quotes = proofs.filter((proof) => proof.kind === "quote");
   const rules = business.notes.split("\n").filter((line) => line.trim());
   return (
-    <div className="grid gap-ws-9">
+    <div>
       <BrandCard title="Message" detail="How you sound and what sets you apart." action={<EditButton label="Edit message" onClick={() => onEdit("message")} />}>
         <FactTable
           label="Message"

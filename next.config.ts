@@ -13,6 +13,7 @@ const nextConfig: NextConfig = {
     "/api/runner/profile": ["./node_modules/@sparticuz/chromium/bin/**"],
     "/api/runner/kit": ["./node_modules/@sparticuz/chromium/bin/**"],
     "/api/runner/visuals": ["./node_modules/@sparticuz/chromium/bin/**"],
+    "/api/generate/visuals": ["./node_modules/@sparticuz/chromium/bin/**"],
   },
   async headers() {
     return [

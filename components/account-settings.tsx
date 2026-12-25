@@ -138,7 +138,7 @@ function PlanCard({ plan, usage }: { plan: Plan; usage: { used: number; limit: n
   const { name, line } = PLAN_COPY[plan];
   const left = Math.max(0, usage.limit - usage.used);
   return (
-    <div className="strength rounded-ws-card bg-ws-soft p-ws-9">
+    <div className="strength soft-box p-ws-9">
       <h2 className="text-[14px] leading-[20px] font-medium text-ws-ink">{name} plan</h2>
       <p className="mt-ws-3 text-[13px] leading-[18px] font-medium text-ws-muted">{line}</p>
       {usage.limit ? (
@@ -182,8 +182,8 @@ export function AccountSettings({
       <AppShell active="account" admin={admin} clerk={clerk} crumb={<Crumb items={["Settings"]} />}>
         <div className="page">
           <header className="page-head"><h1 className="page-title">Settings</h1></header>
-          <div className="mt-ws-9 grid items-start gap-ws-9 lg:grid-cols-[minmax(0,1fr)_280px]">
-            <div className="grid min-w-0 gap-ws-9">
+          <div className="page-body">
+            <div className="min-w-0">
               {clerk ? <ClerkAccount userId={shownId} /> : <AccountCard account={null} userId={shownId} />}
               {usage.limit > 0 ? <NewAdsSection /> : null}
             </div>

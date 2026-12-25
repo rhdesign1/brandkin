@@ -76,6 +76,7 @@ export function CompetitorsTab({ kit, onUpdate }: { kit: BrandKit; onUpdate: (up
 
   return (
     <BrandCard
+      shown
       title="Your competitors"
       detail={<><Link href="/radar" className="hover:text-ws-ink hover:underline">Radar</Link> follows their ads for you.</>}
       action={<AddPopup id="competitor" button="Add competitor" label="Company" placeholder="Name or website" onAdd={add} />}
