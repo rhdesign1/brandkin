@@ -90,8 +90,8 @@ assert.equal(editGroups(adOf("before_after")).length, 3);
   assert.match(html(placed), /data-drawn="zones"/);
   assert.match(html(plain), /data-drawn="family"/);
   assert.deepEqual([...zones(placed)].sort(), [...zones(plain)].sort());
-  // A far taller size is drawn as the family: shares of a square say nothing about a story.
-  assert.match(html(placed, 1080, 1920), /data-drawn="family"/);
+  // A far wider size is drawn as the family: shares of a square say nothing about a banner.
+  assert.match(html(placed, 1200, 628), /data-drawn="family"/);
   // A layout or an alignment the person chooses themselves ends the followed ad's places; a ground does not.
   assert.equal(inLayout(placed, "split").design?.layout, undefined);
   assert.equal(withParams(placed, { align: "center" }).design?.layout, undefined);

@@ -26,11 +26,27 @@ assert.equal(layoutOf(read(), "comparison"), null);
 assert.equal(layoutOf(read(), "stat"), null);
 assert.equal(layoutOf(null, "stack"), null);
 
-// Shares of a canvas hold on a canvas of nearly the same shape, and not on a far taller or wider one.
+// Shares of a canvas hold on a canvas of nearly the same shape, and not on a far wider one. A story counts by the part the
+// app leaves uncovered, which is nearly a 4:5 ad.
 assert.equal(near(layout, 1080, 1350), true);
 assert.equal(near(layout, 1080, 1080), true);
-assert.equal(near(layout, 1080, 1920), false);
+assert.equal(near(layout, 1080, 1920), true);
+assert.equal(near(layout, 1200, 1000), false);
 assert.equal(near(layout, 1200, 628), false);
+assert.equal(near({ ...layout, ratio: 0.5625 }, 1080, 1080), true);
+
+{
+  // On a story the places come down into the part the app leaves uncovered; the photo still runs to the foot.
+  const story = arrange(layout, content(), { w: 1080, h: 1920, u: 11.66, pad: { top: 269, right: 75, bottom: 384, left: 75 } });
+  assert.ok(story);
+  assert.ok(story.groups[0].room.y >= 269 && story.groups[0].room.y < 480, String(story.groups[0].room.y));
+  assert.deepEqual([Math.round(story.shots[0].box.y), Math.round(story.shots[0].box.y + story.shots[0].box.h)], [Math.round((0.14 + 0.48 * 0.66) * 1920), 1920]);
+  // The middle of a story fills a 4:5 ad from top to bottom.
+  const tall = { ratio: 0.5625, zones: [{ ...layout.zones[1], box: { x: 0.1, y: 0.2, w: 0.8, h: 0.1 } }, { ...layout.zones[3], box: { x: 0, y: 0.45, w: 1, h: 0.55 } }] };
+  const flat = arrange(tall, content(), canvas);
+  assert.ok(flat);
+  assert.equal(Math.round(flat.groups[0].room.y), Math.round(((0.2 - 0.14) / 0.66) * 1350));
+}
 
 {
   const plan = arrange(layout, content(), canvas);

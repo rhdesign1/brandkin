@@ -19,7 +19,7 @@ import { quoteByline, type AdFormat, type BrandKit, type GeneratedVariant, type 
 import { mergeProofs, type BrandProof } from "@/lib/proof/proofs";
 import type { AdDesign } from "@/lib/render/design";
 import { defaultParams, FAMILIES, paramsOf, type RenderParams } from "@/lib/render/families";
-import { holds, layoutOf, pictureZone, type ZoneLayout } from "@/lib/render/layout";
+import { holds, layoutOf, showsPicture, type ZoneLayout } from "@/lib/render/layout";
 import { ARCHETYPE_FULL, ARCHETYPE_NOTE } from "@/lib/taxonomy";
 
 const ARCHETYPES = [1, 4, 3, 10, 7];
@@ -339,10 +339,10 @@ export async function* streamBuild(input: RunPlan & {
 
   // Every card gets its own picture, drawn from what the card says. It starts with the copy and runs while the headline is chosen.
   const noImage = { url: null, provider: "mock" as const, prompt: "" };
-  async function picture(index: number, scene: string | null, places: ZoneLayout | null): Promise<{ url: string | null; provider: string; prompt: string }> {
+  async function picture(index: number, scene: string | null, places: ZoneLayout | null, shown = false): Promise<{ url: string | null; provider: string; prompt: string }> {
     const { layout, params } = plans[index];
-    // A layout without a picture still gets one where the ad it follows has a place for it.
-    if (status.image === "mock" || !(layoutHasImage(layout) || (places && pictureZone(places)))) return noImage;
+    // A layout without a picture still gets one where the ad it follows has a place that will show it.
+    if (status.image === "mock" || !(layoutHasImage(layout) || shown)) return noImage;
     const prompt = picturePrompt(scene, layout, params, input.kit, places);
     const making = generateSupportingImage(prompt, pictureRatio(layout, params, input.formats, places))
       .then(async (made) => ({ ...made, url: made.url && input.keepImage ? await input.keepImage(made.url) : made.url, prompt }))
@@ -372,12 +372,14 @@ export async function* streamBuild(input: RunPlan & {
     // line written for it they are tried before a picture is made for them, and with the chosen line once it is known.
     const given = plans[index].places;
     const held = (line: string, pictured: boolean) => (given && holds(given, { family: layout, headline: line, body: draft.body, cta: draft.cta, extras, media, picture: pictured }, format) ? given : null);
-    const roomy = held(draft.headlines.reduce((long, line) => (line.length > long.length ? line : long), ""), true);
-    const early = named ? null : picture(index, draft.scene, roomy);
+    const longest = draft.headlines.reduce((long, line) => (line.length > long.length ? line : long), "");
+    const roomy = held(longest, true);
+    const shown = roomy !== null && showsPicture(roomy, { family: layout, headline: longest, body: draft.body, cta: draft.cta, extras, media, picture: true }, format);
+    const early = named ? null : picture(index, draft.scene, roomy, shown);
     const headline = (await chosen)[index];
     yield { index, phase: "visual", status: phaseLabel("visual") };
     const icons = named ? adIcons(headline, layout, input.kit) : [];
-    const image = icons.length ? noImage : await (early ?? picture(index, draft.scene, roomy));
+    const image = icons.length ? noImage : await (early ?? picture(index, draft.scene, roomy, shown));
     yield { index, phase: "review", status: phaseLabel("review") };
     const places = held(headline, Boolean(image.url) || icons.length > 0);
     const design: AdDesign = { family: layout, params, ...(places ? { layout: places } : {}), extras, media };

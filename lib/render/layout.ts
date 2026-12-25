@@ -1,7 +1,7 @@
 import type { Blueprint, Box, ZoneRole } from "@/lib/blueprint/shape";
 import type { AdExtras, AdMedia } from "@/lib/render/design";
 import { FAMILIES, type FamilyId } from "@/lib/render/families";
-import { isTall, safeInsets } from "@/lib/render/zones";
+import { isTall, SAFE_ZONES, safeInsets } from "@/lib/render/zones";
 
 /*
  * Where each part of an ad stands, taken from the ad it follows: boxes as shares of the canvas, with what each holds and how
@@ -81,9 +81,16 @@ export function asLayout(value: unknown): ZoneLayout | null {
   return zones.some((zone) => zone.role === "headline" || zone.role === "quote" || zone.role === "stat") ? { ratio, zones } : null;
 }
 
-/** Whether an ad of this size is close enough in shape to the one the zones were read on. Further apart, shares of a canvas mean something else. */
+/** The part of a canvas, from top to bottom, that text may use: all of it, or on a tall ad what the app that shows it leaves uncovered. */
+const band = (ratio: number) => (ratio <= 0.62 ? { top: SAFE_ZONES.tall.top, bottom: 1 - SAFE_ZONES.tall.bottom } : { top: 0, bottom: 1 });
+const liveRatio = (ratio: number) => ratio / (band(ratio).bottom - band(ratio).top);
+
+/**
+ * Whether an ad of this size is close enough in shape to the one the zones were read on. What is compared is the part text
+ * may use: a story's is nearly a 4:5 ad, so the two can follow one another. Further apart, shares of a canvas mean something else.
+ */
 export function near(layout: ZoneLayout, width: number, height: number): boolean {
-  return Math.abs(Math.log(width / height / layout.ratio)) <= Math.log(1.32);
+  return Math.abs(Math.log(liveRatio(width / height) / liveRatio(layout.ratio))) <= Math.log(1.32);
 }
 
 /** The zone a made picture goes in: the largest photo or drawing, or the screen where the layout shows one. */
@@ -171,6 +178,12 @@ export function contentOf(said: Said): Content {
   };
 }
 
+/** Whether a made picture would be shown in the followed ad's places, for an ad that says this. */
+export function showsPicture(layout: ZoneLayout, said: Said, size: { width: number; height: number }): boolean {
+  if (!near(layout, size.width, size.height)) return false;
+  return Boolean(arrange(layout, contentOf({ ...said, picture: true }), canvasOf(size.width, size.height))?.shots.some((shot) => shot.kind === "picture"));
+}
+
 /** Whether the followed ad's places hold this ad in this size. */
 export function holds(layout: ZoneLayout, said: Said, size: { width: number; height: number }): boolean {
   return near(layout, size.width, size.height) && arrange(layout, contentOf(said), canvasOf(size.width, size.height)) !== null;
@@ -211,19 +224,28 @@ type Member = { kind: PartKind; zone: LayoutZone | null; box: Px | null };
  * the next thing in its way, so a longer line than the followed ad had still has its place. Null when the layout cannot hold
  * this ad: it is then drawn the way its family is.
  */
-export function arrange(layout: ZoneLayout, content: Content, canvas: Canvas): Arranged | null {
+export function arrange(layout: ZoneLayout, content: Content, canvas: Canvas, why?: string[]): Arranged | null {
   // A button the followed ad has no place for follows the text where there is room, and takes a free corner at the foot where there is not.
-  return attempt(layout, content, canvas, false) ?? attempt(layout, content, canvas, true);
+  return attempt(layout, content, canvas, false, why) ?? attempt(layout, content, canvas, true, why);
 }
 
-function attempt(layout: ZoneLayout, content: Content, canvas: Canvas, corner0: boolean): Arranged | null {
+function attempt(layout: ZoneLayout, content: Content, canvas: Canvas, corner0: boolean, why?: string[]): Arranged | null {
   const { w: W, h: H, u, pad } = canvas;
+  /** Why the places were not used, for whoever asks. */
+  const no = (reason: string): null => { why?.push(reason); return null; };
   const edge = (value: number) => (value < 0.035 ? 0 : value > 0.965 ? 1 : value);
-  const px = (box: Box): Px => ({ x: box.x * W, y: box.y * H, w: box.w * W, h: box.h * H });
-  /** A picture or a field of colour that nearly reaches an edge reaches it. */
+  // From top to bottom the places are brought from the part of the followed ad that text may use to that part of this ad:
+  // the middle of a story becomes the whole of a 4:5 ad, and the other way round.
+  const [from, to] = [band(layout.ratio), band(W / H)];
+  const stretch = (to.bottom - to.top) / (from.bottom - from.top);
+  const lower = (y: number) => to.top + (y - from.top) * stretch;
+  const px = (box: Box): Px => ({ x: box.x * W, y: lower(box.y) * H, w: box.w * W, h: box.h * stretch * H });
+  /** A picture or a field of colour that nearly reaches an edge reaches it, also where the followed ad was taller or shorter. */
   const surface = (box: Box): Px => {
-    const [x0, y0, x1, y1] = [edge(box.x), edge(box.y), edge(box.x + box.w), edge(box.y + box.h)];
-    return { x: x0 * W, y: y0 * H, w: (x1 - x0) * W, h: (y1 - y0) * H };
+    const [x0, x1] = [edge(box.x), edge(box.x + box.w)];
+    const y0 = edge(box.y) === 0 ? 0 : edge(clamp(lower(box.y), 0, 1));
+    const y1 = edge(box.y + box.h) === 1 ? 1 : edge(clamp(lower(box.y + box.h), 0, 1));
+    return { x: x0 * W, y: y0 * H, w: (x1 - x0) * W, h: Math.max(0, y1 - y0) * H };
   };
   /** Text, logo and button stay inside the margins and out of what the app covers. */
   const inside = (box: Px): Px => {
@@ -233,7 +255,9 @@ function attempt(layout: ZoneLayout, content: Content, canvas: Canvas, corner0: 
   };
   const zones = [...layout.zones].sort((a, b) => a.z - b.z);
   const of = (...roles: ZoneRole[]) => zones.filter((zone) => roles.includes(zone.role));
-  const largest = (list: LayoutZone[]) => [...list].sort((a, b) => areaOf(b) - areaOf(a))[0] ?? null;
+  // A place counts by what is left of it on this canvas: one that lay at the foot of a story, under what the app covers, is gone on a square.
+  const shown = (zone: LayoutZone) => { const box = surface(zone.box); return (box.w * box.h) / (W * H); };
+  const largest = (list: LayoutZone[]) => list.filter((zone) => shown(zone) >= 0.04).sort((a, b) => shown(b) - shown(a))[0] ?? null;
 
   // Pictures. One made picture and one screen at most: each goes in the largest place meant for it.
   const shots: Shot[] = [];
@@ -256,9 +280,9 @@ function attempt(layout: ZoneLayout, content: Content, canvas: Canvas, corner0: 
   }
   const open = (...roles: ZoneRole[]) => of(...roles).filter((zone) => !taken.has(zone));
   // A layout built around a picture is nothing without it: the family has its own way to do without.
-  if (FAMILIES[content.family].picture && !content.picture) return null;
-  if (content.screen && !put(largest(open("ui_shot", "device")), "screen") && !put(largest(open("photo", "illustration")), "screen")) return null;
-  if (content.picture && !put(largest(open("photo", "illustration")), "picture") && !put(largest(open("ui_shot", "device")), "picture") && FAMILIES[content.family].picture) return null;
+  if (FAMILIES[content.family].picture && !content.picture) return no("no picture");
+  if (content.screen && !put(largest(open("ui_shot", "device")), "screen") && !put(largest(open("photo", "illustration")), "screen")) return no("no place for the screen");
+  if (content.picture && !put(largest(open("photo", "illustration")), "picture") && !put(largest(open("ui_shot", "device")), "picture") && FAMILIES[content.family].picture) return no("no place for the picture");
 
   // Texts, each in the zone of its kind.
   const members: Member[] = [];
@@ -270,7 +294,7 @@ function attempt(layout: ZoneLayout, content: Content, canvas: Canvas, corner0: 
   const quoted = content.family === "quote";
   const line = (quoted ? of("quote")[0] : undefined) ?? of("headline")[0] ?? of("quote")[0];
   const figure = content.stat ? of("stat")[0] : undefined;
-  if (content.family === "stat" ? !figure : !line) return null;
+  if (content.family === "stat" ? !figure : !line) return no("no place for the main line");
   const has: Partial<Record<PartKind, boolean>> = {};
   if (content.stat) {
     has.stat = use("stat", figure);
@@ -324,7 +348,7 @@ function attempt(layout: ZoneLayout, content: Content, canvas: Canvas, corner0: 
   const marks: Mark[] = [];
   if (alone) stacks.splice(stacks.indexOf(alone), 1);
   const lead = stacks.find((stack) => stack.some((member) => member.kind === "headline" || member.kind === "stat"));
-  if (!lead) return null;
+  if (!lead) return no("no main group");
 
   // What the writer wrote and the followed ad has no place for goes in the main group, where a reader looks for it.
   const after = (kinds: PartKind[], kind: PartKind) => {
@@ -383,7 +407,7 @@ function attempt(layout: ZoneLayout, content: Content, canvas: Canvas, corner0: 
     const y = H - pad.bottom - h;
     const busy = [...texts, ...fixed, logo, ...shots.filter((shot) => shot.kind === "screen").map((shot) => shot.box)];
     loose = [{ x: W - pad.right - w, y, w, h }, { x: pad.left, y, w, h }].find((spot) => busy.every((box) => across(box, spot) * down(box, spot) === 0)) ?? null;
-    if (!loose) return null;
+    if (!loose) return no("no free corner for the button");
     fixed.push(loose);
   }
 
@@ -417,7 +441,7 @@ function attempt(layout: ZoneLayout, content: Content, canvas: Canvas, corner0: 
   for (const [index, stack] of stacks.entries()) {
     const own = texts[index];
     const under = standing(own);
-    if (!under) return null;
+    if (!under) return no("text on a screen");
     const holder = below(own)?.box ?? null;
     // Everything else on the ad is in the way, apart from what the group stands on.
     const others: Px[] = [
@@ -462,7 +486,7 @@ function attempt(layout: ZoneLayout, content: Content, canvas: Canvas, corner0: 
       let size = 0;
       if (member.kind !== "note" && member.kind !== "cta") {
         const [least, most, usual] = SIZES[member.kind];
-        const read = zone?.size ? ((zone.size / 0.71) * Math.sqrt((H * W) / layout.ratio)) / u : usual;
+        const read = zone?.size ? ((zone.size / 0.71) * Math.sqrt((H * stretch * W) / layout.ratio)) / u : usual;
         // A customer's words run long, and a poster's line is the whole ad.
         const top = member.kind === "headline" ? (quoted ? 8.4 : content.family === "poster" ? 17 : most) : most;
         size = clamp(read, member.kind === "headline" && quoted ? 4.6 : least, top) * u;
@@ -472,7 +496,7 @@ function attempt(layout: ZoneLayout, content: Content, canvas: Canvas, corner0: 
     const x = Math.min(...spans.map((span) => span.x));
     const w = Math.max(...spans.map((span) => span.x + span.w)) - x;
     const room: Px = anchor === "top" ? { x, y: own.y, w, h: under0 - own.y } : { x, y: above, w, h: own.y + own.h - above };
-    if (room.h < 8 * u || room.w < 20 * u) return null;
+    if (room.h < 8 * u || room.w < 20 * u) return no("a group has no room");
     // The words at the smallest size still worth setting them in. Where even that does not fit, this layout is not for this ad.
     const tall = (letters: number, size: number, width: number, leading: number) => Math.max(1, Math.ceil((letters * 0.52 * size) / Math.max(width, 1))) * size * leading;
     const need = parts.reduce((sum, part, at) => {
@@ -484,14 +508,14 @@ function attempt(layout: ZoneLayout, content: Content, canvas: Canvas, corner0: 
                 : { eyebrow: 3.6, source: 3.2, attribution: 8.5, event: 9, note: 15, cta: 7.4 }[part.kind] * u;
       return sum + (at ? part.gap : 0) + least;
     }, 0);
-    if (need > room.h * 1.06) return null;
+    if (need > room.h * 1.06) return no(`words need ${Math.round(need)} of ${Math.round(room.h)} (${parts.map((part) => part.kind).join(" ")})`);
     groups.push({ room, anchor, align, under, parts });
   }
 
   for (const [kind, box] of [["logo", logo], ...(alone ? [["cta", alone[0].box!]] : []), ...(loose ? [["cta", loose]] : []), ...(card ? [["note", inside(px(card.box))]] : []), ...(onPicture ? [["note", onPicture]] : [])] as [Mark["kind"], Px][]) {
     // A card brings its own ground.
     const under = kind === "note" ? "ground" : standing(box);
-    if (!under) return null;
+    if (!under) return no("a mark on a screen");
     marks.push({ kind, box, align: place(box), under });
   }
   // A picture that stops just short of an edge, with nothing in the strip it leaves, runs to the edge.
@@ -509,6 +533,6 @@ function attempt(layout: ZoneLayout, content: Content, canvas: Canvas, corner0: 
   }
   // Two things in one place: the reading of the followed ad was off, or its parts do not suit this ad.
   const solid = [...texts, ...marks.map((mark) => mark.box)];
-  for (const [index, a] of solid.entries()) for (const b of solid.slice(index + 1)) if (across(a, b) * down(a, b) > 0.25 * Math.min(a.w * a.h, b.w * b.h)) return null;
+  for (const [index, a] of solid.entries()) for (const b of solid.slice(index + 1)) if (across(a, b) * down(a, b) > 0.25 * Math.min(a.w * a.h, b.w * b.h)) return no("two things in one place");
   return { panels, shots, scrims, groups, marks };
 }
