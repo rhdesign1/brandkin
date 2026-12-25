@@ -18,7 +18,8 @@ import {
   Upload01Icon,
   UserAdd01Icon,
 } from "@hugeicons/core-free-icons";
-import { Button, Divider, IconButton, ListItem, Select, Textarea, Tooltip } from "@/components/ws";
+import { Button, IconButton, Textarea, Tooltip } from "@/components/ws";
+import { ChipSelect, FORMAT_OPTIONS, GOAL_OPTIONS, labelOf, TYPE_OPTIONS } from "@/components/run-chips";
 import { Hi, hi } from "@/components/hugeicon";
 import { AppShell, Crumb } from "@/components/app-shell";
 import type { AccountProfile } from "@/components/account-menu";
@@ -31,7 +32,7 @@ import { RefThumb } from "@/components/ref-thumb";
 import { applyBuild, beginRun, setEditing, startSession, useCanvasSlots, type CanvasSlot } from "@/lib/generate/canvas-store";
 import type { InlineImage } from "@/lib/generate/providers";
 import { readChange } from "@/lib/ask/order";
-import { EVERY_SHAPE } from "@/lib/ask/runs";
+import { ALL_FORMATS, EVERY_SHAPE } from "@/lib/ask/runs";
 import { readLines } from "@/lib/generate/read-lines";
 import type { BuildEvent } from "@/lib/generate/run";
 import { changeOf, hasSource, PICK_A_START, sourceOf, type RunChange } from "@/lib/generate/run-source";
@@ -51,20 +52,6 @@ const MAX_FILES = 50;
 const MAX_BYTES = 100 * 1024 * 1024;
 
 type Attachment = { id: string; file: File; url: string; kind: "image" | "video" };
-type Choice = { value: string; label: string };
-
-const TYPE_OPTIONS: Choice[] = Object.entries(ARCHETYPE_FULL).map(([no, label]) => ({ value: no, label }));
-const GOAL_OPTIONS: Choice[] = GOALS.map((goal) => ({ value: goal.id, label: goal.label }));
-/** "All" makes each of the four ads in every shape. */
-const ALL_FORMATS = "all";
-const FORMAT_OPTIONS: Choice[] = [
-  { value: ALL_FORMATS, label: "All formats" },
-  { value: "meta-1-1", label: "Meta 1:1" },
-  { value: "meta-4-5", label: "Meta 4:5" },
-  { value: "meta-9-16", label: "Meta 9:16" },
-  { value: "li-1-2-1", label: "LinkedIn 1.2:1" },
-  { value: "li-1-1", label: "LinkedIn 1:1" },
-];
 /** Width over height for each format, so the waiting cards already have the ad's shape. */
 const FORMAT_RATIO: Record<string, string> = {
   "meta-1-1": "1 / 1",
@@ -87,39 +74,6 @@ function fileKey(file: File): string {
 
 function pick(files: FileList | File[] | null | undefined): File[] {
   return Array.from(files ?? []).filter((file) => file.type.startsWith("image/") || file.type.startsWith("video/"));
-}
-
-function labelOf(options: Choice[], value: string): string | null {
-  return options.find((item) => item.value === value)?.label ?? null;
-}
-
-/** An "all" option sits on top of the list with a line under it. */
-function ChipSelect({ label, options, value, onChange }: { label: string; options: Choice[]; value: string; onChange: (value: string) => void }) {
-  const selected = labelOf(options, value);
-  const all = options[0]?.value === ALL_FORMATS ? options[0] : null;
-  const rest = all ? options.slice(1) : options;
-  return (
-    <Select value={value} onValueChange={(next) => onChange(String(next))}>
-      <Select.Trigger aria-label={label} size="sm" preset="ghost" className="home-chip w-auto min-w-0 rounded-ws-control-full">
-        <span className="truncate">{selected ?? label}</span>
-      </Select.Trigger>
-      <Select.Content className="home-menu">
-        {all ? (
-          <>
-            <Select.Option value={all.value} textValue={all.label}>
-              <ListItem.Label>{all.label}</ListItem.Label>
-            </Select.Option>
-            <Divider weight="thin" emphasis="subtle" className="my-ws-3" />
-          </>
-        ) : null}
-        {rest.map((item) => (
-          <Select.Option key={item.value} value={item.value} textValue={item.label}>
-            <ListItem.Label>{item.label}</ListItem.Label>
-          </Select.Option>
-        ))}
-      </Select.Content>
-    </Select>
-  );
 }
 
 function Thumb({ item, onRemove, size = "md" }: { item: Attachment; onRemove?: () => void; size?: "sm" | "md" }) {

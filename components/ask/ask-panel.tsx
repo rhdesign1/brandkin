@@ -7,7 +7,8 @@ import { Add01Icon, AiMagicIcon, ArrowUp02Icon, Cancel01Icon, Copy01Icon, Radar0
 import { AttachAd } from "@/components/ask/attach-ad";
 import { RunCard } from "@/components/ask/run-card";
 import { RunSetup } from "@/components/ask/run-setup";
-import { hi } from "@/components/hugeicon";
+import { RunChips } from "@/components/run-chips";
+import { Hi, hi } from "@/components/hugeicon";
 import { RefThumb } from "@/components/ref-thumb";
 import { useStoredKit } from "@/components/use-brand-kit";
 import { droppedAd, holdsAd } from "@/lib/ad-drag";
@@ -334,19 +335,35 @@ export function AskTalk({ page = false }: { page?: boolean }) {
               }
             }}
           />
-          <div className="flex items-center justify-between">
-            <div className="flex min-w-0 items-center gap-ws-1">
-              <AttachAd disabled={attached.length >= MAX_ATTACHED} onPick={attach} />
-              {make ? <RunSetup /> : null}
+          {page ? (
+            // The Agent page: what Home's composer holds, in the same places. The round plus, the three choices, the round send.
+            <div className="flex items-center gap-ws-3">
+              <AttachAd round disabled={attached.length >= MAX_ATTACHED} onPick={attach} />
+              {/* On a phone the three choices scroll sideways instead of shrinking to one letter. */}
+              <div className="scroll-hide flex min-w-0 flex-1 items-center gap-ws-3 max-sm:overflow-x-auto max-sm:[&>*]:shrink-0 sm:justify-end">
+                {make ? <RunChips /> : null}
+              </div>
+              {busy && chat ? (
+                <button type="button" aria-label="Stop" className="home-send ml-ws-5" onClick={() => stop(chat.id)}><Hi icon={StopIcon} size={20} /></button>
+              ) : (
+                <button type="submit" aria-label={remixing ? (attached.length > 1 ? "Make ads" : "Remix") : "Send"} className="home-send ml-ws-5" disabled={!draft.trim() && !attached.length}><Hi icon={ArrowUp02Icon} size={20} /></button>
+              )}
             </div>
-            {busy && chat ? (
-              <IconButton type="button" icon={HaltIcon} aria-label="Stop" preset="filled" variant="primary" size="xs" className="ask-send" onClick={() => stop(chat.id)} />
-            ) : remixing ? (
-              <Button type="submit" size="sm" preset="filled" variant="primary" className="ask-remix"><Button.Icon icon={MakeIcon} />{attached.length > 1 ? "Make ads" : "Remix"}</Button>
-            ) : (
-              <IconButton type="submit" icon={SendIcon} aria-label="Send" preset="filled" variant="primary" size="xs" className="ask-send" disabled={!draft.trim() && !attached.length} />
-            )}
-          </div>
+          ) : (
+            <div className="flex items-center justify-between">
+              <div className="flex min-w-0 items-center gap-ws-1">
+                <AttachAd disabled={attached.length >= MAX_ATTACHED} onPick={attach} />
+                {make ? <RunSetup /> : null}
+              </div>
+              {busy && chat ? (
+                <IconButton type="button" icon={HaltIcon} aria-label="Stop" preset="filled" variant="primary" size="xs" className="ask-send" onClick={() => stop(chat.id)} />
+              ) : remixing ? (
+                <Button type="submit" size="sm" preset="filled" variant="primary" className="ask-remix"><Button.Icon icon={MakeIcon} />{attached.length > 1 ? "Make ads" : "Remix"}</Button>
+              ) : (
+                <IconButton type="submit" icon={SendIcon} aria-label="Send" preset="filled" variant="primary" size="xs" className="ask-send" disabled={!draft.trim() && !attached.length} />
+              )}
+            </div>
+          )}
         </div>
         {page ? <p className="ask-note">Adkin can make mistakes. Check an ad before you publish it.</p> : null}
       </form>

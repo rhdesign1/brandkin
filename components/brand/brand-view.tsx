@@ -12,7 +12,6 @@ import { AdsTab } from "@/components/brand/ads-tab";
 import { CompetitorsTab } from "@/components/brand/competitors-tab";
 import { EditPanel } from "@/components/brand/edit-panel";
 import { ProfileTab } from "@/components/brand/profile-tab";
-import { StrengthCard } from "@/components/brand/strength-card";
 import { suggestedVisuals, useVisuals, VisualsTab, VisualsUpload } from "@/components/brand/visuals-tab";
 import { VoiceTab } from "@/components/brand/voice-tab";
 import { Hi } from "@/components/hugeicon";
@@ -270,15 +269,13 @@ export function BrandView({ initial, initialTab, clerk, admin, profile }: { init
         </header>
         {error ? <InlineAlert className="mt-ws-9" status="error" persistent message={error} /> : null}
         {failed ? <InlineAlert className="mt-ws-9" status="error" persistent message="Your last change did not save. Check your connection and try again."><InlineAlert.Action onClick={flush}>Try again</InlineAlert.Action></InlineAlert> : null}
-        <div className="page-body">
-          <div className="min-w-0">
-            {tab === "profile" ? <ProfileTab kit={kit} onEdit={(next) => edit(next)} /> : null}
-            {tab === "voice" ? <VoiceTab kit={kit} onEdit={(next) => edit(next)} onUpdate={update} /> : null}
-            {tab === "visuals" ? <VisualsTab kit={kit} visuals={visuals} /> : null}
-            {tab === "competitors" ? <CompetitorsTab kit={kit} onUpdate={update} /> : null}
-            {tab === "ads" ? <AdsTab kit={kit} onUpdate={update} /> : null}
-          </div>
-          <aside aria-label="Brand strength"><StrengthCard kit={kit} tabs={TABS} onOpen={fill} /></aside>
+        {/* What is still missing is counted beside each section in the panel on the left, and asked for in the tables themselves. */}
+        <div className="mt-ws-13 min-w-0">
+          {tab === "profile" ? <ProfileTab kit={kit} onEdit={(next) => edit(next)} /> : null}
+          {tab === "voice" ? <VoiceTab kit={kit} onEdit={(next) => edit(next)} onUpdate={update} /> : null}
+          {tab === "visuals" ? <VisualsTab kit={kit} visuals={visuals} /> : null}
+          {tab === "competitors" ? <CompetitorsTab kit={kit} onUpdate={update} /> : null}
+          {tab === "ads" ? <AdsTab kit={kit} onUpdate={update} /> : null}
         </div>
       </div>
       <EditPanel panel={panel} field={field} kit={kit} onSave={update} onClose={() => setPanel(null)} />

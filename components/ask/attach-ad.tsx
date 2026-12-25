@@ -12,7 +12,7 @@ const AddIcon = hi(Add01Icon);
 const SHOWN = 12;
 
 /** Picks a library ad to ask about or to build on. Ads can also be dragged from the library onto the question. */
-export function AttachAd({ disabled, onPick }: { disabled: boolean; onPick: (ad: AskAttachment) => void }) {
+export function AttachAd({ disabled, onPick, round = false }: { disabled: boolean; onPick: (ad: AskAttachment) => void; /** The round plus of Home's composer, on the Agent page. */ round?: boolean }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [ads, setAds] = useState<AskAttachment[] | null>(null);
@@ -40,7 +40,9 @@ export function AttachAd({ disabled, onPick }: { disabled: boolean; onPick: (ad:
   return (
     <Popup open={open} onOpenChange={(next) => { setOpen(next); if (next) setQuery(""); }}>
       <Popup.Trigger asChild>
-        <IconButton type="button" icon={AddIcon} aria-label="Attach an ad" title={disabled ? "Four ads at most" : "Attach an ad"} disabled={disabled} preset="ghost" variant="secondary" size="xs" className="ask-icon" />
+        {round
+          ? <IconButton type="button" icon={AddIcon} aria-label="Attach an ad" title={disabled ? "Four ads at most" : "Attach an ad"} disabled={disabled} preset="border" variant="secondary" size="sm" className="home-plus" />
+          : <IconButton type="button" icon={AddIcon} aria-label="Attach an ad" title={disabled ? "Four ads at most" : "Attach an ad"} disabled={disabled} preset="ghost" variant="secondary" size="xs" className="ask-icon" />}
       </Popup.Trigger>
       <Popup.Container side="top" align="start" aria-label="Attach an ad" className="w-[320px] max-w-[calc(100vw-2rem)] p-ws-7">
         <div className="grid gap-ws-7">
