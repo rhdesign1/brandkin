@@ -243,7 +243,7 @@ An admin-only page: the original ad beside the blueprint drawn as labelled boxes
 - **Load the kit server side** from `brand_kits` by user. Ignore `body.kit`.
 - **Fonts:** upload WOFF2 or OTF per role and weight (new `BrandAssetKind` `font`), served only to the owner and embedded in server renders. If a font is missing, say so; do not substitute silently. Licensing stays the user's responsibility.
 - **Logos:** light and dark variants, uploadable, checked against both grounds. The current kit has no dark variant.
-- **Screenshots:** tag each with a feature name and a focus rectangle, so layouts can crop to one readable detail.
+- **Screenshots:** tag each with a feature name and a focus rectangle, so layouts can crop to one readable detail. Product screens and the rest of the brand's pictures live in the Visuals library below.
 - **Proof library:**
 
 ```sql
@@ -267,7 +267,69 @@ revoke all on table public.brand_proofs from anon, authenticated;
 
 Scraped proof arrives with `verified = false` and the user confirms it. Copy returns the proof IDs it used. A deterministic check extracts every number from the finished ad and rejects the ad if a number is not in a referenced, verified proof.
 
-- **Readiness gate:** before a run, compare the Type's needs (table 5.1 and `requires[]`) with the kit and say what is missing, with a link to fix it. Hide layouts the brand cannot fill.
+### Brand Visuals library (`/brand` -> Visuals tab)
+
+A brand's reusable pictures sit on `/brand` under a Visuals tab (Products & Visuals is an acceptable label). Product screens, product photos and other brand imagery live here, ready for generation.
+
+- **UI and workflow:** website onboarding and a later rescan fill the tab automatically. The user can also upload PNG, JPG, WebP or SVG at any time, to add extra product screens, product photos or brand graphics. Files go to the private `ads` bucket under `brand/<user>/`, served only to the owner, the same path as today's brand files.
+- **Approval:** website-extracted visuals arrive as suggested (`verified = false`, `status = 'suggested'`). The tab shows the top 8 to 12 pre-selected candidates. One click approves or removes a candidate; the user can also change its category or caption. This matches the proof-library pattern: ads use only approved visuals. Manual uploads default to approved (`verified = true`).
+
+**Two-stage website visual extraction**
+
+Junk from a marketing site (icons, tracking pixels, stock fluff) must never reach the tab. Filter first, then classify.
+
+*Stage 1: deterministic pre-filter, before any AI call.*
+- Crawl the homepage plus key product and feature pages, capped at 5 to 8 pages.
+- Collect candidate images from `<img>`, `<picture>`, OG and hero visuals, and optionally Playwright captures of rendered UI mockups.
+- Reject assets under 400 px on the short edge (customer logos collected separately may be smaller), extreme aspect ratios over 4:1, favicons, small icons, avatars, tracking pixels, blog thumbnails, low-res or blurry files, and duplicate hashes.
+- Deduplicate and cap the set sent to vision at the top 25 to 30 by size and prominence.
+
+*Stage 2: vision classifier and tagger.*
+- Run a cheap vision pass (Gemini Flash or Claude Haiku) over the remaining candidates.
+- Classify each as `product_ui`, `product_photo`, `hero_photo`, `customer_logo`, `person_photo`, `illustration` or `junk`.
+- Drop `junk`: generic stock fluff, decorative blobs and gradients, badges, unreadable collages, watermarked or low-craft images.
+- For kept assets extract `title` (short description), `feature_tag`, `surface_tone` (`light` | `dark` | `transparent`), `has_baked_text` (boolean), `focus_rect` (normalized crop box around the readable detail) and `quality_score` (1 to 10).
+- Surface only assets with `quality_score >= 6`.
+
+**Data model**
+
+A dedicated table is the clean store. Extending `brand_assets` is acceptable if that JSON stays the file of record; either way, access rules match `brand_proofs`.
+
+```sql
+create table if not exists public.brand_visuals (
+  id             uuid primary key default gen_random_uuid(),
+  user_id        text not null,
+  source         text not null check (source in ('website_scrape','upload')),
+  source_url     text,
+  storage_path   text not null,
+  kind           text not null check (kind in (
+                   'product_ui','product_photo','hero_photo',
+                   'customer_logo','person_photo','illustration')),
+  title          text,
+  feature_tag    text,
+  surface_tone   text check (surface_tone in ('light','dark','transparent')),
+  has_baked_text boolean not null default false,
+  focus_rect     jsonb,
+  width          int,
+  height         int,
+  quality_score  smallint check (quality_score between 1 and 10),
+  verified       boolean not null default false,
+  created_at     timestamptz not null default now()
+);
+alter table public.brand_visuals enable row level security;
+revoke all on table public.brand_visuals from anon, authenticated;
+```
+
+`junk` is dropped and never stored. `focus_rect` uses the same 0 to 1 shares as screenshot `focus` on `BrandAsset`.
+
+**How the generation engine uses Brand Visuals**
+
+- The planner receives approved visuals metadata alongside `brand_proofs`. It matches blueprints whose `requires[]` includes `product_screenshot`, `product_photo`, `photo`, `person_photo`, `illustration` or `customer_logos` by `kind`, `feature_tag` relevance to the brief, and `surface_tone` contrast with the layout ground.
+- Hard rule: when an approved `product_ui` or `product_photo` asset exists, an image model never invents product UI and never substitutes generic floating icons. The renderer places the real asset, cropped to `focus_rect`, inside the hybrid HTML/CSS layout.
+- The user can pin one or more visuals from `/brand` Visuals in the generation brief, or leave the planner to pick.
+- The readiness gate links straight to `/brand` Visuals when the chosen Type or blueprint needs a product visual the brand does not have.
+
+- **Readiness gate:** before a run, compare the Type's needs (table 5.1 and `requires[]`) with the kit and say what is missing, with a link to fix it. A missing product visual links to `/brand` Visuals. Hide layouts the brand cannot fill.
 
 ## 7. Reference-driven flow
 
@@ -314,6 +376,7 @@ The server rejects a run that has neither a Type nor 1 to 4 reference ads.
 | Embeddings | `gemini-embedding-2` |
 | Pictures | Gemini Nano Banana 3 (drafts), Nano Banana Pro `gemini-3-pro-image` (finals), **always with an explicit aspect ratio** |
 | Brand manual reading | Gemini (as today) |
+| Website visual classification | Gemini Flash or Claude Haiku (cheap vision) |
 
 Verify exact API model IDs before wiring them, and keep them in env variables. Retire Higgsfield for stills unless a blind A/B test favours it. Picture prompts keep `NO_TEXT_RULE` and pass the zone that must stay calm for text.
 
@@ -388,8 +451,9 @@ It needs a read blueprint of the followed ad. On 25 December 12 library ads are 
 ### Phase 3: critic, brand assets, Radar
 
 - [ ] Vision critic and one auto-revision.
-- [ ] Font upload, logo variants, tagged screenshots.
-- [ ] Proof library, number check, readiness gate.
+- [ ] Font upload, logo variants.
+- [ ] `/brand` Visuals tab: two-stage website visual extractor, manual uploads, approval of suggested visuals, planner integration.
+- [ ] Proof library, number check, readiness gate (missing product visuals link to `/brand` Visuals).
 - [ ] Radar vision reading, category summary, toggle, warnings, similarity guard.
 
 **Accept when:** no unverified number or substituted font can reach the user, and the evaluation score beats Phase 2.
