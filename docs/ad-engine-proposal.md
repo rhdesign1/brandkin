@@ -372,6 +372,19 @@ Verify exact API model IDs before wiring them, and keep them in env variables. R
 
 **Accept when:** every family renders in all sizes with long and short copy without failing a code check, preview equals export, and Robin rates at least 70% of the evaluation set usable.
 
+### Phase 2b: drawing in the followed ad's places (built 25 December)
+
+The families draw a clean ad, but every ad of one family has the same structure, and the critic marked how well an ad follows its reference at 2 or 3 of 5. An ad that follows a read library ad is now drawn in that ad's own places.
+
+- `lib/render/layout.ts` turns a blueprint's zones into a layout kept with the ad (`design.layout`): boxes as shares of the canvas, the part each holds, its type size from the cap height. No words or pictures of the followed ad.
+- `arrange()` places the new ad's parts on a canvas. Texts that stand under one another form a group, and a group gets all the room up to the next thing in its way, so a longer line than the followed ad had still fits. What the writer wrote and the followed ad has no place for (a body, a source line, a button) joins the main group. A picture goes in the largest place meant for one; text set on it gets a darkened picture behind it.
+- The renderer (`zoned()` in `lib/render/ad.tsx`) uses the same texts, names, fitting and checks as the families, so editing and export work unchanged.
+- It is used only where it is sound: for ten families (the ones whose content is a table, a list or a conversation keep their own layout), for sizes close in shape to the followed ad (1:1, 4:5 and 1.2:1 from a square; never a story from a square), and when the words fit at a size worth reading. Otherwise the family draws the ad.
+- The check falls back too: text that does not fit, a main line that came out too small, unreadable text, or a critic who finds no order in it, and the ad is drawn as its family and looked at again.
+- A layout without a picture gets one made where the followed ad has a place for it.
+
+It needs a read blueprint of the followed ad. On 25 December 12 library ads are read; reading the rest is the paid step of Phase 1.
+
 ### Phase 3: critic, brand assets, Radar
 
 - [ ] Vision critic and one auto-revision.

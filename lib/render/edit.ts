@@ -156,7 +156,9 @@ export function inLayout(variant: GeneratedVariant, family: FamilyId): Partial<G
   const design = designOf(variant);
   if (family === design.family) return {};
   const photo = FAMILIES[design.family].picture && !["split", "stack"].includes(design.family);
-  return { layout: family, design: { ...design, family, params: { ...defaultParams(family), ...(photo ? {} : { ground: design.params.ground }), upper: design.params.upper } } };
+  // Another layout is the person's choice: the places of the followed ad go with the old one.
+  const { layout: _places, ...rest } = design;
+  return { layout: family, design: { ...rest, family, params: { ...defaultParams(family), ...(photo ? {} : { ground: design.params.ground }), upper: design.params.upper } } };
 }
 
 /** Layouts whose ground or alignment is not the person's to choose: a photo, or a fixed set. */
@@ -165,5 +167,7 @@ export const hasAlign = (family: FamilyId) => !["photo_card", "quote", "checklis
 
 export function withParams(variant: GeneratedVariant, next: Partial<Pick<RenderParams, "ground" | "align">>): Partial<GeneratedVariant> {
   const design = designOf(variant);
-  return { design: { ...design, params: { ...design.params, ...next } } };
+  // Where the texts stand is set by the places of the followed ad. A person who sets it themselves gets the family's own layout.
+  const { layout: _places, ...rest } = design;
+  return { design: { ...(next.align && next.align !== design.params.align ? rest : design), params: { ...design.params, ...next } } };
 }

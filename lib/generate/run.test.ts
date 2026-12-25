@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { FIXTURE_AD, FIXTURE_SIZE, rawBlueprint } from "@/lib/blueprint/fixture";
+import { readBlueprint } from "@/lib/blueprint/shape";
 import type { Ad } from "../types";
 import { toReference } from "./references";
 import type { BrandProof } from "../proof/proofs";
@@ -67,4 +69,13 @@ void main();
   const other = { ...photo, family: "photo_card" as const };
   assert.equal(planAds(plan({ references: [other], archetypeNo: 6, found: true }))[0].layout, "comparison");
   assert.equal(planAds(plan({ references: [other], archetypeNo: 6 }))[0].layout, "photo_card");
+}
+{
+  // An ad that follows a read ad takes that ad's places with it, as long as it stays close to it and its layout can stand in them.
+  const built = readBlueprint(rawBlueprint(), FIXTURE_SIZE, FIXTURE_AD).blueprint;
+  const readAd = toReference(ad("z", "Ramp", { archetypeNo: 7, layout: "left_text_block" }), built);
+  const [close] = planAds(plan({ references: [readAd] }));
+  assert.deepEqual([close.layout, close.places?.zones.map((zone) => zone.role).join(" ")], ["split", "logo headline body photo"]);
+  assert.equal(planAds(plan({ references: [readAd], tightness: "looser" }))[0].places, null);
+  assert.equal(planAds(plan({ references: [toReference(ad("y", "Ramp", { archetypeNo: 7, layout: "left_text_block" }))] }))[0].places, null);
 }

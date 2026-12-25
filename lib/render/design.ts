@@ -4,6 +4,7 @@ import type { AdIcon } from "@/lib/generate/ad-icons";
 import type { AdColors, BrandKit, GeneratedVariant, KitButton, KitFont, KitLogo } from "@/lib/generate/types";
 import type { Box } from "@/lib/blueprint/shape";
 import { defaultParams, isFamily, type FamilyId, type RenderParams } from "@/lib/render/families";
+import { asLayout, type ZoneLayout } from "@/lib/render/layout";
 
 /** What one ad says and how it is drawn, apart from the brand it is drawn for. Kept with the ad, so it always comes back the same. */
 
@@ -31,7 +32,16 @@ export type Screen = { src: string; width: number; height: number; focus: Box | 
 /** Pictures the brand gave us. The generated one stays in the ad's imageUrl. */
 export type AdMedia = { screen?: Screen; person?: string; partner?: string; customers?: string[] };
 
-export type AdDesign = { family: FamilyId; params: RenderParams; extras: AdExtras; media: AdMedia; /** Proofs the ad stands on. */ proofs?: string[] };
+export type AdDesign = {
+  family: FamilyId;
+  params: RenderParams;
+  extras: AdExtras;
+  media: AdMedia;
+  /** Proofs the ad stands on. */
+  proofs?: string[];
+  /** Where the followed ad has its parts. With it the ad is drawn in those places; without it, as its family. */
+  layout?: ZoneLayout;
+};
 
 export type AdSpec = AdDesign & {
   headline: string;
@@ -185,5 +195,6 @@ export function asDesign(value: unknown): AdDesign | null {
   const family = asFamily(raw?.family);
   if (!raw || !family) return null;
   const proofs = (Array.isArray(raw.proofs) ? raw.proofs : []).map((item) => line(item, 60)).filter(Boolean).slice(0, 8);
-  return { family, params: asParams(raw.params, family), extras: asExtras(raw.extras), media: asMedia(raw.media), ...(proofs.length ? { proofs } : {}) };
+  const layout = asLayout(raw.layout);
+  return { family, params: asParams(raw.params, family), extras: asExtras(raw.extras), media: asMedia(raw.media), ...(proofs.length ? { proofs } : {}), ...(layout ? { layout } : {}) };
 }

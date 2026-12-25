@@ -45,6 +45,8 @@ export type SeenAd = {
   broken: string[];
   /** The brand's logo, or its name set as text where it has none. */
   logo: { shown: boolean; rect: { x: number; y: number; w: number; h: number } | null };
+  /** How it was laid out: in the places of the ad it follows ("zones"), or as its family. */
+  drawn: string;
 };
 
 /** What is really on the ad once it is drawn, in pixels of the ad. */
@@ -67,5 +69,6 @@ export function seeAd(root: HTMLElement): SeenAd {
     texts,
     broken: [...root.querySelectorAll("img")].filter((image) => !image.complete || !image.naturalWidth).map((image) => image.dataset.what || "picture"),
     logo: { shown: Boolean(logo && !(logo instanceof HTMLImageElement && !logo.naturalWidth)), rect: logo ? rectOf(logo.getBoundingClientRect()) : null },
+    drawn: root.dataset.drawn ?? "",
   };
 }

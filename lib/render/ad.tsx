@@ -7,7 +7,8 @@ import { contrast, luminance } from "@/lib/generate/kit-shape";
 import { safeGradient } from "@/lib/generate/paint";
 import { darkGround, INK, safeTracking } from "@/lib/generate/templates";
 import type { AdSpec, Screen } from "@/lib/render/design";
-import type { FamilyId } from "@/lib/render/families";
+import { FAMILIES, type FamilyId } from "@/lib/render/families";
+import { arrange, near, type Content, type Group, type Part, type Px, type Tone, type Under, type ZoneLayout } from "@/lib/render/layout";
 import { isTall, safeInsets } from "@/lib/render/zones";
 
 /*
@@ -161,7 +162,7 @@ function Logo({ c, ground = c.ground, size = 5, align = "left" }: { c: Ctx; grou
   return brand.name ? <span data-logo="" style={{ ...place, fontFamily: fontStack(brand.display?.family ?? brand.text?.family), fontSize: size * 0.86 * c.u, lineHeight: 1.25, fontWeight: 650, letterSpacing: "-0.02em", color: ground.ink, whiteSpace: "nowrap" }}>{brand.name}</span> : null;
 }
 
-function Cta({ c, ground = c.ground, align = "left" }: { c: Ctx; ground?: Ground; align?: "left" | "center" }) {
+function Cta({ c, ground = c.ground, align = "left" }: { c: Ctx; ground?: Ground; align?: "left" | "center" | "right" }) {
   const { cta, brand: { button, text } } = c.spec;
   if (!cta) return null;
   const outline = button.treatment === "outline";
@@ -171,7 +172,7 @@ function Cta({ c, ground = c.ground, align = "left" }: { c: Ctx; ground?: Ground
   if (!ground.photo && contrast(button.text, fill) < 4.5) fill = carrying(fill);
   const label = outline ? ground.ink : HEX.test(button.text) && fill.toLowerCase() === button.fill?.toLowerCase() && contrast(button.text, fill) >= 4.5 ? button.text : readable(fill);
   return (
-    <div data-role="cta" data-zone="cta" style={{ flex: "0 0 auto", alignSelf: align === "center" ? "center" : "flex-start", display: "inline-flex", alignItems: "center", whiteSpace: "nowrap", fontFamily: fontStack(text?.family), fontSize: Math.max(3.4 * c.u, c.px(28)), lineHeight: 1.2, fontWeight: 550, letterSpacing: "-0.01em", padding: `${1.9 * c.u}px ${3.4 * c.u}px`, background: outline ? "transparent" : fill, color: label, border: outline ? `${Math.max(2, 0.22 * c.u)}px solid ${ground.ink}` : "none", borderRadius: button.shape === "pill" ? 999 : button.shape === "square" ? 0 : Math.min(button.radiusPx, 14) * 0.32 * c.u, textTransform: button.casing === "upper" ? "uppercase" : undefined }}>
+    <div data-role="cta" data-zone="cta" style={{ flex: "0 0 auto", alignSelf: align === "center" ? "center" : align === "right" ? "flex-end" : "flex-start", display: "inline-flex", alignItems: "center", whiteSpace: "nowrap", fontFamily: fontStack(text?.family), fontSize: Math.max(3.4 * c.u, c.px(28)), lineHeight: 1.2, fontWeight: 550, letterSpacing: "-0.01em", padding: `${1.9 * c.u}px ${3.4 * c.u}px`, background: outline ? "transparent" : fill, color: label, border: outline ? `${Math.max(2, 0.22 * c.u)}px solid ${ground.ink}` : "none", borderRadius: button.shape === "pill" ? 999 : button.shape === "square" ? 0 : Math.min(button.radiusPx, 14) * 0.32 * c.u, textTransform: button.casing === "upper" ? "uppercase" : undefined }}>
       {cta}{button.hasIcon ? " →" : ""}
     </div>
   );
@@ -267,6 +268,25 @@ function Framed({ c, screen, width, height }: { c: Ctx; screen: Screen; width: n
   );
 }
 
+/** A result as a small card: what happened, and one line about it. */
+function NoteCard({ c, style }: { c: Ctx; style?: CSSProperties }) {
+  const note = c.spec.extras.note;
+  if (!note) return null;
+  const page = groundOf(c.spec, "page");
+  const card: Ground = isLight(page.base) ? page : { ...page, css: "#ffffff", base: "#ffffff", ink: INK, accent: contrast(page.accent, "#ffffff") >= 2 ? page.accent : INK, onAccent: "#ffffff" };
+  return (
+    <div data-fit-box="" style={{ flex: "0 0 auto", alignSelf: "flex-start", background: card.css, color: card.ink, borderRadius: Math.max(c.radius, 1.8 * c.u), padding: `${2.8 * c.u}px ${3.6 * c.u}px ${2.8 * c.u}px ${2.8 * c.u}px`, boxShadow: shadow(c), boxSizing: "border-box", ...style }}>
+      <div data-fit-inner="" style={{ display: "flex", alignItems: "center", gap: 2.6 * c.u }}>
+        <span style={{ width: 8 * c.u, height: 8 * c.u, borderRadius: "50%", background: card.accent, display: "grid", placeItems: "center", flex: "0 0 auto" }}><Mark c={c} kind="yes" color={card.onAccent} /></span>
+        <div style={{ minWidth: 0 }}>
+          <Text c={c} role="note" zone="note.title" size={3.9} weight={600} style={{ lineHeight: 1.2 }}>{note.title}</Text>
+          {note.detail ? <Text c={c} role="body" zone="note.detail" size={3} style={{ color: soft(card), marginTop: 0.4 * c.u }}>{note.detail}</Text> : null}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** A short line is set larger than a long one. */
 const sized = (c: Ctx, short: number, middle: number, long: number) => (c.spec.headline.length <= 32 ? short : c.spec.headline.length <= 64 ? middle : long);
 const heavy = (c: Ctx, least = 600) => Math.max(c.spec.brand.display?.weight ?? 600, least);
@@ -298,8 +318,6 @@ const DRAW: Record<FamilyId, (c: Ctx) => ReactNode> = {
   photo_card(c) {
     const { image, extras: { note } } = c.spec;
     if (!image) return DRAW.stack(c);
-    const page = groundOf(c.spec, "page");
-    const card: Ground = isLight(page.base) ? page : { ...page, css: "#ffffff", base: "#ffffff", ink: INK, accent: contrast(page.accent, "#ffffff") >= 2 ? page.accent : INK, onAccent: "#ffffff" };
     return (
       <Sheet c={c} ground={PHOTO}>
         <Picture c={c} style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }} />
@@ -307,17 +325,7 @@ const DRAW: Record<FamilyId, (c: Ctx) => ReactNode> = {
         <Area c={c} gap={3.6 * c.u}>
           <Logo c={c} ground={PHOTO} />
           <Fit anchor="top" gap={0} style={{ flex: "1 1 0" }}><Headline c={c} size={8.6} weight={heavy(c)} style={{ textAlign: "left" }} /></Fit>
-          {note ? (
-            <div data-fit-box="" style={{ flex: "0 0 auto", maxWidth: c.wide ? "62%" : "88%", alignSelf: "flex-start", background: card.css, color: card.ink, borderRadius: Math.max(c.radius, 1.8 * c.u), padding: `${2.8 * c.u}px ${3.6 * c.u}px ${2.8 * c.u}px ${2.8 * c.u}px`, boxShadow: shadow(c), boxSizing: "border-box" }}>
-              <div data-fit-inner="" style={{ display: "flex", alignItems: "center", gap: 2.6 * c.u }}>
-                <span style={{ width: 8 * c.u, height: 8 * c.u, borderRadius: "50%", background: card.accent, display: "grid", placeItems: "center", flex: "0 0 auto" }}><Mark c={c} kind="yes" color={card.onAccent} /></span>
-                <div style={{ minWidth: 0 }}>
-                  <Text c={c} role="note" zone="note.title" size={3.9} weight={600} style={{ lineHeight: 1.2 }}>{note.title}</Text>
-                  {note.detail ? <Text c={c} role="body" zone="note.detail" size={3} style={{ color: soft(card), marginTop: 0.4 * c.u }}>{note.detail}</Text> : null}
-                </div>
-              </div>
-            </div>
-          ) : <Cta c={c} ground={PHOTO} />}
+          {note ? <NoteCard c={c} style={{ maxWidth: c.wide ? "62%" : "88%" }} /> : <Cta c={c} ground={PHOTO} />}
         </Area>
       </Sheet>
     );
@@ -771,5 +779,152 @@ export function Ad({ spec, width, height }: { spec: AdSpec; width: number; heigh
     ground: groundOf(spec),
     radius: button.shape === "square" ? 0 : (button.shape === "pill" ? 2.4 : Math.min(button.radiusPx, 16) * 0.2) * u,
   };
-  return <div data-ad="" style={{ position: "relative", width, height, overflow: "hidden", textAlign: "left", fontFeatureSettings: "normal", WebkitFontSmoothing: "antialiased", boxSizing: "content-box" }}>{DRAW[spec.family](c)}</div>;
+  // An ad that follows a read ad is drawn in that ad's places, in the sizes that are close to its shape. Any other is drawn as its family.
+  let placed: ReactNode | null = null;
+  try {
+    placed = spec.layout && near(spec.layout, width, height) ? zoned(c, spec.layout) : null;
+  } catch {
+    // A reading no check foresaw must not cost the ad: its family can always draw it.
+    placed = null;
+  }
+  return <div data-ad="" data-drawn={placed ? "zones" : "family"} style={{ position: "relative", width, height, overflow: "hidden", textAlign: "left", fontFeatureSettings: "normal", WebkitFontSmoothing: "antialiased", boxSizing: "content-box" }}>{placed ?? DRAW[spec.family](c)}</div>;
+}
+
+/** The colour of a text by the part it plays in the followed ad, where the brand's colours let it be read. */
+function inkOf(tone: Tone, ground: Ground, large: boolean): string {
+  if (ground.photo) return ground.ink;
+  if (tone === "muted") return soft(ground, 0.8);
+  if (tone === "accent") return contrast(ground.accent, ground.base) >= (large ? 3 : 4.5) ? ground.accent : ground.ink;
+  return ground.ink;
+}
+
+/**
+ * The ad in the places of the ad it follows: every text, the logo, the button and the picture stand where that ad has
+ * them, in this brand's colours and type. Null when the places cannot hold this ad.
+ */
+function zoned(c: Ctx, layout: ZoneLayout): ReactNode | null {
+  const { spec } = c;
+  const { extras, media, family } = spec;
+  const stat = family === "stat" ? extras.stat : undefined;
+  if (family === "stat" && !stat) return null;
+  const event = family === "announcement" ? extras.event : undefined;
+  const quote = family === "quote" ? extras.quote : undefined;
+  const note = family === "photo_card" ? extras.note : undefined;
+  const content: Content = {
+    family,
+    headline: stat ? Boolean(stat.label && spec.headline && spec.headline !== stat.label) : Boolean(spec.headline),
+    body: FAMILIES[family].body && Boolean(spec.body),
+    // The card of a result takes the button's place.
+    cta: FAMILIES[family].cta && Boolean(spec.cta) && !note,
+    eyebrow: family === "announcement" && Boolean(extras.eyebrow),
+    stat: Boolean(stat),
+    source: Boolean(stat?.source),
+    byline: Boolean(quote),
+    note: Boolean(note),
+    event: Boolean(event?.when || event?.where),
+    picture: Boolean(spec.image) || spec.icons.length > 0,
+    screen: family === "ui_crop" && Boolean(media.screen),
+    person: family === "quote" && Boolean(media.person),
+    chars: { headline: spec.headline.length, body: spec.body.length, label: (stat?.label || spec.headline).length },
+  };
+  if (!stat && !content.headline) return null;
+  const plan = arrange(layout, content, { w: c.w, h: c.h, u: c.u, pad: c.pad });
+  if (!plan) return null;
+
+  const at = (box: Px): CSSProperties => ({ position: "absolute", left: box.x, top: box.y, width: box.w, height: box.h });
+  const round = Math.max(c.radius, 1.6 * c.u);
+  const groundAt = (under: Under): Ground => (under === "photo" ? PHOTO : under === "accent" ? panelOf(spec) : c.ground);
+  const dark = (share: number) => `rgba(8,9,14,${share})`;
+  const family0 = fontStack(spec.brand.text?.family);
+
+  const draw = (part: Part, group: Group, ground: Ground): ReactNode => {
+    const size = part.size / c.u;
+    const set: CSSProperties = { textAlign: group.align };
+    switch (part.kind) {
+      case "eyebrow":
+        return <Text c={c} role="eyebrow" zone="eyebrow" size={size} weight={600} style={{ ...set, lineHeight: 1.2, letterSpacing: part.upper ? "0.06em" : undefined, textTransform: part.upper ? "uppercase" : undefined, color: inkOf(part.tone, ground, false) }}>{extras.eyebrow}</Text>;
+      case "headline":
+        if (family === "quote") return <Text c={c} role="quote" zone="headline" font="display" size={size} weight={Math.min(spec.brand.display?.weight ?? 500, 550)} style={{ ...set, lineHeight: 1.16, textWrap: "pretty" }}>{spec.headline}</Text>;
+        return <Text c={c} role="headline" zone="headline" font="display" size={size} weight={part.heavy || ground.photo || family === "poster" ? heavy(c) : undefined} style={{ ...set, textTransform: part.upper || spec.params.upper ? "uppercase" : undefined, color: inkOf(part.tone === "accent" ? "accent" : "fg", ground, true), ...(family === "poster" ? { lineHeight: 0.96, letterSpacing: "-0.035em" } : {}) }}>{spec.headline}</Text>;
+      case "minor":
+        return <Text c={c} role="body" zone="headline" size={size} style={{ ...set, color: soft(ground), lineHeight: 1.3 }}>{spec.headline}</Text>;
+      case "body":
+        return <Text c={c} role="body" zone="body" size={size} style={{ ...set, color: soft(ground) }}>{spec.body}</Text>;
+      case "stat": {
+        const figure = stat?.figure ?? "";
+        return <Text c={c} role="stat" zone="stat.figure" font="display" size={Math.min(part.size, part.width / (Math.max(2, figure.length) * 0.6)) / c.u} min={120} weight={heavy(c, 650)} style={{ ...set, lineHeight: 0.9, letterSpacing: "-0.05em", whiteSpace: "nowrap", color: ground.photo ? ground.ink : ground.accent, marginLeft: group.align === "left" ? "-0.04em" : undefined }}>{figure}</Text>;
+      }
+      case "label":
+        return <Text c={c} role="headline" zone="stat.label" font="display" size={size} style={{ ...set, lineHeight: 1.12 }}>{stat?.label || spec.headline}</Text>;
+      case "source":
+        return <div data-role="source" data-zone="stat.source" style={{ ...set, fontFamily: family0, fontSize: Math.max(part.size, c.px(24)), lineHeight: 1.3, color: soft(ground) }}>Source: {stat?.source}</div>;
+      case "attribution":
+        if (!quote) return null;
+        return (
+          <div style={{ ...set, minWidth: 0, fontFamily: family0 }}>
+            <div data-role="attribution" data-zone={quote.name ? "quote.name" : "quote.company"} style={{ fontSize: Math.max(part.size * 1.1, c.px(30)), lineHeight: 1.3, fontWeight: 600 }}>{quote.name || quote.company}</div>
+            {quote.name && (quote.role || quote.company) ? <div data-role="attribution" data-zone={quote.role ? "quote.role" : "quote.company"} style={{ fontSize: Math.max(part.size * 0.92, c.px(28)), lineHeight: 1.35, color: soft(ground) }}>{[quote.role, quote.company].filter(Boolean).join(", ")}</div> : null}
+          </div>
+        );
+      case "event":
+        return (
+          <div style={{ ...set, fontFamily: family0, fontSize: Math.max(part.size, c.px(28)), lineHeight: 1.35, minWidth: 0 }}>
+            {(["when", "where"] as const).flatMap((key, index) => (event?.[key] ? <div key={key} data-role="fact" data-zone={`event.${key}`} style={index ? { color: soft(ground, 0.84) } : { fontWeight: 600 }}>{event[key]}</div> : []))}
+          </div>
+        );
+      case "note":
+        return <NoteCard c={c} />;
+      case "cta":
+        return <Cta c={c} ground={ground} align={group.align} />;
+    }
+  };
+
+  /** A row as wide as the room beside a mark, so that the mark keeps its own size and stands at its edge. */
+  const row = (box: Px, align: "left" | "center" | "right"): CSSProperties => {
+    const base: CSSProperties = { position: "absolute", top: box.y + box.h / 2, transform: "translateY(-50%)", display: "flex", flexDirection: "column" };
+    if (align === "left") return { ...base, left: box.x, right: c.pad.right };
+    if (align === "right") return { ...base, left: c.pad.left, right: c.w - (box.x + box.w) };
+    const middle = box.x + box.w / 2;
+    const half = Math.min(middle - c.pad.left, c.w - c.pad.right - middle);
+    return { ...base, left: middle - half, width: half * 2 };
+  };
+
+  return (
+    <Sheet c={c}>
+      {plan.panels.map((panel, index) => <div key={`panel${index}`} aria-hidden="true" style={{ ...at(panel.box), background: panel.tone === "accent" ? panelOf(spec).css : mix(c.ground.ink, c.ground.base, 0.06) }} />)}
+      {plan.shots.map((shot, index) => {
+        if (shot.kind === "screen") return media.screen ? <div key={`shot${index}`} style={{ position: "absolute", left: shot.box.x, top: shot.box.y }}><Framed c={c} screen={media.screen} width={shot.box.w} height={shot.box.h} /></div> : null;
+        if (shot.kind === "person") {
+          const side = Math.min(shot.box.w, shot.box.h);
+          return media.person ? <img key={`shot${index}`} data-what="portrait" src={media.person} alt="" style={{ position: "absolute", left: shot.box.x + (shot.box.w - side) / 2, top: shot.box.y + (shot.box.h - side) / 2, width: side, height: side, borderRadius: "50%", objectFit: "cover" }} /> : null;
+        }
+        return <Picture key={`shot${index}`} c={c} style={{ ...at(shot.box), borderRadius: shot.bleed ? 0 : round }} />;
+      })}
+      {plan.scrims.map((scrim, index) => {
+        const strong = Math.min(86, scrim.reach * 100 + 12);
+        const paint = scrim.side === "all" ? `linear-gradient(${dark(0.56)}, ${dark(0.56)})` : `linear-gradient(${scrim.side === "top" ? 180 : 0}deg, ${dark(0.84)} 0%, ${dark(0.6)} ${strong}%, ${dark(0)} ${Math.min(100, strong + 32)}%)`;
+        return <div key={`scrim${index}`} aria-hidden="true" style={{ ...at(scrim.box), background: paint }} />;
+      })}
+      {plan.groups.map((group, index) => {
+        const ground = groundAt(group.under);
+        const items = group.align === "center" ? "center" : group.align === "right" ? "flex-end" : "flex-start";
+        return (
+          <div key={`group${index}`} data-fit-box="" style={{ ...at(group.room), display: "flex", flexDirection: "column", justifyContent: group.anchor === "bottom" ? "flex-end" : "flex-start", color: ground.ink, minWidth: 0 }}>
+            <div data-fit-inner="" style={{ display: "flex", flexDirection: "column", alignItems: items, minWidth: 0 }}>
+              {group.parts.map((part, order) => <div key={`${part.kind}${order}`} style={{ marginTop: order ? part.gap : 0, maxWidth: part.width, minWidth: 0, display: "flex", flexDirection: "column", alignItems: items }}>{draw(part, group, ground)}</div>)}
+            </div>
+          </div>
+        );
+      })}
+      {plan.marks.map((mark, index) => {
+        const ground = groundAt(mark.under);
+        if (mark.kind === "logo") return <div key={`mark${index}`} style={row(mark.box, mark.align)}><Logo c={c} ground={ground} align={mark.align} size={Math.min(6.4, Math.max(3.8, mark.box.h / (1.25 * c.u)))} /></div>;
+        if (mark.kind === "cta") return <div key={`mark${index}`} style={row(mark.box, mark.align)}><Cta c={c} ground={ground} align={mark.align} /></div>;
+        // A card keeps the edge it stands nearest to: its foot in the lower half of the ad, its head in the upper.
+        const wide = Math.max(mark.box.w, 46 * c.u);
+        const low = mark.box.y + mark.box.h / 2 > c.h / 2;
+        return <div key={`mark${index}`} style={{ position: "absolute", left: Math.max(c.pad.left, Math.min(mark.box.x, c.w - c.pad.right - wide)), ...(low ? { bottom: c.h - (mark.box.y + mark.box.h) } : { top: mark.box.y }), maxWidth: wide, display: "flex", flexDirection: "column" }}><NoteCard c={c} /></div>;
+      })}
+    </Sheet>
+  );
 }

@@ -76,4 +76,26 @@ assert.deepEqual([designOf({ ...other, ...inLayout(other, "poster") }).family, d
 assert.equal(editDiff(other, other), null);
 assert.deepEqual(Object.keys(editDiff(adOf("headline"), other)!), ["ground"]);
 assert.equal(editGroups(adOf("before_after")).length, 3);
+
+{
+  // An ad that follows a read ad is drawn in that ad's places: the same texts, the same names for them, another structure.
+  const places = { ratio: 1, zones: [
+    { role: "photo" as const, box: { x: 0, y: 0.45, w: 1, h: 0.55 }, z: 0, align: "center" as const, tone: "bg" as const, size: 0, heavy: false, upper: false },
+    { role: "headline" as const, box: { x: 0.08, y: 0.08, w: 0.84, h: 0.2 }, z: 1, align: "center" as const, tone: "fg" as const, size: 0.05, heavy: true, upper: false },
+    { role: "logo" as const, box: { x: 0.06, y: 0.9, w: 0.2, h: 0.04 }, z: 2, align: "left" as const, tone: "fg" as const, size: 0, heavy: false, upper: false },
+  ] };
+  const plain = adOf("stack");
+  const placed = { ...plain, design: { ...designOf(plain), layout: places } };
+  const html = (variant: GeneratedVariant, width = 1080, height = 1080) => renderToStaticMarkup(<Ad spec={adSpec(variant, null)} width={width} height={height} />);
+  assert.match(html(placed), /data-drawn="zones"/);
+  assert.match(html(plain), /data-drawn="family"/);
+  assert.deepEqual([...zones(placed)].sort(), [...zones(plain)].sort());
+  // A far taller size is drawn as the family: shares of a square say nothing about a story.
+  assert.match(html(placed, 1080, 1920), /data-drawn="family"/);
+  // A layout or an alignment the person chooses themselves ends the followed ad's places; a ground does not.
+  assert.equal(inLayout(placed, "split").design?.layout, undefined);
+  assert.equal(withParams(placed, { align: "center" }).design?.layout, undefined);
+  assert.ok(withParams(placed, { ground: "dark" }).design?.layout);
+}
+
 console.log("edit ok");

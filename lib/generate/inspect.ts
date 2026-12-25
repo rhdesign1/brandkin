@@ -56,20 +56,26 @@ async function draw(variant: GeneratedVariant, input: InspectInput): Promise<Pic
 
 const brandLine = (kit: BrandKit | null) => kit ? `Brand: ${kit.name}${kit.category ? `, ${kit.category}` : ""}. Its colours: ${kit.colors.slice(0, 5).map((color) => `${color.hex} (${color.role})`).join(", ") || "not known"}. Its fonts: ${kit.fonts.map((font) => font.family).join(", ") || "not known"}.` : "";
 
-export type Repair = { params: Partial<RenderParams>; dropBody: boolean; /** Take a shorter headline that was written for this ad. */ shorter: boolean; copy: string | null; picture: string | null };
+export type Repair = { params: Partial<RenderParams>; dropBody: boolean; /** Take a shorter headline that was written for this ad. */ shorter: boolean; copy: string | null; picture: string | null; /** Leave the places of the followed ad and draw the ad as its family. */ plain: boolean };
 
 /** What to change. Faults that code found come first; the critic's wishes only fill in what those leave open. */
 export function repairOf(variant: GeneratedVariant, issues: Issue[], critique: Pick<Critique, "passed" | "fixes" | "scores"> | null): Repair {
-  const { family, params } = designOf(variant);
+  const { family, params, layout } = designOf(variant);
   const found = new Set(blocking(issues).map((issue) => issue.code));
-  const tight = found.has("overflow") || found.has("small_text") || found.has("safe_zone");
+  const cramped = found.has("overflow") || found.has("small_text") || found.has("safe_zone");
   const wish = critique && !critique.passed ? critique.fixes : null;
+  // The followed ad's places did not hold this ad: its text does not fit or cannot be read there, or the critic finds no order
+  // in it. The family's own layout was made for these words, so the ad is drawn in it before anything else is changed.
+  const unclear = Boolean(critique && !critique.passed && Math.min(critique.scores.hierarchy ?? 5, critique.scores.legibility ?? 5) < 3);
+  const plain = Boolean(layout) && (cramped || found.has("contrast") || unclear);
+  const tight = cramped && !plain;
   const next: Partial<RenderParams> = { ...wish?.params };
   if (tight) next.scale = Math.max(0.7, params.scale * 0.84);
-  if (found.has("contrast") && !FAMILIES[family].picture) next.ground = params.ground === "page" ? "dark" : "page";
-  if (found.has("contrast") && family === "photo_overlay") next.anchor = params.anchor === "bottom" ? "top" : "bottom";
+  if (found.has("contrast") && !plain && !FAMILIES[family].picture) next.ground = params.ground === "page" ? "dark" : "page";
+  if (found.has("contrast") && !plain && family === "photo_overlay") next.anchor = params.anchor === "bottom" ? "top" : "bottom";
   const mark = critique?.scores.picture ?? 5;
   return {
+    plain,
     params: next,
     dropBody: Boolean(variant.body) && FAMILIES[family].body && (tight || Boolean(wish?.dropBody)) && family !== "post",
     shorter: tight,
@@ -79,7 +85,7 @@ export function repairOf(variant: GeneratedVariant, issues: Issue[], critique: P
   };
 }
 
-export const isRepair = (repair: Repair) => Object.keys(repair.params).length > 0 || repair.dropBody || repair.shorter || Boolean(repair.copy) || Boolean(repair.picture);
+export const isRepair = (repair: Repair) => repair.plain || Object.keys(repair.params).length > 0 || repair.dropBody || repair.shorter || Boolean(repair.copy) || Boolean(repair.picture);
 
 const words = (line: string) => line.split(/\s+/).length;
 
@@ -105,7 +111,7 @@ async function repaired(variant: GeneratedVariant, repair: Repair, input: Inspec
     cta: variant.cta,
     imageUrl: picture ?? variant.imageUrl,
     colors: params.ground === design.params.ground ? variant.colors : palette(input.kit, params.ground),
-    design: { ...design, params },
+    design: repair.plain ? { ...(({ layout: _places, ...rest }) => rest)(design), params } : { ...design, params },
   };
   // New words pass the same rules as the first ones; where they do not, the old ones stay.
   const clean = cleanWords({ ...next, lines: [variant.headline, ...(variant.lines ?? [])] }, input);

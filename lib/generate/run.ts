@@ -19,6 +19,7 @@ import { quoteByline, type AdFormat, type BrandKit, type GeneratedVariant, type 
 import { mergeProofs, type BrandProof } from "@/lib/proof/proofs";
 import type { AdDesign } from "@/lib/render/design";
 import { defaultParams, FAMILIES, paramsOf, type RenderParams } from "@/lib/render/families";
+import { layoutOf, pictureZone, type ZoneLayout } from "@/lib/render/layout";
 import { ARCHETYPE_FULL, ARCHETYPE_NOTE } from "@/lib/taxonomy";
 
 const ARCHETYPES = [1, 4, 3, 10, 7];
@@ -174,7 +175,7 @@ export type RunPlan = {
 };
 
 /** `wanted` is the layout of the ad it follows; `layout` the one the brand can fill. */
-export type AdPlan = { reference: ReferenceAd | null; archetypeNo: number; wanted: AdLayout; layout: AdLayout; params: RenderParams };
+export type AdPlan = { reference: ReferenceAd | null; archetypeNo: number; wanted: AdLayout; layout: AdLayout; params: RenderParams; /** Where the followed ad has its parts, when it was read and the new ad stays close to it. */ places: ZoneLayout | null };
 
 /** The colour an ad stands on, as people would name it. */
 function groundColour(ground: Ground, kit: BrandKit | null): string | null {
@@ -205,7 +206,8 @@ export function planAds(input: Pick<RunPlan, "references" | "archetypeNo" | "fou
     const wanted = nth(input.layouts, index) ?? follows ?? nth(ready.length ? ready : own, index) ?? "split";
     const layout = fitting(wanted, stock, input.brief);
     const params = reference && follows ? paramsOf(layout, reference.built, fidelity) : defaultParams(layout);
-    return { reference, archetypeNo, wanted, layout, params: { ...params, ground: apartFrom(input.tilt?.colour ?? null, params.ground, input.kit) } };
+    const places = reference && follows && fidelity === "close" ? layoutOf(reference.built.blueprint, layout) : null;
+    return { reference, archetypeNo, wanted, layout, params: { ...params, ground: apartFrom(input.tilt?.colour ?? null, params.ground, input.kit) }, places };
   });
 }
 
@@ -338,10 +340,11 @@ export async function* streamBuild(input: RunPlan & {
   // Every card gets its own picture, drawn from what the card says. It starts with the copy and runs while the headline is chosen.
   const noImage = { url: null, provider: "mock" as const, prompt: "" };
   async function picture(index: number, scene: string | null): Promise<{ url: string | null; provider: string; prompt: string }> {
-    const { layout, params } = plans[index];
-    if (status.image === "mock" || !layoutHasImage(layout)) return noImage;
-    const prompt = picturePrompt(scene, layout, params, input.kit);
-    const making = generateSupportingImage(prompt, pictureRatio(layout, params, input.formats))
+    const { layout, params, places } = plans[index];
+    // A layout without a picture still gets one where the ad it follows has a place for it.
+    if (status.image === "mock" || !(layoutHasImage(layout) || (places && pictureZone(places)))) return noImage;
+    const prompt = picturePrompt(scene, layout, params, input.kit, places);
+    const making = generateSupportingImage(prompt, pictureRatio(layout, params, input.formats, places))
       .then(async (made) => ({ ...made, url: made.url && input.keepImage ? await input.keepImage(made.url) : made.url, prompt }))
       .catch((error) => { console.error("[build] picture failed:", error); return noImage; });
     return Promise.race([making, beat(Math.max(0, left())).then(() => noImage)]);
@@ -366,6 +369,7 @@ export async function* streamBuild(input: RunPlan & {
     const design: AdDesign = {
       family: layout,
       params,
+      ...(plans[index].places ? { layout: plans[index].places } : {}),
       extras: {
         ...draft.extras,
         ...(stat ? { stat: statOf(stat, draft.statLabel || draft.extras.stat?.label, input.kit) } : {}),

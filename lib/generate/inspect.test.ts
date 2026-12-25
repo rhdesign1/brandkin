@@ -74,4 +74,20 @@ assert.equal(repairOf(ad("checklist"), [issue("contrast")], null).params.ground,
 assert.equal(isRepair(repairOf(ad("split"), [issue("font", false)], poor && { ...poor, passed: true })), false);
 assert.equal(repairOf(ad("split", { imageUrl: "https://x.test/a.jpg", imagePrompt: "p" }), [], poor).picture, null);
 assert.ok(repairOf(ad("split", { imageUrl: "https://x.test/a.jpg", imagePrompt: "p" }), [], poor && { ...poor, scores: { picture: 1 } }).picture);
+
+{
+  // An ad drawn in the places of the ad it follows, where its text does not fit or cannot be read, is drawn as its family
+  // before anything else is tried: no smaller type, no other ground.
+  const places = { ratio: 1, zones: [{ role: "headline" as const, box: { x: 0.1, y: 0.1, w: 0.8, h: 0.2 }, z: 1, align: "left" as const, tone: "fg" as const, size: 0.05, heavy: false, upper: false }] };
+  const placed = (family: FamilyId) => { const made = ad(family, { body: "Long text." }); return { ...made, design: { ...made.design!, layout: places } }; };
+  const cramped = repairOf(placed("split"), [issue("overflow")], null);
+  assert.deepEqual([cramped.plain, cramped.shorter, cramped.dropBody, cramped.params.scale], [true, false, false, undefined]);
+  assert.deepEqual([repairOf(placed("checklist"), [issue("contrast")], null).plain, repairOf(placed("checklist"), [issue("contrast")], null).params.ground], [true, undefined]);
+  assert.equal(isRepair(cramped), true);
+  // A critic who finds no order in it says the same; one who only wants other words leaves the places as they are.
+  assert.equal(repairOf(placed("split"), [], poor).plain, true);
+  assert.equal(repairOf(placed("split"), [], poor && { ...poor, scores: { ...poor.scores, hierarchy: 4, legibility: 4 } }).plain, false);
+  assert.equal(repairOf(ad("split"), [issue("overflow")], null).plain, false);
+}
+
 console.log("inspect ok");
