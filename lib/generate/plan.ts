@@ -95,7 +95,7 @@ export function planAsk(input: PlanInput): string {
   const keyed = proofKeys(input.proofs);
   return [
     input.facts,
-    keyed.length ? `Facts by key:\n${keyed.map(({ key, proof }) => `${key} (${proof.kind}): ${proof.text.slice(0, 260)}`).join("\n")}` : "The brand has confirmed no facts, so no ad may lead with a number or a quote.",
+    keyed.length ? `Facts by key:\n${keyed.map(({ key, proof }) => `${key} (${proof.kind}): ${proof.text.slice(0, 260)}`).join("\n")}` : "The brand lists no facts, so no ad may lead with a number or a quote.",
     input.visuals?.length ? `The brand's own pictures by key:\n${input.visuals.map((item) => `${item.key} (${item.kind === "screen" ? "product screen" : "picture"}): ${item.label || "no description"}${item.feature ? `. Shows: ${item.feature}` : ""}`).join("\n")}` : "",
     input.brief ? `Brief: ${input.brief}` : "",
     input.tilt ?? "",

@@ -5,8 +5,8 @@ import type { BrandKit } from "@/lib/generate/types";
 import { mergeProofs, proofKey, type BrandProof } from "@/lib/proof/proofs";
 
 /**
- * The brand's proofs as the person sees them. `ready` is false until they are read, and stays false where nothing can be
- * confirmed yet: then every line of the kit counts, and there is nothing to ask about.
+ * The brand's proofs as the person sees them. `ready` is false until what was noted about them is read, and stays false
+ * where nothing can be kept: then a line's source cannot be changed.
  */
 export function useProofs(kit: BrandKit) {
   const [kept, setKept] = useState<BrandProof[] | null>(null);
@@ -22,7 +22,7 @@ export function useProofs(kit: BrandKit) {
 
   const proofs = useMemo(() => mergeProofs(kit, kept), [kit, kept]);
 
-  const change = useCallback(async (proof: BrandProof, patch: Partial<Pick<BrandProof, "verified" | "sourceNote" | "sourceUrl">>) => {
+  const change = useCallback(async (proof: BrandProof, patch: Partial<Pick<BrandProof, "sourceNote" | "sourceUrl">>) => {
     const next = { ...proof, ...patch };
     const key = proofKey(proof.kind, proof.text);
     const put = (value: BrandProof) => setKept((current) => [...(current ?? []).filter((item) => proofKey(item.kind, item.text) !== key), value]);

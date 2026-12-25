@@ -13,8 +13,8 @@ const kit = coerceBrandKit({
 })!;
 const [faster] = mergeProofs(kit, []).filter((proof) => proof.kind === "number");
 const [quote] = mergeProofs(kit, []).filter((proof) => proof.kind === "quote");
-// The person confirmed the first number and the quote, not the second number.
-const rules: WordRules = { kit, proofs: mergeProofs(kit, [{ ...faster, verified: true }, { ...quote, verified: true }]), brief: "Ads for 14 regional teams", guard: { names: ["Front"], texts: ["Every message lands in one shared place"] } };
+// The brand's proof holds the first number and the quote, not the second number.
+const rules: WordRules = { kit, proofs: [faster, quote], brief: "Ads for 14 regional teams", guard: { names: ["Front"], texts: ["Every message lands in one shared place"] } };
 const ad = (family: FamilyId, rest: Partial<GeneratedVariant> = {}, extras: AdExtras = {}): GeneratedVariant => ({
   id: "a", hook: "", archetypeNo: 1, archetype: "", format: formatById("li-1-1"), headline: "One inbox for every channel", body: "", cta: "See it", colors: { bg: "#ffffff", fg: "#111111", accent: "#4c3df5" }, imagePrompt: "", imageUrl: null,
   providers: { copy: "openai", image: "mock" }, design: { family, params: defaultParams(family), extras, media: {} }, layout: family, ...rest,
@@ -22,7 +22,7 @@ const ad = (family: FamilyId, rest: Partial<GeneratedVariant> = {}, extras: AdEx
 const codes = (variant: GeneratedVariant) => wordIssues(variant, rules).map((issue) => issue.code);
 
 assert.deepEqual(codes(ad("split", { headline: "Reply 62% faster", body: "Built for 14 regional teams." })), []);
-// A number the person has not confirmed is a fault wherever it stands.
+// A number that is not in the brand's proof is a fault wherever it stands.
 assert.deepEqual(codes(ad("split", { headline: "3x more bookings" })), ["number"]);
 assert.deepEqual(codes(ad("checklist", {}, { items: ["All channels", "Set up in 9 minutes", "Phone built in", "One bill"] })), ["number"]);
 assert.deepEqual(codes(ad("split", { body: "Better than Front." })), ["name"]);

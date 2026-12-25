@@ -30,7 +30,7 @@ assert.match(ask, /P1 \(number\): Customers close the month in 4 days instead of
 assert.match(ask, /Ad 0: Number with a source/);
 assert.match(ask, /Ad 1: .*It has a generated picture\./);
 assert.ok(!ask.includes("Ramp"));
-assert.match(planAsk({ ...input, proofs: [] }), /confirmed no facts/);
+assert.match(planAsk({ ...input, proofs: [] }), /lists no facts/);
 assert.deepEqual(proofKeys(input.proofs).map((item) => item.key), ["P1", "P2"]);
 
 // The plan names a proof by its key; a layout without a picture gets no scene; an empty angle is no plan.

@@ -7,7 +7,7 @@ import { designOf, type AdExtras } from "@/lib/render/design";
 
 /** The last look at what an ad says before it is shown: every number confirmed, no other company, and quotes word for word. */
 
-export type WordRules = { kit: BrandKit | null; /** Everything known about the brand; only confirmed lines count. */ proofs: BrandProof[]; brief: string; guard: Guard };
+export type WordRules = { kit: BrandKit | null; /** The lines the brand lists as its proof. */ proofs: BrandProof[]; brief: string; guard: Guard };
 
 const plain = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 const factsOf = (rules: WordRules) => rules.proofs.filter((proof) => proof.verified);
@@ -23,7 +23,7 @@ function isSaid(variant: GeneratedVariant, rules: WordRules): boolean {
 function issueOf(line: string, sources: string[], guard: Guard): Issue | null {
   const problem = lineProblem(line, sources, guard);
   const short = `“${line.slice(0, 60)}”`;
-  if (problem === "number") return { code: "number", message: `${short} uses ${strayNumbers([line], sources)[0]}, which is not among the confirmed numbers.`, blocking: true };
+  if (problem === "number") return { code: "number", message: `${short} uses ${strayNumbers([line], sources)[0]}, which is not among the brand's numbers.`, blocking: true };
   if (problem === "name") return { code: "name", message: `${short} names another company.`, blocking: true };
   return problem ? { code: "copied", message: `${short} repeats the wording of another company's ad.`, blocking: true } : null;
 }
@@ -40,7 +40,7 @@ export function wordIssues(variant: GeneratedVariant, rules: WordRules): Issue[]
   const isQuote = designOf(variant).family === "quote";
   const lines = wordsOf({ headline: isQuote ? "" : variant.headline, body: variant.body, cta: variant.cta, extras: writtenExtras(variant) });
   return [
-    ...(isQuote && !isSaid(variant, rules) ? [{ code: "quote" as const, message: "The quote is not among the confirmed quotes with this name.", blocking: true }] : []),
+    ...(isQuote && !isSaid(variant, rules) ? [{ code: "quote" as const, message: "The quote is not among the brand's quotes with this name.", blocking: true }] : []),
     ...lines.flatMap((line) => issueOf(line, sources, rules.guard) ?? []),
   ];
 }

@@ -2,11 +2,11 @@
 
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import type { IconSvgElement } from "@hugeicons/react";
-import { AiMagicIcon, ArrowRight01Icon, Bookmark01Icon, FingerPrintIcon, Home01Icon, LibraryIcon, Radar01Icon, Search01Icon, SidebarLeftIcon } from "@hugeicons/core-free-icons";
+import { AiChat02Icon, AiMagicIcon, ArrowRight01Icon, Bookmark01Icon, FingerPrintIcon, Home01Icon, LibraryIcon, Radar01Icon, Search01Icon, SidebarLeftIcon } from "@hugeicons/core-free-icons";
 import { Breadcrumbs, IconButton, Tooltip } from "@wideset/react";
-import { BookmarkSolid, HomeSolid, SolidIcon, LibrarySolid, MagicSolid, RadarSolid } from "@/components/side-icons";
+import { AgentSolid, BookmarkSolid, HomeSolid, SolidIcon, LibrarySolid, MagicSolid, RadarSolid } from "@/components/side-icons";
 import { Hi, hi } from "@/components/hugeicon";
 import { AccountMenu, ClerkAccount, SignInControl, type AccountProfile } from "@/components/account-menu";
 import { BrandNudge, useBrandStrength } from "@/components/brand/brand-nudge";
@@ -16,8 +16,7 @@ import { StudioHost } from "@/components/ask/studio-host";
 import { ProductMark } from "@/components/product-mark";
 import type { BrandKit } from "@/lib/generate/types";
 import { syncSaved } from "@/lib/shortlist";
-import { openChatOf } from "@/lib/ask/store";
-import { currentSession, openSession, restoreSets, useCanvasSlots, useCurrentSession, useRecents } from "@/lib/generate/canvas-store";
+import { restoreSets, useCanvasSlots, useCurrentSession, useRecents } from "@/lib/generate/canvas-store";
 
 export type SetupStep = { label: string; state: "done" | "on" | "idle" };
 export type ShellBrand = { name: string; detail: string; mark?: string };
@@ -154,47 +153,6 @@ function SideBrand({ active, open, kit }: { active: boolean; open: boolean; kit?
   return <SideLink href="/brand" label={label} icon={FingerPrintIcon} activeIcon={FingerPrintIcon} active={active} open={open} />;
 }
 
-const RECENTS_SHOWN = 5;
-/** Kept outside the component: every page mounts its own sidebar, and an opened list should stay open. */
-let allRecents = false;
-
-/** The sets of ads made lately, newest first, so a set can be opened again after leaving it. */
-function SideRecents() {
-  const recents = useRecents();
-  const [all, setAll] = useState(allRecents);
-  const current = useCurrentSession();
-  const pathname = usePathname();
-  if (!recents.length) return null;
-  const isOn = (id: string) => pathname === "/generated" && id === current;
-  const shown = all ? recents : recents.filter((item, index) => index < RECENTS_SHOWN || isOn(item.id));
-  return (
-    <nav className="side-recents" aria-label="Recents">
-      <div className="side-recents-title">Recents</div>
-      {shown.map((item) => {
-        const on = isOn(item.id);
-        return (
-          <Link
-            key={item.id}
-            href={`/generated?s=${item.id}`}
-            title={item.title}
-            aria-current={on ? "page" : undefined}
-            data-on={on || undefined}
-            className="side-recent"
-            onClick={() => { openSession(item.id); openChatOf(item.id); }}
-          >
-            {item.title}
-          </Link>
-        );
-      })}
-      {recents.length > RECENTS_SHOWN ? (
-        <button type="button" className="side-recent side-recents-more" aria-expanded={all} onClick={() => { allRecents = !all; setAll(!all); }}>
-          {all ? "See less" : "See more"}
-        </button>
-      ) : null}
-    </nav>
-  );
-}
-
 /** Search in the sidebar: focuses the library search where there is one, otherwise opens the library with it focused. */
 function SideSearch({ open }: { open: boolean }) {
   const router = useRouter();
@@ -315,7 +273,7 @@ export function AppShell({
   profile = undefined,
   kit = undefined,
 }: {
-  active?: "home" | "library" | "inbox" | "account" | "saved" | "generated" | "radar" | "brand";
+  active?: "home" | "library" | "inbox" | "account" | "saved" | "generated" | "radar" | "brand" | "agent";
   crumb: ReactNode;
   actions?: ReactNode;
   /** Kept for callers from the old setup sidebar; the shell no longer shows steps. */
@@ -352,9 +310,9 @@ export function AppShell({
           <SideLink href="/" label="Library" icon={LibraryIcon} activeIcon={LibrarySolid} active={active === "library"} open={open} />
           <SideLink href="/saved" label="Bookmarks" icon={Bookmark01Icon} activeIcon={BookmarkSolid} active={active === "saved"} open={open} />
           <SideLink href="/radar" label="Radar" icon={Radar01Icon} activeIcon={RadarSolid} active={active === "radar"} open={open} />
+          <SideLink href="/agent" label="Agent" icon={AiChat02Icon} activeIcon={AgentSolid} active={active === "agent"} open={open} />
           {showGenerated ? <SideLink href="/generated" label="Generated" icon={AiMagicIcon} activeIcon={MagicSolid} active={active === "generated"} open={open} badge={generated || null} /> : null}
         </nav>
-        <SideRecents />
         <div className="side-foot">
           <SideBrand active={active === "brand"} open={open} kit={kit} />
           <ProfileControl wide={open} admin={admin} clerk={clerk} profile={profile} brandName={current.name === "New brand" ? null : current.name} pending={pending} />
@@ -367,14 +325,15 @@ export function AppShell({
           <div className={`flex min-w-0 items-center ${actions ? "max-sm:max-w-[45%] max-sm:shrink-0" : ""}`}>{crumb}</div>
           <div className="flex-1" />
           <div className="scroll-hide flex items-center gap-ws-5 whitespace-nowrap max-sm:min-w-0 max-sm:overflow-x-auto max-sm:[&>*]:shrink-0">{actions}</div>
-          <AskButton />
+          <AskButton onPage={active === "agent"} />
         </div>
         <div className="app-body">
           {panel}
           <div className={scroll ? "min-h-0 min-w-0 flex-1 overflow-auto" : "flex min-h-0 min-w-0 flex-1 overflow-hidden"}>{children}</div>
         </div>
         </div>
-        <AskColumn />
+        {/* On the Agent page the talk is the page itself, so no second copy docks beside it. */}
+        {active === "agent" ? null : <AskColumn />}
       </div>
       <StudioHost />
     </div>

@@ -192,7 +192,16 @@ function Answer({ chat, message, last }: { chat: string; message: Extract<AskMes
   );
 }
 
-export function AskPanel() {
+/** Puts the cursor in the field of the Agent page: its New chat and the top bar's Ask Adkin both lead there. */
+export function focusAgentField() {
+  document.querySelector<HTMLTextAreaElement>(".agent .ask-field textarea")?.focus();
+}
+
+/**
+ * The talk itself: what was said, then the field. The column docked beside a page shows it under its own bar; the Agent
+ * page (`page`) shows it wide, with the chats listed in the panel on its left.
+ */
+export function AskTalk({ page = false }: { page?: boolean }) {
   const { chats, current, waiting, make } = useAsk();
   const kit = useStoredKit();
   const chat = chats.find((item) => item.id === current) ?? null;
@@ -239,20 +248,15 @@ export function AskPanel() {
   }
 
   return (
-    <aside
-      className="ask"
-      aria-label="Ask Adkin"
-      onKeyDown={(event) => {
-        // A menu or the ad picker takes its own Escape first.
-        if (event.key === "Escape" && !event.defaultPrevented && event.currentTarget.contains(event.target as Node)) closeAsk();
-      }}
-    >
-      <header className="ask-bar">
-        <h2 className="min-w-0 flex-1 truncate text-[13px] leading-[18px] font-medium text-ws-static-strong">{chat?.title ?? "New chat"}</h2>
-        <BarButton label="New chat" icon={NewIcon} onClick={() => { newChat(); field.current?.focus(); }} />
-        <PastChats chats={chats} current={current} />
-        <BarButton label="Close" icon={CloseIcon} onClick={closeAsk} />
-      </header>
+    <>
+      {page ? null : (
+        <header className="ask-bar">
+          <h2 className="min-w-0 flex-1 truncate text-[13px] leading-[18px] font-medium text-ws-static-strong">{chat?.title ?? "New chat"}</h2>
+          <BarButton label="New chat" icon={NewIcon} onClick={() => { newChat(); field.current?.focus(); }} />
+          <PastChats chats={chats} current={current} />
+          <BarButton label="Close" icon={CloseIcon} onClick={closeAsk} />
+        </header>
+      )}
 
       {chat ? (
         <div className="ask-scroll" role="log" aria-live="polite" aria-busy={busy}>
@@ -344,7 +348,24 @@ export function AskPanel() {
             )}
           </div>
         </div>
+        {page ? <p className="ask-note">Adkin can make mistakes. Check an ad before you publish it.</p> : null}
       </form>
+    </>
+  );
+}
+
+/** The chat docked beside a page. */
+export function AskPanel() {
+  return (
+    <aside
+      className="ask"
+      aria-label="Ask Adkin"
+      onKeyDown={(event) => {
+        // A menu or the ad picker takes its own Escape first.
+        if (event.key === "Escape" && !event.defaultPrevented && event.currentTarget.contains(event.target as Node)) closeAsk();
+      }}
+    >
+      <AskTalk />
     </aside>
   );
 }

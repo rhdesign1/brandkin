@@ -32,12 +32,15 @@ function shortHash(text: string): string {
   return state.toString(36);
 }
 
-/** The kit's own lines as proofs, none of them confirmed yet. */
+/**
+ * The kit's own lines as proofs. Every line listed in the brand counts (Robin, 25 Dec 2026: no confirming line by line;
+ * a wrong one is changed or taken out in the brand's editor).
+ */
 export function kitProofs(kit: BrandKit | null): BrandProof[] {
   if (!kit) return [];
   const site = siteOf(kit);
   const make = (kind: ProofKind, text: string, rest: Partial<BrandProof> = {}): BrandProof => ({
-    id: `kit-${shortHash(proofKey(kind, text))}`, kind, text, value: "", person: "", role: "", company: "", sourceUrl: site ? `https://${site}` : "", sourceNote: "", verified: false, ...rest,
+    id: `kit-${shortHash(proofKey(kind, text))}`, kind, text, value: "", person: "", role: "", company: "", sourceUrl: site ? `https://${site}` : "", sourceNote: "", verified: true, ...rest,
   });
   const lines = [...kit.proof, ...kit.claims].map((line) => line.replace(/\s+/g, " ").trim()).filter(Boolean).map((line) => {
     const value = figureIn(line);
@@ -52,15 +55,15 @@ export function kitProofs(kit: BrandKit | null): BrandProof[] {
   });
 }
 
-/** The kit's lines with what the person confirmed about them. Without the table everything in the kit counts, as it did before. */
+/** The kit's lines with what the person noted about them: where a number comes from. A kept row never takes a line out. */
 export function mergeProofs(kit: BrandKit | null, kept: BrandProof[] | null): BrandProof[] {
   const own = kitProofs(kit);
-  if (!kept) return own.map((proof) => ({ ...proof, verified: true }));
+  if (!kept) return own;
   const known = new Map(kept.map((proof) => [proofKey(proof.kind, proof.text), proof]));
   const merged = own.map((proof) => {
     const found = known.get(proofKey(proof.kind, proof.text));
     known.delete(proofKey(proof.kind, proof.text));
-    return found ? { ...proof, id: found.id, verified: found.verified, sourceUrl: found.sourceUrl || proof.sourceUrl, sourceNote: found.sourceNote } : proof;
+    return found ? { ...proof, id: found.id, sourceUrl: found.sourceUrl || proof.sourceUrl, sourceNote: found.sourceNote } : proof;
   });
   // Awards have no place in the kit; the rest without one is a line that was edited or removed.
   return [...merged, ...[...known.values()].filter((proof) => proof.kind === "award")];

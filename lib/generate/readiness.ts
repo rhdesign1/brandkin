@@ -11,7 +11,7 @@ import { FAMILIES, FAMILY_IDS, type FamilyId } from "@/lib/render/families";
 
 export type Person = { name: string; role: string; src: string };
 export type Stock = {
-  /** Confirmed lines only. */
+  /** The lines the brand lists. */
   numbers: BrandProof[];
   quotes: BrandProof[];
   facts: BrandProof[];
@@ -21,8 +21,6 @@ export type Stock = {
   customers: string[];
   partners: { name: string; src: string }[];
   people: Person[];
-  /** Lines the kit has but nobody confirmed. */
-  open: { numbers: number; quotes: number };
 };
 
 const screenOf = (asset: BrandAsset): Screen & { label: string; feature: string } => ({ src: assetSrc(asset.key), width: asset.width ?? 1600, height: asset.height ?? 1000, focus: asset.focus ?? null, label: asset.label ?? "", feature: asset.feature ?? "" });
@@ -46,7 +44,6 @@ export function stockOf(kit: BrandKit | null, proofs: BrandProof[]): Stock {
       const [name = "", ...role] = (asset.label ?? "").split(",").map((part) => part.trim());
       return { name, role: role.join(", "), src: assetSrc(asset.key) };
     }),
-    open: { numbers: proofs.filter((proof) => !proof.verified && proof.kind === "number").length, quotes: proofs.filter((proof) => !proof.verified && proof.kind === "quote").length },
   };
 }
 
@@ -94,15 +91,11 @@ export function gapOf(need: Requirement, stock: Stock): Gap {
   switch (need) {
     case "proof_number":
     case "proof_source":
-      return stock.open.numbers
-        ? { need, text: `Number ads need a number you have confirmed. ${stock.open.numbers === 1 ? "One from your site is" : `${stock.open.numbers} from your site are`} waiting for you.`, action: "Confirm a number", href: "/brand?tab=voice" }
-        : { need, text: "Number ads need a real number about your product and where it comes from.", action: "Add a number", href: "/brand?add=proof" };
+      return { need, text: "Number ads need a real number about your product and where it comes from.", action: "Add a number", href: "/brand?add=proof" };
     case "quote":
-      return stock.open.quotes
-        ? { need, text: "Quote ads need a customer quote you have confirmed.", action: "Confirm a quote", href: "/brand?tab=voice" }
-        : { need, text: "Quote ads need a real quote with the customer's name and company.", action: "Add a quote", href: "/brand?add=quotes" };
+      return { need, text: "Quote ads need a real quote with the customer's name and company.", action: "Add a quote", href: "/brand?add=quotes" };
     case "product_screenshot":
-      return { need, text: "Product ads show your real screen. Adkin never draws one.", action: "Add a screenshot", href: files };
+      return { need, text: "Product ads show your real screen. Adkin never draws one.", action: "Add a screenshot", href: "/brand?tab=visuals" };
     case "customer_logos":
       return { need, text: "A customer wall needs at least three customer logos.", action: "Add logos", href: files };
     case "partner_logo":

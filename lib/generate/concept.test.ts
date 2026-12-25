@@ -23,18 +23,21 @@ const kit = coerceBrandKit({
   business: { summary: "Cue brings every channel into one inbox. It works with your phones.", customers: ["Acme"], competitors: [{ name: "Front", domain: "front.com" }], products: [{ name: "Inbox", detail: "All channels in one place" }, { name: "Calls", detail: "Phone next to chat" }, { name: "Reports", detail: "See who waits" }] },
 })!;
 
-// Without the table the kit's lines count as they did; with it only what the person confirmed.
+// Every line the brand lists counts, with the table or without it: nothing waits for a yes.
 assert.ok(mergeProofs(kit, null).every((proof) => proof.verified));
-assert.ok(mergeProofs(kit, []).every((proof) => !proof.verified));
+assert.ok(mergeProofs(kit, []).every((proof) => proof.verified));
 const [first] = kitProofs(kit);
 assert.deepEqual([first.kind, first.value, first.sourceUrl], ["number", "196%", "https://cuedesk.com"]);
 const kept: BrandProof = { ...first, id: "db1", verified: true, sourceNote: "Customer survey, 2026" };
 assert.equal(mergeProofs(kit, [kept])[0].id, "db1");
-// A line that was changed is another line, and nobody has confirmed it.
-assert.equal(mergeProofs({ ...kit, proof: ["300% higher response rates"] }, [kept])[0].verified, false);
+assert.equal(mergeProofs(kit, [kept])[0].sourceNote, "Customer survey, 2026");
+// A line that was changed is another line: it counts, and the old one's source does not follow it. A kept "no" takes nothing out.
+assert.deepEqual([mergeProofs({ ...kit, proof: ["300% higher response rates"] }, [kept])[0].verified, mergeProofs({ ...kit, proof: ["300% higher response rates"] }, [kept])[0].sourceNote], [true, ""]);
+assert.equal(mergeProofs(kit, [{ ...kept, verified: false }])[0].verified, true);
 assert.equal(proofKey("quote", "“One  inbox.”"), proofKey("quote", "one inbox."));
 
-const bare = stockOf(kit, mergeProofs(kit, []));
+const unproven = { ...kit, proof: [], claims: [], quotes: [] };
+const bare = stockOf(unproven, mergeProofs(unproven, []));
 const full = stockOf(kit, mergeProofs(kit, null));
 assert.equal(fitting("stat", bare), "headline");
 assert.equal(fitting("stat", bare, "We cut costs by 40%"), "stat");
@@ -42,7 +45,7 @@ assert.equal(fitting("stat", full), "stat");
 assert.equal(fitting("ui_crop", full), "split");
 assert.equal(fitting("logo_wall", full), "headline");
 assert.deepEqual(gapsFor(3, bare).map((gap) => gap.need), ["proof_number"]);
-assert.match(gapsFor(3, bare)[0].text, /waiting for you/);
+assert.match(gapsFor(3, bare)[0].text, /real number/);
 assert.deepEqual(gapsFor(3, full), []);
 // A type another layout can carry has no gap.
 assert.deepEqual(gapsFor(1, bare), []);

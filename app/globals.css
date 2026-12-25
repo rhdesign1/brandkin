@@ -401,55 +401,6 @@ html[data-sidebar="open"] .side-icon {
   background: #0f0f0f;
   box-shadow: 0 0 0 1.5px #f5f5f5;
 }
-/* Recents: the sets of ads made lately, under the main links. Only in the open sidebar. */
-.side-recents {
-  display: none;
-  flex-direction: column;
-  gap: 2px;
-  min-height: 0;
-  margin-top: 20px;
-  padding: 0 8px;
-  overflow-y: auto;
-  scrollbar-width: none;
-}
-html[data-sidebar="open"] .side-recents {
-  display: flex;
-}
-.side-recents-title {
-  padding: 0 8px 6px;
-  color: #8f8f8f;
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 500;
-}
-.side-recent {
-  display: block;
-  flex: none;
-  padding: 7px 8px;
-  border-radius: 8px;
-  color: #5c5c5c;
-  font-size: 13px;
-  line-height: 18px;
-  font-weight: 450;
-  letter-spacing: -0.13px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  transition: background 120ms ease, color 120ms ease;
-}
-.side-recent:hover {
-  background: rgb(0 0 0 / 0.05);
-  color: #0f0f0f;
-}
-.side-recent[data-on] {
-  background: rgb(0 0 0 / 0.05);
-  color: #0f0f0f;
-}
-.side-recents-more {
-  color: #8f8f8f;
-  text-align: left;
-  cursor: pointer;
-}
 /* The brand card above the account: a grey tray with a white card in it, a small checklist (Figma 240:365). */
 .side-nudge {
   margin: 8px -10px 4px -8px;
@@ -2956,6 +2907,14 @@ p.ask-text {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.sub-group {
+  flex: none;
+  padding: 20px 8px 6px;
+  color: var(--ws-hint);
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: -0.02em;
+}
 .sub-count {
   flex: none;
   color: var(--ws-faint);
@@ -3064,14 +3023,16 @@ p.ask-text {
     overflow-x: auto;
     overflow-y: hidden;
   }
-  .sub-title {
+  .sub-title,
+  .sub-group {
     display: none;
   }
   .sub-link {
     width: auto;
+    max-width: 220px;
   }
   .sub-link > span:first-of-type {
-    flex: none;
+    flex: 0 1 auto;
   }
 }
 
@@ -3182,4 +3143,106 @@ p.ask-text {
 }
 .visual-all.visual-all:hover {
   color: var(--ws-ink);
+}
+
+/* ── Agent (Figma 289:315) ── The talk on a page of its own: a 720 px column in the middle, the field at its foot.
+   It is the docked chat's own markup, so only what the wide page changes is set here. */
+.agent {
+  --agent-side: max(40px, calc((100% - 720px) / 2));
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+.agent .ask-scroll {
+  gap: 24px;
+  padding: 28px var(--agent-side) 20px;
+}
+.agent .ask-new {
+  justify-content: center;
+}
+.agent .ask-new > :first-child {
+  margin-top: 0;
+}
+.agent .ask-new h3 {
+  font-size: 20px;
+  line-height: 28px;
+}
+.agent .ask-bubble {
+  max-width: min(480px, 88%);
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: var(--ws-soft);
+  box-shadow: inset 0 0 0 0.5px var(--ws-edge);
+  font-weight: 400;
+  line-height: 20px;
+}
+.agent .ask-text {
+  color: var(--ws-body);
+}
+.agent p.ask-text {
+  color: var(--ws-muted);
+}
+/* Four ads side by side where there is room, two where there is not. */
+.agent .ask-run {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  max-width: none;
+  gap: 12px;
+}
+.agent .ask-made.ask-made {
+  border-radius: var(--radius-ws-card);
+}
+.agent .ask-compose {
+  padding: 0 var(--agent-side) 20px;
+}
+.agent .ask-box {
+  gap: 20px;
+  padding: 16px 12px 12px;
+  border-radius: 20px;
+  box-shadow: 0 0 0 1px #e3e3e3;
+}
+.agent .ask-box:focus-within {
+  box-shadow: 0 0 0 1px #c9c9c9;
+}
+.agent .ask-box[data-over] {
+  box-shadow: 0 0 0 1.5px var(--ws-ink);
+}
+.agent .ask-field textarea {
+  padding: 0 6px;
+  font-size: 15px;
+  line-height: 22px;
+}
+.agent .ask-send.ask-send {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+}
+.ask-note {
+  margin-top: 8px;
+  color: var(--ws-faint);
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+}
+@media (max-width: 639px) {
+  .agent {
+    --agent-side: 16px;
+  }
+}
+
+/* A line of proof: where it comes from can be noted on it. The control shows when the line is pointed at or focused, and always on touch. */
+.proof-act.proof-act {
+  flex: none;
+  margin-block: -4px;
+  color: var(--ws-quiet);
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.proof-line:is(:hover, :focus-within) .proof-act,
+.proof-act[data-open] {
+  opacity: 1;
+}
+@media (pointer: coarse) {
+  .proof-act.proof-act { opacity: 1; }
 }
