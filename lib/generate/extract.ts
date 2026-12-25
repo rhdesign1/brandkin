@@ -551,7 +551,7 @@ async function readPage(page: import("playwright").Page): Promise<PageFacts> {
       icons,
       ogImage: abs(og ? og.getAttribute("content") : null),
       links: Array.from(document.querySelectorAll("a[href]")).map((node) => node.href),
-      customerLogos: Array.from(new Set(Array.from(document.querySelectorAll("main img, section img")).filter((img) => !img.closest("header, nav, footer")).map((img) => (img.getAttribute("alt") || "").replace(/\\s*(logo|logotype|icon)\\s*$/i, "").trim()).filter((alt) => alt.length > 1 && alt.length < 40 && !/^(image|photo|picture|screenshot|avatar|hero)/i.test(alt)))).slice(0, 24),
+      customerLogos: Array.from(new Set(Array.from(document.querySelectorAll("main img, section img")).filter((img) => { if (img.closest("header, nav, footer")) return false; const box = img.getBoundingClientRect(); return box.height > 0 && box.height <= 80 && box.width >= 40 && box.width >= box.height * 1.25; }).map((img) => (img.getAttribute("alt") || "").replace(/\\s*(logo|logotype|icon)\\s*$/i, "").trim()).filter((alt) => alt.length > 1 && alt.length < 40 && !/^(image|photo|picture|screenshot|avatar|hero)/i.test(alt)))).slice(0, 24),
       quoteBlocks,
     };
   `) as () => PageFacts);
@@ -704,7 +704,8 @@ async function summarize(kit: BrandKit, notes: string, logoAlts: string[], quote
       positioning: parsed.positioning,
       problem: parsed.problem,
       edge: parsed.edge,
-      customers: companyNames([...(parsed.customers ?? []).map(String), ...logoAlts]),
+      // Someone who is quoted is a person, not a customer's name.
+      customers: companyNames([...(parsed.customers ?? []).map(String), ...logoAlts].filter((name) => !(kit.quotes ?? []).some((quote) => quote.name && quote.name.toLowerCase() === String(name).toLowerCase()))),
     });
     kit.summaryProvider = composed?.provider === "anthropic" ? "anthropic" : "gemini";
     kit.notes.push(`The business profile was summarized by ${composed?.provider === "anthropic" ? "Claude" : composed?.provider === "openai" ? "Astra" : "Gemini"} from the crawled pages.`);
