@@ -293,7 +293,7 @@ export async function* streamBuild(input: RunPlan & {
       [
         adPrompt(input, plan, index, plans.length, angle, proof),
         angle ? "" : setRule(layouts, index),
-        stat ? `The ad is this fact: "${stat.text}". Its number, ${stat.value}, stands very large, and stat.label reads on from it. The headlines are one more line under the two: they say what the fact means for the buyer's work, and repeat neither the number nor the words of the fact.` : "",
+        stat ? `The ad is this fact: "${stat.text}". Its number, ${stat.value}, stands very large, and stat.label reads on from it. The headlines are one more line under the two: they say what the fact means for the buyer's work, and repeat neither the number nor the words of the fact. Someone who reads only the number, the label and that line must know what was measured: where the fact's own words leave it out (which work took the days, what rose by the percent), the label names it, and if the label cannot, the headline does.` : "",
       ].filter(Boolean).join(" "),
       { json: true, task: "copy", thinking: modelChoice().copyEffort ?? "LOW", timeoutMs },
     ).catch(() => null);
