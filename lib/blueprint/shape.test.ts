@@ -24,9 +24,12 @@ assert.match(read({ craftScore: "high" }).problem!, /scores/);
 
 // Nothing of the ad itself gets through.
 const copy = rawBlueprint().copy as Record<string, unknown>;
-assert.match(read({ copy: { ...copy, formula: "Close [THING] in 3 days" } }).problem!, /number/);
-assert.match(read({ copy: { ...copy, formula: "Ramp for [AUDIENCE]" } }).problem!, /advertiser/);
-assert.match(read({ copy: { ...copy, formula: "Close the books in [TIME]" } }).problem!, /wording/);
+// A headline shape that holds the ad's number, its advertiser or a run of its words is left out. The reading stays: its zones name nobody.
+for (const formula of ["Close [THING] in 3 days", "Ramp for [AUDIENCE]", "Close the books in [TIME]"]) {
+  const kept = read({ copy: { ...copy, formula } });
+  assert.deepEqual([kept.problem, kept.blueprint?.copy.formula, (kept.blueprint?.zones.length ?? 0) > 0], [null, "", true]);
+}
+assert.equal(read({ copy: { ...copy, formula: "[OUTCOME] without [PAIN]" } }).blueprint?.copy.formula, "[OUTCOME] without [PAIN]");
 const visual = rawBlueprint().visual as Record<string, unknown>;
 assert.equal(read({ visual: { ...visual, brief: "Ramp card on a table, 3 receipts, soft light from the left" } }).blueprint?.visual.brief, "the brand card on a table, soft light from the left");
 assert.equal(read({ copy: { ...copy, slots: [{ name: "Ramp users", kind: "audience", words: 2 }] } }).blueprint?.copy.slots.length, 0);

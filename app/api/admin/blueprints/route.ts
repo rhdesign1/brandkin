@@ -51,7 +51,8 @@ export async function POST(request: Request) {
       const [{ ads }, known] = await Promise.all([loadAds(), listBlueprints(true)]);
       const named = Array.isArray(body.ids) ? new Set(body.ids.filter((id): id is string => typeof id === "string").slice(0, 200)) : null;
       const unread = toRead(ads, known, new Set());
-      const next = named ? unread.filter((ad) => named.has(ad.id)).slice(0, NOW_SIZE) : sampleAds(unread, NOW_SIZE);
+      // A named ad is read again as long as no reading of it stands, however often it failed before.
+      const next = named ? ads.filter((ad) => named.has(ad.id) && (!known.has(ad.id) || known.get(ad.id)?.status === "failed")).slice(0, NOW_SIZE) : sampleAds(unread, NOW_SIZE);
       if (!next.length) return Response.json({ ok: 0, failed: 0, usd: 0, by: null, vectors: false, problems: [], asked: [] });
       return Response.json({ ...(await readNow(next, known)), asked: next.map((ad) => ad.id) });
     }

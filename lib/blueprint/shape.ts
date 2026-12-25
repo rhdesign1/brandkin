@@ -167,7 +167,8 @@ const bad = (problem: string): Reading => ({ blueprint: null, problem });
 
 /**
  * The model's answer as a blueprint, or what is wrong with it. Everything the ad itself says is looked for in the free text:
- * a picture brief loses the parts that hold it, a headline formula that holds it is refused.
+ * a picture brief loses the parts that hold it, and a headline formula that holds it is left out. The ad's zones say nothing
+ * of whose ad it is, so the reading is kept for them.
  */
 export function readBlueprint(value: unknown, size: { width: number; height: number }, ad: LeakSource): Reading {
   const raw = (value && typeof value === "object" ? value : {}) as Record<string, any>;
@@ -208,10 +209,9 @@ export function readBlueprint(value: unknown, size: { width: number; height: num
 
   const hookType = oneOf(raw.copy?.hookType, HOOKS);
   if (!hookType) return bad("Unknown hook type");
-  const formula = String(raw.copy?.formula ?? "").replace(/\s+/g, " ").trim().slice(0, 160);
-  if (/\d/.test(formula)) return bad("The headline formula holds a number");
-  if (namesCompany(formula, ad.company)) return bad("The headline formula names the advertiser");
-  if (sharesWording(formula.replace(/\[[^\]]*\]/g, " | "), ad.texts)) return bad("The headline formula repeats the ad's wording");
+  const shape = String(raw.copy?.formula ?? "").replace(/\s+/g, " ").trim().slice(0, 160);
+  // A shape that holds a number of the ad, its advertiser or a run of its words would hand them to the writer of a new ad.
+  const formula = /\d/.test(shape) || namesCompany(shape, ad.company) || sharesWording(shape.replace(/\[[^\]]*\]/g, " | "), ad.texts) ? "" : shape;
   const slots = (Array.isArray(raw.copy?.slots) ? raw.copy.slots : []).slice(0, 8).flatMap((slot: Record<string, unknown>) => {
     const name = String(slot?.name ?? "").replace(/[^\p{L}\s_-]/gu, "").trim().slice(0, 40);
     return name && !namesCompany(name, ad.company) && !sharesWording(name, ad.texts, 3) ? [{ name, kind: oneOf(slot.kind, SLOT_KINDS) ?? "other", words: Math.round(within(slot.words, 1, 20) ?? 2) }] : [];
