@@ -3,6 +3,7 @@ import sharp from "sharp";
 import { NOT_A_BUTTON, assignButtons, assignColors, assignFonts, guessVisual } from "@/lib/generate/kit-shape";
 import { classifyPalette } from "@/lib/generate/intent";
 import { asButton } from "@/lib/generate/cta";
+import { askJudge, judgeReady } from "@/lib/generate/judge";
 import { composeText } from "@/lib/generate/providers";
 import { withLogoVersions } from "@/lib/generate/logo-versions";
 import type { SiteLook } from "@/lib/generate/look";
@@ -581,6 +582,7 @@ const PROFILE_PROMPT = [
   '"claims":["promises they make"],"proof":["numbers, awards, ratings, named results, exactly as written"],"customers":["customer company names shown on the site"],',
   '"quotes":[{"text":"a customer quote, copied character for character","name":"who said it","role":"their job title","company":"their company"}]}',
   "At most 8 products, 4 buyer segments, 5 claims, 5 proof lines, 12 customers and 4 quotes.",
+  "A product is something the company sells, by its name. A price plan or tier (Free, Pro, Standard, Enterprise) is not a product. A customer is a company that uses the product: a name in an example or a template the product shows is not a customer.",
   "Quotes come only from the \"Customer quotes on the pages\" lines, from a named customer, never the company praising itself. Copy the words exactly; leave quotes empty if there are none.",
 ].join("\n");
 
@@ -621,6 +623,26 @@ export function brandName(title: string, hostname: string, siteName = ""): strin
   return parts[0].slice(0, 80);
 }
 
+const NOT_A_COMPANY = /\b(e-?mails?|templates?|newsletters?|notes|logos?|customers?|clients?|images?|pictures?|screenshots?|photos?|icons?|illustrations?|banners?|avatars?|launch|welcome|placeholder|untitled)\b/i;
+
+/**
+ * The names a site shows as its customers, kept only where they read as a company's name. The text beside a logo is as often
+ * "Customer logo", and a gallery of what the product makes ("Coffee maker launch email") sits in the same kind of row.
+ */
+export function companyNames(names: string[], most = 12): string[] {
+  const out: string[] = [];
+  for (const raw of names) {
+    const name = String(raw ?? "").replace(/\s+logo$/i, "").replace(/\s+/g, " ").trim();
+    if (name.length < 2 || name.length > 40 || name.split(" ").length > 4 || NOT_A_COMPANY.test(name)) continue;
+    if (!out.some((other) => other.toLowerCase() === name.toLowerCase())) out.push(name);
+  }
+  return out.slice(0, most);
+}
+
+/** A price plan is not a product: "Standard Plans" says how a thing is sold, not what it is. */
+const A_PLAN = /\b(plans?|tiers?|pricing)\b|^(free|starter|basic|pro|plus|premium|business|team|teams|enterprise|standard|scale|growth)$/i;
+export const realProducts = <T extends { name?: string }>(products: T[] | undefined): T[] => (products ?? []).filter((item) => item?.name && !A_PLAN.test(item.name.trim()));
+
 /** Letters and digits only, so a quote can be checked against the page whatever the quote marks and spacing. */
 function bare(text: string): string {
   return text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
@@ -636,11 +658,29 @@ export function verifiedQuotes(answer: ProfileAnswer["quotes"], blocks: string[]
   });
 }
 
+const words = { type: "string" } as const;
+const PROFILE_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["summary", "sellsTo", "category", "audience", "voice", "products", "buyers", "positioning", "problem", "edge", "claims", "proof", "customers", "quotes"],
+  properties: {
+    summary: words, sellsTo: { type: "string", enum: ["b2b", "b2c", "both"] }, category: words, audience: words, voice: words,
+    products: { type: "array", items: { type: "object", additionalProperties: false, required: ["name", "detail", "price"], properties: { name: words, detail: words, price: words } } },
+    buyers: { type: "array", items: { type: "object", additionalProperties: false, required: ["name", "detail", "share"], properties: { name: words, detail: words, share: { type: ["number", "null"] } } } },
+    positioning: words, problem: words, edge: words,
+    claims: { type: "array", items: words }, proof: { type: "array", items: words }, customers: { type: "array", items: words },
+    quotes: { type: "array", items: { type: "object", additionalProperties: false, required: ["text", "name", "role", "company"], properties: { text: words, name: words, role: words, company: words } } },
+  },
+};
+
 async function summarize(kit: BrandKit, notes: string, logoAlts: string[], quoteBlocks: string[] = []): Promise<void> {
-  const composed = await composeText(PROFILE_PROMPT, notes, { json: true, maxOutputTokens: 8192 }).catch(() => null);
+  // What a company is and sells stands under every ad made for it, so the strongest reader goes first.
+  const read = judgeReady() ? await askJudge({ role: "reader", system: PROFILE_PROMPT, text: notes, schema: PROFILE_SCHEMA, effort: "low", maxTokens: 6000 }, { timeoutMs: 45_000 }).catch(() => null) : null;
+  const byClaude = Boolean(read?.value && /^claude/.test(read.by));
+  const composed = read?.value ? { text: JSON.stringify(read.value), provider: byClaude ? "anthropic" as const : "gemini" as const } : await composeText(PROFILE_PROMPT, notes, { json: true, maxOutputTokens: 8192 }).catch(() => null);
   const text = composed?.text ?? null;
   if (!text || composed?.provider === "mock") {
-    kit.business.customers = logoAlts.slice(0, 12);
+    kit.business.customers = companyNames(logoAlts);
     return;
   }
   try {
@@ -659,17 +699,17 @@ async function summarize(kit: BrandKit, notes: string, logoAlts: string[], quote
       ...kit.business,
       summary: parsed.summary,
       sellsTo: parsed.sellsTo,
-      products: parsed.products,
+      products: realProducts(parsed.products),
       buyers: (parsed.buyers ?? []).map((item) => ({ ...item, share: share(item.share) })),
       positioning: parsed.positioning,
       problem: parsed.problem,
       edge: parsed.edge,
-      customers: Array.from(new Set([...(parsed.customers ?? []).map(String), ...logoAlts])).slice(0, 12),
+      customers: companyNames([...(parsed.customers ?? []).map(String), ...logoAlts]),
     });
     kit.summaryProvider = composed?.provider === "anthropic" ? "anthropic" : "gemini";
     kit.notes.push(`The business profile was summarized by ${composed?.provider === "anthropic" ? "Claude" : composed?.provider === "openai" ? "Astra" : "Gemini"} from the crawled pages.`);
   } catch {
-    kit.business.customers = logoAlts.slice(0, 12);
+    kit.business.customers = companyNames(logoAlts);
   }
 }
 
@@ -776,7 +816,8 @@ export async function* extractBrandKit(website: string, figmaUrl: string | null)
     }));
     const colors = designColors.length ? designColors : fallback;
     const headings = uniqueTexts([...home.headings, ...extraPages.flatMap((item) => item.facts.headings)]).slice(0, 8);
-    const rawCtas = [...home.ctas, ...extraPages.flatMap((item) => item.facts.ctas)].filter((item) => !NOT_A_BUTTON.test(item.trim()));
+    // Some sites set their main button as a heading: it is the button all the same.
+    const rawCtas = [...home.headings.filter((item) => asButton(item)), ...home.ctas, ...extraPages.flatMap((item) => item.facts.ctas)].filter((item) => !NOT_A_BUTTON.test(item.trim()));
     const preferred = rawCtas.filter((item) => /get started|start |sign up|book|try |contact|request|join|open |demo/i.test(item));
     const rest = rawCtas.filter((item) => !preferred.includes(item) && !/^(product|resources|customers|pricing|now|changelog|skip to content|login|log in|sign in|blog|about|company|careers)$/i.test(item.trim()));
     // The page's "buttons" also hold its menu and its price switch. Only what says what to do is kept.
@@ -798,7 +839,8 @@ export async function* extractBrandKit(website: string, figmaUrl: string | null)
       },
     };
     const name = earlyName;
-    const tagline = home.headings[0] || home.description.slice(0, 180);
+    // The line a site opens with, never the button under it.
+    const tagline = home.headings.find((item) => !asButton(item) && item.trim().split(/\s+/).length >= 2) || home.description.slice(0, 180);
     const fonts = assignFonts(home.design.display, home.design.text, [...home.fontLinks, ...extraPages.flatMap((item) => item.facts.fontLinks)]);
     const buttons = assignButtons(home.design.buttonFills);
     const kit: BrandKit = {
@@ -844,7 +886,7 @@ export async function* extractBrandKit(website: string, figmaUrl: string | null)
       `Paragraphs: ${[...home.paragraphs, ...extraPages.flatMap((item) => item.facts.paragraphs)].slice(0, 8).join(" | ")}`,
       `CTAs: ${ctas.join(" | ")}`,
       `Prices and plans: ${extraPages.filter((item) => /pricing/i.test(item.url)).flatMap((item) => [...item.facts.headings, ...item.facts.paragraphs]).slice(0, 10).join(" | ")}`,
-      `Customer logos on the page: ${logoAlts.join(", ")}`,
+      `Customer logos on the page: ${companyNames(logoAlts).join(", ")}`,
       `Customer quotes on the pages: ${quoteBlocks.map((item) => `[${item}]`).join(" ")}`,
       `Other pages read: ${extraPages.map((item) => item.url).join(", ")}`,
     ].join("\n");

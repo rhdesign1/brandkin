@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { googleFamily } from "@/lib/brand-fonts";
-import { brandName, verifiedQuotes } from "@/lib/generate/extract";
+import { asButton } from "@/lib/generate/cta";
+import { brandName, companyNames, realProducts, verifiedQuotes } from "@/lib/generate/extract";
 import { quoteParts } from "@/lib/generate/concept";
 import { stockOf } from "@/lib/generate/readiness";
 import { asQuotes, coerceBrandKit, quoteByline } from "@/lib/generate/types";
@@ -61,3 +62,16 @@ assert.equal(brandName("Notes, Chat, Dictation", "www.sandbar.com"), "Sandbar");
 assert.equal(brandName("Notes, Chat, Dictation", "www.sandbar.com", "Sandbar Inc"), "Sandbar Inc");
 assert.equal(brandName("Audienceful: Agentic Email Marketing Automation", "www.audienceful.com"), "Audienceful");
 assert.equal(brandName("The calendar for busy teams | Zync", "getzync.io", "Zync"), "Zync");
+// The names beside a site's logos are kept only where they read as a company: a row of what the product makes sits in the
+// same kind of strip, and the text of a logo is as often "Customer logo".
+assert.deepEqual(
+  companyNames(["Joe & The Juice", "Soho House", "Moov logo", "ReallyGoodEmails.com", "Assembly v10 release notes email", "Kismet skincare abandoned-cart email", "Onboarding welcome email", "Customer", "Customer logo", "soho house", ""]),
+  ["Joe & The Juice", "Soho House", "Moov", "ReallyGoodEmails.com"],
+);
+// A price plan is how a thing is sold, not a product.
+assert.deepEqual(realProducts([{ name: "Marketing Automation" }, { name: "Standard Plans" }, { name: "Enterprise" }, { name: "Transactional Email" }, {}]).map((item) => item.name), ["Marketing Automation", "Transactional Email"]);
+// A link that opens more of a list is no button for an ad; what says what to do is.
+assert.equal(asButton("View all"), null);
+assert.equal(asButton("See more"), null);
+assert.equal(asButton("Start for free"), "Start for free");
+assert.equal(asButton("View pricing"), "View pricing");

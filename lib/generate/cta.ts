@@ -22,9 +22,12 @@ const ACTION = /^(book|get|start|try|see|talk|request|contact|find out|learn|wat
 const tidy = (item: string) => item.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "").replace(/\s+/g, " ").trim();
 
 /** The text as a button, without the arrow it was printed with, or null when it is not one. */
+/** Links that open more of a list. They lead nowhere from an ad. */
+const MORE_OF_A_LIST = /^(view|see|show|load|browse|read|explore) (all|more|less)\b/i;
+
 export function asButton(text: string): string | null {
   const item = tidy(text);
-  return item.length >= 4 && item.length <= 24 && item.split(" ").length <= 4 && ACTION.test(item) ? item : null;
+  return item.length >= 4 && item.length <= 24 && item.split(" ").length <= 4 && ACTION.test(item) && !MORE_OF_A_LIST.test(item) ? item : null;
 }
 
 const same = (a: string, b: string) => a.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ") === b.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ");
