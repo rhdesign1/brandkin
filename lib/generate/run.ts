@@ -4,7 +4,7 @@ import { briefProof, chooseAlone, copySystem, NO_GUARD, numberSources, ownDraft,
 import { ctaChoices, pickCta } from "@/lib/generate/cta";
 import { chooseTogether } from "@/lib/generate/director";
 import { layoutHasImage, setRule, withoutHeadline, type AdLayout } from "@/lib/generate/layouts";
-import { focalOf, madePictures, pictureFor, shownBy, visualKeys, type BrandPicture } from "@/lib/generate/visuals";
+import { fitFrame, focalOf, madePictures, pictureFor, shownBy, visualKeys, type BrandPicture } from "@/lib/generate/visuals";
 import { modelChoice } from "@/lib/generate/models";
 import { numbersIn, strayNumbers } from "@/lib/generate/numbers";
 import { picturePrompt, pictureRatio } from "@/lib/generate/picture";
@@ -397,7 +397,7 @@ export async function* streamBuild(input: RunPlan & {
     const image = icons.length ? noImage : await (early ?? picture(index, draft.scene, roomy, shown, own));
     yield { index, phase: "review", status: phaseLabel("review") };
     const places = held(headline, Boolean(image.url) || icons.length > 0);
-    const design: AdDesign = { family: layout, params, ...(places ? { layout: places } : {}), extras, media };
+    const design: AdDesign = { family: layout, params: media.screen ? { ...params, frame: fitFrame(params.frame, media.screen) } : params, ...(places ? { layout: places } : {}), extras, media };
     const body = withoutHeadline(draft.body, headline);
     // Which proofs the finished ad stands on, worked out from what it says rather than asked for.
     const said = numbersIn(wordsOf({ headline, body, cta: draft.cta, extras: design.extras }).join(" . ")).map((item) => item.value);

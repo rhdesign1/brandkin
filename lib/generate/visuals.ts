@@ -66,3 +66,10 @@ export function pictureFor(id: FamilyId, stock: Visuals, index: number, wanted: 
 
 /** The point of a picture that stays in view however it is cropped. */
 export const focalOf = (picture: BrandPicture): { x: number; y: number } | null => (picture.focus ? { x: Math.round((picture.focus.x + picture.focus.w / 2) * 100) / 100, y: Math.round((picture.focus.y + picture.focus.h / 2) * 100) / 100 } : null);
+
+/** The frame a screen stands in: a phone's screen in a phone, never in a browser window, and a wide screen never in a phone. */
+export function fitFrame<Frame extends string>(frame: Frame, screen: { width: number; height: number }): Frame | "phone" | "card" {
+  const tall = screen.height / Math.max(1, screen.width);
+  if (tall >= 1.7) return "phone";
+  return frame === "phone" && tall < 1.2 ? "card" : frame;
+}

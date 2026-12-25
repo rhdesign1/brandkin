@@ -6,7 +6,7 @@ import { dnaOf, planAsk, proofKeys, readPlan, type PlanInput } from "./plan";
 import { fitting, stockOf } from "./readiness";
 import { toReference } from "./references";
 import { coerceBrandKit } from "./types";
-import { focalOf, pictureFor, pictured, picturesFor, shownBy, visualKeys } from "./visuals";
+import { fitFrame, focalOf, pictureFor, pictured, picturesFor, shownBy, visualKeys } from "./visuals";
 
 const proof = (id: string, text: string, value: string): BrandProof => ({ id, kind: "number", text, value, person: "", role: "", company: "", sourceUrl: "", sourceNote: "", verified: true });
 const ad = { id: "r", company: "Ramp", format: "single_image", archetypeNo: 7, hook: "Ramp closes your books in 3 days", hookType: "pain_cost", layout: "split_text_visual", visualDescription: "Ramp product window on a calm background", ocrText: "Ramp closes your books in 3 days", storageKey: "r.png" } as Ad;
@@ -112,5 +112,10 @@ assert.equal(pickCta(null, ctaChoices(kit(["Start free"]))), "Start free");
   assert.equal(shownBy("ui_crop", false, { screens: [{ src: "/s1", label: "" }], pictures: [] }), "screen");
   assert.equal(shownBy("headline", false, both), null);
   assert.equal(shownBy("split", true, both), "picture");
+  // A phone's screen stands in a phone, a wide screen never does, and any other frame is kept.
+  assert.equal(fitFrame("browser", { width: 900, height: 1950 }), "phone");
+  assert.equal(fitFrame("phone", { width: 1920, height: 1313 }), "card");
+  assert.equal(fitFrame("browser", { width: 1920, height: 1313 }), "browser");
+  assert.equal(fitFrame("phone", { width: 842, height: 1100 }), "phone");
 }
 console.log("plan ok");

@@ -22,7 +22,7 @@ export type Reading = {
 const RULES = `You sort the pictures found on one company's website for a tool that builds that company's ads. The ads may show the company's own pictures, and nothing is worse in an ad than a picture that says nothing about the product. Judge each picture for that use.
 
 kind
-- product_ui: a screen of the company's software, or a part of one: an app window, a dashboard, a card, a chat, a form. Also a clean mockup of it on a device. Some pictures are parts of the company's web page photographed as they stood: such a part is product_ui only when it shows the product at work, not when it is a block of the page's own text, a menu, a pricing table, a question list or a form to sign up.
+- product_ui: a screen of the company's software, or a part of one: an app window, a dashboard, a card, a chat, a form. Also a clean mockup of it on a device, seen straight on with nothing else in the picture. A photo of a person holding or using a device is hero_photo, however clearly its screen reads. Some pictures are parts of the company's web page photographed as they stood: such a part is product_ui only when it shows the product at work, not when it is a block of the page's own text, a menu, a pricing table, a question list or a form to sign up.
 - product_photo: a photo or render of the physical product itself.
 - hero_photo: a photo or scene made for this brand that shows its product in use or its world, and could carry an ad.
 - illustration: a drawing, diagram or 3D graphic made for this brand.

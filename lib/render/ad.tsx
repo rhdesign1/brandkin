@@ -456,7 +456,7 @@ const DRAW: Record<FamilyId, (c: Ctx) => ReactNode> = {
       const height = c.h - c.pad.top;
       return (
         <Sheet c={c}>
-          <div style={{ position: "absolute", left: c.w * 0.47, top: c.pad.top * 1.3 }}><Framed c={c} screen={screen} width={width} height={height} /></div>
+          <div style={{ position: "absolute", left: c.w * 0.47, top: c.pad.top * 1.3, width: params.frame === "phone" ? width - c.pad.right : undefined }}><Framed c={c} screen={screen} width={width} height={height} /></div>
           <Area c={c} gap={3 * c.u} style={{ right: "auto", width: c.w * 0.47 - c.pad.left - 4 * c.u }}>
             <Logo c={c} size={4.6} />
             <Fit anchor="middle" gap={2.6 * c.u}><Headline c={c} size={7} style={{ textAlign: "left" }} /><Body c={c} size={3.5} style={{ textAlign: "left" }} /></Fit>
@@ -470,7 +470,7 @@ const DRAW: Record<FamilyId, (c: Ctx) => ReactNode> = {
     const bleed = params.frame === "phone" || params.align === "center";
     return (
       <Sheet c={c}>
-        <div style={{ position: "absolute", left: c.pad.left, top }}><Framed c={c} screen={screen} width={bleed ? c.w - c.pad.left * 2 : c.w} height={c.h * share + 4 * c.u} /></div>
+        <div style={{ position: "absolute", left: c.pad.left, top, width: bleed ? c.w - c.pad.left * 2 : undefined }}><Framed c={c} screen={screen} width={bleed ? c.w - c.pad.left * 2 : c.w} height={c.h * share + 4 * c.u} /></div>
         <Area c={c} gap={3 * c.u} style={{ bottom: "auto", height: top - c.pad.top - 4.6 * c.u }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flex: "0 0 auto" }}><Logo c={c} /><Cta c={c} /></div>
           <Fit anchor={c.tall ? "middle" : "top"} align={params.align} gap={2.2 * c.u}><Headline c={c} size={sized(c, 8.8, 7.8, 6.8)} /><Body c={c} size={3.6} /></Fit>
