@@ -114,6 +114,12 @@ h1, h2 {
   letter-spacing: var(--tracking-ws-normal);
 }
 
+/* A button that is held down, with its panel or menu open, lies flat. A shadow under its grey fill only smudges its edge. */
+[data-slot="button"][aria-expanded="true"],
+[data-slot="button"][aria-pressed="true"] {
+  box-shadow: none;
+}
+
 @theme inline {
     --font-heading: var(--font-display);
     --font-sans: var(--font-ws-sans), Inter, ui-sans-serif, system-ui, sans-serif;
