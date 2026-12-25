@@ -37,8 +37,8 @@
     /* The line around such a container, a shade darker than a hairline on white, so it does not melt into the page. */
     --ws-edge: #e8e8e8;
     /* One width for the panel left of a page, whatever it holds (a section's tabs, the library's filters), and one for the chat on the right. */
-    --panel-left: 232px;
-    --panel-right: 360px;
+    --panel-left: 300px;
+    --panel-right: 440px;
     /* Every subtle Wideset stroke is that same hairline: 6.3 % black reads #efefef on white. */
     --ws-static-stroke-subtle: rgb(0 0 0 / 0.063);
   /* Picked rows in menus and tables are grey, not Wideset's violet. */
@@ -2499,7 +2499,7 @@ html:root {
   border-color: var(--ws-line);
 }
 
-/* ── Ask Adkin (Figma 276:315) ── A 360 px column beside the page, inside the same white sheet. What is said is 14 px; titles, menus and buttons stay 13. */
+/* ── Ask Adkin (Figma 276:315) ── A column beside the page, inside the same white sheet, as wide as --panel-right. What is said is 14 px; titles, menus and buttons stay 13. */
 .ask-open {
   flex: none;
   margin-left: 4px;
@@ -2527,6 +2527,11 @@ html:root {
   height: 28px;
   border-radius: 6px;
   color: var(--ws-muted);
+}
+/* The chat's bar continues the top bar, so its marks are the top bar's: 20 px, which draws their line at 1.25 px. */
+.ask-icon.ask-icon svg {
+  width: 20px;
+  height: 20px;
 }
 .ask-scroll {
   flex: 1;
@@ -2698,7 +2703,7 @@ p.ask-text {
 .ask-send.ask-send {
   width: 28px;
   height: 28px;
-  border-radius: 6px;
+  border-radius: 999px;
 }
 .ask-setup.ask-setup {
   height: 28px;
@@ -2715,11 +2720,10 @@ p.ask-text {
   padding: 0 10px 0 8px;
   border-radius: 6px;
 }
-/* The ads of one run, always two in a row, so four make a square. */
+/* The ads of one run as small previews, four in a row. A click opens one at full size. */
 .ask-run {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  max-width: 400px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: start;
   gap: 8px;
 }
@@ -3194,26 +3198,27 @@ p.ask-text {
 /* Four ads side by side where there is room, two where there is not. */
 .agent .ask-run {
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  max-width: none;
   gap: 12px;
 }
 .agent .ask-made.ask-made {
   border-radius: var(--radius-ws-card);
 }
 .agent .ask-compose {
-  padding: 0 var(--agent-side) 20px;
+  padding: 4px var(--agent-side) 20px;
 }
+/* The field stands off the page on the shadow of Home's composer. */
 .agent .ask-box {
+  --agent-lift: 0 9px 11px -6px rgb(0 0 0 / 0.12), 0 14px 15px -8px rgb(0 0 0 / 0.06), 0 21px 24px -8px rgb(0 0 0 / 0.04);
   gap: 20px;
   padding: 16px 12px 12px;
   border-radius: 20px;
-  box-shadow: 0 0 0 1px #e3e3e3;
+  box-shadow: 0 0 0 1px #e3e3e3, var(--agent-lift);
 }
 .agent .ask-box:focus-within {
-  box-shadow: 0 0 0 1px #c9c9c9;
+  box-shadow: 0 0 0 1px #c9c9c9, var(--agent-lift);
 }
 .agent .ask-box[data-over] {
-  box-shadow: 0 0 0 1.5px var(--ws-ink);
+  box-shadow: 0 0 0 1.5px var(--ws-ink), var(--agent-lift);
 }
 .agent .ask-field textarea {
   padding: 0 6px;

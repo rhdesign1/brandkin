@@ -14,7 +14,7 @@ function Shapes({ shapes }: { shapes: [number, number][] }) {
     <span aria-hidden className="flex items-center gap-ws-1">
       {shapes.map(([w, h], index) => {
         const scale = (shapes.length > 1 ? 9 : 12) / Math.max(w, h);
-        return <span key={index} className="rounded-[2px] border-[1.5px] border-current" style={{ width: Math.round(w * scale), height: Math.round(h * scale) }} />;
+        return <span key={index} className="rounded-[2px] border border-current" style={{ width: Math.round(w * scale), height: Math.round(h * scale) }} />;
       })}
     </span>
   );

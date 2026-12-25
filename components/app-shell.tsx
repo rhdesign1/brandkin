@@ -4,7 +4,7 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { IconSvgElement } from "@hugeicons/react";
-import { AiChat02Icon, AiMagicIcon, ArrowRight01Icon, Bookmark01Icon, FingerPrintIcon, Home01Icon, LibraryIcon, Radar01Icon, Search01Icon, SidebarLeftIcon } from "@hugeicons/core-free-icons";
+import { AiMagicIcon, ArrowRight01Icon, Bookmark01Icon, Comment02Icon, FingerPrintIcon, Home01Icon, LibraryIcon, Radar01Icon, Search01Icon, SidebarLeftIcon } from "@hugeicons/core-free-icons";
 import { Breadcrumbs, IconButton, Tooltip } from "@wideset/react";
 import { AgentSolid, BookmarkSolid, HomeSolid, SolidIcon, LibrarySolid, MagicSolid, RadarSolid } from "@/components/side-icons";
 import { Hi, hi } from "@/components/hugeicon";
@@ -307,10 +307,10 @@ export function AppShell({
         <nav className="side-nav">
           <SideSearch open={open} />
           <SideLink href="/home" label="Home" icon={Home01Icon} activeIcon={HomeSolid} active={active === "home"} open={open} />
+          <SideLink href="/agent" label="Agent" icon={Comment02Icon} activeIcon={AgentSolid} active={active === "agent"} open={open} />
           <SideLink href="/" label="Library" icon={LibraryIcon} activeIcon={LibrarySolid} active={active === "library"} open={open} />
           <SideLink href="/saved" label="Bookmarks" icon={Bookmark01Icon} activeIcon={BookmarkSolid} active={active === "saved"} open={open} />
           <SideLink href="/radar" label="Radar" icon={Radar01Icon} activeIcon={RadarSolid} active={active === "radar"} open={open} />
-          <SideLink href="/agent" label="Agent" icon={AiChat02Icon} activeIcon={AgentSolid} active={active === "agent"} open={open} />
           {showGenerated ? <SideLink href="/generated" label="Generated" icon={AiMagicIcon} activeIcon={MagicSolid} active={active === "generated"} open={open} badge={generated || null} /> : null}
         </nav>
         <div className="side-foot">
