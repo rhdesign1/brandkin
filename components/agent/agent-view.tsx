@@ -52,6 +52,8 @@ export function AgentView({ admin, pending, clerk, profile }: { admin: boolean; 
       profile={profile}
     >
       <section className="agent" aria-label="Agent">
+        {/* The open chat's name, quiet, at the top left of the talk (as in app.audienceful.com's Agent). */}
+        {chat ? <h1 className="agent-title" title={chat.title}>{chat.title}</h1> : null}
         <AskTalk page />
       </section>
     </AppShell>
