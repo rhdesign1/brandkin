@@ -728,17 +728,19 @@ export async function* extractBrandKit(website: string, figmaUrl: string | null)
       },
     };
     yield { stage: "Photographing the page" };
-    const heroShot = await page.screenshot({ type: "jpeg", quality: 60, timeout: 15000 });
-    const scrollHeight = await page.evaluate(() => document.body.scrollHeight);
+    // A page that never stops moving (a video, a canvas, an endless animation) can keep the browser from taking its picture.
+    // Its animations are stopped for the shot, and a page that still cannot be photographed is read without one: the
+    // pictures are only a style reference, and the brand's colours, type, logo and words do not need them.
+    const shot = (more: Parameters<typeof page.screenshot>[0], timeout: number) => page.screenshot({ type: "jpeg", animations: "disabled", caret: "hide", timeout, ...more }).catch(() => null);
+    const heroShot = await shot({ quality: 60 }, 15000);
+    const scrollHeight = await page.evaluate(() => document.body.scrollHeight).catch(() => 0);
     // Only the top 1700px of the long shot is kept, so the browser never paints the whole page.
-    const fullShot = await page
-      .screenshot({ type: "jpeg", quality: 40, fullPage: true, clip: { x: 0, y: 0, width: 1280, height: Math.max(800, Math.min(scrollHeight, 1700)) }, timeout: 15000 })
-      .catch(() => heroShot);
+    const fullShot = heroShot ? (await shot({ quality: 40, fullPage: true, clip: { x: 0, y: 0, width: 1280, height: Math.max(800, Math.min(scrollHeight, 1700)) } }, 15000)) ?? heroShot : null;
     let productShot: Buffer | null = null;
-    if (scrollHeight > 1100) {
+    if (heroShot && scrollHeight > 1100) {
       await page.evaluate((y) => window.scrollTo(0, y), Math.min(900, Math.round(scrollHeight * 0.35)));
       await page.waitForTimeout(300);
-      productShot = await page.screenshot({ type: "jpeg", quality: 55, timeout: 10000 }).catch(() => null);
+      productShot = await shot({ quality: 55 }, 10000);
     }
     const extraPages: { url: string; facts: PageFacts }[] = [];
     const nextUrls = pickPages(page.url(), home.links);
@@ -772,9 +774,10 @@ export async function* extractBrandKit(website: string, figmaUrl: string | null)
     const primaryLogo = home.logoSvg
       ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(home.logoSvg)}`
       : home.logoUrl;
-    const screenshots = [await jpegData(heroShot)];
+    const screenshots: string[] = [];
+    if (heroShot) screenshots.push(await jpegData(heroShot));
     if (productShot) screenshots.push(await jpegData(productShot));
-    screenshots.push(await jpegData(fullShot, 1700));
+    if (fullShot) screenshots.push(await jpegData(fullShot, 1700));
     yield {
       found: {
         visual: {
