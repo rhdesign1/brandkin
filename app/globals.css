@@ -375,8 +375,24 @@ html[data-sidebar="open"] .side-link {
   background: rgb(0 0 0 / 0.05);
   color: var(--ws-ink);
 }
+/* Every mark is filled and coloured now, so the open page is told by its row. */
 .side-link[data-on] {
+  background: rgb(0 0 0 / 0.05);
   color: var(--ws-ink);
+}
+/* A mark stands on a small tile in its section's colour: 20 px with 6 px corners, tinted from 8 % to 24 % of the hue
+   and edged at 32 %, the glyph 14 px in the hue itself. The recipe is app.audienceful.com's .app-nav-icon. */
+.side-tile {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border: 1px solid color-mix(in srgb, var(--hue) 32%, #fff);
+  border-radius: 6px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--hue) 8%, #fff), color-mix(in srgb, var(--hue) 24%, #fff));
+  box-shadow: inset 0 1px rgb(255 255 255 / 0.7);
+  color: var(--hue);
 }
 .side-icon {
   position: relative;
@@ -1756,10 +1772,11 @@ html:root {
 }
 
 /* ── Pages with a title (Figma 286:315): 32 px sides, 28 px under the bar, a 20/28 semibold heading with one muted line under it ── */
-/* What a page holds is at most 900 px wide (Robin, 25 Dec 2026), in the middle of the room it has. */
+/* What a page holds is at most 920 px wide, in the middle of the room it has. The width is app.audienceful.com's
+   (Robin, 25 Dec 2026): its settings pages are a 1040 px box with 60 px of padding on each side. */
 .page {
   width: 100%;
-  max-width: calc(900px + 64px);
+  max-width: calc(920px + 64px);
   margin-inline: auto;
   padding: 28px 32px 40px;
   container: page / inline-size;
@@ -3141,10 +3158,12 @@ p.ask-text {
   color: var(--ws-ink);
 }
 
-/* ── Agent (Figma 289:315) ── The talk on a page of its own: a 720 px column in the middle, the field at its foot.
+/* ── Agent (Figma 289:315) ── The talk on a page of its own: a column in the middle, the field at its foot.
    It is the docked chat's own markup, so only what the wide page changes is set here. */
+/* The widths are app.audienceful.com's Agent (Robin, 25 Dec 2026): what is said in a 712 px column, the field 760 px wide. */
 .agent {
-  --agent-side: max(40px, calc((100% - 720px) / 2));
+  --agent-side: max(24px, calc((100% - 712px) / 2));
+  --agent-field-side: max(20px, calc((100% - 760px) / 2));
   display: flex;
   min-width: 0;
   min-height: 0;
@@ -3201,7 +3220,7 @@ p.ask-text {
   border-radius: var(--radius-ws-card);
 }
 .agent .ask-compose {
-  padding: 4px var(--agent-side) 20px;
+  padding: 4px var(--agent-field-side) 20px;
 }
 /* The field stands off the page on the shadow of Home's composer. */
 .agent .ask-box {
@@ -3236,6 +3255,7 @@ p.ask-text {
 @media (max-width: 639px) {
   .agent {
     --agent-side: 16px;
+    --agent-field-side: 16px;
   }
 }
 

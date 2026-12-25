@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { IconSvgElement } from "@hugeicons/react";
@@ -122,11 +122,19 @@ function useSidebarOpen(): boolean {
   );
 }
 
-function SideLink({ href, label, icon, activeIcon, active, open, badge }: { href: string; label: string; icon: IconSvgElement; activeIcon: IconSvgElement; active: boolean; open: boolean; badge?: number | null }) {
+/**
+ * The colour each section's mark stands in, so the menu is not all grey (Robin, 25 Dec 2026). The hues and the tile
+ * are those of app.audienceful.com's menu, read from its stylesheet.
+ */
+const HUES = { home: "#3d67c1", agent: "#8f60ae", library: "#0f7c8f", saved: "#af5e39", radar: "#237c49", generated: "#be447c", brand: "#635bbd" };
+
+function SideLink({ href, label, icon, activeIcon, hue, active, open, badge }: { href: string; label: string; icon: IconSvgElement; /** The filled mark; the outline is drawn where there is none. */ activeIcon: IconSvgElement; hue: string; active: boolean; open: boolean; badge?: number | null }) {
   const link = (
     <Link href={href} aria-label={badge ? `${label}, ${badge}` : label} aria-current={active ? "page" : undefined} data-on={active || undefined} className="side-link">
       <span className="side-icon">
-        {active && activeIcon !== icon ? <SolidIcon icon={activeIcon} /> : <Hi icon={icon} size={20} />}
+        <span className="side-tile" style={{ "--hue": hue } as CSSProperties}>
+          {activeIcon !== icon ? <SolidIcon icon={activeIcon} size={14} /> : <Hi icon={icon} size={14} />}
+        </span>
         {badge && !open ? <span className="side-dot" aria-hidden /> : null}
       </span>
       <span className="side-label">{label}</span>
@@ -150,7 +158,7 @@ function SideBrand({ active, open, kit }: { active: boolean; open: boolean; kit?
   if (strength === undefined && open) return null;
   if (strength?.missing.length && open) return <BrandNudge strength={strength} active={active} />;
   const label = strength?.missing.length ? `Brand, ${strength.score}% filled in` : "Brand";
-  return <SideLink href="/brand" label={label} icon={FingerPrintIcon} activeIcon={FingerPrintIcon} active={active} open={open} />;
+  return <SideLink href="/brand" label={label} icon={FingerPrintIcon} activeIcon={FingerPrintIcon} hue={HUES.brand} active={active} open={open} />;
 }
 
 /** Search in the sidebar: focuses the library search where there is one, otherwise opens the library with it focused. */
@@ -306,12 +314,12 @@ export function AppShell({
         <Logo />
         <nav className="side-nav">
           <SideSearch open={open} />
-          <SideLink href="/home" label="Home" icon={Home01Icon} activeIcon={HomeSolid} active={active === "home"} open={open} />
-          <SideLink href="/agent" label="Agent" icon={Comment02Icon} activeIcon={AgentSolid} active={active === "agent"} open={open} />
-          <SideLink href="/" label="Library" icon={LibraryIcon} activeIcon={LibrarySolid} active={active === "library"} open={open} />
-          <SideLink href="/saved" label="Bookmarks" icon={Bookmark01Icon} activeIcon={BookmarkSolid} active={active === "saved"} open={open} />
-          <SideLink href="/radar" label="Radar" icon={Radar01Icon} activeIcon={RadarSolid} active={active === "radar"} open={open} />
-          {showGenerated ? <SideLink href="/generated" label="Generated" icon={MagicLine} activeIcon={MagicSolid} active={active === "generated"} open={open} badge={generated || null} /> : null}
+          <SideLink href="/home" label="Home" icon={Home01Icon} activeIcon={HomeSolid} hue={HUES.home} active={active === "home"} open={open} />
+          <SideLink href="/agent" label="Agent" icon={Comment02Icon} activeIcon={AgentSolid} hue={HUES.agent} active={active === "agent"} open={open} />
+          <SideLink href="/" label="Library" icon={LibraryIcon} activeIcon={LibrarySolid} hue={HUES.library} active={active === "library"} open={open} />
+          <SideLink href="/saved" label="Bookmarks" icon={Bookmark01Icon} activeIcon={BookmarkSolid} hue={HUES.saved} active={active === "saved"} open={open} />
+          <SideLink href="/radar" label="Radar" icon={Radar01Icon} activeIcon={RadarSolid} hue={HUES.radar} active={active === "radar"} open={open} />
+          {showGenerated ? <SideLink href="/generated" label="Generated" icon={MagicLine} activeIcon={MagicSolid} hue={HUES.generated} active={active === "generated"} open={open} badge={generated || null} /> : null}
         </nav>
         <div className="side-foot">
           <SideBrand active={active === "brand"} open={open} kit={kit} />
