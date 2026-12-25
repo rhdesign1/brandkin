@@ -23,6 +23,8 @@ export type ExtractEvent = { stage: string } | { kit: BrandKit } | { error: stri
 
 type PageFacts = {
   title: string;
+  /** What the site calls itself in its own page data, when it says. */
+  siteName: string;
   description: string;
   headings: string[];
   paragraphs: string[];
@@ -522,6 +524,7 @@ async function readPage(page: import("playwright").Page): Promise<PageFacts> {
     }
     return {
       title: document.title || "",
+      siteName: (document.querySelector('meta[property="og:site_name"]')?.getAttribute("content") || document.querySelector('meta[name="application-name"]')?.getAttribute("content") || "").trim().slice(0, 80),
       description: description || "",
       headings,
       paragraphs,
@@ -592,17 +595,24 @@ type ProfileAnswer = {
 
 /**
  * The brand's name from the page title. Titles run "What we do | Keywords | Name" as often as "Name – What we do", so the
- * part that the domain spells wins; failing that, a short part over a long descriptive one.
+ * part that the domain spells wins, then what the site calls itself in its own page data; failing those, a short part over
+ * a long descriptive one. A title that is one list of what the product does ("Notes, Chat, Dictation") names nobody: the
+ * domain does.
  */
-export function brandName(title: string, hostname: string): string {
+export function brandName(title: string, hostname: string, siteName = ""): string {
   const host = hostname.replace(/^www\./, "").split(".")[0]?.toLowerCase().replace(/[^a-z0-9]/g, "") || "";
-  const parts = (title || "").split(/\s+[|–—·•:-]\s+/).map((part) => part.replace(/&amp;/g, "&").trim()).filter(Boolean);
-  if (!parts.length) return hostname.replace(/^www\./, "");
-  const spelled = parts.find((part) => {
+  // "Audienceful: Agentic Email Marketing" names itself before a colon too.
+  const parts = (title || "").split(/\s+[|–—·•-]\s+|:\s+/).map((part) => part.replace(/&amp;/g, "&").trim()).filter(Boolean);
+  const own = siteName.replace(/&amp;/g, "&").trim();
+  if (!parts.length) return own || hostname.replace(/^www\./, "");
+  const spells = (part: string) => {
     const word = part.toLowerCase().replace(/[^a-z0-9]/g, "");
     return word.length >= 2 && word.length <= 24 && (host.startsWith(word) || word.startsWith(host));
-  });
+  };
+  const spelled = parts.find(spells);
   if (spelled) return spelled.slice(0, 80);
+  if (own && own.split(/\s+/).length <= 4) return own.slice(0, 80);
+  if (parts.length === 1 && /,/.test(parts[0]) && host.length >= 3) return host[0].toUpperCase() + host.slice(1);
   const words = (part: string) => part.split(/\s+/).length;
   if (words(parts[0]) > 3) {
     const short = parts.find((part) => words(part) <= 3);
@@ -711,7 +721,7 @@ export async function* extractBrandKit(website: string, figmaUrl: string | null)
     }
     yield { stage: "Reading color, type, and the logo" };
     const home = await readPage(page);
-    const earlyName = brandName(home.title, url.hostname);
+    const earlyName = brandName(home.title, url.hostname, home.siteName);
     const earlyLogo: KitLogo = {
       primary: home.logoSvg ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(home.logoSvg)}` : home.logoUrl,
       light: home.design.logoLight,

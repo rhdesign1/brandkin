@@ -56,3 +56,8 @@ assert.equal(brandName("The calendar for busy teams | Zync", "getzync.io"), "Zyn
 assert.equal(brandName("", "www.example.com"), "example.com");
 
 console.log("quotes ok");
+// A title that only lists what the product does names nobody: the site's own name for itself does, or else the domain.
+assert.equal(brandName("Notes, Chat, Dictation", "www.sandbar.com"), "Sandbar");
+assert.equal(brandName("Notes, Chat, Dictation", "www.sandbar.com", "Sandbar Inc"), "Sandbar Inc");
+assert.equal(brandName("Audienceful: Agentic Email Marketing Automation", "www.audienceful.com"), "Audienceful");
+assert.equal(brandName("The calendar for busy teams | Zync", "getzync.io", "Zync"), "Zync");
