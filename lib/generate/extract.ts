@@ -60,7 +60,7 @@ type PageFacts = {
   quoteBlocks: string[];
 };
 
-const CHROME = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+export const CHROME = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
 async function jpegData(buffer: Buffer, height?: number): Promise<string> {
   try {
@@ -90,7 +90,7 @@ function uniqueTexts(values: string[]): string[] {
   return out;
 }
 
-function sameSite(from: string, to: string): boolean {
+export function sameSite(from: string, to: string): boolean {
   try {
     const a = new URL(from);
     const b = new URL(to);
@@ -100,7 +100,7 @@ function sameSite(from: string, to: string): boolean {
   }
 }
 
-async function dismissCookies(page: import("playwright").Page) {
+export async function dismissCookies(page: import("playwright").Page) {
   const selectors = ["#onetrust-accept-btn-handler", "button[id*='accept' i]", "button[data-testid*='accept' i]"];
   for (const selector of selectors) {
     const node = page.locator(selector).first();
@@ -122,7 +122,7 @@ async function dismissCookies(page: import("playwright").Page) {
  * Wait until the page is styled before reading colors. At DOMContentLoaded stylesheets, web fonts and client-rendered
  * navigation may still be missing, and computed styles then fall back to browser defaults (white, link blue, button grey).
  */
-async function settle(page: import("playwright").Page, budgetMs: number) {
+export async function settle(page: import("playwright").Page, budgetMs: number) {
   const started = Date.now();
   await page.waitForLoadState("load", { timeout: budgetMs }).catch(() => undefined);
   const left = Math.max(500, budgetMs - (Date.now() - started));

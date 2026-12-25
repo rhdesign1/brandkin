@@ -12,6 +12,7 @@ const nextConfig: NextConfig = {
     "/api/admin/evaluate": ["./node_modules/@sparticuz/chromium/bin/**", "./lib/eval/assets/**"],
     "/api/runner/profile": ["./node_modules/@sparticuz/chromium/bin/**"],
     "/api/runner/kit": ["./node_modules/@sparticuz/chromium/bin/**"],
+    "/api/runner/visuals": ["./node_modules/@sparticuz/chromium/bin/**"],
   },
   async headers() {
     return [

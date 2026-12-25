@@ -12,6 +12,8 @@ export const ASSET_RULES: Record<BrandAssetKind, { types: string[]; maxBytes: nu
   "customer-logo": { types: ["image/png", "image/jpeg", "image/webp", "image/svg+xml"], maxBytes: 5 * MB },
   "partner-logo": { types: ["image/png", "image/jpeg", "image/webp", "image/svg+xml"], maxBytes: 5 * MB },
   person: { types: ["image/png", "image/jpeg", "image/webp"], maxBytes: 20 * MB },
+  photo: { types: ["image/png", "image/jpeg", "image/webp"], maxBytes: 20 * MB },
+  illustration: { types: ["image/png", "image/jpeg", "image/webp", "image/svg+xml"], maxBytes: 20 * MB },
   font: { types: ["font/woff2", "font/otf", "font/ttf"], maxBytes: 3 * MB },
 };
 

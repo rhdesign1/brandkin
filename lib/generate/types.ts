@@ -122,7 +122,8 @@ export type Competitor = {
   libraryAds: number;
 };
 
-export type BrandAssetKind = "manual" | "ad" | "screenshot" | "customer-logo" | "partner-logo" | "person" | "font";
+/** `photo` and `illustration` are the brand's own pictures an ad may show: a product photo, a hero picture, a drawing. */
+export type BrandAssetKind = "manual" | "ad" | "screenshot" | "customer-logo" | "partner-logo" | "person" | "font" | "photo" | "illustration";
 
 /** All of a brand's files together. */
 export const MAX_BRAND_FILES = 80;
@@ -143,6 +144,20 @@ export type BrandAsset = {
   focus?: { x: number; y: number; w: number; h: number };
   /** Which texts an uploaded font sets. */
   font?: { role: "display" | "text"; weight: number; /** One file for every weight. */ variable?: boolean };
+  /** Read off the brand's site, or added by the person. Older files have neither and are the person's. */
+  source?: "website" | "upload";
+  /** The address a website picture was found at. */
+  sourceUrl?: string;
+  /** A picture read off the site waits for the person's yes before any ad shows it. Left out means yes. */
+  verified?: boolean;
+  /** The part of the product a picture shows, in a word or two. */
+  feature?: string;
+  /** What the picture stands on: a light or a dark ground, or none of its own. */
+  tone?: "light" | "dark" | "transparent";
+  /** Words are set into the picture itself, so no headline goes over it. */
+  bakedText?: boolean;
+  /** How good a picture it is for an ad, 1 to 10, as the reader of the site judged it. */
+  quality?: number;
 };
 
 /** What a brand manual says, read once by the model when the PDF is added. */
@@ -268,10 +283,10 @@ function records<T>(value: unknown, limit: number, read: (item: Record<string, u
 }
 
 const GOAL_IDS = new Set<string>(AD_GOALS.map((goal) => goal.id));
-const ASSET_KINDS = new Set<string>(["manual", "ad", "screenshot", "customer-logo", "partner-logo", "person", "font"]);
+const ASSET_KINDS = new Set<string>(["manual", "ad", "screenshot", "customer-logo", "partner-logo", "person", "font", "photo", "illustration"]);
 
 /** What the person said about a file, kept only when it is whole. */
-function assetNotes(item: Record<string, unknown>): Pick<BrandAsset, "label" | "width" | "height" | "focus" | "font"> {
+function assetNotes(item: Record<string, unknown>): Pick<BrandAsset, "label" | "width" | "height" | "focus" | "font" | "source" | "sourceUrl" | "verified" | "feature" | "tone" | "bakedText" | "quality"> {
   const share = (value: unknown) => (typeof value === "number" && value >= 0 && value <= 1 ? value : null);
   const pixels = (value: unknown) => (typeof value === "number" && value > 0 && value < 30_000 ? Math.round(value) : null);
   const label = text(item.label, 90);
@@ -286,6 +301,13 @@ function assetNotes(item: Record<string, unknown>): Pick<BrandAsset, "label" | "
     ...(width && height ? { width, height } : {}),
     ...(x !== null && y !== null && w && h && x + w <= 1.001 && y + h <= 1.001 ? { focus: { x, y, w, h } } : {}),
     ...(weight && (font.role === "display" || font.role === "text") ? { font: { role: font.role, weight, ...(font.variable === true ? { variable: true } : {}) } } : {}),
+    ...(item.source === "website" || item.source === "upload" ? { source: item.source } : {}),
+    ...(typeof item.sourceUrl === "string" && /^https?:\/\//.test(item.sourceUrl) ? { sourceUrl: item.sourceUrl.slice(0, 600) } : {}),
+    ...(typeof item.verified === "boolean" ? { verified: item.verified } : {}),
+    ...(text(item.feature, 60) ? { feature: text(item.feature, 60) } : {}),
+    ...(item.tone === "light" || item.tone === "dark" || item.tone === "transparent" ? { tone: item.tone } : {}),
+    ...(item.bakedText === true ? { bakedText: true } : {}),
+    ...(typeof item.quality === "number" && item.quality >= 1 && item.quality <= 10 ? { quality: Math.round(item.quality) } : {}),
   };
 }
 
