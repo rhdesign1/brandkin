@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { FIXTURE_AD, FIXTURE_SIZE, rawBlueprint } from "@/lib/blueprint/fixture";
 import { readBlueprint, type Blueprint } from "@/lib/blueprint/shape";
-import { arrange, asLayout, calmPart, layoutOf, near, pictureZone, type Canvas, type Content } from "./layout";
+import { arrange, asLayout, calmPart, layoutOf, near, pictureZone, showsPicture, type Canvas, type Content } from "./layout";
 
 const read = (change: Record<string, unknown> = {}): Blueprint => {
   const { blueprint, problem } = readBlueprint(rawBlueprint(change), FIXTURE_SIZE, FIXTURE_AD);
@@ -103,7 +103,18 @@ assert.equal(arrange(layoutOf(read(), "stack")!, content({ picture: false }), ca
   const plan = arrange(number, content({ family: "stat", stat: true, source: true, body: false, picture: false, chars: { headline: 40, body: 0, label: 30 } }), canvas);
   assert.ok(plan);
   assert.deepEqual(plan.groups[0].parts.map((part) => part.kind), ["stat", "label", "minor", "source"]);
-  assert.ok(plan.groups[0].parts[0].size >= 15 * 10.8);
+  assert.ok(plan.groups[0].parts[0].size >= 20 * 10.8);
+}
+
+{
+  // A customer's words never stand beside a made photo: it would pass for the person. The brand's own screen takes the largest place for a picture.
+  const withPhoto = layoutOf(read({ zones: [zone("a", "photo", [60, 40, 940, 500]), zone("b", "headline", [60, 620, 900, 820], text(50)), zone("c", "ui_shot", [600, 900, 940, 1150]), zone("d", "logo", [60, 1160, 240, 1200])] }), "quote");
+  assert.ok(withPhoto);
+  const words = arrange(withPhoto, content({ family: "quote", byline: true, body: false, cta: false, picture: false }), canvas);
+  assert.deepEqual(words?.shots, []);
+  assert.equal(showsPicture(withPhoto, { family: "quote", headline: "It just works.", body: "", cta: "", extras: { quote: { name: "Jana", role: "", company: "Acme" } }, media: {}, picture: true }, { width: 1080, height: 1350 }), false);
+  const screen = arrange(withPhoto, content({ family: "ui_crop", screen: true, picture: false, body: false }), canvas);
+  assert.deepEqual(screen?.shots.map((shot) => [shot.kind, Math.round(shot.box.y)]), [["screen", 0]]);
 }
 
 // A layout kept with an ad comes back as it was; anything else is no layout.

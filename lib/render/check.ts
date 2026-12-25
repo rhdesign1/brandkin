@@ -48,7 +48,7 @@ export async function checkAd(input: { seen: SeenAd; bare: Buffer; spec: AdSpec;
   // In the followed ad's places the main line may have been brought down to fit. Too small, it leads nothing: the family's own layout is better.
   if (seen.drawn === "zones") {
     const main = seen.texts.find((text) => text.role === (spec.family === "stat" ? "stat" : spec.family === "quote" ? "quote" : "headline"));
-    if (main && at1080(main.size) < (spec.family === "stat" ? 118 : spec.family === "quote" ? 40 : 50)) add("overflow", "The main line is too small in the layout of the ad it follows.");
+    if (main && at1080(main.size) < (spec.family === "stat" ? 170 : spec.family === "quote" ? 40 : 50)) add("overflow", "The main line is too small in the layout of the ad it follows.");
   }
   for (const what of [...new Set(seen.broken)]) add(what === "logo" ? "logo" : "picture", `The ${what} did not load.`);
   // What was lost on the way is not drawn at all. The brand's name stands in for its logo, and a portrait or one customer of many can be missed.

@@ -171,7 +171,9 @@ export function contentOf(said: Said): Content {
     byline: family === "quote" && Boolean(extras.quote),
     note: Boolean(note),
     event: Boolean(event?.when || event?.where),
-    picture: said.picture,
+    // Never beside a customer's words: a made photo of a person there passes for the person quoted. And never beside the
+    // brand's own screen, which is the picture of such an ad.
+    picture: said.picture && family !== "quote" && family !== "ui_crop",
     screen: family === "ui_crop" && Boolean(media.screen),
     person: family === "quote" && Boolean(media.person),
     chars: { headline: said.headline.length, body: said.body.length, label: (stat?.label || said.headline).length },
@@ -206,7 +208,7 @@ const union = (boxes: Px[]): Px => {
 const SIZES: Record<Exclude<PartKind, "note" | "cta">, [number, number, number]> = {
   headline: [5.6, 13, 8],
   minor: [4, 4.6, 4.3],
-  stat: [15, 34, 24],
+  stat: [20, 34, 24],
   body: [3.3, 4.6, 3.7],
   eyebrow: [2.6, 3.4, 3],
   label: [3.8, 6.4, 5.2],
@@ -281,7 +283,8 @@ function attempt(layout: ZoneLayout, content: Content, canvas: Canvas, corner0: 
   const open = (...roles: ZoneRole[]) => of(...roles).filter((zone) => !taken.has(zone));
   // A layout built around a picture is nothing without it: the family has its own way to do without.
   if (FAMILIES[content.family].picture && !content.picture) return no("no picture");
-  if (content.screen && !put(largest(open("ui_shot", "device")), "screen") && !put(largest(open("photo", "illustration")), "screen")) return no("no place for the screen");
+  // The brand's screen is the one picture of its ad, so it takes the largest place for any picture.
+  if (content.screen && !put(largest(open(...PICTURES)), "screen")) return no("no place for the screen");
   if (content.picture && !put(largest(open("photo", "illustration")), "picture") && !put(largest(open("ui_shot", "device")), "picture") && FAMILIES[content.family].picture) return no("no place for the picture");
 
   // Texts, each in the zone of its kind.
