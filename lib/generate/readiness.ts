@@ -2,6 +2,7 @@ import { assetSrc } from "@/lib/asset-src";
 import type { Requirement } from "@/lib/blueprint/shape";
 import { numbersIn } from "@/lib/generate/numbers";
 import type { BrandAsset, BrandKit } from "@/lib/generate/types";
+import { pictured, visualKeys, type BrandPicture } from "@/lib/generate/visuals";
 import { sourceOfProof, type BrandProof } from "@/lib/proof/proofs";
 import type { AdMedia, Screen } from "@/lib/render/design";
 import { FAMILIES, FAMILY_IDS, type FamilyId } from "@/lib/render/families";
@@ -14,7 +15,9 @@ export type Stock = {
   numbers: BrandProof[];
   quotes: BrandProof[];
   facts: BrandProof[];
-  screens: (Screen & { label: string })[];
+  screens: (Screen & { label: string; feature: string })[];
+  /** The brand's own photos and drawings. */
+  pictures: BrandPicture[];
   customers: string[];
   partners: { name: string; src: string }[];
   people: Person[];
@@ -22,10 +25,12 @@ export type Stock = {
   open: { numbers: number; quotes: number };
 };
 
-const screenOf = (asset: BrandAsset): Screen & { label: string } => ({ src: assetSrc(asset.key), width: asset.width ?? 1600, height: asset.height ?? 1000, focus: asset.focus ?? null, label: asset.label ?? "" });
+const screenOf = (asset: BrandAsset): Screen & { label: string; feature: string } => ({ src: assetSrc(asset.key), width: asset.width ?? 1600, height: asset.height ?? 1000, focus: asset.focus ?? null, label: asset.label ?? "", feature: asset.feature ?? "" });
+const pictureOf = (asset: BrandAsset): BrandPicture => ({ src: assetSrc(asset.key), width: asset.width ?? 0, height: asset.height ?? 0, focus: asset.focus ?? null, label: asset.label ?? "", feature: asset.feature ?? "", kind: asset.kind === "illustration" ? "illustration" : "photo" });
 
 export function stockOf(kit: BrandKit | null, proofs: BrandProof[]): Stock {
-  const assets = kit?.business.assets ?? [];
+  // A picture read off the site is the brand's only once the person has said so.
+  const assets = (kit?.business.assets ?? []).filter((asset) => asset.verified !== false);
   const of = (kind: BrandAsset["kind"]) => assets.filter((asset) => asset.kind === kind);
   const facts = proofs.filter((proof) => proof.verified);
   return {
@@ -33,6 +38,8 @@ export function stockOf(kit: BrandKit | null, proofs: BrandProof[]): Stock {
     numbers: facts.filter((proof) => proof.kind === "number" && proof.value),
     quotes: facts.filter((proof) => proof.kind === "quote" && (proof.person || proof.company)).sort((a, b) => a.text.length - b.text.length),
     screens: of("screenshot").map(screenOf),
+    // Words set into a picture would stand beside the ad's own headline.
+    pictures: [...of("photo"), ...of("illustration")].filter((asset) => !asset.bakedText && asset.width && asset.height).map(pictureOf),
     customers: of("customer-logo").map((asset) => assetSrc(asset.key)),
     partners: of("partner-logo").map((asset) => ({ name: asset.label ?? "", src: assetSrc(asset.key) })),
     people: of("person").map((asset) => {
@@ -70,6 +77,8 @@ const HAS_COVER = /\b(guide|report|e-?book|playbook|white ?paper|study|webinar|s
 
 export function fitting(id: FamilyId, stock: Stock, brief = ""): FamilyId {
   if (id === "cover" && !HAS_COVER.test(brief)) return "headline";
+  // A layout with a picture shows one of the brand's own, or becomes a layout the brand can fill.
+  if (FAMILIES[id].picture) return pictured(id, stock);
   return lacks(FAMILIES[id].needs, stock, brief).length ? INSTEAD[id] ?? "headline" : id;
 }
 
@@ -110,11 +119,12 @@ export function gapsFor(type: number, stock: Stock, brief = ""): Gap[] {
   return lacks(FAMILIES[families[0]].needs, stock, brief).map((need) => gapOf(need, stock));
 }
 
-/** The brand's own pictures a layout shows, a different one for each ad while there are more. */
-export function mediaFor(id: FamilyId, stock: Stock, index: number): AdMedia {
+/** The brand's own pictures a layout shows: the one the plan named, else a different one for each ad while there are more. */
+export function mediaFor(id: FamilyId, stock: Stock, index: number, wanted: string | null = null): AdMedia {
   const nth = <T,>(items: T[]): T | undefined => items[index % Math.max(1, items.length)];
   if (id === "ui_crop") {
-    const screen = nth(stock.screens);
+    const named = wanted ? visualKeys(stock).find((item) => item.key === wanted && item.kind === "screen") : null;
+    const screen = stock.screens.find((item) => item.src === named?.src) ?? nth(stock.screens);
     return screen ? { screen: { src: screen.src, width: screen.width, height: screen.height, focus: screen.focus } } : {};
   }
   if (id === "lockup") {

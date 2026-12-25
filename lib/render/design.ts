@@ -30,7 +30,7 @@ export type AdExtras = {
 
 export type Screen = { src: string; width: number; height: number; focus: Box | null };
 /** Pictures the brand gave us. The generated one stays in the ad's imageUrl. */
-export type AdMedia = { screen?: Screen; person?: string; partner?: string; customers?: string[] };
+export type AdMedia = { screen?: Screen; person?: string; partner?: string; customers?: string[]; /** The point of the ad's picture that stays in view when it is cropped, as shares of the picture. */ focal?: { x: number; y: number } };
 
 export type AdDesign = {
   family: FamilyId;
@@ -165,11 +165,14 @@ function asMedia(value: unknown): AdMedia {
   const person = asPicture(raw.person);
   const partner = asPicture(raw.partner);
   const customers = (Array.isArray(raw.customers) ? raw.customers : []).flatMap((item) => asPicture(item) ?? []).slice(0, 9);
+  const point = record(raw.focal);
+  const focal = point && typeof point.x === "number" && typeof point.y === "number" && point.x >= 0 && point.x <= 1 && point.y >= 0 && point.y <= 1 ? { x: point.x, y: point.y } : null;
   return {
     ...(screen && src ? { screen: { src, width: num(screen.width, 1, 20_000, 1600), height: num(screen.height, 1, 20_000, 1000), focus: asBox(screen.focus) } } : {}),
     ...(person ? { person } : {}),
     ...(partner ? { partner } : {}),
     ...(customers.length ? { customers } : {}),
+    ...(focal ? { focal } : {}),
   };
 }
 

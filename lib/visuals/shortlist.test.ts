@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { alike, sameFile, shortlist, unfit, type Found } from "./shortlist";
+import { alike, largerOf, sameFile, shortlist, unfit, type Found } from "./shortlist";
 
 const found = (more: Partial<Found> = {}): Found => ({ url: "https://acme.com/img/dashboard.png", alt: "", width: 1600, height: 1000, shownWidth: 800, shownHeight: 500, top: 900, page: 0, chrome: false, from: "img", ...more });
 
@@ -17,6 +17,16 @@ assert.equal(unfit(found({ shownWidth: 96, shownHeight: 96 })), "shown as a thum
 // A background or a video's still has no size of its own on the page: what it is shown at counts.
 assert.equal(unfit(found({ from: "background", width: 0, height: 0, shownWidth: 1280, shownHeight: 640 })), null);
 assert.equal(unfit(found({ from: "background", width: 0, height: 0, shownWidth: 280, shownHeight: 200 })), "too small");
+
+// A file served small is judged by how large the page shows it when the site keeps a larger one, and is fetched from there.
+assert.equal(unfit(found({ url: "https://acme.com/_next/image?url=https%3A%2F%2Fcdn.acme.com%2Fa%2Foriginal.webp&w=256&q=75", width: 230, height: 585, shownWidth: 204, shownHeight: 518 })), null);
+assert.equal(unfit(found({ url: "https://acme.com/row/ramp.webp", width: 286, height: 94, shownWidth: 85, shownHeight: 28 })), "too small");
+assert.deepEqual(largerOf("https://acme.com/_next/image?url=https%3A%2F%2Fcdn.acme.com%2Fa%2Foriginal.webp&w=256&q=75"), ["https://cdn.acme.com/a/original.webp", "https://acme.com/_next/image?url=https%3A%2F%2Fcdn.acme.com%2Fa%2Foriginal.webp&w=1920&q=75"]);
+assert.deepEqual(largerOf("https://cdn.prod.website-files.com/abc/hero-p-500.avif"), ["https://cdn.prod.website-files.com/abc/hero.avif"]);
+assert.deepEqual(largerOf("https://images.acme.com/ring.jpg?w=400&h=300"), ["https://images.acme.com/ring.jpg?w=2000"]);
+assert.deepEqual(largerOf("https://acme.com/img/dashboard.png"), []);
+// A part of the page photographed as it stood was chosen in the page.
+assert.equal(unfit(found({ url: "capture:0:1", from: "capture", shownWidth: 507, shownHeight: 323 })), null);
 
 // One picture is one picture at every size its site serves it in.
 assert.equal(sameFile("https://cdn.prod.website-files.com/abc/hero-p-800.png"), sameFile("https://cdn.prod.website-files.com/abc/hero.png"));

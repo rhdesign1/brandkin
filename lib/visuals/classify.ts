@@ -22,13 +22,13 @@ export type Reading = {
 const RULES = `You sort the pictures found on one company's website for a tool that builds that company's ads. The ads may show the company's own pictures, and nothing is worse in an ad than a picture that says nothing about the product. Judge each picture for that use.
 
 kind
-- product_ui: a screen of the company's software, or a part of one: an app window, a dashboard, a card, a chat, a form. Also a clean mockup of it on a device.
+- product_ui: a screen of the company's software, or a part of one: an app window, a dashboard, a card, a chat, a form. Also a clean mockup of it on a device. Some pictures are parts of the company's web page photographed as they stood: such a part is product_ui only when it shows the product at work, not when it is a block of the page's own text, a menu, a pricing table, a question list or a form to sign up.
 - product_photo: a photo or render of the physical product itself.
 - hero_photo: a photo or scene made for this brand that shows its product in use or its world, and could carry an ad.
 - illustration: a drawing, diagram or 3D graphic made for this brand.
 - customer_logo: the logo of a customer or partner, or a row of them.
 - person_photo: a portrait of one real person, such as a customer who is quoted or a member of the team.
-- junk: everything an ad should not show. Generic stock photos of offices, laptops, handshakes and smiling teams. Decorative gradients, blobs and textures. Badges, award seals, app-store buttons, ratings. Blog and article covers. Collages too small to read. Anything blurry, cropped by accident, watermarked or plainly low in craft. A screenshot of the whole web page.
+- junk: everything an ad should not show. Generic stock photos of offices, laptops, handshakes and smiling teams. A list or grid of other companies' names and logos, such as integrations. Decorative gradients, blobs and textures. Badges, award seals, app-store buttons, ratings. Blog and article covers. Collages too small to read. Anything blurry, cropped by accident, watermarked or plainly low in craft. A screenshot of the whole web page.
 
 title: what the picture shows, in at most eight plain words. Never read out small text from it.
 feature: the part or use of the product it shows, in one to three words, or empty.

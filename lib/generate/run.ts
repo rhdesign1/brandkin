@@ -4,6 +4,7 @@ import { briefProof, chooseAlone, copySystem, NO_GUARD, numberSources, ownDraft,
 import { ctaChoices, pickCta } from "@/lib/generate/cta";
 import { chooseTogether } from "@/lib/generate/director";
 import { layoutHasImage, setRule, withoutHeadline, type AdLayout } from "@/lib/generate/layouts";
+import { focalOf, madePictures, pictureFor, shownBy, visualKeys, type BrandPicture } from "@/lib/generate/visuals";
 import { modelChoice } from "@/lib/generate/models";
 import { numbersIn, strayNumbers } from "@/lib/generate/numbers";
 import { picturePrompt, pictureRatio } from "@/lib/generate/picture";
@@ -243,7 +244,7 @@ export function adPrompt(input: RunPlan, plan: AdPlan, index: number, count: num
   ].filter(Boolean).join(" ");
 }
 
-type Written = Draft & { writer: string | null; stat: BrandProof | null; quote: { proof: BrandProof; text: string } | null; angle: string | null };
+type Written = Draft & { writer: string | null; stat: BrandProof | null; quote: { proof: BrandProof; text: string } | null; angle: string | null; /** The brand's picture the plan chose, by key. */ visual?: string | null };
 
 /** Construction steps for the canvas: the copy of every ad side by side, one choice across the set, then the pictures. */
 export async function* streamBuild(input: RunPlan & {
@@ -265,6 +266,10 @@ export async function* streamBuild(input: RunPlan & {
   const numbers = asked ? [asked, ...stock.numbers] : stock.numbers;
   const quotes = quoteParts(stock.quotes);
 
+  // The brand's own pictures come before any made one, and with them no icons stand in for the product.
+  const keyed = visualKeys(stock);
+  const made = madePictures();
+
   // What each ad says is decided first, with the whole set and all the brand's facts in view. A follow-up already has its message.
   const planned: Promise<(AdAngle | null)[] | null> = status.copy === "mock" || input.messages?.length
     ? Promise.resolve(null)
@@ -272,7 +277,9 @@ export async function* streamBuild(input: RunPlan & {
       brief: input.brief,
       facts: brandFacts(input.kit, proofs),
       proofs: stock.facts,
-      ads: plans.map((plan) => ({ family: plan.layout, type: plan.archetypeNo, reference: plan.reference })),
+      ads: plans.map((plan) => ({ family: plan.layout, type: plan.archetypeNo, reference: plan.reference, shows: shownBy(plan.layout, layoutHasImage(plan.layout), stock) })),
+      visuals: keyed,
+      made,
       tilt: input.tilt?.line ?? null,
       direction: input.direction ? DIRECTIONS[input.direction] ?? input.direction : null,
     }, PLAN_MS).catch(() => null);
@@ -287,6 +294,7 @@ export async function* streamBuild(input: RunPlan & {
     // A quote is printed as it was said and names who said it: nothing to write.
     const quote = layout === "quote" ? quotes.find((item) => item.proof.id === angle?.proofId) ?? nth(quotes, index) : null;
     if (quote) return { ...own, headlines: [quote.text], body: "", cta: "", extras: {}, writer: null, stat: null, quote, angle: said };
+    const seen = keyed.find((item) => item.key === angle?.visual) ?? null;
     // A number the person typed comes first; then the one the plan chose for what was asked; then each in turn.
     const stat = layout === "stat" ? (asked && index === 0 ? asked : numbers.find((item) => item.id === angle?.proofId) ?? nth(numbers, index)) : null;
     const proof = stock.facts.find((item) => item.id === angle?.proofId) ?? null;
@@ -294,6 +302,7 @@ export async function* streamBuild(input: RunPlan & {
       copySystem(layout, buttons),
       [
         adPrompt(input, plan, index, plans.length, angle, proof),
+        seen ? `Beside the words the ad shows the brand's own ${seen.kind === "screen" ? "product screen" : "picture"}: ${seen.label}${seen.feature ? ` (${seen.feature})` : ""}. The words go with what it shows and never describe something it does not show.` : "",
         angle ? "" : setRule(layouts, index),
         stat ? `The ad is this fact: "${stat.text}". Its number, ${stat.value}, stands very large, and stat.label reads on from it. The headlines are one more line under the two: they say what the fact means for the buyer's work, and repeat neither the number nor the words of the fact. Someone who reads only the number, the label and that line must know what was measured: where the fact's own words leave it out (which work took the days, what rose by the percent), the label names it, and if the label cannot, the headline does. ${stat.value} is the only number shown large: where the plan speaks of another number of the same fact, the label and the line still say what ${stat.value} measures.` : "",
       ].filter(Boolean).join(" "),
@@ -309,7 +318,7 @@ export async function* streamBuild(input: RunPlan & {
     }
     const headlines = draft ? vetted(draft.headlines, layout, allowed, guard) : [];
     if (draft && !headlines.length) console.warn("[build] every headline broke a rule, the brand's own line is used");
-    if (!draft || !headlines.length) return { ...own, extras: vettedExtras(own.extras, allowed, guard), writer: null, stat, quote: null, angle: said };
+    if (!draft || !headlines.length) return { ...own, extras: vettedExtras(own.extras, allowed, guard), writer: null, stat, quote: null, angle: said, visual: angle?.visual ?? null };
     const fine = (line: string) => vetted([line], layout, allowed, guard).length > 0;
     return {
       ...draft,
@@ -324,6 +333,7 @@ export async function* streamBuild(input: RunPlan & {
       stat,
       quote: null,
       angle: said,
+      visual: angle?.visual ?? null,
     };
   }
 
@@ -339,10 +349,12 @@ export async function* streamBuild(input: RunPlan & {
 
   // Every card gets its own picture, drawn from what the card says. It starts with the copy and runs while the headline is chosen.
   const noImage = { url: null, provider: "mock" as const, prompt: "" };
-  async function picture(index: number, scene: string | null, places: ZoneLayout | null, shown = false): Promise<{ url: string | null; provider: string; prompt: string }> {
+  async function picture(index: number, scene: string | null, places: ZoneLayout | null, shown = false, own: BrandPicture | null = null): Promise<{ url: string | null; provider: string; prompt: string }> {
     const { layout, params } = plans[index];
+    // The brand's own picture is shown as it is. Nothing is made beside it or in its place.
+    if (own) return layoutHasImage(layout) || shown ? { url: own.src, provider: "brand", prompt: "" } : noImage;
     // A layout without a picture still gets one where the ad it follows has a place that will show it.
-    if (status.image === "mock" || !(layoutHasImage(layout) || shown)) return noImage;
+    if (!made || status.image === "mock" || !(layoutHasImage(layout) || shown)) return noImage;
     const prompt = picturePrompt(scene, layout, params, input.kit, places);
     const making = generateSupportingImage(prompt, pictureRatio(layout, params, input.formats, places))
       .then(async (made) => ({ ...made, url: made.url && input.keepImage ? await input.keepImage(made.url) : made.url, prompt }))
@@ -356,7 +368,9 @@ export async function* streamBuild(input: RunPlan & {
     const draft = await written[index];
     yield { index, phase: "copy", status: phaseLabel("copy") };
     // An ad about named channels or tools shows those. Any other gets a picture of the moment it is about.
-    const named = draft.headlines.some((line) => adIcons(line, layout, input.kit).length);
+    const named = !keyed.length && draft.headlines.some((line) => adIcons(line, layout, input.kit).length);
+    // Which of the brand's pictures this ad shows: where the layout has none of its own, one for the place the followed ad has.
+    const own = layout === "ui_crop" ? null : pictureFor(layoutHasImage(layout) ? layout : "split", stock, index, draft.visual ?? null);
     const { quote, stat } = draft;
     const face = quote && personOf(quote.proof, stock);
     const post = layout === "post" ? { name: input.kit?.name ?? "", role: "" } : null;
@@ -367,7 +381,8 @@ export async function* streamBuild(input: RunPlan & {
       ...(post?.name ? { post } : {}),
       ...(draft.extras.table ? { table: { ...draft.extras.table, us: input.kit?.name || draft.extras.table.us } } : {}),
     };
-    const media: AdDesign["media"] = { ...mediaFor(layout, stock, index), ...(face ? { person: face.src } : {}) };
+    const focal = own && focalOf(own);
+    const media: AdDesign["media"] = { ...mediaFor(layout, stock, index, draft.visual ?? null), ...(face ? { person: face.src } : {}), ...(focal ? { focal } : {}) };
     // The followed ad's places are kept only where they hold what this ad says, in the size it is made in. With the longest
     // line written for it they are tried before a picture is made for them, and with the chosen line once it is known.
     const given = plans[index].places;
@@ -375,11 +390,11 @@ export async function* streamBuild(input: RunPlan & {
     const longest = draft.headlines.reduce((long, line) => (line.length > long.length ? line : long), "");
     const roomy = held(longest, true);
     const shown = roomy !== null && showsPicture(roomy, { family: layout, headline: longest, body: draft.body, cta: draft.cta, extras, media, picture: true }, format);
-    const early = named ? null : picture(index, draft.scene, roomy, shown);
+    const early = named ? null : picture(index, draft.scene, roomy, shown, own);
     const headline = (await chosen)[index];
     yield { index, phase: "visual", status: phaseLabel("visual") };
     const icons = named ? adIcons(headline, layout, input.kit) : [];
-    const image = icons.length ? noImage : await (early ?? picture(index, draft.scene, roomy, shown));
+    const image = icons.length ? noImage : await (early ?? picture(index, draft.scene, roomy, shown, own));
     yield { index, phase: "review", status: phaseLabel("review") };
     const places = held(headline, Boolean(image.url) || icons.length > 0);
     const design: AdDesign = { family: layout, params, ...(places ? { layout: places } : {}), extras, media };

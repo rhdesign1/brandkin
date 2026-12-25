@@ -19,7 +19,8 @@ export type Found = {
   page: number;
   /** In the page's header, navigation or footer. */
   chrome: boolean;
-  from: "img" | "video" | "og" | "background";
+  /** `capture` is a part of the page photographed as it stood: a product screen the site builds in HTML, not a file. */
+  from: "img" | "video" | "og" | "background" | "capture";
 };
 
 const SMALLEST = 400;
@@ -46,15 +47,51 @@ export function sameFile(url: string): string {
   }
 }
 
+/**
+ * Where the same picture may be had larger: a site shows the size that suits the visitor's window, and keeps the file
+ * it was cut from. The likeliest first; none when the address names no size.
+ */
+export function largerOf(url: string): string[] {
+  try {
+    const parsed = new URL(url);
+    const out: string[] = [];
+    const inner = parsed.searchParams.get("url") ?? parsed.searchParams.get("src");
+    if (inner && /^(https?:)?\/\//.test(inner)) out.push(inner.startsWith("//") ? `https:${inner}` : inner);
+    if (inner && parsed.searchParams.has("w")) {
+      const wide = new URL(url);
+      wide.searchParams.set("w", "1920");
+      out.push(wide.toString());
+    }
+    const plain = parsed.pathname.replace(/-p-\d+(?=\.[a-z0-9]+$)/i, "").replace(/-\d{2,4}x\d{2,4}(?=\.[a-z0-9]+$)/i, "").replace(/_\d{2,4}x\d{0,4}(?=\.[a-z0-9]+$)/i, "");
+    if (plain !== parsed.pathname) out.push(`${parsed.origin}${plain}`);
+    if (!inner) {
+      for (const name of ["w", "width"]) {
+        const asked = Number(parsed.searchParams.get(name));
+        if (!asked || asked >= 1600) continue;
+        const wide = new URL(url);
+        wide.searchParams.set(name, "2000");
+        for (const tall of ["h", "height"]) wide.searchParams.delete(tall);
+        out.push(wide.toString());
+      }
+    }
+    return out.filter((item) => item !== url);
+  } catch {
+    return [];
+  }
+}
+
 /** Why a picture is not worth a look, or null when it is. */
 export function unfit(item: Found): string | null {
+  // A part of the page was chosen in the page, by how it is built.
+  if (item.from === "capture") return Math.min(item.shownWidth, item.shownHeight) < 240 ? "too small" : null;
   if (!/^https?:\/\//i.test(item.url)) return "not a web address";
   if (NOT_A_FORMAT.test(item.url)) return "a drawing, an animation or an icon file";
   if (NOT_A_PICTURE.test(`${item.url} ${item.alt}`)) return "named like an icon, a logo or a badge";
   if (item.chrome) return "part of the menu or the footer";
-  const known = item.width > 0 && item.height > 0;
+  // A file served small may be had larger: then what counts is how large the page shows it.
+  const known = item.width > 0 && item.height > 0 && !(largerOf(item.url).length && Math.min(item.width, item.height) < SMALLEST);
   const [w, h] = known ? [item.width, item.height] : [item.shownWidth, item.shownHeight];
-  if (Math.min(w, h) < (known ? SMALLEST : 300)) return "too small";
+  if (Math.min(w, h) < (known ? SMALLEST : item.width > 0 ? 190 : 300)) return "too small";
   if (Math.max(w, h) / Math.max(1, Math.min(w, h)) > WIDEST) return "too long and thin";
   // A large file shown as a thumbnail is a thumbnail: a card of a blog post, a face in a row.
   if (item.from === "img" && item.shownWidth > 0 && Math.min(item.shownWidth, item.shownHeight) < 120) return "shown as a thumbnail";

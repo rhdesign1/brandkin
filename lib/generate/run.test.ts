@@ -5,9 +5,11 @@ import type { Ad } from "../types";
 import { toReference } from "./references";
 import type { BrandProof } from "../proof/proofs";
 import { adPrompt, planAds, streamBuild, type RunPlan } from "./run";
-import { formatById, type GeneratedVariant } from "./types";
+import { coerceBrandKit, formatById, type BrandAsset, type GeneratedVariant } from "./types";
 
 for (const key of ["OPENAI_API_KEY", "GEMINI_API_KEY", "ANTHROPIC_API_KEY", "HIGGSFIELD_API_KEY", "HF_KEY"]) delete process.env[key];
+// The layouts below are about which ad is followed how; a picture made by a model stands in for the brand's own until the end.
+process.env.MADE_PICTURES = "on";
 
 const ad = (id: string, company: string, extra: Partial<Ad>) => ({
   id, company, format: "single_image", archetypeNo: 1, hook: `${company} closes your books in 3 days`, hookType: "outcome", layout: "split_text_visual",
@@ -62,7 +64,7 @@ async function main() {
   assert.deepEqual(stats[0].design?.proofs, ["p1"]);
   console.log("run ok");
 }
-void main();
+
 {
   // An ad found for a type keeps that type's layout when its own was made for another type; one the person picked is followed as it is.
   const photo = toReference(ad("x", "Ramp", { archetypeNo: 6, layout: "full_bleed_photo" }));
@@ -79,3 +81,40 @@ void main();
   assert.equal(planAds(plan({ references: [readAd], tightness: "looser" }))[0].places, null);
   assert.equal(planAds(plan({ references: [toReference(ad("y", "Ramp", { archetypeNo: 7, layout: "left_text_block" }))] }))[0].places, null);
 }
+
+// From here on no picture is made by a model, as the app runs: an ad shows the brand's own pictures or none.
+async function own() {
+  delete process.env.MADE_PICTURES;
+  const asset = (more: Partial<BrandAsset>): BrandAsset => ({ key: "brand/u/photo-1.webp", kind: "photo", name: "Ring", mime: "image/webp", size: 1, addedAt: "2026-12-25T00:00:00.000Z", label: "Silver ring on white sand", width: 1600, height: 1000, ...more });
+  const kit = (assets: BrandAsset[]) => coerceBrandKit({ name: "Stream", website: "https://sandbar.com", business: { assets } })!;
+  const layoutsOf = (assets: BrandAsset[]) => planAds(plan({ references: three, kit: kit(assets) })).map((item) => item.layout);
+
+  // A brand with no picture of its own gets type alone where the followed ad has a photo.
+  assert.deepEqual(layoutsOf([]), ["headline", "headline", "poster", "headline"]);
+  // Its own photo stands where the followed ad has one, in the layouts it is sharp enough for.
+  assert.deepEqual(layoutsOf([asset({})]), ["split", "photo_card", "poster", "split"]);
+  assert.deepEqual(layoutsOf([asset({ width: 1220, height: 640 })]), ["split", "split", "poster", "split"]);
+  // With product screens and no photo, the screen stands there in its frame.
+  const screen = asset({ key: "brand/u/screenshot-1.webp", kind: "screenshot", label: "Email editor", feature: "Email editor", focus: { x: 0.1, y: 0.1, w: 0.5, h: 0.5 } });
+  assert.deepEqual(layoutsOf([screen]), ["ui_crop", "ui_crop", "poster", "ui_crop"]);
+  // A picture read off the site waits for the person's yes, and one with words set into it never stands beside a headline.
+  assert.deepEqual(layoutsOf([asset({ source: "website", verified: false })]), ["headline", "headline", "poster", "headline"]);
+  assert.deepEqual(layoutsOf([asset({ bakedText: true })]), ["headline", "headline", "poster", "headline"]);
+
+  const made: GeneratedVariant[] = [];
+  for await (const event of streamBuild({ ...plan({ references: three.slice(0, 2), kit: kit([asset({ focus: { x: 0.2, y: 0.4, w: 0.4, h: 0.4 } })]), count: 2 }), runId: "own" })) if (event.variant) made.push(event.variant);
+  // The ad shows the brand's own file as it is, with the part that matters kept in view, and says so.
+  assert.deepEqual(made.map((variant) => [variant.layout, variant.imageUrl, variant.providers.image, variant.imagePrompt, variant.design?.media.focal]), [
+    ["split", "/api/brand/assets/brand/u/photo-1.webp", "brand", "", { x: 0.4, y: 0.6 }],
+    ["photo_card", "/api/brand/assets/brand/u/photo-1.webp", "brand", "", { x: 0.4, y: 0.6 }],
+  ]);
+  const screens: GeneratedVariant[] = [];
+  for await (const event of streamBuild({ ...plan({ references: three.slice(0, 1), kit: kit([screen]), count: 1 }), runId: "scr" })) if (event.variant) screens.push(event.variant);
+  assert.deepEqual([screens[0].layout, screens[0].imageUrl, screens[0].design?.media.screen?.src], ["ui_crop", null, "/api/brand/assets/brand/u/screenshot-1.webp"]);
+  // With nothing of its own the ad is type alone: no picture is made up.
+  const bare: GeneratedVariant[] = [];
+  for await (const event of streamBuild({ ...plan({ references: three.slice(0, 1), kit: kit([]), count: 1 }), runId: "bare" })) if (event.variant) bare.push(event.variant);
+  assert.deepEqual([bare[0].layout, bare[0].imageUrl], ["headline", null]);
+}
+
+void main().then(own);

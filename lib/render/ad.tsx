@@ -212,7 +212,8 @@ function Picture({ c, style }: { c: Ctx; style?: CSSProperties }) {
     const { background, markup } = iconPicture(icons, colors);
     return <div data-shot="Picture" aria-hidden="true" style={{ position: "relative", overflow: "hidden", containerType: "size", background, ...style }} dangerouslySetInnerHTML={{ __html: markup }} />;
   }
-  if (image) return <img data-what="picture" src={image} alt="" style={{ display: "block", objectFit: "cover", minWidth: 0, minHeight: 0, ...style }} />;
+  const { focal } = c.spec.media;
+  if (image) return <img data-what="picture" src={image} alt="" style={{ display: "block", objectFit: "cover", ...(focal ? { objectPosition: `${focal.x * 100}% ${focal.y * 100}%` } : {}), minWidth: 0, minHeight: 0, ...style }} />;
   return <div aria-hidden="true" style={{ background: groundOf(c.spec, "full").css, ...style }} />;
 }
 

@@ -4,7 +4,7 @@ import { safeDescription } from "@/lib/generate/leak";
 import { fitting, lacks, type Stock } from "@/lib/generate/readiness";
 import type { Ad } from "@/lib/types";
 import { tasteBoost, type Taste } from "@/lib/generate/taste";
-import { familyOf, type Built, type FamilyId } from "@/lib/render/families";
+import { FAMILIES, familyOf, type Built, type FamilyId } from "@/lib/render/families";
 import type { AdFormat, BrandKit } from "@/lib/generate/types";
 import type { Tilt } from "@/lib/radar/category";
 
@@ -165,7 +165,10 @@ export function pickReferences(ads: Ad[], input: { brief: string; kit: BrandKit 
     if (!stock) return true;
     const read = readBlueprint(blueprints?.get(ad.id));
     const { family } = toReference(ad, read);
-    return fitting(family, stock, input.brief) === family && !lacks(read?.requires ?? [], stock, input.brief).length;
+    const fit = fitting(family, stock, input.brief);
+    // An ad built around a photo can be followed with the brand's own picture or screen in the photo's place.
+    const filled = fit === family || (FAMILIES[family].picture && (fit === "ui_crop" || FAMILIES[fit].picture));
+    return filled && !lacks(read?.requires ?? [], stock, input.brief).length;
   };
   const extra = (ad: Ad) => {
     const row = blueprints?.get(ad.id);

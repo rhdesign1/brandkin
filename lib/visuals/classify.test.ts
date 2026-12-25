@@ -16,10 +16,15 @@ const row = (n: number, more: Record<string, unknown> = {}) => ({ n, kind: "prod
   assert.equal(readAnswer({ pictures: [row(1, { quality: 14 })] }, 1)[0]?.quality, 10);
 }
 
-// The pages a company shows its product on, the ones nearest the top of the site first; never its blog, its help or its login.
+// The pages a company shows its product on: the ones named for it, nearest the top of the site first; then its shop; then what
+// else its menu leads to. Never its blog, its help, its prices or its login.
 assert.deepEqual(
   productPages("https://acme.com/", ["https://acme.com/blog/product-news", "https://acme.com/features/reports/export", "https://acme.com/features", "https://acme.com/product#top", "https://other.com/product", "https://acme.com/login", "https://acme.com/pricing", "https://acme.com/product"]),
   ["https://acme.com/features", "https://acme.com/product", "https://acme.com/features/reports/export"],
+);
+assert.deepEqual(
+  productPages("https://www.acme.com/", ["https://www.acme.com/press", "https://www.acme.com/a-day-with-ring", "https://shop.acme.com/", "https://shop.acme.com/cart", "https://support.acme.com/", "https://www.acme.com/building-ring", "https://www.acme.com/contact-us", "https://x.com/acme", "https://www.acme.com/#"]),
+  ["https://shop.acme.com", "https://www.acme.com/a-day-with-ring", "https://www.acme.com/building-ring"],
 );
 
 console.log("visuals ok");

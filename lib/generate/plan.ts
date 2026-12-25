@@ -4,6 +4,7 @@ import { askJudge, judgeReady } from "@/lib/generate/judge";
 import type { ReferenceAd } from "@/lib/generate/references";
 import type { BrandProof } from "@/lib/proof/proofs";
 import { FAMILIES, type FamilyId } from "@/lib/render/families";
+import type { KeyedVisual } from "@/lib/generate/visuals";
 
 /**
  * What each ad of a set says, decided before a word is written. The copy model writes well to a clear angle and badly to
@@ -19,8 +20,10 @@ export type AdAngle = {
   proofId: string | null;
   /** How the headline opens, in general words. */
   opening: string | null;
-  /** What the picture shows, for layouts that have one. */
+  /** What the picture shows, for layouts with a made one. */
   scene: string | null;
+  /** The brand's own picture the ad shows, by its key. */
+  visual: string | null;
 };
 
 const coded = (facet: string, code: string | null | undefined): string | null => {
@@ -56,6 +59,7 @@ const SYSTEM = [
   "angle: one sentence that names the buyer, the moment or cost in their work, and what changes with the product. Build it only on the brand facts and the brief. Be specific to this product: an angle that would fit any company in its category has failed. Prefer the buyer's own situation and words over the product's features. Never invent a fact, a number, a customer or an offer.",
   "proof: the key of the fact the ad stands on, such as P2, or an empty string. An ad whose layout is one huge number must name the fact that best answers the brief. Use each fact for one ad unless the brief asks for one message.",
   "opening: how the headline should open and move, in general words, never the finished headline. When the ad follows another ad, keep to that ad's hook and headline shape; its shape is a pattern to fill with this brand's material. Two short parallel sentences (\"Not this. That.\") read as machine-written: use that shape only when it is the followed ad's own hook.",
+  "visual: the key of the brand's own picture the ad shows, such as S2 or V1, or an empty string for an ad that shows none. These are real pictures of the product, shown as they are. Take the picture that shows what the ad says, and build the angle on what that picture really shows: never promise in words what the picture beside them does not show. Use each picture for one ad while there are more.",
   "scene: only for a layout with a generated picture, otherwise an empty string. What the picture shows so the claim is seen at a glance: who, where, doing what, with one or two telling objects, as a photo editor briefs a photographer, in one or two sentences. Follow the kind of picture the followed ad uses. Real work in a real place for this buyer; no symbol or metaphor, no posed stock scene of people smiling at a laptop, and nobody holding their head or rubbing their eyes to act out stress. Nothing in it carries writing and every screen faces away.",
   "An ad speaks to a kind of buyer, never to a company by name: a customer's name may stand as proof and is never the one addressed, unless the brief names the company to reach. When the followed ad's hook drops a name, address the buyer's role instead.",
   "The ads are seen side by side, so each takes a different angle: one the cost of the problem, one the result, one how it works, one the proof. When the brief asks for one specific message, every ad keeps it and they differ in the angle onto it.",
@@ -72,15 +76,17 @@ const SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["ad", "angle", "proof", "opening", "scene"],
-        properties: { ad: { type: "integer" }, angle: { type: "string" }, proof: { type: "string" }, opening: { type: "string" }, scene: { type: "string" } },
+        required: ["ad", "angle", "proof", "opening", "visual", "scene"],
+        properties: { ad: { type: "integer" }, angle: { type: "string" }, proof: { type: "string" }, opening: { type: "string" }, visual: { type: "string" }, scene: { type: "string" } },
       },
     },
   },
 };
 
-export type PlanAd = { family: FamilyId; type: number; reference: ReferenceAd | null };
-export type PlanInput = { brief: string; facts: string; proofs: BrandProof[]; ads: PlanAd[]; tilt?: string | null; direction?: string | null };
+export type PlanAd = { family: FamilyId; type: number; reference: ReferenceAd | null; /** Which of the brand's own pictures the layout shows. */ shows?: "screen" | "picture" | null };
+export type PlanInput = { brief: string; facts: string; proofs: BrandProof[]; ads: PlanAd[]; tilt?: string | null; direction?: string | null; /** The brand's own pictures, by key. */ visuals?: KeyedVisual[]; /** Pictures are made by an image model. */ made?: boolean };
+
+const SHOWS = { screen: "It shows one of the brand's product screens, in a frame: name which in visual, an S key.", picture: "It shows one of the brand's own pictures: name which in visual, a V key." };
 
 /** Short keys for the proofs, so the plan can name one without copying it. */
 export const proofKeys = (proofs: BrandProof[]) => proofs.slice(0, 12).map((proof, index) => ({ key: `P${index + 1}`, proof }));
@@ -90,6 +96,7 @@ export function planAsk(input: PlanInput): string {
   return [
     input.facts,
     keyed.length ? `Facts by key:\n${keyed.map(({ key, proof }) => `${key} (${proof.kind}): ${proof.text.slice(0, 260)}`).join("\n")}` : "The brand has confirmed no facts, so no ad may lead with a number or a quote.",
+    input.visuals?.length ? `The brand's own pictures by key:\n${input.visuals.map((item) => `${item.key} (${item.kind === "screen" ? "product screen" : "picture"}): ${item.label || "no description"}${item.feature ? `. Shows: ${item.feature}` : ""}`).join("\n")}` : "",
     input.brief ? `Brief: ${input.brief}` : "",
     input.tilt ?? "",
     input.direction ? `Direction for the whole set: ${input.direction}.` : "",
@@ -97,7 +104,7 @@ export function planAsk(input: PlanInput): string {
       const family = FAMILIES[ad.family];
       const note = ARCHETYPE_NOTE[ad.type];
       return [
-        `Ad ${index}: ${typeName(ad.type)}${note ? ` (${note})` : ""}. Layout: ${family.about}. ${family.picture ? "It has a generated picture." : "It has no generated picture."}`,
+        `Ad ${index}: ${typeName(ad.type)}${note ? ` (${note})` : ""}. Layout: ${family.about}. ${ad.shows ? SHOWS[ad.shows] : family.picture && input.made !== false ? "It has a generated picture." : "It has no picture."}`,
         ...(ad.reference ? ["It follows an ad built like this:", ...dnaOf(ad.reference, true).map((line) => `  ${line}`)] : []),
       ].join("\n");
     }),
@@ -119,7 +126,8 @@ export function readPlan(value: unknown, input: PlanInput): (AdAngle | null)[] {
       angle,
       proofId: keyed.find(({ key }) => key === line(row.proof, 8).toUpperCase())?.proof.id ?? null,
       opening: line(row.opening, 300) || null,
-      scene: FAMILIES[ad.family].picture && scene.length >= 20 ? scene : null,
+      scene: FAMILIES[ad.family].picture && !ad.shows && input.made !== false && scene.length >= 20 ? scene : null,
+      visual: ad.shows ? input.visuals?.find((item) => item.key === line(row.visual, 6).toUpperCase() && item.kind === ad.shows)?.key ?? null : null,
     };
   });
 }
