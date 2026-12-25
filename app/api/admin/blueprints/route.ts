@@ -40,15 +40,19 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const actor = await admin(request);
   if (!actor) return Response.json({ error: "Admin plan is required." }, { status: 403 });
-  const body = (await request.json().catch(() => ({}))) as { action?: string; scope?: string; id?: string; verdict?: string; note?: string };
+  const body = (await request.json().catch(() => ({}))) as { action?: string; scope?: string; id?: string; verdict?: string; note?: string; ids?: unknown };
   try {
     // A script may read a sample. A person's verdicts and the whole library stay with the person.
     if (actor.runner && (body.action === "review" || (body.action === "send" && body.scope !== "pilot" && body.scope !== "second" && body.scope !== "now"))) return Response.json({ error: "Admin plan is required." }, { status: 403 });
-    // A few ads read at once, by whoever judges: a sample over all ad types, each call the next few of it.
+    // A few ads read at once, by whoever judges: a sample over all ad types, each call the next few of it. Or the next few of
+    // the ads that were named, for reading just the ones something is waiting for.
     if (body.action === "send" && body.scope === "now") {
       if (!judgeReady()) return Response.json({ error: "No model is there to read the ads." }, { status: 503 });
       const [{ ads }, known] = await Promise.all([loadAds(), listBlueprints(true)]);
-      const next = sampleAds(toRead(ads, known, new Set()), NOW_SIZE);
+      const named = Array.isArray(body.ids) ? new Set(body.ids.filter((id): id is string => typeof id === "string").slice(0, 200)) : null;
+      const unread = toRead(ads, known, new Set());
+      const next = named ? unread.filter((ad) => named.has(ad.id)).slice(0, NOW_SIZE) : sampleAds(unread, NOW_SIZE);
+      if (!next.length) return Response.json({ ok: 0, failed: 0, usd: 0, by: null, vectors: false, problems: [], asked: [] });
       return Response.json({ ...(await readNow(next, known)), asked: next.map((ad) => ad.id) });
     }
     if (body.action === "review") {

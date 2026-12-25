@@ -19,7 +19,7 @@ import { quoteByline, type AdFormat, type BrandKit, type GeneratedVariant, type 
 import { mergeProofs, type BrandProof } from "@/lib/proof/proofs";
 import type { AdDesign } from "@/lib/render/design";
 import { defaultParams, FAMILIES, paramsOf, type RenderParams } from "@/lib/render/families";
-import { layoutOf, pictureZone, type ZoneLayout } from "@/lib/render/layout";
+import { holds, layoutOf, pictureZone, type ZoneLayout } from "@/lib/render/layout";
 import { ARCHETYPE_FULL, ARCHETYPE_NOTE } from "@/lib/taxonomy";
 
 const ARCHETYPES = [1, 4, 3, 10, 7];
@@ -339,8 +339,8 @@ export async function* streamBuild(input: RunPlan & {
 
   // Every card gets its own picture, drawn from what the card says. It starts with the copy and runs while the headline is chosen.
   const noImage = { url: null, provider: "mock" as const, prompt: "" };
-  async function picture(index: number, scene: string | null): Promise<{ url: string | null; provider: string; prompt: string }> {
-    const { layout, params, places } = plans[index];
+  async function picture(index: number, scene: string | null, places: ZoneLayout | null): Promise<{ url: string | null; provider: string; prompt: string }> {
+    const { layout, params } = plans[index];
     // A layout without a picture still gets one where the ad it follows has a place for it.
     if (status.image === "mock" || !(layoutHasImage(layout) || (places && pictureZone(places)))) return noImage;
     const prompt = picturePrompt(scene, layout, params, input.kit, places);
@@ -357,28 +357,30 @@ export async function* streamBuild(input: RunPlan & {
     yield { index, phase: "copy", status: phaseLabel("copy") };
     // An ad about named channels or tools shows those. Any other gets a picture of the moment it is about.
     const named = draft.headlines.some((line) => adIcons(line, layout, input.kit).length);
-    const early = named ? null : picture(index, draft.scene);
-    const headline = (await chosen)[index];
-    yield { index, phase: "visual", status: phaseLabel("visual") };
-    const icons = named ? adIcons(headline, layout, input.kit) : [];
-    const image = icons.length ? noImage : await (early ?? picture(index, draft.scene));
-    yield { index, phase: "review", status: phaseLabel("review") };
     const { quote, stat } = draft;
     const face = quote && personOf(quote.proof, stock);
     const post = layout === "post" ? { name: input.kit?.name ?? "", role: "" } : null;
-    const design: AdDesign = {
-      family: layout,
-      params,
-      ...(plans[index].places ? { layout: plans[index].places } : {}),
-      extras: {
-        ...draft.extras,
-        ...(stat ? { stat: statOf(stat, draft.statLabel || draft.extras.stat?.label, input.kit) } : {}),
-        ...(quote ? { quote: { name: quote.proof.person, role: quote.proof.role, company: quote.proof.company } } : {}),
-        ...(post?.name ? { post } : {}),
-        ...(draft.extras.table ? { table: { ...draft.extras.table, us: input.kit?.name || draft.extras.table.us } } : {}),
-      },
-      media: { ...mediaFor(layout, stock, index), ...(face ? { person: face.src } : {}) },
+    const extras: AdDesign["extras"] = {
+      ...draft.extras,
+      ...(stat ? { stat: statOf(stat, draft.statLabel || draft.extras.stat?.label, input.kit) } : {}),
+      ...(quote ? { quote: { name: quote.proof.person, role: quote.proof.role, company: quote.proof.company } } : {}),
+      ...(post?.name ? { post } : {}),
+      ...(draft.extras.table ? { table: { ...draft.extras.table, us: input.kit?.name || draft.extras.table.us } } : {}),
     };
+    const media: AdDesign["media"] = { ...mediaFor(layout, stock, index), ...(face ? { person: face.src } : {}) };
+    // The followed ad's places are kept only where they hold what this ad says, in the size it is made in. With the longest
+    // line written for it they are tried before a picture is made for them, and with the chosen line once it is known.
+    const given = plans[index].places;
+    const held = (line: string, pictured: boolean) => (given && holds(given, { family: layout, headline: line, body: draft.body, cta: draft.cta, extras, media, picture: pictured }, format) ? given : null);
+    const roomy = held(draft.headlines.reduce((long, line) => (line.length > long.length ? line : long), ""), true);
+    const early = named ? null : picture(index, draft.scene, roomy);
+    const headline = (await chosen)[index];
+    yield { index, phase: "visual", status: phaseLabel("visual") };
+    const icons = named ? adIcons(headline, layout, input.kit) : [];
+    const image = icons.length ? noImage : await (early ?? picture(index, draft.scene, roomy));
+    yield { index, phase: "review", status: phaseLabel("review") };
+    const places = held(headline, Boolean(image.url) || icons.length > 0);
+    const design: AdDesign = { family: layout, params, ...(places ? { layout: places } : {}), extras, media };
     const body = withoutHeadline(draft.body, headline);
     // Which proofs the finished ad stands on, worked out from what it says rather than asked for.
     const said = numbersIn(wordsOf({ headline, body, cta: draft.cta, extras: design.extras }).join(" . ")).map((item) => item.value);

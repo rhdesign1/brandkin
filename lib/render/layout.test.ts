@@ -95,4 +95,13 @@ assert.deepEqual(asLayout(JSON.parse(JSON.stringify(layout))), layout);
 assert.equal(asLayout({ ratio: 1, zones: [{ role: "logo", box: { x: 0, y: 0, w: 0.2, h: 0.1 } }] }), null);
 assert.equal(asLayout(null), null);
 
+
+{
+  // No room under the line for a button the followed ad does not have: it takes a free corner at the foot, away from the logo.
+  const tight = layoutOf(read({ zones: [zone("a", "headline", [60, 80, 940, 260], text(60)), zone("b", "photo", [0, 300, 1000, 1000]), zone("c", "logo", [60, 1150, 260, 1200])] }), "stack");
+  const plan = arrange(tight!, content({ body: false, chars: { headline: 60, body: 0, label: 0 } }), canvas);
+  assert.ok(plan);
+  assert.deepEqual(plan.groups[0].parts.map((part) => part.kind), ["headline"]);
+  assert.deepEqual(plan.marks.map((mark) => [mark.kind, mark.align]), [["logo", "left"], ["cta", "right"]]);
+}
 console.log("layout ok");

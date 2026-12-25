@@ -1,5 +1,7 @@
 import type { Blueprint, Box, ZoneRole } from "@/lib/blueprint/shape";
+import type { AdExtras, AdMedia } from "@/lib/render/design";
 import { FAMILIES, type FamilyId } from "@/lib/render/families";
+import { isTall, safeInsets } from "@/lib/render/zones";
 
 /*
  * Where each part of an ad stands, taken from the ad it follows: boxes as shares of the canvas, with what each holds and how
@@ -133,6 +135,47 @@ export type Content = {
 };
 export type Canvas = { w: number; h: number; u: number; pad: { top: number; right: number; bottom: number; left: number } };
 
+/** The measures every ad of this size is drawn with: its unit and the margins text keeps. */
+export function canvasOf(width: number, height: number): Canvas {
+  const ratio = width / height;
+  const u = (Math.min(width, height) / 100) * (ratio >= 1.5 ? 1.3 : isTall(width, height) ? 1.08 : 1);
+  const safe = safeInsets(width, height);
+  const edge = 6.4 * u;
+  return { w: width, h: height, u, pad: { top: Math.max(edge, safe.top), bottom: Math.max(edge, safe.bottom), left: Math.max(edge, safe.side), right: Math.max(edge, safe.side) } };
+}
+
+/** What an ad says and shows, as far as a layout needs to know it. */
+export type Said = { family: FamilyId; headline: string; body: string; cta: string; extras: AdExtras; media: AdMedia; /** A made picture, or icons in its place. */ picture: boolean };
+
+export function contentOf(said: Said): Content {
+  const { family, extras, media } = said;
+  const stat = family === "stat" ? extras.stat : undefined;
+  const event = family === "announcement" ? extras.event : undefined;
+  const note = family === "photo_card" ? extras.note : undefined;
+  return {
+    family,
+    headline: stat ? Boolean(stat.label && said.headline && said.headline !== stat.label) : Boolean(said.headline),
+    body: FAMILIES[family].body && Boolean(said.body),
+    // The card of a result takes the button's place.
+    cta: FAMILIES[family].cta && Boolean(said.cta) && !note,
+    eyebrow: family === "announcement" && Boolean(extras.eyebrow),
+    stat: Boolean(stat),
+    source: Boolean(stat?.source),
+    byline: family === "quote" && Boolean(extras.quote),
+    note: Boolean(note),
+    event: Boolean(event?.when || event?.where),
+    picture: said.picture,
+    screen: family === "ui_crop" && Boolean(media.screen),
+    person: family === "quote" && Boolean(media.person),
+    chars: { headline: said.headline.length, body: said.body.length, label: (stat?.label || said.headline).length },
+  };
+}
+
+/** Whether the followed ad's places hold this ad in this size. */
+export function holds(layout: ZoneLayout, said: Said, size: { width: number; height: number }): boolean {
+  return near(layout, size.width, size.height) && arrange(layout, contentOf(said), canvasOf(size.width, size.height)) !== null;
+}
+
 function shared(a: Box, b: Box): number {
   const w = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
   const h = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
@@ -169,6 +212,11 @@ type Member = { kind: PartKind; zone: LayoutZone | null; box: Px | null };
  * this ad: it is then drawn the way its family is.
  */
 export function arrange(layout: ZoneLayout, content: Content, canvas: Canvas): Arranged | null {
+  // A button the followed ad has no place for follows the text where there is room, and takes a free corner at the foot where there is not.
+  return attempt(layout, content, canvas, false) ?? attempt(layout, content, canvas, true);
+}
+
+function attempt(layout: ZoneLayout, content: Content, canvas: Canvas, corner0: boolean): Arranged | null {
   const { w: W, h: H, u, pad } = canvas;
   const edge = (value: number) => (value < 0.035 ? 0 : value > 0.965 ? 1 : value);
   const px = (box: Box): Px => ({ x: box.x * W, y: box.y * H, w: box.w * W, h: box.h * H });
@@ -301,7 +349,7 @@ export function arrange(layout: ZoneLayout, content: Content, canvas: Canvas): A
     if (spot && main && w >= 34 * u && spot.y > main.box.y && taken0.every((box) => across(box, spot) * down(box, spot) === 0)) onPicture = spot;
     else lead.push({ kind: "note", zone: null, box: null });
   }
-  if (content.cta && !has.cta) lead.push({ kind: "cta", zone: null, box: null });
+  if (content.cta && !has.cta && !corner0) lead.push({ kind: "cta", zone: null, box: null });
   if (content.stat && content.source && !has.source) lead.push({ kind: "source", zone: null, box: null });
 
   // A field of colour is drawn where no text lies half on it; a place for a picture the ad has none for stays open.
@@ -328,6 +376,16 @@ export function arrange(layout: ZoneLayout, content: Content, canvas: Canvas): A
     return spots.find((spot) => [...texts, ...fixed].every((box) => across(box, spot) * down(box, spot) === 0)) ?? spots[0];
   };
   const logo = sign ? inside(px(sign.box)) : corner();
+  let loose: Px | null = null;
+  if (corner0) {
+    if (!content.cta || has.cta) return null;
+    const [w, h] = [30 * u, 8 * u];
+    const y = H - pad.bottom - h;
+    const busy = [...texts, ...fixed, logo, ...shots.filter((shot) => shot.kind === "screen").map((shot) => shot.box)];
+    loose = [{ x: W - pad.right - w, y, w, h }, { x: pad.left, y, w, h }].find((spot) => busy.every((box) => across(box, spot) * down(box, spot) === 0)) ?? null;
+    if (!loose) return null;
+    fixed.push(loose);
+  }
 
   // What a thing stands on: the topmost picture or field of colour that holds most of it.
   const layers: { box: Px; under: Under; screen: boolean }[] = [
@@ -430,7 +488,7 @@ export function arrange(layout: ZoneLayout, content: Content, canvas: Canvas): A
     groups.push({ room, anchor, align, under, parts });
   }
 
-  for (const [kind, box] of [["logo", logo], ...(alone ? [["cta", alone[0].box!]] : []), ...(card ? [["note", inside(px(card.box))]] : []), ...(onPicture ? [["note", onPicture]] : [])] as [Mark["kind"], Px][]) {
+  for (const [kind, box] of [["logo", logo], ...(alone ? [["cta", alone[0].box!]] : []), ...(loose ? [["cta", loose]] : []), ...(card ? [["note", inside(px(card.box))]] : []), ...(onPicture ? [["note", onPicture]] : [])] as [Mark["kind"], Px][]) {
     // A card brings its own ground.
     const under = kind === "note" ? "ground" : standing(box);
     if (!under) return null;

@@ -8,8 +8,8 @@ import { safeGradient } from "@/lib/generate/paint";
 import { darkGround, INK, safeTracking } from "@/lib/generate/templates";
 import type { AdSpec, Screen } from "@/lib/render/design";
 import { FAMILIES, type FamilyId } from "@/lib/render/families";
-import { arrange, near, type Content, type Group, type Part, type Px, type Tone, type Under, type ZoneLayout } from "@/lib/render/layout";
-import { isTall, safeInsets } from "@/lib/render/zones";
+import { arrange, canvasOf, contentOf, near, type Group, type Part, type Px, type Tone, type Under, type ZoneLayout } from "@/lib/render/layout";
+import { isTall } from "@/lib/render/zones";
 
 /*
  * One ad, drawn at its real size in pixels. The preview shows this same markup scaled down and the export photographs it, so
@@ -766,16 +766,14 @@ const DRAW: Record<FamilyId, (c: Ctx) => ReactNode> = {
 export function Ad({ spec, width, height }: { spec: AdSpec; width: number; height: number }) {
   const ratio = width / height;
   const tall = isTall(width, height);
-  const u = (Math.min(width, height) / 100) * (ratio >= 1.5 ? 1.3 : tall ? 1.08 : 1);
-  const safe = safeInsets(width, height);
-  const edge = 6.4 * u;
+  const { u, pad } = canvasOf(width, height);
   const button = spec.brand.button;
   const c: Ctx = {
     spec, w: width, h: height, u, tall,
     px: (at1080) => (at1080 * width) / 1080,
     wide: ratio >= 1.12,
     beside: ratio >= 0.95,
-    pad: { top: Math.max(edge, safe.top), bottom: Math.max(edge, safe.bottom), left: Math.max(edge, safe.side), right: Math.max(edge, safe.side) },
+    pad,
     ground: groundOf(spec),
     radius: button.shape === "square" ? 0 : (button.shape === "pill" ? 2.4 : Math.min(button.radiusPx, 16) * 0.2) * u,
   };
@@ -810,23 +808,7 @@ function zoned(c: Ctx, layout: ZoneLayout): ReactNode | null {
   const event = family === "announcement" ? extras.event : undefined;
   const quote = family === "quote" ? extras.quote : undefined;
   const note = family === "photo_card" ? extras.note : undefined;
-  const content: Content = {
-    family,
-    headline: stat ? Boolean(stat.label && spec.headline && spec.headline !== stat.label) : Boolean(spec.headline),
-    body: FAMILIES[family].body && Boolean(spec.body),
-    // The card of a result takes the button's place.
-    cta: FAMILIES[family].cta && Boolean(spec.cta) && !note,
-    eyebrow: family === "announcement" && Boolean(extras.eyebrow),
-    stat: Boolean(stat),
-    source: Boolean(stat?.source),
-    byline: Boolean(quote),
-    note: Boolean(note),
-    event: Boolean(event?.when || event?.where),
-    picture: Boolean(spec.image) || spec.icons.length > 0,
-    screen: family === "ui_crop" && Boolean(media.screen),
-    person: family === "quote" && Boolean(media.person),
-    chars: { headline: spec.headline.length, body: spec.body.length, label: (stat?.label || spec.headline).length },
-  };
+  const content = contentOf({ family, headline: spec.headline, body: spec.body, cta: spec.cta, extras, media, picture: Boolean(spec.image) || spec.icons.length > 0 });
   if (!stat && !content.headline) return null;
   const plan = arrange(layout, content, { w: c.w, h: c.h, u: c.u, pad: c.pad });
   if (!plan) return null;
