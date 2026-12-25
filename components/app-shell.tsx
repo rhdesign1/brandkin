@@ -4,9 +4,9 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { IconSvgElement } from "@hugeicons/react";
-import { AiMagicIcon, ArrowRight01Icon, Bookmark01Icon, Comment02Icon, FingerPrintIcon, Home01Icon, LibraryIcon, Radar01Icon, Search01Icon, SidebarLeftIcon } from "@hugeicons/core-free-icons";
+import { ArrowRight01Icon, Bookmark01Icon, Comment02Icon, FingerPrintIcon, Home01Icon, LibraryIcon, Radar01Icon, Search01Icon, SidebarLeftIcon } from "@hugeicons/core-free-icons";
 import { Breadcrumbs, IconButton, Tooltip } from "@wideset/react";
-import { AgentSolid, BookmarkSolid, HomeSolid, SolidIcon, LibrarySolid, MagicSolid, RadarSolid } from "@/components/side-icons";
+import { AgentSolid, BookmarkSolid, HomeSolid, SolidIcon, LibrarySolid, MagicLine, MagicSolid, RadarSolid } from "@/components/side-icons";
 import { Hi, hi } from "@/components/hugeicon";
 import { AccountMenu, ClerkAccount, SignInControl, type AccountProfile } from "@/components/account-menu";
 import { BrandNudge, useBrandStrength } from "@/components/brand/brand-nudge";
@@ -311,7 +311,7 @@ export function AppShell({
           <SideLink href="/" label="Library" icon={LibraryIcon} activeIcon={LibrarySolid} active={active === "library"} open={open} />
           <SideLink href="/saved" label="Bookmarks" icon={Bookmark01Icon} activeIcon={BookmarkSolid} active={active === "saved"} open={open} />
           <SideLink href="/radar" label="Radar" icon={Radar01Icon} activeIcon={RadarSolid} active={active === "radar"} open={open} />
-          {showGenerated ? <SideLink href="/generated" label="Generated" icon={AiMagicIcon} activeIcon={MagicSolid} active={active === "generated"} open={open} badge={generated || null} /> : null}
+          {showGenerated ? <SideLink href="/generated" label="Generated" icon={MagicLine} activeIcon={MagicSolid} active={active === "generated"} open={open} badge={generated || null} /> : null}
         </nav>
         <div className="side-foot">
           <SideBrand active={active === "brand"} open={open} kit={kit} />
