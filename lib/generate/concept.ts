@@ -17,7 +17,7 @@ export const NO_GUARD: Guard = { names: [], texts: [] };
 /** The parts a layout has beyond headline, body and button: what the model writes for each. */
 const PARTS: Record<Exclude<Slot, "quote" | "post">, { json: string; rule: string }> = {
   eyebrow: { json: '"eyebrow":""', rule: "eyebrow: 1 to 3 words saying what this is, such as New feature, Guide or Webinar." },
-  stat: { json: '"stat":{"label":""}', rule: "stat.label: what the number measures, 3 to 9 words that read on from the number, without the number itself, so that the two together are understood by someone who knows nothing yet (for example: 4 + days to close the month, down from 11). It may hold the other number of the same fact." },
+  stat: { json: '"stat":{"label":""}', rule: "stat.label: what the number measures, 3 to 9 words that read on from the number, without the number itself, so that the two together are understood by someone who knows nothing yet (for example: 4 + days to close the month, down from 11). One phrase, with no dash and no name of who said it. It may hold the other number of the same fact." },
   items: { json: '"items":["","","",""]', rule: "items: 4 points, 2 to 6 words each, concrete things the product does, all in the same grammatical form." },
   details: { json: '"details":[{"title":"","detail":""}]', rule: "details: exactly 4 tiles, title 1 to 3 words, detail at most 8 words, each about a different thing." },
   before_after: { json: '"before":{"label":"","lines":["","",""]},"after":{"label":"","lines":["","",""]}', rule: "before and after: label 1 to 3 words, 3 lines each, at most 6 words a line. Line by line they answer each other. Before is the buyer's day today, never a named competitor." },
@@ -153,7 +153,9 @@ export function statOf(proof: BrandProof, label: string | undefined, kit: BrandK
   const own = /^(and|or|but|respectively)\b|\brespectively\b/i.test(rest0) ? "" : rest0;
   // The writer's words are used when every number in them is the fact's own and none is the big one said again.
   const big = numbersIn(proof.value)[0]?.value;
-  const said = label && !strayNumbers([label], [proof.text]).length && !numbersIn(label).some((item) => item.value === big) ? label : own;
+  // One phrase: what a writer hangs on after a dash ("— Ledgerfen customers") is left off.
+  const written = label?.split(/\s+[—–-]\s+/)[0].replace(/[\s,;:.]+$/, "") ?? "";
+  const said = written && !strayNumbers([written], [proof.text]).length && !numbersIn(written).some((item) => item.value === big) ? written : own;
   // "4" alone says little and "4 days" says it all: a short unit that follows the number is set large with it.
   const unit = (said.match(UNIT) ? said : own).match(UNIT);
   const withUnit = unit && proof.value.length + unit[1].length <= 9 ? `${proof.value} ${unit[1]}` : proof.value;

@@ -122,4 +122,10 @@ assert.ok(!ownDraft(null, "split", 0).headlines.includes("Make 4 ads"));
   const proof = { id: "p", kind: "number" as const, text: "Customers close in 4 days instead of 11", value: "4", person: "", role: "", company: "", sourceUrl: "", sourceNote: "", verified: true };
   assert.deepEqual(statOf(proof, draft?.statLabel, null), { figure: "4 days", label: "to close the month, down from 11", source: "" });
 }
+
+{
+  // The words under the number are one phrase: what hangs on after a dash is left off.
+  const proof = { id: "p", kind: "number" as const, text: "Customers close in 4 days instead of 11", value: "4", person: "", role: "", company: "", sourceUrl: "", sourceNote: "", verified: true };
+  assert.deepEqual(statOf(proof, "per month-end close, down from 11 — Ledgerfen customers", null), { figure: "4 days", label: "per month-end close, down from 11", source: "" });
+}
 console.log("concept ok");
