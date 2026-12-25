@@ -8,8 +8,15 @@ export type EvalBrief = { id: string; brand: EvalBrand; type: number; formats: s
 
 /** Ads made for each brief. */
 export const ADS_PER_BRIEF = 2;
-/** Made first, one per brand, to see what a version costs before the rest. */
-export const TRIAL = ["own-problem", "ledgerfen-number", "fieldwharf-outcome"];
+/** Made first, to see what a version costs before the rest. */
+export const TRIAL = ["own-problem", "own-number", "own-outcome"];
+
+/**
+ * Two brands of the first set were invented. Nobody can judge an ad for a company that does not exist against what that
+ * company does, so their briefs are neither made nor rated any more. What was made for them stays in the table.
+ */
+const INVENTED: EvalBrand[] = ["ledgerfen", "fieldwharf"];
+export const isLive = (brief: EvalBrief) => !INVENTED.includes(brief.brand);
 
 export const BRIEFS: EvalBrief[] = [
   { id: "own-outcome", brand: "own", type: 1, formats: ["li-1-2-1", "meta-1-1"], text: "Show what a working day looks like once our product has taken over the routine work" },
@@ -35,3 +42,6 @@ export const BRIEFS: EvalBrief[] = [
 ];
 
 export const briefById = (id: string) => BRIEFS.find((brief) => brief.id === id) ?? null;
+
+/** The briefs that are made and rated: the ones for real brands. */
+export const LIVE = BRIEFS.filter(isLive);

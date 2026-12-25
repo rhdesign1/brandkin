@@ -1,7 +1,7 @@
 import { claudeReady } from "@/lib/claude";
 import { judgeName } from "@/lib/generate/judge";
 import { assetSrc } from "@/lib/asset-src";
-import { ADS_PER_BRIEF, briefById, BRIEFS, TRIAL } from "@/lib/eval/briefs";
+import { ADS_PER_BRIEF, briefById, LIVE, TRIAL } from "@/lib/eval/briefs";
 import { EVAL_KITS } from "@/lib/eval/brands";
 import { listEvalAds, listVersions, type LightAd, type VersionRow } from "@/lib/eval/store";
 import { apart, resultOf, shuffleKey, type Rated, type Rating, type Result } from "@/lib/eval/summary";
@@ -60,12 +60,14 @@ export async function evalOverview(userId: string): Promise<EvalOverview> {
   // A version put aside was a trial of one thing on a brief or two: it is neither rated nor compared.
   const [versions, ads] = stored ? [stored[0].filter((row) => row.models?.aside !== "1"), stored[1]] : [[], []];
   const byVersion = new Map(versions.map((row) => [row.id, row]));
-  const known = ads.filter((ad) => byVersion.has(ad.version_id));
+  // Only what was made for a real brand is rated and counted.
+  const live = new Set(LIVE.map((brief) => brief.id));
+  const known = ads.filter((ad) => byVersion.has(ad.version_id) && live.has(ad.brief_id));
   const views = versions.map((row): VersionView => {
     const own = known.filter((ad) => ad.version_id === row.id);
     const done = new Set(own.map((ad) => ad.brief_id));
     const rated = own.map(asRated);
-    return { id: row.id, label: row.label, createdAt: row.created_at, made: done.size, left: BRIEFS.filter((brief) => !done.has(brief.id)).map((brief) => brief.id), spent: spentOn(own), plain: resultOf(rated, "plain"), checked: resultOf(rated, "checked") };
+    return { id: row.id, label: row.label, createdAt: row.created_at, made: done.size, left: LIVE.filter((brief) => !done.has(brief.id)).map((brief) => brief.id), spent: spentOn(own), plain: resultOf(rated, "plain"), checked: resultOf(rated, "checked") };
   });
   const open = known.filter((ad) => !ad.rating).sort((a, b) => shuffleKey(a.id) - shuffleKey(b.id));
   const briefsMade = views.reduce((sum, view) => sum + view.made, 0);
@@ -73,7 +75,7 @@ export async function evalOverview(userId: string): Promise<EvalOverview> {
   const last = views.filter((view) => view.checked.rated);
   return {
     ready: { table: Boolean(stored), models: providerStatus().copy !== "mock" || process.env.NODE_ENV !== "production", claude: claudeReady(), judge: judgeName("critic") },
-    briefs: BRIEFS.length,
+    briefs: LIVE.length,
     trial: TRIAL,
     adsPerBrief: ADS_PER_BRIEF,
     usdPerBrief: briefsMade && total ? total / briefsMade : FIRST_GUESS_USD,

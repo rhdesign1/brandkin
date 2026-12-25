@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { currentActor } from "@/lib/actor";
 import { clerkConfigured } from "@/lib/auth";
-import { briefById } from "@/lib/eval/briefs";
+import { briefById, isLive } from "@/lib/eval/briefs";
 import { makeBrief } from "@/lib/eval/make";
 import { evalOverview } from "@/lib/eval/overview";
 import { addEvalAds, addVersion, dropBrief, listEvalAds, listVersions, rateAd, tidyVersion } from "@/lib/eval/store";
@@ -91,6 +91,7 @@ export async function POST(request: Request) {
       const brief = briefById(line(body.brief, 60));
       const version = versions.find((row) => row.id === body.version);
       if (!brief || !version) return Response.json({ error: "Unknown brief or version." }, { status: 400 });
+      if (!isLive(brief)) return Response.json({ error: "This brief is for an invented brand and is no longer made." }, { status: 400 });
       // Made again on request: the brief's unrated ads in this version go first.
       if (body.redo === true) await dropBrief(userId, version.id, brief.id);
       const ads = await listEvalAds(userId);

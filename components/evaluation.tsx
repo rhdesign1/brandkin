@@ -252,7 +252,7 @@ export function Evaluation({ first }: { first: EvalOverview }) {
       <header className="flex flex-wrap items-end justify-between gap-ws-9">
         <div className="flex flex-col gap-ws-4">
           <h1 className="page-title">Evaluation</h1>
-          <p className="typography-body-md max-w-[560px] text-ws-static-subtle">{`The same ${data.briefs} briefs for three brands, made by each version of the generator. You rate the ads without knowing which version made them.`}</p>
+          <p className="typography-body-md max-w-[560px] text-ws-static-subtle">{`The same ${data.briefs} briefs for your brand, made by each version of the generator. You rate the ads without knowing which version made them.`}</p>
           <p role="status" className="typography-body-md text-ws-static-base">
             {making ? `Making the ads, ${making.done} of ${making.of} briefs done. Keep this page open.` : version ? `${version.label}: ${version.made} of ${data.briefs} briefs made. ${dollars(spent)} spent so far.` : "No version has been made yet."}
           </p>
@@ -276,7 +276,7 @@ export function Evaluation({ first }: { first: EvalOverview }) {
 
       {fresh && !making ? (
         <form className="flex max-w-[560px] flex-col gap-ws-9" onSubmit={(event) => { event.preventDefault(); void make(); }}>
-          <FormField label="What is different in this version" htmlFor="eval-label" helperText={`Three briefs come first, one for each brand, ${ads(data.trial.length * data.adsPerBrief)} together. The other ${data.briefs - data.trial.length} follow when you say so.`}>
+          <FormField label="What is different in this version" htmlFor="eval-label" helperText={`Three briefs come first, ${ads(data.trial.length * data.adsPerBrief)} together. The other ${data.briefs - data.trial.length} follow when you say so.`}>
             <TextInput id="eval-label" maxLength={120} value={label} onChange={(event) => setLabel(event.target.value)} />
           </FormField>
           <div className="flex flex-wrap gap-ws-5">

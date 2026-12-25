@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { BRIEFS, briefById, TRIAL } from "@/lib/eval/briefs";
+import { BRIEFS, briefById, isLive, LIVE, TRIAL } from "@/lib/eval/briefs";
 import { EVAL_KITS } from "@/lib/eval/brands";
 import { evalFile } from "@/lib/eval/files";
 import { apart, likely, resultOf, shuffleKey, type Rated } from "@/lib/eval/summary";
@@ -13,7 +13,10 @@ assert.equal(BRIEFS.length, 20);
 assert.equal(new Set(BRIEFS.map((brief) => brief.id)).size, 20);
 assert.deepEqual([...new Set(BRIEFS.map((brief) => brief.type))].sort((a, b) => a - b), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
 assert.deepEqual([...new Set(BRIEFS.flatMap((brief) => brief.formats))].sort(), AD_FORMATS.map((format) => format.id).sort());
-assert.deepEqual(new Set(TRIAL.map((id) => briefById(id)?.brand)), new Set(["own", "ledgerfen", "fieldwharf"]));
+// Only briefs for a real brand are made and rated: the person's own. The two invented brands of the first set are out.
+assert.deepEqual([...new Set(LIVE.map((brief) => brief.brand))], ["own"]);
+assert.equal(LIVE.length, 8);
+assert.ok(TRIAL.every((id) => { const brief = briefById(id); return brief && isLive(brief); }));
 
 async function kits() {
   for (const [name, make] of Object.entries(EVAL_KITS)) {
