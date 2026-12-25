@@ -1756,9 +1756,10 @@ html:root {
 }
 
 /* ── Pages with a title (Figma 286:315): 32 px sides, 28 px under the bar, a 20/28 semibold heading with one muted line under it ── */
+/* What a page holds is at most 1000 px wide (Robin, 25 Dec 2026), in the middle of the room it has. */
 .page {
   width: 100%;
-  max-width: 1280px;
+  max-width: calc(1000px + 64px);
   margin-inline: auto;
   padding: 28px 32px 40px;
   container: page / inline-size;
