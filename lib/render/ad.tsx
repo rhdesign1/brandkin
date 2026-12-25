@@ -173,7 +173,13 @@ function Cta({ c, ground = c.ground, align = "left" }: { c: Ctx; ground?: Ground
   const label = outline ? ground.ink : HEX.test(button.text) && fill.toLowerCase() === button.fill?.toLowerCase() && contrast(button.text, fill) >= 4.5 ? button.text : readable(fill);
   return (
     <div data-role="cta" data-zone="cta" style={{ flex: "0 0 auto", alignSelf: align === "center" ? "center" : align === "right" ? "flex-end" : "flex-start", display: "inline-flex", alignItems: "center", whiteSpace: "nowrap", fontFamily: fontStack(text?.family), fontSize: Math.max(3.4 * c.u, c.px(28)), lineHeight: 1.2, fontWeight: 550, letterSpacing: "-0.01em", padding: `${1.9 * c.u}px ${3.4 * c.u}px`, background: outline ? "transparent" : fill, color: label, border: outline ? `${Math.max(2, 0.22 * c.u)}px solid ${ground.ink}` : "none", borderRadius: button.shape === "pill" ? 999 : button.shape === "square" ? 0 : Math.min(button.radiusPx, 14) * 0.32 * c.u, textTransform: button.casing === "upper" ? "uppercase" : undefined }}>
-      {cta}{button.hasIcon ? " →" : ""}
+      {cta}
+      {/* The arrow is drawn, not typed: a font without the sign prints an empty box in its place. */}
+      {button.hasIcon ? (
+        <svg aria-hidden="true" data-what="arrow" viewBox="0 0 24 24" fill="none" style={{ width: "0.95em", height: "0.95em", marginLeft: "0.32em", flex: "0 0 auto", display: "block" }}>
+          <path d="M4.5 12h15M13.5 6l6 6-6 6" stroke={label} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      ) : null}
     </div>
   );
 }
