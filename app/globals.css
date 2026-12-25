@@ -1853,18 +1853,9 @@ html:root {
   gap: 8px;
   margin-block: -4px;
 }
-/* Where a white sheet meets a grey row, its corners are round. */
-.soft-table :is(tbody tr:first-child, .soft-band + tr) td:first-child { border-top-left-radius: var(--radius-ws-card); }
-.soft-table :is(tbody tr:first-child, .soft-band + tr) td:last-child { border-top-right-radius: var(--radius-ws-card); }
-.soft-table tr:has(+ .soft-band) td { border-bottom: 0.5px solid var(--ws-edge); }
-.soft-table tr:has(+ .soft-band) td:first-child { border-bottom-left-radius: var(--radius-ws-card); }
-.soft-table tr:has(+ .soft-band) td:last-child { border-bottom-right-radius: var(--radius-ws-card); }
-.soft-table .soft-band td {
-  height: 40px;
-  padding-block: 4px;
-  border-top: 0;
-  background: transparent;
-}
+/* Where the white sheet meets the grey header row, its corners are round. */
+.soft-table tbody tr:first-child td:first-child { border-top-left-radius: var(--radius-ws-card); }
+.soft-table tbody tr:first-child td:last-child { border-top-right-radius: var(--radius-ws-card); }
 /* What a row can do shows when the row is pointed at or focused, and always on touch. */
 .soft-actions {
   flex: none;
@@ -2486,6 +2477,16 @@ html:root {
 }
 [data-slot="accordion-item"]:has(> .facet-content) {
   overflow: visible;
+}
+/* The tick boxes in a multi-select's list are the filters' 16 px ones with 4 px corners, not Wideset's 20 px (Robin, 25 Dec 2026). */
+[data-slot="multi-select-option"] [data-slot="checkbox"] {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+}
+[data-slot="multi-select-option"] [data-slot="checkbox"] svg {
+  width: 16px;
+  height: 16px;
 }
 /* The lines between the filter groups are the app's hairline, not Wideset's strong stroke (Robin, 25 Dec 2026). */
 #library-filters [data-slot="accordion-item"] {

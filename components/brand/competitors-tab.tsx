@@ -20,7 +20,7 @@ async function ask(body: Record<string, unknown>): Promise<{ competitor?: Compet
   return payload;
 }
 
-/** Who the brand is up against. Radar follows the ones listed first; the suggested ones wait below them. */
+/** Who the brand is up against. Radar follows the ones in the first section; the suggested ones wait in a section of their own. */
 export function CompetitorsTab({ kit, onUpdate }: { kit: BrandKit; onUpdate: (update: (kit: BrandKit) => BrandKit) => void }) {
   const [finding, setFinding] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -74,45 +74,57 @@ export function CompetitorsTab({ kit, onUpdate }: { kit: BrandKit; onUpdate: (up
     </Table.Row>
   );
 
+  const head = (
+    <Table.Head>
+      <Table.Row>
+        <Table.Header className="soft-key">Name</Table.Header>
+        <Table.Header className="soft-site">Website</Table.Header>
+        <Table.Header>Why they matter</Table.Header>
+      </Table.Row>
+    </Table.Head>
+  );
+
   return (
-    <BrandCard
-      shown
-      title="Your competitors"
-      detail={<><Link href="/radar" className="hover:text-ws-ink hover:underline">Radar</Link> follows their ads for you.</>}
-      action={<AddPopup id="competitor" button="Add competitor" label="Company" placeholder="Name or website" onAdd={add} />}
-    >
-      {error ? <InlineAlert className="mb-ws-7" status="error" persistent message={error} /> : null}
-      <SoftTable label="Your competitors">
-        <Table.Head>
-          <Table.Row>
-            <Table.Header className="soft-key">Name</Table.Header>
-            <Table.Header className="soft-site">Website</Table.Header>
-            <Table.Header>Why they matter</Table.Header>
-          </Table.Row>
-        </Table.Head>
-        <Table.Body>
-          {confirmed.length ? confirmed.map((item) => row(item, (
-            <span className="soft-actions"><IconButton type="button" icon={RemoveIcon} aria-label={`Remove ${item.name}`} size="sm" preset="ghost" variant="secondary" onClick={() => mark(item.name, "rejected")} /></span>
-          ))) : (
-            <Table.Row><Table.Cell colSpan={3}><Hint>None yet. Add the companies your buyers compare you with.</Hint></Table.Cell></Table.Row>
-          )}
-          <Table.Row className="soft-band">
-            <Table.Cell colSpan={3}>
-              <div className="soft-line max-sm:flex-wrap">
-                <span className="text-ws-ink">Suggested</span>
-                <span className="min-w-0 flex-1 font-normal text-ws-muted max-sm:order-last max-sm:basis-full" role="status">{note ?? (suggested.length ? "Found on the web, not followed yet." : "Adkin can look for companies like yours.")}</span>
-                {suggested.length ? null : <Button type="button" size="sm" preset="border" variant="secondary" disabled={finding} onClick={() => void find()}>{finding ? "Looking for competitors…" : "Find competitors"}</Button>}
-              </div>
-            </Table.Cell>
-          </Table.Row>
-          {suggested.map((item) => row(item, (
-            <>
-              <span className="soft-actions"><IconButton type="button" icon={DismissIcon} aria-label={`Dismiss ${item.name}`} size="sm" preset="ghost" variant="secondary" onClick={() => mark(item.name, "rejected")} /></span>
-              <Button type="button" size="sm" preset="border" variant="secondary" aria-label={`Add ${item.name}`} onClick={() => mark(item.name, "confirmed")}>Add</Button>
-            </>
-          )))}
-        </Table.Body>
-      </SoftTable>
-    </BrandCard>
+    <div>
+      <BrandCard
+        shown
+        title="Your competitors"
+        detail={<><Link href="/radar" className="hover:text-ws-ink hover:underline">Radar</Link> follows their ads for you.</>}
+        action={<AddPopup id="competitor" button="Add competitor" label="Company" placeholder="Name or website" onAdd={add} />}
+      >
+        {error ? <InlineAlert className="mb-ws-7" status="error" persistent message={error} /> : null}
+        <SoftTable label="Your competitors">
+          {head}
+          <Table.Body>
+            {confirmed.length ? confirmed.map((item) => row(item, (
+              <span className="soft-actions"><IconButton type="button" icon={RemoveIcon} aria-label={`Remove ${item.name}`} size="sm" preset="ghost" variant="secondary" onClick={() => mark(item.name, "rejected")} /></span>
+            ))) : (
+              <Table.Row><Table.Cell colSpan={3}><Hint>None yet. Add the companies your buyers compare you with.</Hint></Table.Cell></Table.Row>
+            )}
+          </Table.Body>
+        </SoftTable>
+      </BrandCard>
+      {/* A section of its own (Robin, 25 Dec 2026): what Adkin found waits here until it is added or dismissed. */}
+      <BrandCard
+        shown
+        title="Suggested"
+        detail={<span role="status">{note ?? (suggested.length ? "Found on the web, not followed yet." : "Adkin can look for companies like yours.")}</span>}
+        action={suggested.length ? undefined : <Button type="button" size="sm" preset="border" variant="secondary" disabled={finding} onClick={() => void find()}>{finding ? "Looking for competitors…" : "Find competitors"}</Button>}
+      >
+        {suggested.length ? (
+          <SoftTable label="Suggested competitors">
+            {head}
+            <Table.Body>
+              {suggested.map((item) => row(item, (
+                <>
+                  <span className="soft-actions"><IconButton type="button" icon={DismissIcon} aria-label={`Dismiss ${item.name}`} size="sm" preset="ghost" variant="secondary" onClick={() => mark(item.name, "rejected")} /></span>
+                  <Button type="button" size="sm" preset="border" variant="secondary" aria-label={`Add ${item.name}`} onClick={() => mark(item.name, "confirmed")}>Add</Button>
+                </>
+              )))}
+            </Table.Body>
+          </SoftTable>
+        ) : null}
+      </BrandCard>
+    </div>
   );
 }
