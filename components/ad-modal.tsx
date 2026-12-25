@@ -316,7 +316,7 @@ export function AdModal({
                       <Button
                         type="button"
                         data-create-similar
-                        size="lg"
+                        size="sm"
                         preset="filled"
                         variant="primary"
                         className="flex-1"
@@ -335,7 +335,7 @@ export function AdModal({
                         icon={SourceIcon}
                         aria-label={`Open on ${platform === "other" ? "source" : platform}`}
                         title={`Open on ${platform === "other" ? "source" : platform}`}
-                        size="lg"
+                        size="sm"
                         preset="border"
                         variant="secondary"
                       >
@@ -347,7 +347,7 @@ export function AdModal({
                       aria-pressed={saved}
                       aria-label={saved ? "Saved" : "Save"}
                       title={saved ? "Saved" : "Save"}
-                      size="lg"
+                      size="sm"
                       preset="border"
                       variant="secondary"
                       onClick={() => toggleShortlist(ad.id)}
@@ -359,7 +359,7 @@ export function AdModal({
                         aria-label="Remove from library"
                         title="Remove from library"
                         disabled={removing}
-                        size="lg"
+                        size="sm"
                         preset="ghost"
                         variant="danger"
                         onClick={() => onRemove(ad)}
