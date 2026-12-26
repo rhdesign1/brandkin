@@ -311,8 +311,8 @@ export function AdModal({
 
                   </div>
 
-                  {/* 16 px above and below the buttons. Their shadow takes 2 px of the gap under them, so the foot gets those back. */}
-                  <div className="flex items-center gap-ws-5 border-t border-ws-static-subtle px-ws-14 pt-ws-9 pb-[18px]">
+                  {/* No line above the buttons (Robin, 26 Dec 2026); they stand 32 px from the bottom edge, as far as from the sides. */}
+                  <div className="flex items-center gap-ws-5 px-ws-14 pt-ws-9 pb-ws-14">
                     {allowSimilar || allowGenerate ? (
                       <Button
                         type="button"
