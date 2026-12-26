@@ -1,0 +1,3276 @@
+@import "tailwindcss";
+@import "@wideset/react/theme";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* Wideset radii on the 8px grid: 6 and 10 become 8, 12 becomes 16, 20 becomes 24. */
+:root:root {
+    --ws-radius-150: 0.5rem;
+    --ws-radius-250: 0.5rem;
+    --ws-radius-300: 1rem;
+    --ws-radius-500: 1.5rem;
+    /* Two steps Wideset's scale lacks: 13px for small body copy, 15px for large controls. */
+    --ws-font-size-325: 0.8125rem;
+    --ws-font-size-375: 0.9375rem;
+    /* One-time-code digits, and the 34px line under a 28px page title. */
+    --ws-font-size-550: 1.375rem;
+    --ws-font-lineheight-850: 2.125rem;
+    /* Placeholder and quiet hints, between neutral-500 and neutral-600. */
+    --ws-static-text-faint: #a3a3a3;
+    /* The ad detail's information panel, beside the ad. */
+    --detail-panel: 26rem;
+
+    /* The Brand section's palette (Figma 238:315), shared by the whole app: hairlines, soft fills and four text greys. */
+    --ws-line: #efefef;
+    --ws-soft: #fafafa;
+    --ws-ink: #222222;
+    --ws-body: #383838;
+    --ws-muted: #666666;
+    --ws-hint: #929292;
+    --ws-quiet: #969696;
+    --ws-faint: #a6a6a6;
+    /* A grey container on the page (a table's tray, a tile, the column beside a page): about the grey of the navigation
+       behind the page (Robin, 25 Dec 2026), a step darker than the soft fill of small things. */
+    --ws-tray: #f5f5f5;
+    /* The line around such a container, a shade darker than a hairline on white, so it does not melt into the page. */
+    --ws-edge: #e8e8e8;
+    /* One width for the panel left of a page, whatever it holds (a section's tabs, the library's filters), and one for the chat on the right. */
+    --panel-left: 280px;
+    --panel-right: 440px;
+    /* Every subtle Wideset stroke is that same hairline: 6.3 % black reads #efefef on white. */
+    --ws-static-stroke-subtle: rgb(0 0 0 / 0.063);
+  /* Picked rows in menus and tables are grey, not Wideset's violet. */
+  --ws-dynamic-fill-primary-alpha-hover: rgb(0 0 0 / 0.03);
+  --ws-dynamic-fill-primary-alpha-pressed: rgb(0 0 0 / 0.05);
+  --ws-dynamic-fill-primary-alpha-strong-default: rgb(0 0 0 / 0.04);
+  --ws-dynamic-fill-primary-alpha-strong-hover: rgb(0 0 0 / 0.06);
+  --ws-dynamic-fill-primary-alpha-strong-pressed: rgb(0 0 0 / 0.08);
+
+    /* Controls: a hairline ring with a small lift, 6 px corners. Medium is 36 px, so fields and buttons line up. */
+    --ws-components-forms-medium: 2.25rem;
+    --ws-control-line: #ebebeb;
+    --ws-control-hover: #fafafa;
+    --ws-control-ink: #2a2a2a;
+    --ws-control-fill: #171717;
+    --ws-control-lift: 0 2px 4px rgb(0 0 0 / 0.02), 0 1px 2px rgb(0 0 0 / 0.05);
+    --ws-control-lift-strong: 0 2px 4px rgb(0 0 0 / 0.02), 0 1px 2px rgb(0 0 0 / 0.23);
+}
+
+@theme inline {
+    --text-ws-325: var(--ws-font-size-325);
+    --text-ws-375: var(--ws-font-size-375);
+    --text-ws-550: var(--ws-font-size-550);
+    --leading-ws-850: var(--ws-font-lineheight-850);
+    /* Onboarding choice tiles keep 10px corners (Robin's call), off the 8px control grid. */
+    --radius-ws-tile: 0.625rem;
+    /* Cards and side panels in the app: 12 px. */
+    --radius-ws-card: 0.75rem;
+    --text-color-ws-static-faint: var(--ws-static-text-faint);
+    --text-color-ws-ink: var(--ws-ink);
+    --text-color-ws-muted: var(--ws-muted);
+    --text-color-ws-hint: var(--ws-hint);
+    --text-color-ws-quiet: var(--ws-quiet);
+    --background-color-ws-soft: var(--ws-soft);
+    --border-color-ws-line: var(--ws-line);
+}
+
+/* Wideset type roles re-pointed to Adkin's scale: same class names, Adkin's sizes.
+   Plain rules with doubled class weight, because a second @utility of the same name loses to Wideset's. */
+.typography-body-sm.typography-body-sm {
+  font-size: var(--text-ws-325);
+  line-height: var(--leading-ws-450);
+}
+.typography-label-md.typography-label-md,
+.typography-label-strong-md.typography-label-strong-md {
+  font-size: var(--text-ws-375);
+}
+/* Page titles: 28/34 (Figma 30:2). */
+.typography-title-md.typography-title-md {
+  font-size: var(--text-ws-700);
+  line-height: var(--leading-ws-850);
+}
+
+/* Negative tracking everywhere (Robin's call): text and headings -2 %.
+   In em, so it scales with each size. Doubled weight beats each role's own letter-spacing. */
+:root {
+  --tracking-adkin-text: -0.02em;
+  --tracking-adkin-heading: -0.02em;
+}
+body,
+[class*="typography-"][class*="typography-"],
+input,
+textarea,
+select {
+  letter-spacing: var(--tracking-adkin-text);
+}
+[class*="typography-title"][class*="typography-title"],
+.font-heading.font-heading,
+h1, h2 {
+  letter-spacing: var(--tracking-adkin-heading);
+}
+/* Buttons keep normal tracking. Same weight as the rule above and later, so it wins inside them too. */
+[data-slot="button"][data-slot="button"],
+[data-slot="button"][data-slot="button"] *,
+[data-slot="link-button"][data-slot="link-button"],
+[data-slot="link-button"][data-slot="link-button"] *,
+[data-slot="filter-button"][data-slot="filter-button"],
+[data-slot="filter-button"][data-slot="filter-button"] *,
+.auth-clerk .cl-formButtonPrimary.cl-formButtonPrimary,
+.auth-clerk .cl-formButtonPrimary.cl-formButtonPrimary *,
+.auth-clerk .cl-socialButtonsBlockButton.cl-socialButtonsBlockButton,
+.auth-clerk .cl-socialButtonsBlockButton.cl-socialButtonsBlockButton * {
+  letter-spacing: var(--tracking-ws-normal);
+}
+
+/* A button that is held down, with its panel or menu open, lies flat. A shadow under its grey fill only smudges its edge. */
+[data-slot="button"][aria-expanded="true"],
+[data-slot="button"][aria-pressed="true"] {
+  box-shadow: none;
+}
+
+@theme inline {
+    --font-heading: var(--font-display);
+    --font-sans: var(--font-ws-sans), Inter, ui-sans-serif, system-ui, sans-serif;
+    --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+    --font-serif: var(--font-display);
+    --color-brand: var(--brand);
+    --color-brand-foreground: var(--brand-foreground);
+    --color-sidebar-ring: var(--sidebar-ring);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar: var(--sidebar);
+    --color-chart-5: var(--chart-5);
+    --color-chart-4: var(--chart-4);
+    --color-chart-3: var(--chart-3);
+    --color-chart-2: var(--chart-2);
+    --color-chart-1: var(--chart-1);
+    --color-ring: var(--ring);
+    --color-input: var(--input);
+    --color-border: var(--border);
+    --color-destructive: var(--destructive);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-accent: var(--accent);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-secondary: var(--secondary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary: var(--primary);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-popover: var(--popover);
+    --color-card-foreground: var(--card-foreground);
+    --color-card: var(--card);
+    --color-foreground: var(--foreground);
+    --color-background: var(--background);
+    /* Radii sit on the 8px grid (4 is the half step). */
+    --radius-sm: 4px;
+    --radius-md: 8px;
+    --radius-lg: 8px;
+    --radius-xl: 16px;
+    --radius-2xl: 16px;
+    --radius-3xl: 24px;
+    --radius-4xl: 32px;
+}
+
+:root {
+    /* Wideset neutrals. Purple is only the small setup marker. */
+    --background: #fafafa;
+    --foreground: #0a0a0a;
+    --card: #ffffff;
+    --card-foreground: #0a0a0a;
+    --popover: #ffffff;
+    --popover-foreground: #0a0a0a;
+    --primary: #0a0a0a;
+    --primary-foreground: #ffffff;
+    --secondary: #f0f0f0;
+    --secondary-foreground: #0a0a0a;
+    --muted: #f5f5f5;
+    --muted-foreground: #737373;
+    --accent: #efefef;
+    --accent-foreground: #0a0a0a;
+    --brand: #0a0a0a;
+    --brand-foreground: #ffffff;
+    --mark: #4734f7;
+    --destructive: oklch(0.577 0.245 27.325);
+    --border: #ebebeb;
+    --input: #e5e5e5;
+    --ring: #0a0a0a;
+    --chart-1: #0a0a0a;
+    --chart-2: #737373;
+    --chart-3: #a3a3a3;
+    --chart-4: #e5e5e5;
+    --chart-5: #f5f5f5;
+    --radius: 0.5rem;
+    --sidebar: transparent;
+    --sidebar-foreground: #0a0a0a;
+    --sidebar-primary: #0a0a0a;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #efefef;
+    --sidebar-accent-foreground: #0a0a0a;
+    --sidebar-border: #ebebeb;
+    --sidebar-ring: #0a0a0a;
+}
+
+.dark {
+    --background: oklch(0.145 0 0);
+    --foreground: oklch(0.985 0 0);
+    --card: oklch(0.205 0 0);
+    --card-foreground: oklch(0.985 0 0);
+    --popover: oklch(0.205 0 0);
+    --popover-foreground: oklch(0.985 0 0);
+    --primary: oklch(0.922 0 0);
+    --primary-foreground: oklch(0.205 0 0);
+    --secondary: oklch(0.269 0 0);
+    --secondary-foreground: oklch(0.985 0 0);
+    --muted: oklch(0.269 0 0);
+    --muted-foreground: oklch(0.708 0 0);
+    --accent: oklch(0.269 0 0);
+    --accent-foreground: oklch(0.985 0 0);
+    --destructive: oklch(0.704 0.191 22.216);
+    --border: oklch(1 0 0 / 10%);
+    --input: oklch(1 0 0 / 15%);
+    --ring: oklch(0.556 0 0);
+    --chart-1: oklch(0.87 0 0);
+    --chart-2: oklch(0.556 0 0);
+    --chart-3: oklch(0.439 0 0);
+    --chart-4: oklch(0.371 0 0);
+    --chart-5: oklch(0.269 0 0);
+    --sidebar: oklch(0.205 0 0);
+    --sidebar-foreground: oklch(0.985 0 0);
+    --sidebar-primary: oklch(0.488 0.243 264.376);
+    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-accent: oklch(0.269 0 0);
+    --sidebar-accent-foreground: oklch(0.985 0 0);
+    --sidebar-border: oklch(1 0 0 / 10%);
+    --sidebar-ring: oklch(0.556 0 0);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+    }
+  body {
+    @apply bg-background text-foreground;
+    }
+  html {
+    @apply font-sans;
+    }
+}
+
+.app-frame {
+  display: flex;
+  height: 100vh;
+  overflow: hidden;
+  padding: 8px 8px 8px 0;
+}
+/*
+ * Sidebar: 60px of icons, or 204px with labels (Figma 106:4285 and 111:75).
+ * Icons are 20px in a 40px box, so each one has room to breathe.
+ * The state sits on <html data-sidebar="open">, set before paint, so a reload does not jump.
+ */
+.app-side {
+  position: relative;
+  z-index: 30;
+  width: 60px;
+  flex: none;
+  align-self: stretch;
+  min-height: 0;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 10px;
+  transition: width 180ms ease, padding 180ms ease;
+}
+html[data-sidebar="open"] .app-side {
+  width: 204px;
+  padding: 10px 8px 12px;
+}
+html:not([data-sidebar="open"]) .side-label {
+  display: none;
+}
+.side-logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  flex: none;
+  padding: 0 8px;
+  border-radius: 10px;
+}
+html[data-sidebar="open"] .side-logo {
+  padding: 0 8px;
+}
+.side-nav {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: none;
+}
+html[data-sidebar="open"] .side-nav,
+html[data-sidebar="open"] .side-foot {
+  padding: 0 8px;
+}
+.side-search {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 40px;
+  height: 36px;
+  flex: none;
+  margin-bottom: 10px;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 0.03);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.04);
+  color: var(--ws-faint);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: -0.28px;
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+.side-search .side-label {
+  color: var(--ws-hint);
+}
+html[data-sidebar="open"] .side-search {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 10px;
+  padding-left: 8px;
+}
+.side-search:hover {
+  background: rgb(0 0 0 / 0.05);
+}
+.side-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 40px;
+  height: 36px;
+  flex: none;
+  border-radius: 8px;
+  /* The label is darker than its icon, so the words lead and the icon only marks the row. */
+  color: var(--ws-body);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: -0.28px;
+  white-space: nowrap;
+  transition: background 120ms ease, color 120ms ease;
+}
+html[data-sidebar="open"] .side-link {
+  width: 100%;
+  padding: 0 8px;
+}
+.side-link:hover {
+  background: rgb(0 0 0 / 0.05);
+  color: var(--ws-ink);
+}
+/* Every mark is filled and coloured now, so the open page is told by its row. */
+.side-link[data-on] {
+  background: rgb(0 0 0 / 0.05);
+  color: var(--ws-ink);
+}
+/* A mark stands on a small tile in its section's colour: 20 px with 6 px corners, tinted from 8 % to 24 % of the hue
+   and edged at 32 %, the glyph 14 px in the hue itself. The recipe is app.audienceful.com's .app-nav-icon. */
+.side-tile {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border: 1px solid color-mix(in srgb, var(--hue) 32%, #fff);
+  border-radius: 6px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--hue) 8%, #fff), color-mix(in srgb, var(--hue) 24%, #fff));
+  box-shadow: inset 0 1px rgb(255 255 255 / 0.7);
+  color: var(--hue);
+}
+.side-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 36px;
+  flex: none;
+  color: var(--ws-muted);
+}
+html[data-sidebar="open"] .side-icon {
+  width: 20px;
+  height: 20px;
+}
+.side-link:is(:hover, [data-on]) .side-icon {
+  color: var(--ws-ink);
+}
+.side-dot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #0f0f0f;
+  box-shadow: 0 0 0 1.5px #f5f5f5;
+}
+/* The brand card above the account: a grey tray with a white card in it, a small checklist (Figma 240:365). */
+.side-nudge {
+  margin: 8px -10px 4px -8px;
+  padding: 5px;
+  border-radius: 12px;
+  background: rgb(0 0 0 / 0.03);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.04);
+}
+.side-nudge-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 8px;
+  color: #0f0f0f;
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: -0.26px;
+}
+.side-nudge-head:focus-visible {
+  outline: 2px solid #0f0f0f;
+}
+.side-nudge-bar {
+  width: 40px;
+  flex: none;
+}
+.side-nudge-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.05), 0 4px 6px rgb(0 0 0 / 0.03);
+}
+.side-nudge-card ul {
+  display: grid;
+  gap: 4px;
+}
+.side-nudge-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 24px;
+  color: #0f0f0f;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: -0.24px;
+}
+.side-nudge-row > svg {
+  flex: none;
+  color: #6e6e6e;
+}
+.side-nudge-row[data-done] {
+  color: var(--ws-hint);
+  font-weight: 400;
+}
+.side-nudge-row[data-done] > span:last-child {
+  text-decoration: line-through;
+}
+.side-nudge-tick {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  margin: 0 1px;
+  flex: none;
+  border-radius: 999px;
+  background: #0a0a0a;
+  color: #fff;
+}
+.side-foot {
+  margin-top: auto;
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  flex: none;
+}
+.side-account {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 40px;
+  min-width: 0;
+  padding: 4px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+html[data-sidebar="open"] .side-account {
+  width: 100%;
+  padding: 4px 6px 4px 4px;
+}
+.side-account:hover {
+  background: rgb(0 0 0 / 0.05);
+}
+/* The ⋮ shows only while the account row is pointed at, focused or its menu is open. */
+.side-more {
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.side-account:hover .side-more,
+.side-account:focus-visible .side-more,
+.side-account[data-state="open"] .side-more {
+  opacity: 1;
+}
+.side-avatar.side-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.08);
+}
+.scroll-hide {
+  scrollbar-width: none;
+}
+.scroll-hide::-webkit-scrollbar {
+  display: none;
+}
+.app-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  max-height: 100%;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 0 0 1px #ebebeb, 0 1px 3px #0a0a0a0d;
+  display: flex;
+  overflow: hidden;
+  position: relative;
+}
+/* The page, which gives way when the chat opens beside it. */
+.app-page {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+.app-bar {
+  height: 52px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  /* The 40 px toggle sits 6 px from the top and 6 px from the left; Ask Adkin ends where the page's content ends, 16 px from the right. */
+  padding: 0 16px 0 6px;
+  border-bottom: 1px solid #f0f0f0;
+}
+.mark-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 1.5px;
+  background: var(--mark);
+  flex: none;
+}
+
+/* Clerk's stylesheet wins over Tailwind utilities. These rules only undo the card chrome. */
+.auth-clerk .cl-rootBox,
+.auth-clerk .cl-cardBox,
+.auth-clerk .cl-card,
+.auth-clerk .cl-footer,
+.auth-clerk .cl-footerPages,
+.auth-clerk .cl-scrollBox,
+.auth-clerk .cl-pageScrollBox {
+  width: 100% !important;
+  max-width: none !important;
+  box-shadow: none !important;
+  border: none !important;
+  border-width: 0 !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+}
+.auth-clerk .cl-headerSubtitle,
+.auth-clerk .cl-footerItem,
+.auth-clerk .cl-badge,
+.auth-clerk .cl-branding,
+.auth-clerk [data-localization-key="badge__developmentMode"],
+.auth-clerk [data-clerk-dev-mode-notice],
+.auth-clerk [data-clerk-dev-mode-overlay] {
+  display: none !important;
+}
+.auth-clerk .cl-header,
+.auth-clerk .cl-headerTitle,
+.auth-clerk .cl-main {
+  text-align: left !important;
+}
+.auth-clerk .cl-headerTitle {
+  font-family: var(--font-display) !important;
+  font-size: var(--text-ws-700) !important;
+  line-height: var(--leading-ws-850) !important;
+  font-weight: var(--weight-display) !important;
+  letter-spacing: -0.02em !important;
+  color: var(--ws-static-text-strong) !important;
+}
+.auth-clerk .cl-socialButtonsBlockButton {
+  height: var(--spacing-ws-18) !important;
+  border-radius: var(--radius-ws-control-full) !important;
+  border: none !important;
+  background: var(--ws-static-fill-container) !important;
+  /* The app's own button look (Figma 238:315): a hairline ring with a small lift. Only the shape stays round. */
+  box-shadow: inset 0 0 0 1px var(--ws-control-line), var(--ws-control-lift) !important;
+  color: var(--ws-control-ink) !important;
+  transition: background-color 160ms ease !important;
+}
+.auth-clerk .cl-socialButtonsBlockButton:hover {
+  background: var(--ws-control-hover) !important;
+}
+.auth-clerk .cl-formButtonPrimary {
+  height: var(--spacing-ws-18) !important;
+  border-radius: var(--radius-ws-control-full) !important;
+  font-size: var(--text-ws-375) !important;
+  background: var(--ws-control-fill) !important;
+  color: var(--ws-dynamic-text-on-primary-default) !important;
+  box-shadow: var(--ws-control-lift-strong) !important;
+  border: none !important;
+  transition: background-color 160ms ease !important;
+}
+.auth-clerk .cl-formButtonPrimary:hover {
+  background: var(--ws-dynamic-fill-primary-hover) !important;
+}
+.auth-clerk .cl-formButtonPrimary:active {
+  background: var(--ws-dynamic-fill-primary-pressed) !important;
+}
+/* Clerk lays a light gradient over the primary button; the design is flat black. */
+.auth-clerk .cl-formButtonPrimary::after,
+.auth-clerk .cl-formButtonPrimary::before {
+  display: none !important;
+}
+.auth-clerk .cl-socialButtonsBlockButtonText {
+  font-size: var(--text-ws-375) !important;
+}
+.auth-clerk .cl-buttonArrowIcon {
+  display: none !important;
+}
+.auth-clerk .cl-formFieldInput,
+.auth-clerk .cl-otpCodeFieldInput {
+  height: var(--spacing-ws-18) !important;
+  min-height: var(--spacing-ws-18) !important;
+  border-radius: var(--radius-ws-control-lg) !important;
+  font-size: var(--text-ws-375) !important;
+  background-color: var(--ws-static-fill-container) !important;
+  border: none !important;
+  box-shadow: inset 0 0 0 1px var(--ws-control-line), var(--ws-control-lift) !important;
+}
+.auth-clerk .cl-formFieldLabel {
+  font-size: var(--text-ws-350) !important;
+  font-weight: 500 !important;
+  color: var(--ws-static-text-strong) !important;
+}
+.auth-clerk .cl-footerAction__signIn,
+.auth-clerk .cl-footerAction__signUp {
+  display: none !important;
+}
+.auth-clerk .cl-dividerText {
+  text-transform: uppercase !important;
+  font-size: var(--text-ws-300) !important;
+  font-weight: 500 !important;
+  color: var(--ws-static-text-faint) !important;
+}
+.auth-clerk .cl-formFieldInput::placeholder {
+  color: var(--ws-static-text-faint) !important;
+}
+.auth-clerk .cl-footerAction {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  justify-content: center !important;
+}
+.auth-clerk .cl-footerActionLink {
+  color: var(--ws-static-text-strong) !important;
+  text-decoration: underline !important;
+  text-underline-offset: 3px !important;
+  transition: color 160ms ease !important;
+}
+.auth-clerk .cl-footerActionLink:hover {
+  color: var(--ws-static-text-strong) !important;
+  background: var(--ws-dynamic-fill-secondary-default) !important;
+  border-radius: var(--radius-ws-control-sm);
+  box-shadow: 0 0 0 var(--spacing-ws-3) var(--ws-dynamic-fill-secondary-default) !important;
+}
+
+/* Figma 32:2: a pale blue wash, columns of ads drifting up and down. Ads are square, so every card is 200×200. */
+.auth-wall {
+  --card: 200px;
+  --gap: 20px;
+  position: relative;
+  height: 100%;
+  min-height: 100%;
+  overflow: hidden;
+  background: linear-gradient(180deg, #eaf0fd 0%, #f7f9fe 60%, #ffffff 100%);
+}
+.auth-wall-cols {
+  position: absolute;
+  top: 0;
+  left: -50px;
+  display: flex;
+  gap: var(--gap);
+}
+.auth-wall-col {
+  width: var(--card);
+  flex: none;
+}
+.auth-wall-track {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  /* The same gap after the last card, so half the track is exactly one loop. */
+  padding-bottom: var(--gap);
+  animation: auth-wall-rise 240s linear infinite;
+}
+.auth-wall-track.reverse {
+  animation-direction: reverse;
+}
+@keyframes auth-wall-rise {
+  from { transform: translateY(0); }
+  to { transform: translateY(-50%); }
+}
+.auth-tile {
+  width: var(--card);
+  height: var(--card);
+  flex: none;
+  perspective: 900px;
+}
+.auth-tile-inner {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 760ms cubic-bezier(0.34, 1.32, 0.64, 1);
+}
+.auth-tile.turned .auth-tile-inner {
+  transform: rotateY(180deg);
+}
+.auth-tile-front,
+.auth-tile-back {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  box-shadow: 0 0 0 1px #dde3ef;
+}
+.auth-tile-front {
+  background: #fff;
+}
+.auth-tile-front img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+/* A glare band crosses each face while the tile turns, and back again when it turns home. */
+.auth-tile-front::after,
+.auth-tile-back::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 38%, var(--shine) 50%, transparent 62%) no-repeat;
+  background-size: 300% 100%;
+  background-position: 100% 0;
+  transition: background-position 820ms cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+.auth-tile-front::after {
+  --shine: #ffffff99;
+}
+.auth-tile-back::after {
+  --shine: #ffffff4d;
+}
+.auth-tile.turned .auth-tile-front::after,
+.auth-tile.turned .auth-tile-back::after {
+  background-position: 0% 0;
+}
+.auth-tile-back {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  background: #0a0a0a;
+  color: #fff;
+  transform: rotateY(180deg);
+}
+.auth-tile-upright {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  transform: rotate(45deg);
+}
+.auth-tile-mark {
+  width: 30px;
+  height: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-wall-track {
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+@supports (dynamic-range-limit: standard) {
+  .hdr-limit {
+    dynamic-range-limit: standard;
+  }
+}
+
+@keyframes card-shimmer {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+
+.card-shimmer {
+  position: relative;
+  overflow: hidden;
+  background: var(--muted);
+}
+
+.card-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in oklch, var(--foreground) 12%, transparent), transparent);
+  animation: card-shimmer 1.35s linear infinite;
+}
+
+.card-shimmer > * {
+  position: relative;
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-shimmer {
+    animation: none;
+  }
+}
+
+[data-morphing] .prompt-body {
+  opacity: 0 !important;
+  transition: none !important;
+}
+
+
+/* Wideset brand = black. Light: black primary actions. Dark (composer glass):
+   white primary actions with dark text. Unlayered, so it wins over Wideset's
+   @layer theme / @layer base definitions. */
+:root {
+  --ws-colors-light-brand-100: #f5f5f5;
+  --ws-colors-light-brand-200: #ebebeb;
+  --ws-colors-light-brand-300: #d4d4d4;
+  --ws-colors-light-brand-400: #a3a3a3;
+  --ws-colors-light-brand-500: #737373;
+  --ws-colors-light-brand-600: #0a0a0a;
+  --ws-colors-light-brand-700: #1f1f1f;
+  --ws-colors-light-brand-800: #262626;
+  --ws-colors-light-brand-900: #333333;
+  --ws-colors-light-brand-1000: #171717;
+  --ws-colors-light-brand-1100: #0a0a0a;
+}
+.dark {
+  --ws-colors-dark-brand-100: #ffffff;
+  --ws-colors-dark-brand-200: #f5f5f5;
+  --ws-colors-dark-brand-300: #d4d4d4;
+  --ws-colors-dark-brand-400: #a3a3a3;
+  --ws-colors-dark-brand-500: #e5e5e5;
+  --ws-colors-dark-brand-600: #ffffff;
+  --ws-colors-dark-brand-700: #d4d4d4;
+  --ws-colors-dark-brand-1000: #262626;
+  --ws-dynamic-text-on-primary-default: var(--ws-colors-dark-neutral-1100);
+  --ws-dynamic-text-on-primary-hover: var(--ws-colors-dark-neutral-1100);
+  --ws-dynamic-text-on-primary-pressed: var(--ws-colors-dark-neutral-1100);
+  /* On a dark surface: white primary buttons, no lift. */
+  --ws-static-stroke-subtle: rgb(255 255 255 / 0.08);
+  --ws-control-line: rgb(255 255 255 / 0.16);
+  --ws-control-hover: rgb(255 255 255 / 0.06);
+  --ws-control-ink: #ffffff;
+  --ws-control-fill: #ffffff;
+  --ws-control-lift: 0 0 0 0 transparent;
+  --ws-control-lift-strong: 0 0 0 0 transparent;
+}
+
+/* Composer fields sit straight in their box: no frame, fill or focus ring in any state. */
+.composer-bare,
+.composer-bare:hover,
+.composer-bare:active,
+.composer-bare:focus-within {
+  border-color: transparent !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+}
+
+/* Generated cards while they build: a fluid gradient that keeps turning and flowing, with a dot-matrix loader (after Paper). */
+.gen-haze {
+  overflow: hidden;
+}
+.gen-swirl {
+  position: absolute;
+  inset: -40%;
+  animation: gen-swirl 9s linear infinite;
+  animation-delay: var(--gen-offset, 0s);
+}
+.gen-swirl > .gen-blob {
+  animation-delay: var(--gen-offset, 0s);
+}
+/* A card that is still building wears the onboarding panel: a pale blue wash with a slow violet-to-magenta glow. */
+.gen-haze {
+  background: linear-gradient(0deg, #fff 0%, #f8fbfd 12%, #edf7ff 45%, #e3efff 100%);
+}
+.gen-blob {
+  position: absolute;
+  width: 55%;
+  aspect-ratio: 1;
+  border-radius: 9999px;
+  filter: blur(48px);
+  opacity: 0.4;
+  will-change: transform;
+}
+.gen-blob-a { background: var(--haze-a); top: 15%; left: 15%; animation: gen-flow-a 4.2s ease-in-out infinite; }
+.gen-blob-b { background: var(--haze-b); top: 40%; left: 40%; opacity: 0.9; animation: gen-flow-b 5.1s ease-in-out infinite; }
+.gen-blob-c { background: #bf00e5; top: 20%; left: 45%; width: 45%; opacity: 0.22; animation: gen-flow-c 3.7s ease-in-out infinite; }
+.gen-blob-d { background: #c6deed; top: 45%; left: 15%; width: 42%; opacity: 0.8; animation: gen-flow-d 4.6s ease-in-out infinite; }
+@keyframes gen-swirl { to { transform: rotate(360deg); } }
+@keyframes gen-flow-a {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(30%, 20%) scale(1.2); }
+  66% { transform: translate(10%, 45%) scale(0.85); }
+}
+@keyframes gen-flow-b {
+  0%, 100% { transform: translate(0, 0) scale(1.1); }
+  33% { transform: translate(-35%, -15%) scale(0.9); }
+  66% { transform: translate(-10%, -40%) scale(1.25); }
+}
+@keyframes gen-flow-c {
+  0%, 100% { transform: translate(0, 0) scale(0.9); }
+  50% { transform: translate(-40%, 35%) scale(1.3); }
+}
+@keyframes gen-flow-d {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(45%, -30%) scale(1.2); }
+}
+.gen-building {
+  box-shadow: inset 0 0 0 1px rgb(126 107 253 / 0.18);
+}
+.gen-matrix {
+  display: grid;
+  grid-template-columns: repeat(9, 4px);
+  grid-auto-rows: 4px;
+  gap: 3px;
+}
+.gen-matrix-dot {
+  border-radius: 9999px;
+  background: #ffffff;
+  box-shadow: 0 0 3px rgba(15, 23, 42, 0.18);
+  opacity: 0.3;
+  animation: gen-twinkle 1.6s ease-in-out infinite;
+}
+@keyframes gen-twinkle {
+  0%, 100% { opacity: 0.3; }
+  30% { opacity: 1; }
+  60% { opacity: 0.45; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gen-swirl, .gen-blob, .gen-matrix-dot { animation: none; }
+  .gen-matrix-dot { opacity: 0.6; }
+}
+
+/* Onboarding: each step lands with a small overshoot, from below going forward and from above going back. */
+.onboarding-step {
+  animation: onboarding-step-in 520ms cubic-bezier(0.34, 1.4, 0.64, 1) both;
+}
+.onboarding-step[data-direction="back"] {
+  animation-name: onboarding-step-back;
+}
+@keyframes onboarding-step-in {
+  from { opacity: 0; transform: translate3d(0, 28px, 0); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes onboarding-step-back {
+  from { opacity: 0; transform: translate3d(0, -28px, 0); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .onboarding-step {
+    animation: none;
+  }
+}
+
+/* Onboarding split: the right panel and its drawings. Raw colours here are the drawing's own
+   palette (a soft blue wash and blue-grey lines), which no Wideset token describes. */
+/* Figma 120:6794: a blue wash rising from the bottom, a white glow and a blue-violet glow drifting
+   across it at 28°. Every drawing sits above them. */
+.onboarding-panel {
+  background: linear-gradient(0deg, #fff 0%, #f8fbfd 12%, #edf7ff 45%, #e3efff 100%);
+  color: #0f0f0f;
+  isolation: isolate;
+}
+.onboarding-panel::before,
+.onboarding-panel::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 1074px;
+  border-radius: 50%;
+  rotate: -28deg;
+  pointer-events: none;
+}
+.onboarding-panel::before {
+  left: -630px;
+  top: 652px;
+  height: 332px;
+  background: rgb(255 255 255 / 0.3);
+  filter: blur(100px);
+}
+.onboarding-panel::after {
+  left: -105px;
+  top: 578px;
+  height: 359px;
+  background: linear-gradient(90deg, #c6deed, #7e6bfd 55%, #bf00e5);
+  opacity: 0.15;
+  filter: blur(140px);
+}
+.onboarding-art { max-width: none; }
+/* Figma 147:186: a platform post fades from grey to its brand ad when picked. */
+.platform-layer {
+  opacity: 0;
+  scale: 0.94;
+  translate: 0 10px;
+  transition: opacity 380ms ease, scale 520ms cubic-bezier(0.3, 1.3, 0.5, 1), translate 520ms cubic-bezier(0.3, 1.3, 0.5, 1);
+}
+.platform-layer[src*="-off"] {
+  filter: grayscale(1);
+  scale: 1;
+  translate: 0 0;
+}
+.platform-layer[data-on] {
+  opacity: 1;
+  scale: 1;
+  translate: 0 0;
+}
+/* Figma 147:94: the glass folder. Documents drop in behind the front and the fan re-spreads. */
+.folder-doc {
+  position: absolute;
+  transition: left 420ms cubic-bezier(0.2, 0.8, 0.2, 1), top 420ms cubic-bezier(0.2, 0.8, 0.2, 1), rotate 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.folder-doc-card {
+  position: absolute;
+  inset: 0;
+  border-radius: 7.8px;
+  background: #fff;
+  box-shadow: 0 0 0 2.6px rgb(0 0 0 / 0.05), 0 27.3px 31.2px -10.4px rgb(107 187 253 / 0.02), 0 10.4px 19.5px -10.4px rgb(107 187 253 / 0.03), 0 11.7px 14.3px -7.8px rgb(0 80 192 / 0.04);
+  animation: folder-doc-in 560ms cubic-bezier(0.3, 1.25, 0.5, 1) both;
+}
+@keyframes folder-doc-in {
+  from { opacity: 0; translate: 0 -150px; }
+  35% { opacity: 1; }
+  to { opacity: 1; translate: 0 0; }
+}
+.folder-line {
+  position: absolute;
+  border-radius: 999px;
+}
+.folder-glass {
+  position: absolute;
+  overflow: hidden;
+  border-radius: 20.8px;
+}
+.folder-glass-blur {
+  position: absolute;
+  width: 406px;
+  height: 458px;
+  filter: blur(7.8px);
+}
+.folder-label {
+  font-size: 19.5px;
+  font-weight: 600;
+  letter-spacing: -0.36px;
+  fill: rgb(33 84 219 / 0.55);
+}
+/* Figma 04: the scanner sweeps the page top to bottom and back, beam centred on the browser. */
+.onboarding-scan { animation: onboarding-scan 2.8s ease-in-out infinite alternate; }
+@keyframes onboarding-scan {
+  from { translate: 0 -136px; }
+  to { translate: 0 140px; }
+}
+/* Figma 13: your brand as a white disc inside a blue glass halo. */
+.onboarding-halo {
+  background: radial-gradient(circle at 50% 35%, rgb(160 190 255 / 0.55), rgb(92 140 255 / 0.55));
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.6), 0 12px 32px -8px rgb(54 107 255 / 0.35);
+  backdrop-filter: blur(8px);
+}
+.onboarding-disc {
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(20 21 26 / 0.06), 0 6px 16px -4px rgb(20 21 26 / 0.12);
+}
+.onboarding-ink-muted { color: #666a74; }
+.onboarding-ink-faint { color: #989ca9; }
+/* Figma 13: a competitor on the orbit is a full pill with a 28px avatar; one you untick fades to 45%. */
+.onboarding-orbit-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px 6px 6px;
+  border-radius: 9999px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(20, 21, 26, 0.05), 0 4px 12px -2px rgba(20, 21, 26, 0.08);
+  transition: opacity 200ms ease;
+  animation: onboarding-pop 420ms cubic-bezier(0.34, 1.4, 0.64, 1) both;
+}
+.onboarding-orbit-pill:not(.is-on) { opacity: 0.45; }
+/* Option tiles, in setup and in the Brand panels: a quiet 1px edge, and a black 1.5px one on the picked option. */
+:is([data-slot="tile-checkbox"], [data-slot="tile-radio"]):not(.onboarding-competitor) {
+  box-shadow: inset 0 0 0 1px var(--ws-static-stroke-subtle);
+  transition: box-shadow 140ms ease;
+}
+:is([data-slot="tile-checkbox"], [data-slot="tile-radio"]):not(.onboarding-competitor):hover {
+  box-shadow: inset 0 0 0 1px var(--ws-static-stroke-strong);
+}
+:is([data-slot="tile-checkbox"], [data-slot="tile-radio"]):not(.onboarding-competitor)[data-state="checked"] {
+  background: var(--ws-static-fill-container);
+  box-shadow: inset 0 0 0 1.5px var(--ws-dynamic-fill-primary-default);
+}
+:is([data-slot="tile-checkbox"], [data-slot="tile-radio"])[data-state="checked"]:not(:focus-visible) {
+  outline-width: 0;
+}
+/* Figma 13: competitor rows keep the subtle stroke ticked or not; the tick carries the state. */
+.onboarding-competitor[data-state] { --tw-inset-ring-color: var(--ws-static-stroke-subtle); }
+.onboarding-competitor[data-state]:hover { --tw-inset-ring-color: var(--ws-static-stroke-base); }
+.onboarding-competitor [data-slot="tile-icon"] { width: 28px; height: 28px; }
+.onboarding-orbit-bubble { background: #fff; box-shadow: 0 1px 2px rgba(20, 21, 26, 0.05), 0 4px 12px -2px rgba(20, 21, 26, 0.08); }
+/* Figma 13 in motion: each competitor rides its ring around your brand, once every two minutes, upright all the way. */
+.onboarding-orbit-arm {
+  width: 0;
+  height: 0;
+  rotate: var(--orbit-a);
+  animation: onboarding-orbit 120s linear infinite;
+}
+.onboarding-orbit-upright {
+  left: var(--orbit-r);
+  top: 0;
+  translate: -50% -50%;
+  rotate: calc(-1 * var(--orbit-a));
+  animation: onboarding-orbit-upright 120s linear infinite;
+}
+@keyframes onboarding-orbit {
+  from { rotate: var(--orbit-a); }
+  to { rotate: calc(var(--orbit-a) + 360deg); }
+}
+@keyframes onboarding-orbit-upright {
+  from { rotate: calc(-1 * var(--orbit-a)); }
+  to { rotate: calc(-1 * var(--orbit-a) - 360deg); }
+}
+.onboarding-swatch { box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.08); }
+.onboarding-card {
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px #d5dceb, 0 1px 1px rgba(20, 21, 26, 0.03);
+}
+.onboarding-kit-card {
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--ws-static-stroke-subtle), 0 1px 0.5px rgba(20, 21, 26, 0.03);
+}
+.onboarding-skel { background: #dee5f5; }
+.onboarding-skel-strong { background: #d6ddec; }
+.onboarding-avatar { background: #dfe5f0; box-shadow: 0 0 0 2px #fff; }
+.onboarding-format { background: #fff; box-shadow: inset 0 0 0 1px #d5dceb, 0 1px 1px rgba(20, 21, 26, 0.03); }
+.onboarding-format-image { background: #dfe6f6; }
+.onboarding-format-line { background: #d8dfee; }
+.onboarding-fade { opacity: 0.3; transition: opacity 280ms ease; }
+.onboarding-fade.is-on { opacity: 1; }
+.onboarding-folder-back,
+.onboarding-folder-tab { background: #e3e9f7; box-shadow: 0 0 0 1px #d9e0ee; }
+.onboarding-ring { stroke: #d8deea; }
+.onboarding-peek { animation: onboarding-peek 460ms cubic-bezier(0.34, 1.4, 0.64, 1) both; }
+@keyframes onboarding-peek {
+  from { opacity: 0; translate: 0 24px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes onboarding-pop {
+  from { opacity: 0; scale: 0.8; }
+  to { scale: 1; }
+}
+.onboarding-shimmer {
+  background: linear-gradient(109deg, #ececec 40%, #f9f9f9 50%, #ececec 60%) 0 0 / 300% 100%;
+  animation: onboarding-shimmer 1.6s linear infinite;
+}
+.onboarding-shimmer-text {
+  background: linear-gradient(109deg, #d9d9d9 40%, #ededed 50%, #d9d9d9 60%) 0 0 / 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: onboarding-shimmer 1.6s linear infinite;
+}
+@keyframes onboarding-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+.onboarding-confetti {
+  opacity: 0;
+  transform: rotate(var(--r));
+  animation: onboarding-confetti 1100ms cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+}
+@keyframes onboarding-confetti {
+  from { opacity: 0; translate: 0 -120px; }
+  to { opacity: 1; translate: 0 0; }
+}
+/* Auth and onboarding controls as Figma 30:2 draws them: large controls read at 15px,
+   inputs have 14px sides, placeholders in neutral-400. */
+.adkin-flow [data-slot="button"].h-ws-forms-lg,
+.adkin-flow [data-slot="text-input"].h-ws-forms-lg,
+.adkin-flow [data-slot="text-input-input"] {
+  font-size: 15px;
+}
+.adkin-flow [data-slot="text-input"].h-ws-forms-lg {
+  padding-inline: 14px;
+  gap: 10px;
+}
+/* The field already carries the 14px sides: the input and the icon inside add none of their own. */
+.adkin-flow [data-slot="text-input"].h-ws-forms-lg [data-slot="text-input-input"],
+.adkin-flow [data-slot="text-input"].h-ws-forms-lg [data-slot="text-input-prefix"] {
+  padding-inline: 0;
+}
+/* Figma 01: the eye is an 18px glyph 14px from the field's edge; its 32px hit area overhangs into the padding. */
+.adkin-flow [data-slot="text-input"].h-ws-forms-lg [data-slot="text-input-suffix"] {
+  padding-right: 0;
+  margin-right: -7px;
+}
+.adkin-flow [data-slot="text-input-icon-button"] svg {
+  width: 18px;
+  height: 18px;
+}
+/* Figma 01: the OR rule is a 1px subtle line, its label 12px medium in neutral-400. */
+.auth-divider .border-b-2 {
+  border-bottom-width: var(--spacing-ws-1);
+  border-color: var(--ws-static-stroke-subtle);
+}
+.auth-divider span {
+  color: var(--ws-static-text-faint);
+  font-weight: 500;
+}
+.adkin-flow input::placeholder,
+.adkin-flow textarea::placeholder {
+  color: var(--ws-static-text-faint);
+}
+/* Figma 11: the Upload / Paste a link switch, 4px inset and gap, 13px labels, a flat thumb.
+   The track is a rounded rectangle like the fields, not a pill (Robin's call); the thumb sits 4px inside it. */
+.adkin-flow [data-slot="segmented-control"] {
+  height: auto;
+  padding: var(--spacing-ws-3);
+  gap: var(--spacing-ws-3);
+  border-radius: var(--radius-ws-control-lg);
+}
+.adkin-flow [data-slot="segmented-control"] > button,
+.adkin-flow [data-slot="segmented-control"] > span[aria-hidden] {
+  border-radius: var(--radius-ws-control-sm);
+}
+.adkin-flow [data-slot="segmented-control"] > button {
+  min-width: 0;
+  height: auto;
+  padding: var(--spacing-ws-4) var(--spacing-ws-9);
+  font-size: var(--text-ws-325);
+  line-height: var(--leading-ws-450);
+}
+.adkin-flow [data-slot="segmented-control"] > span[aria-hidden] {
+  box-shadow: none;
+}
+/* Figma 11/12: the drop area is a soft #fafafa field on a dashed base stroke. */
+.onboarding-drop {
+  background: #fafafa;
+  border: 1px dashed var(--ws-static-stroke-base);
+}
+.onboarding-drop[data-dragging="true"] {
+  border-color: var(--ws-static-stroke-strong);
+}
+/* A tile's own tick or dot, drawn from the tile's checked state. */
+.onboarding-check {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  margin-left: auto;
+  flex-shrink: 0;
+  box-shadow: inset 0 0 0 1.5px var(--ws-static-stroke-base, #0000001f);
+  color: transparent;
+  transition: background 160ms ease, color 160ms ease;
+}
+.onboarding-check[data-kind="radio"] { border-radius: 999px; }
+[data-state="checked"] > * .onboarding-check,
+[data-state="checked"] .onboarding-check {
+  background: #0a0a0a;
+  box-shadow: none;
+  color: #fff;
+}
+@media (prefers-reduced-motion: reduce) {
+  .onboarding-shimmer,
+  .onboarding-shimmer-text,
+  .onboarding-peek,
+  .onboarding-orbit-pill,
+  .onboarding-scan,
+  .folder-doc,
+  .folder-doc-card,
+  .platform-layer,
+  .onboarding-orbit-arm,
+  .onboarding-orbit-upright { animation: none; }
+  .onboarding-confetti { animation: none; opacity: 1; }
+}
+
+/* Page font. Saans is named but never served: the trial licence covers one
+   computer and no distribution, so it renders only where it is installed
+   locally. Everyone else gets Inter. Ship Saans files only with a web licence. */
+@font-face {
+  font-family: "Adkin Saans";
+  font-style: normal;
+  font-weight: 100 349;
+  src: local("Saans-TRIAL-Light"), local("Saans-TRIAL Light"), local("Saans-Light"), local("Saans Light");
+}
+@font-face {
+  font-family: "Adkin Saans";
+  font-style: italic;
+  font-weight: 100 349;
+  src: local("Saans-TRIAL-LightItalic"), local("Saans-TRIAL Light Italic"), local("Saans-LightItalic"), local("Saans Light Italic");
+}
+@font-face {
+  font-family: "Adkin Saans";
+  font-style: normal;
+  font-weight: 350 499;
+  src: local("Saans-TRIAL-Regular"), local("Saans-TRIAL Regular"), local("Saans-Regular"), local("Saans Regular");
+}
+@font-face {
+  font-family: "Adkin Saans";
+  font-style: italic;
+  font-weight: 350 499;
+  src: local("Saans-TRIAL-RegularItalic"), local("Saans-TRIAL Regular Italic"), local("Saans-RegularItalic"), local("Saans Regular Italic");
+}
+@font-face {
+  font-family: "Adkin Saans";
+  font-style: normal;
+  font-weight: 500 579;
+  src: local("Saans-TRIAL-Medium"), local("Saans-TRIAL Medium"), local("Saans-Medium"), local("Saans Medium");
+}
+@font-face {
+  font-family: "Adkin Saans";
+  font-style: italic;
+  font-weight: 500 579;
+  src: local("Saans-TRIAL-MediumItalic"), local("Saans-TRIAL Medium Italic"), local("Saans-MediumItalic"), local("Saans Medium Italic");
+}
+@font-face {
+  font-family: "Adkin Saans";
+  font-style: normal;
+  font-weight: 580 649;
+  src: local("Saans-TRIAL-SemiBold"), local("Saans-TRIAL SemiBold"), local("Saans-SemiBold"), local("Saans SemiBold");
+}
+@font-face {
+  font-family: "Adkin Saans";
+  font-style: italic;
+  font-weight: 580 649;
+  src: local("Saans-TRIAL-SemiBoldItalic"), local("Saans-TRIAL SemiBold Italic"), local("Saans-SemiBoldItalic"), local("Saans SemiBold Italic");
+}
+@font-face {
+  font-family: "Adkin Saans";
+  font-style: normal;
+  font-weight: 650 799;
+  src: local("Saans-TRIAL-Bold"), local("Saans-TRIAL Bold"), local("Saans-Bold"), local("Saans Bold");
+}
+@font-face {
+  font-family: "Adkin Saans";
+  font-style: italic;
+  font-weight: 650 799;
+  src: local("Saans-TRIAL-BoldItalic"), local("Saans-TRIAL Bold Italic"), local("Saans-BoldItalic"), local("Saans Bold Italic");
+}
+@font-face {
+  font-family: "Adkin Saans";
+  font-style: normal;
+  font-weight: 800 1000;
+  src: local("Saans-TRIAL-Heavy"), local("Saans-TRIAL Heavy"), local("Saans-Heavy"), local("Saans Heavy");
+}
+@font-face {
+  font-family: "Adkin Saans";
+  font-style: italic;
+  font-weight: 800 1000;
+  src: local("Saans-TRIAL-HeavyItalic"), local("Saans-TRIAL Heavy Italic"), local("Saans-HeavyItalic"), local("Saans Heavy Italic");
+}
+html:root {
+  /* Inter for everything in the app, headings too (Figma 286:315). Saans is kept for a marketing page, which asks for it with .marketing. */
+  --font-ws-sans: var(--font-inter), Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-ws-sans);
+  --weight-display: 600;
+}
+.marketing {
+  --font-display: "Adkin Saans", var(--font-ws-sans);
+  --weight-display: 500;
+}
+
+/* Headings: Inter semibold in the app, Saans Medium on a marketing page. */
+.typography-title-sm,
+.typography-title-md,
+.typography-title-lg,
+[data-slot="sidepanel-title"][data-slot="sidepanel-title"],
+[data-slot="modal-title"][data-slot="modal-title"],
+.font-heading {
+  font-family: var(--font-display);
+  font-weight: var(--weight-display);
+}
+
+/* Segmented controls: only the selected item is strong; the rest read as regular labels. */
+[data-slot="segmented-control-item"][data-state="unchecked"] {
+  font-weight: var(--font-weight-ws-normal);
+}
+
+/* ── Real Clerk screens, measured against Figma 30:2 frames 01 and 03 ── */
+/* Fields: label 20px, 6px to the input, 16px between fields. */
+.auth-clerk .cl-formField > div {
+  gap: var(--spacing-ws-4) !important;
+}
+.auth-clerk .cl-form > div:has(> .cl-formFieldRow) {
+  gap: var(--spacing-ws-9) !important;
+}
+/* The eye: an 18px glyph 14px in from the field's right edge. */
+.auth-clerk .cl-formFieldInputShowPasswordButton {
+  right: 5px !important;
+  color: var(--ws-static-text-strong) !important;
+}
+.auth-clerk .cl-formFieldInputShowPasswordButton svg {
+  width: var(--spacing-ws-10) !important;
+  height: var(--spacing-ws-10) !important;
+}
+.auth-clerk .cl-formButtonPrimary {
+  background-image: none !important;
+}
+/* Words Clerk shares between screens, set per screen: Clerk's own text is shrunk to
+   nothing and the Figma wording drawn by ::after. */
+.auth-clerk .cl-signUp-start .cl-socialButtonsBlockButtonText,
+.auth-clerk .cl-signUp-start .cl-formButtonPrimary > span,
+.auth-clerk .cl-signUp-emailCode .cl-formButtonPrimary > span {
+  font-size: 0 !important;
+}
+.auth-clerk .cl-signUp-start .cl-socialButtonsBlockButtonText::after {
+  content: "Sign up with Google";
+  font-size: var(--text-ws-375);
+}
+.auth-clerk .cl-signUp-start .cl-formButtonPrimary > span::after {
+  content: "Create account";
+  font-size: var(--text-ws-375);
+}
+.auth-clerk .cl-signUp-emailCode .cl-formButtonPrimary > span::after {
+  content: "Verify and continue";
+  font-size: var(--text-ws-375);
+}
+/* Sign up: 24px under the password, the terms line (18px, drawn by AuthClerkExtras), 24px, the button. */
+.auth-clerk .cl-signUp-start .cl-formButtonPrimary {
+  margin-top: calc(var(--spacing-ws-12) * 2 + var(--leading-ws-450) - var(--spacing-ws-9)) !important;
+}
+.auth-clerk .cl-signUp-start .cl-form {
+  gap: var(--spacing-ws-9) !important;
+}
+.auth-terms {
+  position: absolute;
+  left: 0;
+  right: 0;
+  margin: 0;
+  font-size: var(--text-ws-325);
+  line-height: var(--leading-ws-450);
+  color: var(--ws-static-text-subtle);
+}
+.auth-terms a {
+  color: var(--ws-static-text-strong);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+/* Verify (Figma 03): "We sent a 6-digit code to you@company.com." as one sentence under the title. */
+.auth-clerk .cl-signUp-emailCode .cl-header > div {
+  display: block !important;
+}
+.auth-clerk .cl-signUp-emailCode .cl-headerTitle {
+  margin-bottom: var(--spacing-ws-5) !important;
+}
+.auth-clerk .cl-signUp-emailCode .cl-headerSubtitle {
+  display: inline !important;
+  font-size: var(--text-ws-350) !important;
+  line-height: var(--leading-ws-500) !important;
+  color: var(--ws-static-text-subtle) !important;
+}
+.auth-clerk .cl-signUp-emailCode .cl-headerSubtitle::after {
+  content: "\00a0";
+}
+.auth-clerk .cl-signUp-emailCode .cl-identityPreview {
+  display: inline !important;
+}
+.auth-clerk .cl-signUp-emailCode .cl-identityPreviewText {
+  display: inline !important;
+  font-size: var(--text-ws-350) !important;
+  line-height: var(--leading-ws-500) !important;
+}
+.auth-clerk .cl-signUp-emailCode .cl-identityPreviewText::after {
+  content: ".";
+  font-weight: 400;
+  color: var(--ws-static-text-subtle);
+}
+.auth-clerk .cl-signUp-emailCode .cl-identityPreviewEditButton {
+  display: none !important;
+}
+/* The code: a "Verification code" label, six 56px boxes filling the width, 8px apart. */
+.auth-clerk .cl-signUp-emailCode .cl-form {
+  gap: var(--spacing-ws-7) !important;
+}
+.auth-clerk .cl-signUp-emailCode .cl-otpCodeField {
+  width: 100% !important;
+  align-self: stretch !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+}
+.auth-clerk .cl-signUp-emailCode .cl-otpCodeField::before {
+  content: "Verification code";
+  margin-bottom: var(--spacing-ws-4);
+  font-size: var(--text-ws-350);
+  line-height: var(--leading-ws-500);
+  font-weight: 500;
+  color: var(--ws-static-text-strong);
+}
+.auth-clerk .cl-otpCodeFieldInputContainer,
+.auth-clerk .cl-otpCodeFieldInputContainer > div,
+.auth-clerk .cl-otpCodeFieldInputs {
+  width: 100% !important;
+}
+.auth-clerk .cl-otpCodeFieldInput {
+  flex: 1 1 0 !important;
+  width: auto !important;
+  min-width: 0 !important;
+}
+.auth-clerk .cl-signUp-emailCode .cl-formResendCodeLink {
+  align-self: flex-start !important;
+  margin: 0 !important;
+}
+.auth-clerk .cl-signUp-emailCode .cl-formButtonPrimary {
+  margin-top: var(--spacing-ws-7) !important;
+}
+/* Figma 03: code boxes are 56px with 22px digits (the shared field rule above sets 48px). */
+.auth-clerk .cl-otpCodeFieldInput {
+  height: var(--spacing-ws-19) !important;
+  min-height: var(--spacing-ws-19) !important;
+  font-size: var(--text-ws-550) !important;
+}
+
+/* The path in the top bar: small text on the bar itself, 8 px between steps, no pills behind it. */
+.app-crumbs > ol {
+  min-width: 0;
+  gap: var(--spacing-ws-5);
+}
+.app-crumbs li {
+  display: flex;
+  min-width: 0;
+}
+.app-crumbs li:not(:last-child) {
+  flex: none;
+}
+/* A phone has room for the page itself next to the buttons, not for the path to it. */
+@media (max-width: 639px) {
+  .app-crumbs li:not(:last-child) {
+    display: none;
+  }
+}
+.app-crumbs [data-slot="breadcrumbs-item"] {
+  min-width: 0;
+  font-size: var(--text-ws-325);
+  line-height: var(--leading-ws-450);
+  max-width: 320px;
+  padding: 0;
+  background: transparent;
+}
+.app-crumbs [data-slot="breadcrumbs-item"][aria-disabled="true"] {
+  cursor: default;
+}
+.app-crumbs [data-slot="breadcrumbs-item"]:not([aria-disabled="true"]):hover {
+  color: var(--text-color-ws-static-strong);
+}
+.app-crumbs [data-slot="breadcrumbs-divider"] {
+  color: var(--text-color-ws-static-faint);
+}
+/* The two bar icons: 20 px and thin, in a 40 px target. */
+.app-bar-icon.app-bar-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+}
+.app-bar-icon.app-bar-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* An icon's line follows its size (Robin, 25 Dec): 1.5 in a 24 px box, so 1.25 px at 20 px in the main navigation, 1 px at 16 px
+   and 0.75 px at 12 px. A small icon with the navigation's line reads heavier than the text beside it. */
+.line-icon :where(path, circle, ellipse, line, rect, polyline) {
+  stroke-width: 1.5;
+}
+
+/* Wideset's own small arrows and crosses are filled shapes, 1 px thick at 12 px: a hair of outline makes them match. */
+:where(.home-chip) > svg.remixicon path,
+[data-slot="tag"] svg.remixicon path {
+  vector-effect: non-scaling-stroke;
+  stroke: currentColor;
+  stroke-width: 0.25px;
+}
+
+/* ── Controls everywhere (Figma 238:315) ──
+   Wideset draws each control from variables, so the look is set by giving every control its own values.
+   Matched by Wideset's class names: data-slot is replaced when a control sits inside a tooltip or a dialog's close.
+   :where() keeps the weight at zero, so a control with its own design (home composer, sign in) still wins. */
+:where(.shadow-ws-controls-control, .shadow-ws-forms-base, [data-slot="textarea"], .inline-flex.h-ws-forms-xs, .inline-flex.h-ws-forms-sm, .inline-flex.h-ws-forms-md) {
+  --radius-ws-control-md: 0.375rem;
+  --radius-ws-control-lg: 0.375rem;
+}
+/* Buttons with a surface: white with a ring, or near black. */
+:where(.shadow-ws-controls-control) {
+  --border-color-ws-dynamic-secondary-default: var(--ws-control-line);
+  --border-color-ws-dynamic-secondary-hover: var(--ws-control-line);
+  --border-color-ws-dynamic-secondary-pressed: var(--ws-control-line);
+  --text-color-ws-dynamic-secondary-default: var(--ws-control-ink);
+  --text-color-ws-dynamic-secondary-hover: var(--ws-control-ink);
+  --background-color-ws-dynamic-primary-default: var(--ws-control-fill);
+  --ws-elevation-controls-control: var(--ws-control-lift);
+}
+:where(.shadow-ws-controls-control.bg-ws-dynamic-primary-default) {
+  --ws-elevation-controls-control: var(--ws-control-lift-strong);
+}
+:where(.shadow-ws-controls-control:disabled) {
+  --ws-elevation-controls-control: 0 0 0 0 transparent;
+}
+:where(.shadow-ws-controls-control.border-ws-dynamic-secondary-default:not(:disabled):hover) {
+  background-color: var(--ws-control-hover);
+}
+/* Labels: 13 px medium, 16 px icons, whatever the size. The large onboarding buttons keep their own. */
+:where(.inline-flex.cursor-pointer):is(.h-ws-forms-xs, .h-ws-forms-sm, .h-ws-forms-md):not(.app-bar-icon, .home-plus) {
+  font-size: var(--text-ws-325);
+  line-height: var(--leading-ws-400);
+  font-weight: 500;
+}
+:where(.inline-flex.cursor-pointer:is(.h-ws-forms-xs, .h-ws-forms-sm, .h-ws-forms-md):not(.w-ws-forms-xs, .w-ws-forms-sm, .w-ws-forms-md)) {
+  gap: 4px;
+}
+:where(.inline-flex.cursor-pointer.h-ws-forms-xs:not(.w-ws-forms-xs)) {
+  height: 28px;
+}
+:where(.inline-flex.cursor-pointer:is(.h-ws-forms-xs, .h-ws-forms-sm, .h-ws-forms-md)) > :where([data-slot="button-icon"], svg) {
+  width: 16px;
+  height: 16px;
+}
+:where(.inline-flex.cursor-pointer.h-ws-forms-sm.px-ws-6) {
+  padding-inline: 8px;
+}
+/* Fields: the same ring, 12 px sides, 14/20 text. */
+:where(.shadow-ws-forms-base, [data-slot="textarea"]) {
+  --border-color-ws-dynamic-secondary-default: var(--ws-control-line);
+  --border-color-ws-dynamic-secondary-hover: var(--ws-control-line);
+  --border-color-ws-dynamic-secondary-pressed: var(--ws-control-line);
+  --border-color-ws-dynamic-primary-strong-default: var(--ws-control-ink);
+  --text-color-ws-static-strong: var(--ws-control-ink);
+  --ws-elevation-forms-base: var(--ws-control-lift);
+}
+:where([data-slot="textarea"]) {
+  box-shadow: var(--ws-control-lift);
+}
+:where(body):not(:has(.adkin-flow)) :where([data-slot="textarea"], [data-slot="select-trigger"], [data-slot="multi-select-trigger"]) {
+  --radius-ws-container-sm: 0.375rem;
+}
+:where(.shadow-ws-forms-base:is(:focus-within, :focus-visible), [data-slot="textarea"]:focus-within):not(.border-ws-dynamic-danger-strong-default) {
+  box-shadow: 0 0 0 2px rgb(0 0 0 / 0.06), 0 1px 2px rgb(0 0 0 / 0.05);
+}
+:where(.shadow-ws-forms-base, [data-slot="textarea"]) :where(input, textarea)::placeholder,
+:where([data-slot="select-trigger"])[data-placeholder],
+:where([data-slot="multi-select-value"].text-ws-static-subtle) {
+  color: var(--ws-quiet);
+}
+:where([data-slot="text-input"].h-ws-forms-md) :where([data-slot="text-input-input"]) {
+  padding-inline: 12px;
+}
+:where([data-slot="select-trigger"].h-ws-forms-md, [data-slot="multi-select-trigger"].h-ws-16) {
+  padding-inline: 12px;
+}
+:where([data-slot="select-trigger"].shadow-ws-forms-base > svg, [data-slot="multi-select-trigger"].shadow-ws-forms-base > svg) {
+  color: var(--ws-quiet);
+}
+:where([data-slot="textarea"]:not(.composer-bare)) :where(textarea) {
+  padding: 8px 12px;
+}
+:where([data-slot="field-label"]) {
+  font-size: var(--text-ws-325);
+  line-height: var(--leading-ws-400);
+  font-weight: 500;
+  color: var(--ws-ink);
+}
+/* Setup and sign in keep their larger controls. */
+.adkin-flow {
+  --spacing-ws-forms-md: 2.5rem;
+}
+
+/* Side panels float 8 px off the edges on a light scrim: a 52 px header, sections, a footer. */
+[data-slot="sidepanel-panel"][data-slot="sidepanel-panel"] {
+  border-radius: var(--radius-ws-card);
+  box-shadow: 0 0 0 1px #e8e8e8, 0 16px 32px rgb(0 0 0 / 0.05), 0 0 5px rgb(0 0 0 / 0.02);
+}
+[data-slot="sidepanel-overlay"] {
+  background: rgb(0 0 0 / 0.24);
+}
+[data-slot="sidepanel-header"] {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 52px;
+  flex: none;
+  padding: 0 9px 0 16px;
+  border-bottom: 1px solid var(--ws-line);
+}
+[data-slot="sidepanel-title"][data-slot="sidepanel-title"] {
+  font-size: 18px;
+  line-height: 24px;
+  color: var(--ws-ink);
+}
+[data-slot="sidepanel-footer"] {
+  padding: 16px;
+  border-top: 1px solid var(--ws-line);
+}
+/* The small cross that closes a panel or a dialog. */
+/* The scrollbar lies over the edge, so fields keep the same sides as the header and footer. */
+[data-slot="sidepanel-panel"] [data-slot="scroll-area-viewport"] {
+  padding-right: 0;
+}
+.close-x.close-x {
+  color: #929292;
+}
+.close-x.close-x svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* ── Pages with a title (Figma 286:315): 32 px sides, 28 px under the bar, a 20/28 semibold heading with one muted line under it ── */
+/* What a page holds is at most 920 px wide, in the middle of the room it has. The width is app.audienceful.com's
+   (Robin, 25 Dec 2026): its settings pages are a 1040 px box with 60 px of padding on each side. */
+.page {
+  width: 100%;
+  max-width: calc(920px + 64px);
+  margin-inline: auto;
+  padding: 28px 32px 40px;
+  container: page / inline-size;
+}
+.page-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 32px;
+  margin-bottom: 8px;
+}
+.page-title {
+  flex: none;
+  color: var(--ws-ink);
+  font-family: var(--font-display);
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: var(--weight-display);
+  letter-spacing: -0.02em;
+}
+.page-sub {
+  margin-top: 2px;
+  color: var(--ws-hint);
+  font-size: 14px;
+  line-height: 20px;
+}
+@media (max-width: 639px) {
+  .page {
+    padding: 16px 16px 32px;
+  }
+}
+
+/* Tabs: 14/20 medium on a hairline, the picked one underlined in black. */
+[data-slot="tabs-item"][data-slot="tabs-item"] {
+  font-weight: 500;
+}
+
+/* ── Hairline tables (Brand) ── A grey tray with a header row; the rows are one white sheet with 8 px corners in it. */
+.soft-table {
+  overflow: hidden;
+  border: 0.5px solid var(--ws-edge);
+  border-radius: var(--radius-ws-card);
+  background: var(--ws-tray);
+}
+.soft-table table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.soft-table :is(th, td) {
+  border: 0;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.26px;
+  text-align: left;
+}
+.soft-table th {
+  height: 42px;
+  padding: 0 12px;
+  color: var(--ws-quiet);
+  line-height: 16px;
+}
+/* 13/20: a value that runs over two or three lines needs air between them (Robin, 25 Dec 2026). A one-line row stays 48 px. */
+.soft-table td {
+  height: 48px;
+  padding: 14px 12px;
+  border-top: 0.5px solid var(--ws-edge);
+  background: #fff;
+  color: #2a2a2a;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.soft-key {
+  width: 168px;
+}
+.soft-site {
+  width: 148px;
+}
+.soft-table td:is(.soft-muted, .soft-site) {
+  color: #6e6e6e;
+}
+.soft-table td.soft-site {
+  font-weight: 400;
+}
+/* A line with a button in it stays as high as the ones without. */
+.soft-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-block: -4px;
+}
+/* Where the white sheet meets the grey header row, its corners are round. */
+.soft-table tbody tr:first-child td:first-child { border-top-left-radius: var(--radius-ws-card); }
+.soft-table tbody tr:first-child td:last-child { border-top-right-radius: var(--radius-ws-card); }
+/* What a row can do shows when the row is pointed at or focused, and always on touch. */
+.soft-actions {
+  flex: none;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.soft-actions button {
+  color: var(--ws-quiet);
+}
+:is(tr:hover, tr:focus-within) .soft-actions {
+  opacity: 1;
+}
+@media (pointer: coarse) {
+  .soft-actions { opacity: 1; }
+}
+@media (max-width: 639px) {
+  .soft-key { width: 116px; }
+  /* No room for the website. The column stays at no width, so rows that span all three still add up. */
+  .soft-table .soft-site {
+    width: 0;
+    padding: 0;
+    font-size: 0;
+  }
+  .soft-site > * { display: none; }
+}
+
+/* Brand strength beside the tables. */
+.strength [data-slot="progress-bar-label"] {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--ws-ink);
+}
+.strength [data-slot="progress-bar-value"] {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+  color: var(--ws-muted);
+}
+.strength [data-slot="progress-bar-description"] {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 400;
+  color: var(--ws-hint);
+}
+/* Files dropped on the ads card. */
+.ads-drop[data-dragging] {
+  border-radius: 8px;
+  outline: 1px dashed #0f0f0f;
+  outline-offset: 6px;
+}
+
+/* The brand's own pictures for ads: a small picture with its name under it. */
+.ad-file {
+  display: grid;
+  gap: 4px;
+  width: 96px;
+  border-radius: 8px;
+  text-align: left;
+  cursor: pointer;
+}
+.ad-file-picture {
+  display: grid;
+  place-items: center;
+  height: 64px;
+  overflow: hidden;
+  border: 1px solid var(--ws-line);
+  border-radius: 8px;
+  background: var(--ws-soft);
+  transition: border-color 120ms ease;
+}
+.ad-file:hover .ad-file-picture {
+  border-color: var(--ws-quiet);
+}
+.ad-file:focus-visible {
+  outline: 2px solid var(--ws-ink);
+  outline-offset: 2px;
+}
+.ad-file-picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+.ad-file:is([data-kind="customer-logo"], [data-kind="partner-logo"]) img {
+  padding: 12px;
+  object-fit: contain;
+  object-position: center;
+}
+.ad-file-name {
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ad-file-name[data-blank] {
+  color: var(--ws-hint);
+  font-weight: 400;
+}
+/* A screen with one part marked: the rest of it steps back. */
+.focus-pick {
+  position: relative;
+  width: fit-content;
+  margin-inline: auto;
+  overflow: hidden;
+  border: 1px solid var(--ws-line);
+  border-radius: 8px;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+.focus-pick:focus-visible {
+  outline: 2px solid var(--ws-ink);
+  outline-offset: 2px;
+}
+.focus-pick img {
+  display: block;
+  max-width: 100%;
+  max-height: 46vh;
+}
+.focus-box {
+  position: absolute;
+  border-radius: 4px;
+  box-shadow: 0 0 0 2px #ffffff, 0 0 0 2000px rgb(0 0 0 / 0.45);
+  pointer-events: none;
+}
+
+/* The sections of an edit panel: a 15/20 heading that folds, fields 20 px apart. */
+.panel-sections [data-slot="accordion-item"] {
+  border-bottom: 1px solid var(--ws-line);
+}
+.panel-sections [data-slot="accordion-item"]:last-child {
+  border-bottom: 0;
+}
+.panel-sections [data-slot="accordion-trigger"] {
+  align-items: center;
+  height: 56px;
+  padding: 0 16px;
+  text-decoration: none;
+}
+.panel-sections [data-slot="accordion-trigger"]:focus-visible {
+  outline: 2px solid var(--ws-ink);
+  outline-offset: -4px;
+}
+.panel-sections [data-slot="accordion-title"] {
+  color: var(--ws-ink);
+  font-family: var(--font-ws-sans);
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: -0.3px;
+}
+/* The field or heading in focus shows its own ring, so the whole section does not. */
+.panel-sections [data-slot="accordion-item"][data-slot] {
+  outline: none;
+  box-shadow: none;
+  border-radius: 0;
+}
+.panel-sections [data-slot="accordion-trigger"] svg {
+  width: 16px;
+  height: 16px;
+  color: var(--ws-quiet);
+}
+.panel-sections [data-slot="accordion-content"] > * {
+  min-width: 0;
+}
+.panel-sections [data-slot="accordion-content"] {
+  display: grid;
+  gap: 20px;
+  padding: 0 16px 20px;
+  color: var(--ws-ink);
+}
+.panel-sections [data-slot="text-input-icon-button"] {
+  color: var(--ws-quiet);
+}
+.panel-add.panel-add {
+  justify-self: start;
+  height: 24px;
+  margin: -3px 0 -2px -1px;
+  padding: 0 6px 0 0;
+  gap: 6px;
+  color: var(--ws-muted);
+  background: transparent;
+}
+.panel-add.panel-add:hover {
+  color: var(--ws-ink);
+}
+.panel-add.panel-add svg {
+  width: 16px;
+  height: 16px;
+}
+/* A label only a screen reader needs takes no room. */
+.quiet-label > div:has(> [data-slot="form-field-label-row"]) {
+  position: absolute;
+}
+/* Long text grows with its content instead of being dragged. */
+@supports (field-sizing: content) {
+  .panel-sections [data-slot="textarea"] {
+    resize: none;
+  }
+  .panel-sections textarea {
+    min-height: 76px;
+    field-sizing: content;
+  }
+}
+/* Options in a panel: 6 px corners and a 1 px black edge on the picked one. */
+.panel-sections :is([data-slot="tile-checkbox"], [data-slot="tile-radio"])[data-slot] {
+  border-radius: 6px;
+}
+.panel-sections :is([data-slot="tile-checkbox"], [data-slot="tile-radio"])[data-slot][data-state="checked"] {
+  background: var(--ws-soft);
+  box-shadow: inset 0 0 0 1px #0a0a0a;
+}
+[data-slot="sidepanel-panel"] [data-slot="scroll-area-scrollbar"] {
+  background: transparent;
+}
+/* Platforms: a logo and a name, the picked one with a black edge and a tick in the corner. */
+.brand-tile.brand-tile {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 64px;
+  min-height: 0;
+  padding: 0 12px;
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ws-ink);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+  letter-spacing: -0.28px;
+}
+.brand-tile-tick {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: #0a0a0a;
+  color: #fff;
+  opacity: 0;
+}
+.brand-tile[data-state="checked"] .brand-tile-tick {
+  opacity: 1;
+}
+
+/* A loading ring: a light track with a strong arc, both from tokens. */
+.adkin-spinner {
+  border: 2px solid var(--border-color-ws-static-base);
+  border-top-color: var(--text-color-ws-static-strong);
+}
+
+/* Empty states (Figma 264:315): a fan of three small cards or a pile of waiting ones, with a dark badge that
+   says why it is empty, on a dot field that fades out. */
+.empty-state {
+  position: relative;
+  display: flex;
+  width: 100%;
+  max-width: 336px;
+  flex-direction: column;
+  align-items: center;
+}
+.empty-state::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(386px, 100vw);
+  height: 311px;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle, rgb(0 0 0 / 0.13) 0.6px, transparent 0.9px) center / 6px 6px;
+  mask-image: radial-gradient(closest-side, #000, rgb(0 0 0 / 0.7) 45%, transparent);
+  pointer-events: none;
+}
+.empty-state > * {
+  position: relative;
+}
+.empty-figure {
+  width: 184px;
+  height: 104px;
+}
+.empty-card,
+.empty-queue {
+  position: absolute;
+  border-radius: 9px;
+  background: #fff;
+  box-shadow: inset 0 0 0 0.8px #e9e9e9, 0 4px 6px rgb(0 0 0 / 0.03), 0 1px 1px rgb(0 0 0 / 0.04);
+}
+.empty-card {
+  top: 6px;
+  left: 62px;
+  width: 60px;
+  height: 68px;
+}
+.empty-card[data-at="left"] {
+  top: 16px;
+  left: 12px;
+  transform: rotate(-10deg);
+}
+.empty-card[data-at="right"] {
+  top: 16px;
+  left: 112px;
+  transform: rotate(10deg);
+}
+.empty-card i,
+.empty-queue i {
+  position: absolute;
+  left: 7px;
+  border-radius: 3px;
+  background: #f0f0f0;
+}
+.empty-card[data-kind="ad"] i:nth-child(1) { top: 7px; width: 46px; height: 30px; border-radius: 5px; }
+.empty-card[data-kind="ad"] i:nth-child(2) { top: 44px; width: 40px; height: 5px; background: #929292; }
+.empty-card[data-kind="ad"] i:nth-child(3) { top: 53px; width: 22px; height: 4px; }
+.empty-card[data-kind="company"] i:nth-child(1) { top: 7px; width: 20px; height: 20px; border-radius: 50%; background: #e4e4e4; }
+.empty-card[data-kind="company"] i:nth-child(2) { top: 34px; width: 40px; height: 5px; background: #929292; }
+.empty-card[data-kind="company"] i:nth-child(3) { top: 43px; width: 28px; height: 4px; }
+.empty-card[data-kind="company"] i:nth-child(4) { top: 51px; width: 34px; height: 4px; }
+/* What was looked for and is not there. */
+.empty-card[data-ghost] {
+  outline: 1px dashed #d4d4d4;
+  outline-offset: -1px;
+  box-shadow: none;
+}
+.empty-card[data-ghost] i:nth-child(n) { background: #f5f5f5; }
+.empty-card[data-ghost] i:nth-child(2) { background: #ececec; }
+.empty-queue { top: 30px; left: 36px; width: 112px; height: 54px; }
+.empty-queue:nth-child(1) { top: 8px; left: 48px; width: 88px; opacity: 0.45; }
+.empty-queue:nth-child(2) { top: 18px; left: 42px; width: 100px; opacity: 0.75; }
+.empty-queue i:nth-child(1) { top: 8px; left: 8px; width: 38px; height: 38px; border-radius: 5px; }
+.empty-queue i:nth-child(2) { top: 14px; left: 54px; width: 44px; height: 5px; background: #929292; }
+.empty-queue i:nth-child(3) { top: 24px; left: 54px; width: 28px; height: 4px; }
+.empty-badge {
+  position: absolute;
+  top: 62px;
+  left: 78px;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--ws-control-fill);
+  color: #fff;
+  box-shadow: 0 0 0 1px #fff, 0 10px 20px rgb(0 0 0 / 0.1);
+}
+.empty-figure[data-pile] .empty-badge { top: 70px; }
+/* Something is still coming: the cards beside wait, the ring turns. */
+.empty-figure[data-busy] .empty-card:not([data-at="middle"]) { opacity: 0.6; }
+.empty-figure[data-busy] .empty-badge svg { animation: empty-turn 1.1s linear infinite; }
+@keyframes empty-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .empty-figure[data-busy] .empty-badge svg { animation: none; }
+}
+
+/* Home: the ad cards and the composer lift only a little off the page. */
+/* Home (Figma 106:4285): the composer, its glow and dot field, the stack of ads, the ideas. */
+.home-stack-card {
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.1), 0 4px 3px -3px rgb(0 0 0 / 0.04), 0 4px 4px -3px rgb(0 0 0 / 0.03), 0 6px 4px rgb(0 0 0 / 0.01);
+}
+.home-composer {
+  z-index: 1;
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: 0 0 0 2px rgb(0 0 0 / 0.05), 0 9px 11px -6px rgb(0 0 0 / 0.12), 0 14px 15px -8px rgb(0 0 0 / 0.06), 0 21px 24px -8px rgb(0 0 0 / 0.04);
+}
+.home-composer[data-dragging] {
+  box-shadow: 0 0 0 2px #0f0f0f, 0 9px 11px -6px rgb(0 0 0 / 0.12);
+}
+.home-field textarea {
+  min-height: 80px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: -0.28px;
+  color: #0f0f0f;
+}
+.home-field textarea::placeholder {
+  color: rgb(15 15 15 / 0.4);
+}
+.home-plus.home-plus {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  box-shadow: 0 1px 1px rgb(0 0 0 / 0.03);
+}
+.home-chip.home-chip {
+  gap: 4px;
+  height: 32px;
+  padding-left: 12px !important;
+  padding-right: 10px !important;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: -0.28px;
+  color: #0f0f0f;
+}
+/* A bolder check in every checkbox. Only the tick itself: a tile is a checkbox too, and its own icon keeps its line. */
+.onboarding-check svg path,
+[data-slot="checkbox"] svg path {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 1.5px;
+}
+/* Home's ad stack fans out a little on hover. */
+.home-stack-card {
+  transition: rotate 320ms cubic-bezier(0.34, 1.4, 0.64, 1), translate 320ms cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+.home-stack-card[data-side="left"] { rotate: -8deg; }
+.home-stack-card[data-side="right"] { rotate: 8deg; }
+.home-stack:hover .home-stack-card[data-side="left"] { rotate: -13deg; translate: -8px 2px; }
+.home-stack:hover .home-stack-card[data-side="right"] { rotate: 13deg; translate: 8px 2px; }
+.home-stack:hover .home-stack-card[data-side="front"] { translate: 0 -3px; }
+@media (prefers-reduced-motion: reduce) {
+  .home-stack-card { transition: none; }
+}
+/* Composer pickers: a quiet grey hover and selection instead of the brand tint. */
+.home-menu [role="option"]:not([aria-disabled="true"]):is(:hover, :focus, [data-highlighted], [data-state="checked"]) {
+  background: rgb(0 0 0 / 0.05);
+  color: var(--color-ws-static-strong, currentColor);
+}
+.home-plus.home-plus svg {
+  width: 20px;
+  height: 20px;
+}
+.home-chip.home-chip > svg {
+  width: 12px !important;
+  height: 12px !important;
+  opacity: 1 !important;
+  padding: 0 !important;
+  margin-inline-start: 4px !important;
+}
+.home-chip.home-chip:hover,
+.home-chip.home-chip[data-state="open"] {
+  background: rgb(0 0 0 / 0.05);
+  border-color: transparent;
+}
+.home-send {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 999px;
+  background: #0f0f0f;
+  color: #fff;
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+.home-send:disabled {
+  background: #dbdbdb;
+  cursor: default;
+}
+.home-send:not(:disabled):hover {
+  background: #2a2a2a;
+}
+.home-glow {
+  position: absolute;
+  left: 50%;
+  top: -56px;
+  width: 1000px;
+  height: 284px;
+  margin-left: -460px;
+  border-radius: 50%;
+  background: linear-gradient(90deg, #c5dded 4%, #6bbbfd 45%, #1979ff);
+  opacity: 0.12;
+  filter: blur(100px);
+  pointer-events: none;
+}
+.home-glow::after {
+  content: "";
+  position: absolute;
+  left: 60px;
+  top: 259px;
+  width: 620px;
+  height: 164px;
+  border-radius: 50%;
+  background: linear-gradient(90deg, #c5dded 4%, #7e6bfd 45%, #bf00e5);
+  opacity: 2;
+  filter: blur(40px);
+}
+.home-dots {
+  position: absolute;
+  left: -43px;
+  right: -43px;
+  top: -26px;
+  height: 212px;
+  background-image: radial-gradient(circle, rgb(0 0 0 / 0.12) 1px, transparent 1.2px);
+  background-size: 10px 10px;
+  -webkit-mask-image: radial-gradient(ellipse at center, transparent 30%, #000 55%, transparent 75%);
+  mask-image: radial-gradient(ellipse at center, transparent 30%, #000 55%, transparent 75%);
+  pointer-events: none;
+}
+.home-idea {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 50px;
+  padding: 8px;
+  border-radius: 12px;
+  text-align: left;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: -0.28px;
+  color: #3b3b3b;
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+.home-idea:hover {
+  background: rgb(0 0 0 / 0.04);
+}
+.home-soft-shadow {
+  box-shadow: 0 var(--spacing-ws-1) var(--spacing-ws-3) color-mix(in srgb, var(--text-color-ws-static-strong) 5%, transparent);
+}
+
+/* Every switcher (Wideset SegmentedControl) after Figma 232:561: as square as the buttons beside it. A #f2f2f2 track with a
+   hairline and 5 px corners; the picked option a white chip with 4 px corners and a soft shadow; labels 13/16 medium with no
+   tracking, as on buttons. Setup and sign in keep their rounder switch, beside their round buttons. */
+[data-slot="segmented-control"][data-slot="segmented-control"]:not(:where(.adkin-flow) *) {
+  height: 32px;
+  padding: 2px;
+  gap: 0;
+  border-radius: 5px;
+  background: #f2f2f2;
+  box-shadow: inset 0 0 0 0.5px #e9e9e9, inset 0 1px 0 rgb(255 255 255 / 0.5);
+}
+[data-slot="segmented-control-item"][data-slot="segmented-control-item"]:not(:where(.adkin-flow) *) {
+  height: 28px;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-radius: 4px;
+  color: var(--ws-control-ink, #2a2a2a);
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+[data-slot="segmented-control-item"][data-state="unchecked"]:not(:where(.adkin-flow) *):hover {
+  background: rgb(0 0 0 / 0.03);
+}
+/* The picked option is the item itself, or Wideset's sliding chip behind it when motion is on: both get the same chip. */
+[data-slot="segmented-control-item"][data-state="checked"][data-state="checked"]:not(:where(.adkin-flow) *),
+[data-slot="segmented-control"]:not(:where(.adkin-flow) *) > span[aria-hidden] {
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 0 0 0.5px #e9e9e9, 0 4px 6px rgb(0 0 0 / 0.03), 0 1px 1px rgb(0 0 0 / 0.04);
+}
+/* Setup and sign in: the switch as it was (Figma 168:1549). */
+:where(.adkin-flow) [data-slot="segmented-control"][data-slot="segmented-control"] {
+  height: 32px;
+  padding: 2px;
+  gap: 0;
+  border-radius: 10px;
+  background: rgb(0 0 0 / 0.04);
+  box-shadow: none;
+}
+:where(.adkin-flow) [data-slot="segmented-control-item"][data-slot="segmented-control-item"] {
+  height: 28px;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: -0.28px;
+}
+:where(.adkin-flow) [data-slot="segmented-control-item"][data-state="unchecked"] {
+  color: #737378;
+}
+:where(.adkin-flow) [data-slot="segmented-control-item"][data-state="unchecked"]:hover {
+  color: #0f0f0f;
+  background: transparent;
+}
+:where(.adkin-flow) [data-slot="segmented-control-item"][data-state="checked"][data-state="checked"] {
+  color: #0f0f0f;
+  background: #fff;
+  box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.06), 0 1px 2px rgb(0 0 0 / 0.06);
+}
+/* Sidebar tooltips (Figma 160:1547): small dark label, no arrow. */
+/* One tooltip look everywhere (sidebar, top bar, composer, filters): no arrow, 14 px label. */
+[data-slot="tooltip-arrow"] {
+  display: none;
+}
+[data-slot="tooltip-content"][data-slot="tooltip-content"],
+.side-tip.side-tip {
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #121217;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.12);
+}
+[data-slot="tooltip-content"] [data-slot="tooltip-label"] {
+  color: #fff;
+  font-size: 14px;
+  line-height: 17px;
+  font-weight: 500;
+  letter-spacing: -0.28px;
+}
+/* Library search: outlined only, no fill shadow. */
+.lib-search [data-slot="text-input"] {
+  box-shadow: none;
+  border-color: rgb(0 0 0 / 0.1);
+  background: #fff;
+}
+/* Filter rows reach 6px past the column so their hover has room around the checkbox, while the
+   checkbox stays in line with the section icon. The accordion clips, so it gets that room too. */
+.facet-content[data-slot="accordion-content"] {
+  margin-inline: -6px;
+  padding-inline: 6px;
+}
+[data-slot="accordion-item"]:has(> .facet-content) {
+  overflow: visible;
+}
+/* The tick boxes in a multi-select's list are the filters' 16 px ones with 4 px corners, not Wideset's 20 px (Robin, 25 Dec 2026). */
+[data-slot="multi-select-option"] [data-slot="checkbox"] {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+}
+[data-slot="multi-select-option"] [data-slot="checkbox"] svg {
+  width: 16px;
+  height: 16px;
+}
+/* The lines between the filter groups are the app's hairline, not Wideset's strong stroke (Robin, 25 Dec 2026). */
+#library-filters [data-slot="accordion-item"] {
+  border-color: var(--ws-line);
+}
+
+/* ── Ask Adkin (Figma 276:315) ── A column beside the page, inside the same white sheet, as wide as --panel-right. What is said is 14 px; titles, menus and buttons stay 13. */
+.ask-open {
+  flex: none;
+  margin-left: 4px;
+}
+.ask {
+  flex: none;
+  width: var(--panel-right);
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid #f0f0f0;
+  background: #fff;
+}
+.ask-bar {
+  height: 52px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 12px 0 16px;
+  border-bottom: 1px solid #f0f0f0;
+}
+.ask-icon.ask-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  color: var(--ws-muted);
+}
+/* The chat's bar continues the top bar, so its marks are the top bar's: 20 px, which draws their line at 1.25 px. */
+.ask-icon.ask-icon svg {
+  width: 20px;
+  height: 20px;
+}
+.ask-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 16px;
+  scrollbar-width: thin;
+  text-wrap: pretty;
+}
+.ask-new > :first-child {
+  margin-top: auto;
+}
+.ask-tip.ask-tip {
+  width: 100%;
+  height: auto;
+  min-height: 36px;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--ws-soft);
+  color: var(--ws-ink);
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: -0.02em;
+  text-align: left;
+  white-space: normal;
+}
+.ask-tip.ask-tip:hover {
+  background: #f5f5f5;
+}
+.ask-you {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+.ask-bubble {
+  max-width: 88%;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #f5f5f5;
+  color: var(--ws-ink);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 22px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ask-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ask-text {
+  display: grid;
+  gap: 8px;
+  color: var(--ws-ink);
+  font-size: 14px;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+}
+p.ask-text {
+  color: var(--ws-muted);
+}
+.ask-list {
+  display: grid;
+  gap: 6px;
+  padding-left: 16px;
+  list-style: disc;
+}
+.ask-list > li::marker {
+  color: var(--ws-quiet);
+}
+.ask-ad {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--ws-soft);
+  font-size: 14px;
+  line-height: 20px;
+  outline-offset: 2px;
+}
+.ask-ad:hover {
+  background: #f5f5f5;
+}
+.ask-thumb {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: 6px;
+  background: #f0f0f0;
+  object-fit: cover;
+}
+.ask-act.ask-act {
+  position: relative;
+  width: 16px;
+  height: 20px;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ws-muted);
+}
+/* A 16 px mark with a target of 30 × 28. */
+.ask-act.ask-act::after {
+  content: "";
+  position: absolute;
+  inset: -4px -7px;
+}
+.ask-act.ask-act:is(:hover, [aria-pressed="true"]) {
+  color: var(--ws-ink);
+}
+.ask-act.ask-act[aria-pressed="true"] svg path {
+  fill: currentColor;
+  fill-opacity: 0.16;
+}
+.ask-wait {
+  color: var(--ws-muted);
+  font-size: 14px;
+  line-height: 22px;
+  animation: ask-breathe 1.6s ease-in-out infinite;
+}
+@keyframes ask-breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ask-wait,
+  .ask-open[data-busy] svg {
+    animation: none;
+  }
+}
+.ask-compose {
+  flex: none;
+  padding: 0 12px 12px;
+}
+.ask-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 8px 8px 6px;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 0 0 1px #e5e5e5, 0 2px 6px rgb(0 0 0 / 0.03);
+}
+.ask-box:focus-within {
+  box-shadow: 0 0 0 1px #c9c9c9, 0 2px 6px rgb(0 0 0 / 0.03);
+}
+.ask-box[data-over] {
+  box-shadow: 0 0 0 1.5px var(--ws-ink);
+}
+.ask-field textarea {
+  display: block;
+  min-height: 22px;
+  max-height: 160px;
+  padding: 0 6px;
+  overflow-y: auto;
+  field-sizing: content;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 400;
+}
+.ask-send.ask-send {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+}
+.ask-setup.ask-setup {
+  height: 28px;
+  gap: 6px;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: var(--ws-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+.ask-remix.ask-remix {
+  height: 28px;
+  gap: 6px;
+  padding: 0 10px 0 8px;
+  border-radius: 6px;
+}
+/* The ads of one run as small previews, four in a row. A click opens one at full size. */
+.ask-run {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: start;
+  gap: 8px;
+}
+.ask-made.ask-made {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: auto;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #f3f7fd;
+  opacity: 1;
+  white-space: normal;
+}
+/* A white ad on the white chat still shows where it ends. */
+.ask-made.ask-made::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08);
+  pointer-events: none;
+}
+.ask-made.ask-made:not(:disabled):hover::after {
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.24);
+}
+.ask-made .gen-blob {
+  filter: blur(22px);
+}
+.ask-offers {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.ask-offer.ask-offer {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: 0;
+  overflow: hidden;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  background: #f0f0f0;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 6%);
+  opacity: 0.6;
+  transition: opacity 120ms ease, box-shadow 120ms ease;
+}
+.ask-offer.ask-offer:hover {
+  opacity: 1;
+}
+.ask-offer.ask-offer[aria-pressed="true"] {
+  opacity: 1;
+  box-shadow: 0 0 0 1.5px var(--ws-ink);
+}
+.ask-chosen {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  color: #fff;
+  background: var(--ws-ink);
+}
+.ask-ref {
+  width: 32px;
+  height: 32px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #f0f0f0;
+  outline-offset: 2px;
+}
+.ask-open[data-busy] svg {
+  animation: ask-breathe 1.6s ease-in-out infinite;
+}
+.ask-attached {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-left: 6px;
+}
+.ask-attached > li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  height: 28px;
+  padding: 0 8px 0 4px;
+  border-radius: 6px;
+  background: #f5f5f5;
+  color: var(--ws-ink);
+  font-size: 13px;
+  line-height: 18px;
+}
+.ask-pick {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  max-height: 232px;
+}
+.ask-pick > * {
+  aspect-ratio: 1;
+  width: 100%;
+  height: auto;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #f0f0f0;
+}
+/* No room for both: the chat covers the page. */
+@media (max-width: 959px) {
+  .ask {
+    position: absolute;
+    inset: 0;
+    z-index: 40;
+    width: auto;
+    border-left: 0;
+  }
+}
+
+/* In the editor every text of the ad can be clicked, which goes to its field. */
+.ad-zones [data-zone] {
+  cursor: text;
+  border-radius: 2px;
+}
+.ad-zones [data-zone]:hover {
+  outline: 3px solid color-mix(in srgb, currentColor 45%, transparent);
+  outline-offset: 6px;
+}
+
+
+/* ── The panel left of a page (Figma 286:315) ── One width whatever it holds: a section's tabs or the library's filters. */
+.sub-panel {
+  width: var(--panel-left);
+  flex: none;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 16px 12px;
+  border-right: 1px solid #f0f0f0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.sub-title {
+  padding: 4px 8px 12px;
+  color: var(--ws-ink);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.sub-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 32px;
+  flex: none;
+  padding: 0 8px;
+  border-radius: 8px;
+  color: var(--ws-ink);
+  font-size: 14px;
+  line-height: 18px;
+  letter-spacing: -0.02em;
+  text-align: left;
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+.sub-link svg {
+  flex: none;
+  color: var(--ws-muted);
+}
+.sub-link:hover {
+  background: rgb(0 0 0 / 0.03);
+}
+.sub-link[data-on] {
+  background: #f6f6f6;
+}
+.sub-link[data-on] svg {
+  color: var(--ws-ink);
+}
+.sub-link > span:first-of-type {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sub-group {
+  flex: none;
+  padding: 20px 8px 6px;
+  color: var(--ws-hint);
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: -0.02em;
+}
+.sub-count {
+  flex: none;
+  color: var(--ws-faint);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── A section of a page ── A 16/24 semibold title with a muted line under it; what it can do shows on hover, and always on touch. */
+.sect + .sect {
+  margin-top: 36px;
+}
+.sect-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  margin-bottom: 14px;
+}
+.sect-title {
+  color: var(--ws-ink);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.sect-sub {
+  color: var(--ws-hint);
+  font-size: 14px;
+  line-height: 20px;
+}
+.sect-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+.sect-actions[data-quiet] {
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.sect:is(:hover, :focus-within) .sect-actions[data-quiet] {
+  opacity: 1;
+}
+@media (pointer: coarse) {
+  .sect-actions[data-quiet] { opacity: 1; }
+}
+
+/* A grey container always carries its edge, so it does not melt into the page. */
+.soft-box {
+  border: 0.5px solid var(--ws-edge);
+  border-radius: var(--radius-ws-card);
+  background: var(--ws-tray);
+}
+
+/* Under a page's header: what the page holds, and a 264 px column beside it for what helps with it. */
+.page-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 264px;
+  align-items: start;
+  gap: 32px;
+  margin-top: 28px;
+}
+/* The page's own width decides, not the window's: a panel open on either side (a section's tabs, the filters, the chat)
+   leaves less of it. Too narrow for two columns, the side column goes on top. */
+@container page (max-width: 759px) {
+  .page-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+    margin-top: 20px;
+  }
+  .page-body > aside {
+    order: -1;
+  }
+}
+
+/* The frame under the top bar: the left panel, then the page. On a narrow screen the panel lies across the top as a row. */
+.app-body {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
+}
+@media (max-width: 899px) {
+  .app-body {
+    flex-direction: column;
+  }
+  .sub-panel {
+    width: 100%;
+    flex-direction: row;
+    gap: 4px;
+    padding: 8px 12px;
+    border-right: 0;
+    border-bottom: 1px solid #f0f0f0;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  .sub-title,
+  .sub-group {
+    display: none;
+  }
+  .sub-link {
+    width: auto;
+    max-width: 220px;
+  }
+  .sub-link > span:first-of-type {
+    flex: 0 1 auto;
+  }
+}
+
+/* ── Brand pictures (Figma 288:315) ── Three to a row; what a picture can do shows when it is pointed at or focused, and always on touch. */
+.visuals {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(176px, 45%), 1fr));
+  gap: 20px;
+}
+.visual {
+  min-width: 0;
+}
+.visual-frame {
+  position: relative;
+  aspect-ratio: 3 / 2;
+}
+.visual-thumb {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-ws-card);
+  background: var(--ws-soft);
+  cursor: pointer;
+}
+.visual-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* The edge lies over the picture, so a white screen still ends somewhere; pointing at the card dims it under the buttons. */
+.visual-thumb::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: transparent;
+  box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.1);
+  transition: background 120ms ease;
+}
+.visual-check {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.08), 0 1px 2px rgb(0 0 0 / 0.08);
+  color: var(--ws-ink);
+  pointer-events: none;
+}
+.visual-use {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.visual-use > * {
+  pointer-events: auto;
+}
+.visual-remove.visual-remove {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  border-radius: 999px;
+}
+.visual-use,
+.visual-remove.visual-remove {
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.visual:is(:hover, :focus-within) :is(.visual-use, .visual-remove) {
+  opacity: 1;
+}
+.visual:is(:hover, :focus-within) .visual-thumb::after {
+  background: rgb(0 0 0 / 0.24);
+}
+@media (pointer: coarse) {
+  .visual-use,
+  .visual-remove.visual-remove {
+    opacity: 1;
+  }
+}
+.visual-name {
+  margin-top: 8px;
+  overflow: hidden;
+  color: var(--ws-ink);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.visual-all.visual-all {
+  height: auto;
+  padding: 0;
+  color: var(--ws-muted);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+.visual-all.visual-all:hover {
+  color: var(--ws-ink);
+}
+
+/* ── Agent (Figma 289:315) ── The talk on a page of its own: a column in the middle, the field at its foot.
+   It is the docked chat's own markup, so only what the wide page changes is set here. */
+/* The widths are app.audienceful.com's Agent (Robin, 25 Dec 2026): what is said in a 712 px column, the field 760 px wide. */
+.agent {
+  --agent-side: max(24px, calc((100% - 712px) / 2));
+  --agent-field-side: max(20px, calc((100% - 760px) / 2));
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+.agent-title {
+  flex: none;
+  padding: 16px 24px 0;
+  overflow: hidden;
+  color: var(--ws-hint);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agent .ask-scroll {
+  gap: 24px;
+  padding: 28px var(--agent-side) 20px;
+}
+.agent .ask-new {
+  justify-content: center;
+}
+.agent .ask-new > :first-child {
+  margin-top: 0;
+}
+.agent .ask-new h3 {
+  font-size: 20px;
+  line-height: 28px;
+}
+.agent .ask-bubble {
+  max-width: min(480px, 88%);
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: var(--ws-soft);
+  box-shadow: inset 0 0 0 0.5px var(--ws-edge);
+  font-weight: 400;
+  line-height: 20px;
+}
+.agent .ask-text {
+  color: var(--ws-body);
+}
+.agent p.ask-text {
+  color: var(--ws-muted);
+}
+/* Four ads side by side where there is room, two where there is not. */
+.agent .ask-run {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+.agent .ask-made.ask-made {
+  border-radius: var(--radius-ws-card);
+}
+.agent .ask-compose {
+  padding: 4px var(--agent-field-side) 20px;
+}
+/* The field stands off the page on the shadow of Home's composer. */
+.agent .ask-box {
+  --agent-lift: 0 9px 11px -6px rgb(0 0 0 / 0.12), 0 14px 15px -8px rgb(0 0 0 / 0.06), 0 21px 24px -8px rgb(0 0 0 / 0.04);
+  gap: 16px;
+  padding: 16px;
+  border-radius: 20px;
+  box-shadow: 0 0 0 1px #e3e3e3, var(--agent-lift);
+}
+.agent .ask-box:focus-within {
+  box-shadow: 0 0 0 1px #c9c9c9, var(--agent-lift);
+}
+.agent .ask-box[data-over] {
+  box-shadow: 0 0 0 1.5px var(--ws-ink), var(--agent-lift);
+}
+.agent .ask-field textarea {
+  min-height: 44px;
+  padding: 0;
+  font-size: 15px;
+  line-height: 22px;
+}
+.agent .ask-attached {
+  padding-left: 0;
+}
+.ask-note {
+  margin-top: 8px;
+  color: var(--ws-faint);
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+}
+@media (max-width: 639px) {
+  .agent {
+    --agent-side: 16px;
+    --agent-field-side: 16px;
+  }
+}
+
+/* A line of proof: where it comes from can be noted on it. The control shows when the line is pointed at or focused, and always on touch. */
+.proof-act.proof-act {
+  flex: none;
+  margin-block: -4px;
+  color: var(--ws-quiet);
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.proof-line:is(:hover, :focus-within) .proof-act,
+.proof-act[data-open] {
+  opacity: 1;
+}
+@media (pointer: coarse) {
+  .proof-act.proof-act { opacity: 1; }
+}

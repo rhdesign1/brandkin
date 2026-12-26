@@ -1,0 +1,1490 @@
+{
+ "version": "0.3",
+ "archetypes": [
+  {
+   "no": 1,
+   "name": "Scénář s výsledkem",
+   "note": "Zpráva zákazníka, odpověď, výsledek"
+  },
+  {
+   "no": 2,
+   "name": "Before / After",
+   "note": null
+  },
+  {
+   "no": 3,
+   "name": "Číslo se zdrojem",
+   "note": "Číslo ideálně se zdrojem viditelným na reklamě"
+  },
+  {
+   "no": 4,
+   "name": "Citace zákazníka",
+   "note": "Pojmenovaný člověk, role, firma"
+  },
+  {
+   "no": 5,
+   "name": "Velký čitelný detail UI",
+   "note": null
+  },
+  {
+   "no": 6,
+   "name": "Srovnání s alternativou",
+   "note": "Včetně pojmenovaného konkurenta"
+  },
+  {
+   "no": 7,
+   "name": "Problém a jeho cena",
+   "note": null
+  },
+  {
+   "no": 8,
+   "name": "Pohled operátora",
+   "note": "Persona nebo operator mluví"
+  },
+  {
+   "no": 9,
+   "name": "Checklist funkcí",
+   "note": null
+  },
+  {
+   "no": 10,
+   "name": "Oznámení",
+   "note": "Launch, novinka, event, ebook, webinář"
+  },
+  {
+   "no": 11,
+   "name": "Typografický manifest",
+   "note": null
+  },
+  {
+   "no": 12,
+   "name": "Nativní post",
+   "note": "Vypadá jako organický LinkedIn příspěvek"
+  },
+  {
+   "no": 13,
+   "name": "Partnerství / brand proof",
+   "note": "Logo lockup, partner, analytik, zákaznická značka jako důkaz"
+  }
+ ],
+ "formats": [
+  "single image",
+  "carousel",
+  "video",
+  "document",
+  "thought leader",
+  "event",
+  "text",
+  "other"
+ ],
+ "source_origins": [
+  "linkedin_ad_library",
+  "meta_ad_library",
+  "third_party_article",
+  "adsboard_export",
+  "own_collection",
+  "unknown"
+ ],
+ "review_status": [
+  "untagged",
+  "auto_tagged",
+  "needs_review",
+  "reviewed",
+  "rejected",
+  "curated"
+ ],
+ "sidebar_order": [
+  "archetype",
+  "hook_type",
+  "industry_code",
+  "platform",
+  "format",
+  "video_style",
+  "aspect_ratio",
+  "offer_type",
+  "funnel_stage",
+  "cta_type",
+  "persona_tags",
+  "proof_tags",
+  "layout",
+  "visual_tags",
+  "background_style",
+  "color_tags",
+  "typography_style",
+  "text_density",
+  "tone_tags",
+  "advertiser_stage",
+  "quality_flags"
+ ],
+ "facets": [
+  {
+   "code": "hook_type",
+   "kind": "single",
+   "column": "hook_type",
+   "label_en": "Hook type",
+   "label_cs": "Typ hooku",
+   "group": "strategy",
+   "help": "Rhetorical move of the headline / first line. One primary value; a second one goes to hook_type_2.",
+   "max_select": null,
+   "combine": "any",
+   "values": [
+    {
+     "code": "stat_number",
+     "label_en": "Stat / number",
+     "label_cs": "Číslo / statistika",
+     "definition": "Headline led by a number or percentage (83%, 3x, $1M)."
+    },
+    {
+     "code": "question",
+     "label_en": "Question",
+     "label_cs": "Otázka",
+     "definition": "Headline is a question to the viewer."
+    },
+    {
+     "code": "contrarian_claim",
+     "label_en": "Contrarian claim",
+     "label_cs": "Proti proudu",
+     "definition": "Challenges a common belief or best practice."
+    },
+    {
+     "code": "named_competitor",
+     "label_en": "Named competitor",
+     "label_cs": "Pojmenovaný konkurent",
+     "definition": "Names the alternative or competitor."
+    },
+    {
+     "code": "abm_name_drop",
+     "label_en": "ABM name drop",
+     "label_cs": "Oslovení konkrétní firmy",
+     "definition": "Names a specific target account or customer company as the addressee."
+    },
+    {
+     "code": "persona_callout",
+     "label_en": "Persona callout",
+     "label_cs": "Oslovení role",
+     "definition": "Addresses a role or segment (For CFOs, RevOps leaders...)."
+    },
+    {
+     "code": "pun_wordplay",
+     "label_en": "Pun / wordplay",
+     "label_cs": "Slovní hříčka",
+     "definition": "Joke, pun, double meaning."
+    },
+    {
+     "code": "before_after",
+     "label_en": "Before / after",
+     "label_cs": "Před / potom",
+     "definition": "Contrast of old state vs new state in the line."
+    },
+    {
+     "code": "pain_cost",
+     "label_en": "Pain and its cost",
+     "label_cs": "Bolest a její cena",
+     "definition": "Names a problem and what it costs (time, money, risk)."
+    },
+    {
+     "code": "promise_outcome",
+     "label_en": "Outcome promise",
+     "label_cs": "Slib výsledku",
+     "definition": "Direct benefit or outcome without proof in the line (Do X without Y)."
+    },
+    {
+     "code": "customer_quote",
+     "label_en": "Customer quote",
+     "label_cs": "Citace zákazníka",
+     "definition": "The hook is a customer's words."
+    },
+    {
+     "code": "social_proof_brag",
+     "label_en": "Social proof brag",
+     "label_cs": "Sociální důkaz",
+     "definition": "Trusted by / #1 / award as the line itself."
+    },
+    {
+     "code": "announcement_news",
+     "label_en": "Announcement / news",
+     "label_cs": "Novinka",
+     "definition": "Launch, new feature, integration, acquisition."
+    },
+    {
+     "code": "event_invite",
+     "label_en": "Event invite",
+     "label_cs": "Pozvánka na akci",
+     "definition": "Webinar, conference, panel with date and speakers."
+    },
+    {
+     "code": "curiosity_gap",
+     "label_en": "Curiosity gap",
+     "label_cs": "Zvědavost",
+     "definition": "Withholds the payoff to make people click."
+    },
+    {
+     "code": "imperative_command",
+     "label_en": "Imperative / command",
+     "label_cs": "Výzva k akci",
+     "definition": "Starts with a verb: Stop, Build, Ship, Try."
+    },
+    {
+     "code": "pop_culture_parody",
+     "label_en": "Pop culture / parody",
+     "label_cs": "Parodie / meme",
+     "definition": "Borrows a format, meme or scenario from outside software."
+    },
+    {
+     "code": "feature_statement",
+     "label_en": "Feature statement",
+     "label_cs": "Popis funkce",
+     "definition": "Plain statement of what the product does."
+    },
+    {
+     "code": "offer_scarcity",
+     "label_en": "Offer / scarcity",
+     "label_cs": "Nabídka / omezení",
+     "definition": "Discount, free trial length, deadline, limited spots."
+    },
+    {
+     "code": "list_enumeration",
+     "label_en": "List / enumeration",
+     "label_cs": "Výčet",
+     "definition": "N things, N ways, a checklist as the hook."
+    },
+    {
+     "code": "contrast_pair",
+     "label_en": "Contrast pair",
+     "label_cs": "Kontrastní dvojice",
+     "definition": "Two short parallel sentences (AI creates X. Insight does Y.). Tracked on purpose: the pattern LLM copy over-uses."
+    },
+    {
+     "code": "no_hook_brand_only",
+     "label_en": "No hook (brand only)",
+     "label_cs": "Bez hooku",
+     "definition": "Logo lockup or visual with no headline."
+    }
+   ]
+  },
+  {
+   "code": "offer_type",
+   "kind": "single",
+   "column": "offer_type",
+   "label_en": "Offer",
+   "label_cs": "Nabídka",
+   "group": "strategy",
+   "help": "What the viewer is asked to take.",
+   "max_select": null,
+   "combine": "any",
+   "values": [
+    {
+     "code": "none_brand",
+     "label_en": "None (brand only)",
+     "label_cs": "Žádná (značka)",
+     "definition": "No concrete offer."
+    },
+    {
+     "code": "demo",
+     "label_en": "Demo / sales call",
+     "label_cs": "Demo",
+     "definition": "Book a demo or talk to sales."
+    },
+    {
+     "code": "free_trial",
+     "label_en": "Free trial / freemium",
+     "label_cs": "Trial zdarma",
+     "definition": "Start free, trial length."
+    },
+    {
+     "code": "gated_content",
+     "label_en": "Gated content",
+     "label_cs": "E-book / report",
+     "definition": "Ebook, report, guide, benchmark."
+    },
+    {
+     "code": "webinar_event",
+     "label_en": "Webinar / event",
+     "label_cs": "Webinář / akce",
+     "definition": "Live or on-demand session, conference."
+    },
+    {
+     "code": "discount_program",
+     "label_en": "Discount / program",
+     "label_cs": "Sleva / program",
+     "definition": "Pricing offer, startup program, partner perk."
+    },
+    {
+     "code": "product_launch",
+     "label_en": "Product launch",
+     "label_cs": "Spuštění produktu",
+     "definition": "New product or feature to try."
+    },
+    {
+     "code": "template_tool",
+     "label_en": "Template / free tool",
+     "label_cs": "Šablona / nástroj",
+     "definition": "Free calculator, template, grader."
+    },
+    {
+     "code": "hiring_other",
+     "label_en": "Hiring / other",
+     "label_cs": "Nábor / jiné",
+     "definition": "Careers, community, anything else."
+    }
+   ]
+  },
+  {
+   "code": "funnel_stage",
+   "kind": "single",
+   "column": "funnel_stage",
+   "label_en": "Funnel stage",
+   "label_cs": "Fáze funnelu",
+   "group": "strategy",
+   "help": "Intended stage. Tagger's judgement, low confidence by default.",
+   "max_select": null,
+   "combine": "any",
+   "values": [
+    {
+     "code": "awareness",
+     "label_en": "Awareness",
+     "label_cs": "Povědomí",
+     "definition": "Brand, category education, thought leadership."
+    },
+    {
+     "code": "consideration",
+     "label_en": "Consideration",
+     "label_cs": "Zvažování",
+     "definition": "Product value, proof, comparison, content download."
+    },
+    {
+     "code": "conversion",
+     "label_en": "Conversion",
+     "label_cs": "Konverze",
+     "definition": "Demo, trial, discount, direct response."
+    },
+    {
+     "code": "expansion",
+     "label_en": "Expansion / retention",
+     "label_cs": "Expanze / retence",
+     "definition": "Existing customers, new feature, community."
+    }
+   ]
+  },
+  {
+   "code": "persona_tags",
+   "kind": "multi",
+   "column": "persona_tags",
+   "label_en": "Target persona",
+   "label_cs": "Cílová persona",
+   "group": "strategy",
+   "help": "Who the ad speaks to. Multi-select, up to 3.",
+   "max_select": 3,
+   "combine": "any",
+   "values": [
+    {
+     "code": "marketing",
+     "label_en": "Marketing",
+     "label_cs": "Marketing",
+     "definition": ""
+    },
+    {
+     "code": "sales_revops",
+     "label_en": "Sales / RevOps",
+     "label_cs": "Sales / RevOps",
+     "definition": ""
+    },
+    {
+     "code": "finance_cfo",
+     "label_en": "Finance / CFO",
+     "label_cs": "Finance / CFO",
+     "definition": ""
+    },
+    {
+     "code": "hr_people",
+     "label_en": "HR / People",
+     "label_cs": "HR / People",
+     "definition": ""
+    },
+    {
+     "code": "legal",
+     "label_en": "Legal",
+     "label_cs": "Právo",
+     "definition": ""
+    },
+    {
+     "code": "engineering",
+     "label_en": "Engineering / devs",
+     "label_cs": "Vývojáři",
+     "definition": ""
+    },
+    {
+     "code": "security_compliance",
+     "label_en": "Security / compliance",
+     "label_cs": "Security / compliance",
+     "definition": ""
+    },
+    {
+     "code": "product_design",
+     "label_en": "Product / design",
+     "label_cs": "Produkt / design",
+     "definition": ""
+    },
+    {
+     "code": "cx_support",
+     "label_en": "CX / support",
+     "label_cs": "Podpora",
+     "definition": ""
+    },
+    {
+     "code": "founder_exec",
+     "label_en": "Founder / exec",
+     "label_cs": "Founder / vedení",
+     "definition": ""
+    },
+    {
+     "code": "it_ops",
+     "label_en": "IT / ops",
+     "label_cs": "IT / provoz",
+     "definition": ""
+    },
+    {
+     "code": "general",
+     "label_en": "General / not specific",
+     "label_cs": "Obecně",
+     "definition": ""
+    }
+   ]
+  },
+  {
+   "code": "proof_tags",
+   "kind": "multi",
+   "column": "proof_tags",
+   "label_en": "Proof used",
+   "label_cs": "Použitý důkaz",
+   "group": "strategy",
+   "help": "Evidence visible in the creative. Multi-select.",
+   "max_select": null,
+   "combine": "any",
+   "values": [
+    {
+     "code": "stat",
+     "label_en": "Statistic",
+     "label_cs": "Statistika",
+     "definition": "A number with or without source."
+    },
+    {
+     "code": "named_customer",
+     "label_en": "Named customer",
+     "label_cs": "Pojmenovaný zákazník",
+     "definition": "Customer logo or name."
+    },
+    {
+     "code": "customer_quote",
+     "label_en": "Customer quote",
+     "label_cs": "Citace zákazníka",
+     "definition": "Quote with name or role."
+    },
+    {
+     "code": "logo_wall",
+     "label_en": "Logo wall",
+     "label_cs": "Zeď log",
+     "definition": "Several customer or partner logos."
+    },
+    {
+     "code": "partner_brand",
+     "label_en": "Partner / co-brand",
+     "label_cs": "Partner / co-brand",
+     "definition": "Joint creative with another company."
+    },
+    {
+     "code": "analyst_award",
+     "label_en": "Analyst / award",
+     "label_cs": "Analytik / ocenění",
+     "definition": "G2, Gartner, awards."
+    },
+    {
+     "code": "compliance_badge",
+     "label_en": "Compliance badge",
+     "label_cs": "Certifikace",
+     "definition": "SOC 2, ISO, GDPR."
+    },
+    {
+     "code": "expert_speaker",
+     "label_en": "Expert / speaker",
+     "label_cs": "Expert / řečník",
+     "definition": "Named person with title."
+    },
+    {
+     "code": "product_demo",
+     "label_en": "Product shown working",
+     "label_cs": "Produkt v akci",
+     "definition": "UI or output visible."
+    },
+    {
+     "code": "no_proof",
+     "label_en": "No proof",
+     "label_cs": "Bez důkazu",
+     "definition": "Claim only."
+    }
+   ]
+  },
+  {
+   "code": "layout",
+   "kind": "single",
+   "column": "layout",
+   "label_en": "Layout / composition",
+   "label_cs": "Layout / kompozice",
+   "group": "visual",
+   "help": "How the canvas is organised. One value.",
+   "max_select": null,
+   "combine": "any",
+   "values": [
+    {
+     "code": "centered_headline",
+     "label_en": "Centered headline",
+     "label_cs": "Centrovaný headline",
+     "definition": "Text centered, little else."
+    },
+    {
+     "code": "left_text_block",
+     "label_en": "Left text block",
+     "label_cs": "Text vlevo",
+     "definition": "Left-aligned stack of headline, sub, CTA."
+    },
+    {
+     "code": "split_text_visual",
+     "label_en": "Split text | visual",
+     "label_cs": "Rozdělené text | vizuál",
+     "definition": "Two halves or thirds."
+    },
+    {
+     "code": "full_bleed_photo",
+     "label_en": "Full-bleed photo",
+     "label_cs": "Fotka přes celou plochu",
+     "definition": "Photo or render as background, text over it."
+    },
+    {
+     "code": "floating_card",
+     "label_en": "Floating card (UI or content)",
+     "label_cs": "Plovoucí karta",
+     "definition": "Card, UI panel or player on a flat, gradient or photo background."
+    },
+    {
+     "code": "centered_lockup",
+     "label_en": "Centered lockup",
+     "label_cs": "Centrovaný lockup",
+     "definition": "Logos or brand mark centred, minimal text."
+    },
+    {
+     "code": "ui_fullbleed_crop",
+     "label_en": "UI crop full-bleed",
+     "label_cs": "Výřez UI přes plochu",
+     "definition": "Zoomed product UI is the canvas."
+    },
+    {
+     "code": "modular_grid",
+     "label_en": "Modular grid / tiles",
+     "label_cs": "Modulární mřížka",
+     "definition": "Grid of tiles, logos or cards."
+    },
+    {
+     "code": "card_stack_list",
+     "label_en": "Stacked cards / list",
+     "label_cs": "Karty / seznam",
+     "definition": "Rows, checklist, stacked items."
+    },
+    {
+     "code": "portrait_row",
+     "label_en": "Portrait row",
+     "label_cs": "Řada portrétů",
+     "definition": "Speakers or customers in a row."
+    },
+    {
+     "code": "chat_thread",
+     "label_en": "Chat / message thread",
+     "label_cs": "Konverzace",
+     "definition": "Messages, prompts, replies."
+    },
+    {
+     "code": "document_cover",
+     "label_en": "Document / book cover",
+     "label_cs": "Obálka dokumentu",
+     "definition": "Ebook or report cover."
+    },
+    {
+     "code": "poster_type",
+     "label_en": "Typographic poster",
+     "label_cs": "Typografický plakát",
+     "definition": "Type fills the canvas."
+    },
+    {
+     "code": "comparison_columns",
+     "label_en": "Comparison columns",
+     "label_cs": "Srovnání ve sloupcích",
+     "definition": "Us vs them, before vs after."
+    },
+    {
+     "code": "steps_timeline",
+     "label_en": "Steps / timeline",
+     "label_cs": "Kroky / časová osa",
+     "definition": "Sequence or flow."
+    },
+    {
+     "code": "native_post_mimic",
+     "label_en": "Native post mimic",
+     "label_cs": "Imitace nativního postu",
+     "definition": "Looks like organic social, tweet, comment, OS UI."
+    },
+    {
+     "code": "device_frame",
+     "label_en": "Device frame",
+     "label_cs": "Zařízení / mockup",
+     "definition": "Phone or laptop mockup."
+    },
+    {
+     "code": "video_frame_other",
+     "label_en": "Video / other",
+     "label_cs": "Video / jiné",
+     "definition": "Layout driven by motion or not covered."
+    }
+   ]
+  },
+  {
+   "code": "visual_tags",
+   "kind": "multi",
+   "column": "visual_tags",
+   "label_en": "Visual elements",
+   "label_cs": "Vizuální prvky",
+   "group": "visual",
+   "help": "What is actually visible. Multi-select, no cap but only things really present.",
+   "max_select": null,
+   "combine": "any",
+   "values": [
+    {
+     "code": "typography_only",
+     "label_en": "Typography only",
+     "label_cs": "Jen typografie",
+     "definition": "No image, UI or illustration."
+    },
+    {
+     "code": "ui_screenshot",
+     "label_en": "UI screenshot (full)",
+     "label_cs": "UI screenshot",
+     "definition": "Whole screen or panel."
+    },
+    {
+     "code": "ui_closeup",
+     "label_en": "UI close-up",
+     "label_cs": "Detail UI",
+     "definition": "Zoomed single component."
+    },
+    {
+     "code": "ai_prompt_ui",
+     "label_en": "Prompt / chat UI",
+     "label_cs": "Prompt / chat UI",
+     "definition": "LLM or assistant interface."
+    },
+    {
+     "code": "person_single",
+     "label_en": "One person (photo)",
+     "label_cs": "Jedna osoba",
+     "definition": "Real face."
+    },
+    {
+     "code": "people_group",
+     "label_en": "Several people",
+     "label_cs": "Více lidí",
+     "definition": "Group, speakers, team."
+    },
+    {
+     "code": "illustration",
+     "label_en": "Illustration",
+     "label_cs": "Ilustrace",
+     "definition": "Drawn, vector, hand-made."
+    },
+    {
+     "code": "render_3d",
+     "label_en": "3D render",
+     "label_cs": "3D render",
+     "definition": ""
+    },
+    {
+     "code": "abstract_background",
+     "label_en": "Abstract / gradient background",
+     "label_cs": "Abstraktní pozadí",
+     "definition": "Gradient, mesh, particles."
+    },
+    {
+     "code": "editorial_photo",
+     "label_en": "Editorial / cinematic photo",
+     "label_cs": "Editorial fotka",
+     "definition": "Art-directed photography, not stock smile."
+    },
+    {
+     "code": "logo_wall",
+     "label_en": "Logo wall",
+     "label_cs": "Zeď log",
+     "definition": ""
+    },
+    {
+     "code": "logo_lockup",
+     "label_en": "Logo lockup (A × B)",
+     "label_cs": "Logo lockup",
+     "definition": "Two brands side by side."
+    },
+    {
+     "code": "chart_dataviz",
+     "label_en": "Chart / data viz",
+     "label_cs": "Graf",
+     "definition": ""
+    },
+    {
+     "code": "big_number",
+     "label_en": "Oversized number",
+     "label_cs": "Velké číslo",
+     "definition": "Number is the hero."
+    },
+    {
+     "code": "quote_card",
+     "label_en": "Quote card",
+     "label_cs": "Karta s citací",
+     "definition": ""
+    },
+    {
+     "code": "native_ui_mimic",
+     "label_en": "Native UI mimic",
+     "label_cs": "Imitace nativního UI",
+     "definition": "Notification, tweet, video player, code editor."
+    },
+    {
+     "code": "device_mockup",
+     "label_en": "Device mockup",
+     "label_cs": "Mockup zařízení",
+     "definition": ""
+    },
+    {
+     "code": "icons",
+     "label_en": "Icon set",
+     "label_cs": "Ikony",
+     "definition": ""
+    },
+    {
+     "code": "sticker_handmade",
+     "label_en": "Sticker / hand-drawn",
+     "label_cs": "Samolepky / ruční prvky",
+     "definition": ""
+    },
+    {
+     "code": "pattern_texture",
+     "label_en": "Pattern / grid / grain",
+     "label_cs": "Vzor / textura",
+     "definition": "Grid lines, halftone, noise."
+    },
+    {
+     "code": "badge_seal",
+     "label_en": "Badge / seal",
+     "label_cs": "Odznak",
+     "definition": "Award or certification."
+    },
+    {
+     "code": "arrows_callouts",
+     "label_en": "Arrows / callouts",
+     "label_cs": "Šipky / popisky",
+     "definition": ""
+    },
+    {
+     "code": "cta_button",
+     "label_en": "CTA button in creative",
+     "label_cs": "CTA tlačítko v kreativě",
+     "definition": "Drawn button or bar."
+    },
+    {
+     "code": "date_time_block",
+     "label_en": "Date / time block",
+     "label_cs": "Datum / čas",
+     "definition": "Event details."
+    }
+   ]
+  },
+  {
+   "code": "background_style",
+   "kind": "single",
+   "column": "background_style",
+   "label_en": "Background",
+   "label_cs": "Pozadí",
+   "group": "visual",
+   "help": "Dominant background treatment.",
+   "max_select": null,
+   "combine": "any",
+   "values": [
+    {
+     "code": "light_solid",
+     "label_en": "Light solid",
+     "label_cs": "Světlé jednobarevné",
+     "definition": ""
+    },
+    {
+     "code": "dark_solid",
+     "label_en": "Dark solid",
+     "label_cs": "Tmavé jednobarevné",
+     "definition": ""
+    },
+    {
+     "code": "brand_color_flood",
+     "label_en": "Brand colour flood",
+     "label_cs": "Plocha v barvě značky",
+     "definition": "Saturated brand colour fills the canvas."
+    },
+    {
+     "code": "gradient_mesh",
+     "label_en": "Gradient / mesh",
+     "label_cs": "Gradient",
+     "definition": ""
+    },
+    {
+     "code": "photo",
+     "label_en": "Photo",
+     "label_cs": "Fotka",
+     "definition": ""
+    },
+    {
+     "code": "illustration_bg",
+     "label_en": "Illustration",
+     "label_cs": "Ilustrace",
+     "definition": ""
+    },
+    {
+     "code": "pattern_texture_bg",
+     "label_en": "Pattern / texture",
+     "label_cs": "Vzor / textura",
+     "definition": ""
+    },
+    {
+     "code": "video_motion",
+     "label_en": "Moving image",
+     "label_cs": "Video / pohyb",
+     "definition": ""
+    }
+   ]
+  },
+  {
+   "code": "color_tags",
+   "kind": "multi",
+   "column": "color_tags",
+   "label_en": "Colour family",
+   "label_cs": "Barevná rodina",
+   "group": "visual",
+   "help": "Up to 2 dominant hue families (auto-extracted from the image, human can override). Exact hex list is in palette_hex.",
+   "max_select": 2,
+   "combine": "any",
+   "values": [
+    {
+     "code": "neutral_light",
+     "label_en": "Neutral light",
+     "label_cs": "Neutrální světlá",
+     "definition": "White, off-white, beige."
+    },
+    {
+     "code": "neutral_dark",
+     "label_en": "Neutral dark",
+     "label_cs": "Neutrální tmavá",
+     "definition": "Black, charcoal, navy-black."
+    },
+    {
+     "code": "blue",
+     "label_en": "Blue",
+     "label_cs": "Modrá",
+     "definition": ""
+    },
+    {
+     "code": "green",
+     "label_en": "Green",
+     "label_cs": "Zelená",
+     "definition": ""
+    },
+    {
+     "code": "yellow_lime",
+     "label_en": "Yellow / lime",
+     "label_cs": "Žlutá / limetková",
+     "definition": ""
+    },
+    {
+     "code": "orange_red",
+     "label_en": "Orange / red",
+     "label_cs": "Oranžová / červená",
+     "definition": ""
+    },
+    {
+     "code": "pink_purple",
+     "label_en": "Pink / purple",
+     "label_cs": "Růžová / fialová",
+     "definition": ""
+    },
+    {
+     "code": "multicolor",
+     "label_en": "Multicolour",
+     "label_cs": "Vícebarevná",
+     "definition": ""
+    }
+   ]
+  },
+  {
+   "code": "typography_style",
+   "kind": "single",
+   "column": "typography_style",
+   "label_en": "Typography style",
+   "label_cs": "Typografie",
+   "group": "visual",
+   "help": "Dominant headline typeface character.",
+   "max_select": null,
+   "combine": "any",
+   "values": [
+    {
+     "code": "grotesk_sans",
+     "label_en": "Grotesk / neo-grotesk sans",
+     "label_cs": "Grotesk sans",
+     "definition": ""
+    },
+    {
+     "code": "geometric_sans",
+     "label_en": "Geometric / rounded sans",
+     "label_cs": "Geometrický sans",
+     "definition": ""
+    },
+    {
+     "code": "serif_editorial",
+     "label_en": "Editorial serif",
+     "label_cs": "Editorial serif",
+     "definition": ""
+    },
+    {
+     "code": "mono_technical",
+     "label_en": "Monospace / technical",
+     "label_cs": "Monospace",
+     "definition": ""
+    },
+    {
+     "code": "display_expressive",
+     "label_en": "Expressive display",
+     "label_cs": "Expresivní display",
+     "definition": ""
+    },
+    {
+     "code": "handwritten",
+     "label_en": "Handwritten / script",
+     "label_cs": "Ručně psané",
+     "definition": ""
+    },
+    {
+     "code": "mixed",
+     "label_en": "Mixed",
+     "label_cs": "Kombinace",
+     "definition": "Sans + serif or similar contrast."
+    }
+   ]
+  },
+  {
+   "code": "text_density",
+   "kind": "single",
+   "column": "text_density",
+   "label_en": "Text density",
+   "label_cs": "Hustota textu",
+   "group": "visual",
+   "help": "Words visible on the creative (auto from OCR).",
+   "max_select": null,
+   "combine": "any",
+   "values": [
+    {
+     "code": "none",
+     "label_en": "None (0)",
+     "label_cs": "Žádný",
+     "definition": ""
+    },
+    {
+     "code": "minimal",
+     "label_en": "Minimal (1-12 words)",
+     "label_cs": "Minimální",
+     "definition": ""
+    },
+    {
+     "code": "medium",
+     "label_en": "Medium (13-35)",
+     "label_cs": "Střední",
+     "definition": ""
+    },
+    {
+     "code": "dense",
+     "label_en": "Dense (36+)",
+     "label_cs": "Hustý",
+     "definition": ""
+    }
+   ]
+  },
+  {
+   "code": "tone_tags",
+   "kind": "multi",
+   "column": "tone_tags",
+   "label_en": "Tone",
+   "label_cs": "Tón",
+   "group": "voice",
+   "help": "Voice of the copy and art direction. Up to 3.",
+   "max_select": 3,
+   "combine": "any",
+   "values": [
+    {
+     "code": "playful_witty",
+     "label_en": "Playful / witty",
+     "label_cs": "Hravý",
+     "definition": ""
+    },
+    {
+     "code": "deadpan_dry",
+     "label_en": "Deadpan / dry",
+     "label_cs": "Suchý humor",
+     "definition": ""
+    },
+    {
+     "code": "authoritative_expert",
+     "label_en": "Authoritative / expert",
+     "label_cs": "Odborný",
+     "definition": ""
+    },
+    {
+     "code": "editorial_premium",
+     "label_en": "Editorial / premium",
+     "label_cs": "Editorial / prémiový",
+     "definition": ""
+    },
+    {
+     "code": "urgent_direct",
+     "label_en": "Urgent / direct",
+     "label_cs": "Naléhavý / přímý",
+     "definition": ""
+    },
+    {
+     "code": "technical_nerdy",
+     "label_en": "Technical / nerdy",
+     "label_cs": "Technický",
+     "definition": ""
+    },
+    {
+     "code": "warm_human",
+     "label_en": "Warm / human",
+     "label_cs": "Vlídný / lidský",
+     "definition": ""
+    },
+    {
+     "code": "provocative_bold",
+     "label_en": "Provocative / bold",
+     "label_cs": "Provokativní",
+     "definition": ""
+    },
+    {
+     "code": "calm_minimal",
+     "label_en": "Calm / minimal",
+     "label_cs": "Klidný / minimální",
+     "definition": ""
+    },
+    {
+     "code": "corporate_safe",
+     "label_en": "Corporate / safe",
+     "label_cs": "Korporátní",
+     "definition": ""
+    }
+   ]
+  },
+  {
+   "code": "cta_type",
+   "kind": "single",
+   "column": "cta_type",
+   "label_en": "CTA type",
+   "label_cs": "Typ CTA",
+   "group": "voice",
+   "help": "Action in the in-creative CTA, else the ad-platform button. Exact label stays in `cta`.",
+   "max_select": null,
+   "combine": "any",
+   "values": [
+    {
+     "code": "book_demo",
+     "label_en": "Book a demo",
+     "label_cs": "Demo",
+     "definition": ""
+    },
+    {
+     "code": "start_free",
+     "label_en": "Start free / get started",
+     "label_cs": "Začít zdarma",
+     "definition": ""
+    },
+    {
+     "code": "learn_more",
+     "label_en": "Learn more",
+     "label_cs": "Zjistit víc",
+     "definition": ""
+    },
+    {
+     "code": "download",
+     "label_en": "Download",
+     "label_cs": "Stáhnout",
+     "definition": ""
+    },
+    {
+     "code": "register",
+     "label_en": "Register / RSVP",
+     "label_cs": "Registrace",
+     "definition": ""
+    },
+    {
+     "code": "watch",
+     "label_en": "Watch",
+     "label_cs": "Podívat se",
+     "definition": ""
+    },
+    {
+     "code": "apply",
+     "label_en": "Apply / claim",
+     "label_cs": "Přihlásit se / uplatnit",
+     "definition": ""
+    },
+    {
+     "code": "contact_sales",
+     "label_en": "Contact sales",
+     "label_cs": "Kontakt",
+     "definition": ""
+    },
+    {
+     "code": "none",
+     "label_en": "No CTA in creative",
+     "label_cs": "Bez CTA",
+     "definition": ""
+    }
+   ]
+  },
+  {
+   "code": "industry_code",
+   "kind": "single",
+   "column": "industry_code",
+   "label_en": "Advertiser industry",
+   "label_cs": "Obor inzerenta",
+   "group": "context",
+   "help": "Vertical of the advertiser (what the company sells), not of the audience. Free-text `industry` stays as raw.",
+   "max_select": null,
+   "combine": "any",
+   "values": [
+    {
+     "code": "ai_platform_agents",
+     "label_en": "AI platform / agents",
+     "label_cs": "AI platforma / agenti",
+     "definition": ""
+    },
+    {
+     "code": "dev_infra",
+     "label_en": "Dev tools / infra",
+     "label_cs": "Dev nástroje / infra",
+     "definition": ""
+    },
+    {
+     "code": "security_compliance",
+     "label_en": "Security / compliance / privacy",
+     "label_cs": "Security / compliance",
+     "definition": ""
+    },
+    {
+     "code": "sales_crm_revops",
+     "label_en": "Sales / CRM / RevOps",
+     "label_cs": "Sales / CRM",
+     "definition": ""
+    },
+    {
+     "code": "marketing_content",
+     "label_en": "Marketing / content / SEO",
+     "label_cs": "Marketing / obsah",
+     "definition": ""
+    },
+    {
+     "code": "design_creative",
+     "label_en": "Design / creative / video",
+     "label_cs": "Design / kreativa",
+     "definition": ""
+    },
+    {
+     "code": "productivity_collab",
+     "label_en": "Productivity / collaboration",
+     "label_cs": "Produktivita",
+     "definition": ""
+    },
+    {
+     "code": "hr_payroll",
+     "label_en": "HR / payroll / people",
+     "label_cs": "HR / mzdy",
+     "definition": ""
+    },
+    {
+     "code": "finance_spend",
+     "label_en": "Finance / fintech / spend / investor tools",
+     "label_cs": "Finance / fintech",
+     "definition": ""
+    },
+    {
+     "code": "legal_tech",
+     "label_en": "Legal tech",
+     "label_cs": "Legal tech",
+     "definition": ""
+    },
+    {
+     "code": "cx_support",
+     "label_en": "Customer support / CX",
+     "label_cs": "Zákaznická podpora",
+     "definition": ""
+    },
+    {
+     "code": "data_analytics",
+     "label_en": "Data / analytics",
+     "label_cs": "Data / analytika",
+     "definition": ""
+    },
+    {
+     "code": "ecommerce_retail",
+     "label_en": "E-commerce / retail tech",
+     "label_cs": "E-commerce",
+     "definition": ""
+    },
+    {
+     "code": "hospitality_proptech",
+     "label_en": "Hospitality / proptech",
+     "label_cs": "Hospitality / proptech",
+     "definition": ""
+    },
+    {
+     "code": "learning_edu",
+     "label_en": "Learning / education",
+     "label_cs": "Vzdělávání",
+     "definition": ""
+    },
+    {
+     "code": "services_consulting",
+     "label_en": "Services / consulting",
+     "label_cs": "Služby / konzultace",
+     "definition": ""
+    },
+    {
+     "code": "other",
+     "label_en": "Other",
+     "label_cs": "Jiné",
+     "definition": ""
+    }
+   ]
+  },
+  {
+   "code": "advertiser_stage",
+   "kind": "single",
+   "column": "advertiser_stage",
+   "label_en": "Advertiser stage",
+   "label_cs": "Velikost inzerenta",
+   "group": "context",
+   "help": "Rough maturity of the brand; useful because startup creative and enterprise creative are different species.",
+   "max_select": null,
+   "combine": "any",
+   "values": [
+    {
+     "code": "seed_early",
+     "label_en": "Seed / early",
+     "label_cs": "Seed / early",
+     "definition": ""
+    },
+    {
+     "code": "scaleup",
+     "label_en": "Scale-up",
+     "label_cs": "Scale-up",
+     "definition": ""
+    },
+    {
+     "code": "enterprise",
+     "label_en": "Enterprise / public",
+     "label_cs": "Enterprise",
+     "definition": ""
+    },
+    {
+     "code": "unknown",
+     "label_en": "Unknown",
+     "label_cs": "Neznámé",
+     "definition": ""
+    }
+   ]
+  },
+  {
+   "code": "platform",
+   "kind": "single",
+   "column": "platform",
+   "label_en": "Platform",
+   "label_cs": "Platforma",
+   "group": "context",
+   "help": "Where the ad ran.",
+   "max_select": null,
+   "combine": "any",
+   "values": [
+    {
+     "code": "LinkedIn",
+     "label_en": "LinkedIn",
+     "label_cs": "LinkedIn",
+     "definition": ""
+    },
+    {
+     "code": "Meta",
+     "label_en": "Meta (Facebook / Instagram)",
+     "label_cs": "Meta",
+     "definition": ""
+    },
+    {
+     "code": "other",
+     "label_en": "Other",
+     "label_cs": "Jiné",
+     "definition": ""
+    }
+   ]
+  },
+  {
+   "code": "video_style",
+   "kind": "single",
+   "column": "video_style",
+   "label_en": "Video style",
+   "label_cs": "Styl videa",
+   "group": "context",
+   "help": "Only for video / gif.",
+   "max_select": null,
+   "combine": "any",
+   "values": [
+    {
+     "code": "motion_graphics",
+     "label_en": "Motion graphics / kinetic type",
+     "label_cs": "Motion graphics",
+     "definition": ""
+    },
+    {
+     "code": "screen_recording",
+     "label_en": "Screen recording / product",
+     "label_cs": "Záznam obrazovky",
+     "definition": ""
+    },
+    {
+     "code": "ugc_talking_head",
+     "label_en": "UGC / talking head",
+     "label_cs": "UGC / mluvící hlava",
+     "definition": ""
+    },
+    {
+     "code": "animated_static",
+     "label_en": "Animated static",
+     "label_cs": "Animovaný statický layout",
+     "definition": "A static layout with light animation."
+    },
+    {
+     "code": "live_action",
+     "label_en": "Live-action / cinematic",
+     "label_cs": "Natáčené video",
+     "definition": ""
+    },
+    {
+     "code": "ai_generated",
+     "label_en": "AI-generated footage",
+     "label_cs": "AI video",
+     "definition": ""
+    }
+   ]
+  },
+  {
+   "code": "aspect_ratio",
+   "kind": "single",
+   "column": "aspect_ratio",
+   "label_en": "Aspect ratio",
+   "label_cs": "Poměr stran",
+   "group": "context",
+   "help": "Derived from pixel size (never hand-typed).",
+   "max_select": null,
+   "combine": "any",
+   "values": [
+    {
+     "code": "1:1",
+     "label_en": "1:1",
+     "label_cs": "1:1",
+     "definition": ""
+    },
+    {
+     "code": "4:5",
+     "label_en": "4:5",
+     "label_cs": "4:5",
+     "definition": ""
+    },
+    {
+     "code": "1.91:1",
+     "label_en": "1.91:1 (landscape)",
+     "label_cs": "1.91:1",
+     "definition": ""
+    },
+    {
+     "code": "16:9",
+     "label_en": "16:9",
+     "label_cs": "16:9",
+     "definition": ""
+    },
+    {
+     "code": "9:16",
+     "label_en": "9:16",
+     "label_cs": "9:16",
+     "definition": ""
+    },
+    {
+     "code": "other",
+     "label_en": "Other",
+     "label_cs": "Jiné",
+     "definition": ""
+    }
+   ]
+  },
+  {
+   "code": "quality_flags",
+   "kind": "multi",
+   "column": "quality_flags",
+   "label_en": "Quality flags",
+   "label_cs": "Příznaky kvality",
+   "group": "curation",
+   "help": "Curation warnings. `low_res` and `text_unreadable` are hidden from default results (override with include_flagged).",
+   "max_select": null,
+   "combine": "any",
+   "values": [
+    {
+     "code": "low_res",
+     "label_en": "Low resolution image (<800 px)",
+     "label_cs": "Nízké rozlišení",
+     "definition": "Images only. Video is exempt: 360x640 is a normal delivery size."
+    },
+    {
+     "code": "cropped",
+     "label_en": "Cropped / partial",
+     "label_cs": "Oříznuté",
+     "definition": ""
+    },
+    {
+     "code": "text_unreadable",
+     "label_en": "Text unreadable",
+     "label_cs": "Nečitelný text",
+     "definition": ""
+    },
+    {
+     "code": "duplicate_variant",
+     "label_en": "Near-duplicate variant",
+     "label_cs": "Varianta duplikátu",
+     "definition": ""
+    },
+    {
+     "code": "no_cta",
+     "label_en": "No CTA anywhere",
+     "label_cs": "Bez CTA",
+     "definition": ""
+    },
+    {
+     "code": "watermark",
+     "label_en": "Watermark / overlay",
+     "label_cs": "Vodoznak",
+     "definition": ""
+    }
+   ]
+  }
+ ]
+}
