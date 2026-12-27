@@ -1,30 +1,31 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useClerk, useUser } from "@clerk/nextjs";
-import { Button, DropdownMenu, IconButton, InlineAlert, LinkButton, TextInput } from "@wideset/react";
-import { Alert02Icon, ArrowRight02Icon, FigmaIcon, Globe02Icon, Loading03Icon, MoreHorizontalIcon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { Button, InlineAlert, TextInput } from "@wideset/react";
+import { Alert02Icon, ArrowLeft01Icon, FigmaIcon, Loading03Icon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { Hi, hi } from "@/components/hugeicon";
 import { ProductMark } from "@/components/product-mark";
-import { AboutStep, AssetsStep, CompetitorsStep, Footer, type ReadingState } from "@/components/onboarding-business";
+import { AboutStep, AssetsStep, CompetitorsStep, HeadingOut, type ReadingState } from "@/components/onboarding-business";
 import { AnswerRows, BrandCard, EditPanel, answerRows, type Found, type Panel } from "@/components/onboarding-bento";
 import { keepKit } from "@/lib/generate/stored-kit";
 import { coerceBrandKit, emptyBusiness, type BrandKit, type BusinessProfile } from "@/lib/generate/types";
-import { brandSteps, nextBrandStep, previousBrandStep, type BrandStep } from "@/lib/onboarding-path";
+import { nextBrandStep, previousBrandStep, type BrandStep } from "@/lib/onboarding-path";
 
 /*
- * The new setup, beside the one in use: one centred column on a quiet page, no drawings. Reading the site is the heart
- * of it, so the site being read stays in view on every step and the brand fills in as it is found. The steps and what
- * they save are the same as in the setup in use; only how it looks is new. Sign-in and sign-up are not part of it.
+ * The new setup, beside the one in use. It looks the way Audienceful's sign-up does (Robin's screenshots of 27 Dec):
+ * everything centred on a white page, the mark, a bold heading under it, the step in one narrow card with a thin line
+ * around it, fields with a line, one black button across the card, a quiet link under it. Nothing else on the page but
+ * a thin line with the account at the top. Reading the site is the heart of it: while it runs, the site being read
+ * stays in view at the foot of the page, and the brand fills in as it is found. The steps and what they save are those
+ * of the setup in use. Sign-in and sign-up are not part of it.
  */
-
-const MoreIcon = hi(MoreHorizontalIcon);
-const GoIcon = hi(ArrowRight02Icon);
-const GlobeIcon = hi(Globe02Icon);
 
 /** What the reader does, in the order it does it. The last one ends when the brand arrives. */
 const STAGES = ["Opening the homepage", "Reading color, type, and the logo", "Photographing the page", "Opening pricing and product pages", "Working out what you sell and to whom"];
+/** The site, three questions, the brand, files, competitors. */
+const STEPS = 7;
 
 function hostOf(url: string): string {
   return url.trim().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "");
@@ -49,12 +50,14 @@ export function WelcomeFlow({ preview = false, clerk = false }: { preview?: bool
   const [question, setQuestion] = useState(0);
   const [answers, setAnswers] = useState<BusinessProfile>(emptyBusiness);
   const [panel, setPanel] = useState<Panel | null>(null);
+  /** The heading of a step taken over from the setup in use: it says it, this page shows it above the card. */
+  const [heading, setHeading] = useState<{ title: string; body?: string } | null>(null);
   const answersRef = useRef(answers);
   answersRef.current = answers;
   const rootRef = useRef<HTMLDivElement>(null);
 
   // A new step starts at its top.
-  useEffect(() => { rootRef.current?.scrollTo(0, 0); }, [step]);
+  useEffect(() => { rootRef.current?.scrollTo(0, 0); }, [step, question]);
 
   async function read() {
     if (!website.trim() && !figma.trim()) return;
@@ -124,92 +127,100 @@ export function WelcomeFlow({ preview = false, clerk = false }: { preview?: bool
   }
 
   const updateKit = useCallback((update: (kit: BrandKit) => BrandKit) => { setKit((current) => (current ? update(current) : current)); }, []);
-  const goBack = () => { const previous = previousBrandStep(step); if (previous) setStep(previous); };
   const goNext = () => { const following = nextBrandStep(step); if (following) setStep(following); };
+  function goBack() {
+    if (step === "about" && question > 0) return setQuestion(question - 1);
+    if (step === "profile") { setQuestion(2); return setStep("about"); }
+    if (step === "done") return setStep("profile");
+    const previous = previousBrandStep(step);
+    if (previous) setStep(previous);
+  }
 
   const reading: ReadingState = { host: hostOf(kit?.website || website), stage, busy, ready: Boolean(kit), error };
   const business = kit ? kit.business : answers;
   const failed = !kit && Boolean(error) && !busy;
   const name = kit?.name || found.name || reading.host || "your brand";
-  const strip = step === "source" ? null : <ReadStrip reading={reading} kit={kit} found={found} onChange={changeSite} />;
+  const at = step === "source" ? 1 : step === "about" ? 2 + question : step === "profile" ? 5 : step === "assets" ? 6 : step === "competitors" ? 7 : 0;
+  const own = step === "source" ? { title: "Add your website" }
+    : step === "profile" ? { title: failed ? "We could not read the site" : kit ? `Here's ${name}, as we read it` : `Reading ${reading.host || "your site"}`, body: failed ? "Try the address again, or another page of the site." : kit ? "Check it and fix anything that's off. Every ad is made from this." : "About half a minute. Your brand fills in as it is found." }
+    : step === "done" ? { title: `${kit?.name || "Your brand"} is ready`, body: "Your brand, goal and rules are set. Every ad starts from here." }
+    : null;
+  const shown = own ?? heading;
+  // The site being read stays in view from the moment it starts until the brand is there and looked at.
+  const pill = step === "about" || (step === "profile" && !kit && !failed);
 
   return (
-    <div ref={rootRef} className="adkin-flow welcome fixed inset-0 z-50 overflow-auto" role="dialog" aria-label="Set up your brand" data-step={step}>
-      <div className="welcome-frame">
-        <header className="welcome-bar">
-          <p className="flex items-center gap-[10px] text-[16px] leading-[24px] font-semibold tracking-[-0.24px]"><ProductMark />Adkin</p>
-          <ol className="welcome-steps" aria-label="Setup steps">
-            {brandSteps.filter((item) => item.id !== "done").map((item) => (
-              <li key={item.id} aria-current={item.id === step ? "step" : undefined} data-done={brandSteps.findIndex((other) => other.id === item.id) < brandSteps.findIndex((other) => other.id === step) || undefined}>{STEP_NAME[item.id]}</li>
-            ))}
-          </ol>
-          <div className="flex items-center gap-ws-7">
-            {clerk ? <SignedInEmail /> : null}
-            <DropdownMenu>
-              <DropdownMenu.Trigger asChild>
-                <IconButton type="button" icon={MoreIcon} aria-label="Setup options" size="sm" preset="border" variant="secondary" className="rounded-ws-control-full" />
-              </DropdownMenu.Trigger>
-              <DropdownMenu.Content align="end">
-                {step !== "source" ? <DropdownMenu.Item onSelect={changeSite}>Read a different site</DropdownMenu.Item> : null}
-                <DropdownMenu.Item onSelect={() => router.push("/")}>Leave setup</DropdownMenu.Item>
-                {clerk ? <SignOutItem /> : null}
-              </DropdownMenu.Content>
-            </DropdownMenu>
-          </div>
-        </header>
+    <div ref={rootRef} className="adkin-flow welcome fixed inset-0 z-50 flex flex-col overflow-auto" role="dialog" aria-label="Set up your brand" data-step={step}>
+      <header className="welcome-bar">{clerk ? <Account /> : <span>Preview</span>}</header>
 
-        <main key={step} className="welcome-main" data-wide={step === "profile" || undefined}>
-          {step === "source" ? (
-            <SourceStep website={website} figma={figma} showFigma={showFigma} busy={busy} error={error} onWebsite={setWebsite} onFigma={setFigma} onToggleFigma={() => setShowFigma(true)} onSubmit={() => void read()} />
-          ) : null}
+      <main className="welcome-main">
+        <div key={step === "about" ? `about${question}` : step} className="welcome-stack" data-wide={step === "profile" || undefined}>
+          <ProductMark className="welcome-logo" />
+          <h1 className="welcome-h1">{shown?.title ?? "\u00a0"}</h1>
+          {shown?.body ? <p className="welcome-sub">{shown.body}</p> : null}
 
-          {step === "about" ? (
-            <div className="welcome-column">
-              {strip}
-              <div className="welcome-card">
-                <AboutStep business={business} index={question} onChange={setBusinessAnswers} onIndex={setQuestion} onBack={goBack} onDone={() => setStep("profile")} />
-              </div>
-            </div>
-          ) : null}
+          <HeadingOut.Provider value={setHeading}>
+            {step === "source" ? (
+              <form className="welcome-card" onSubmit={(event) => { event.preventDefault(); void read(); }}>
+                {error ? <InlineAlert status="error" persistent message={error} className="mb-ws-9" /> : null}
+                <div className="welcome-field">
+                  <label htmlFor="welcome-website">Website</label>
+                  <TextInput id="welcome-website" autoFocus inputMode="url" autoComplete="url" value={website} onChange={(event: ChangeEvent<HTMLInputElement>) => setWebsite(event.target.value)} placeholder="yourcompany.com" />
+                </div>
+                {showFigma ? (
+                  <div className="welcome-field mt-ws-12">
+                    <label htmlFor="welcome-figma">Figma file</label>
+                    <TextInput id="welcome-figma" value={figma} onChange={(event: ChangeEvent<HTMLInputElement>) => setFigma(event.target.value)} placeholder="figma.com/design/…" />
+                  </div>
+                ) : null}
+                <Button type="submit" className="mt-ws-12" disabled={busy || (!website.trim() && !figma.trim())}>Read my site</Button>
+                {showFigma ? null : (
+                  <>
+                    <p className="welcome-or">OR</p>
+                    <Button type="button" preset="border" variant="secondary" onClick={() => setShowFigma(true)}>
+                      <Button.Icon icon={hi(FigmaIcon)} />
+                      Use a Figma file
+                    </Button>
+                  </>
+                )}
+              </form>
+            ) : null}
 
-          {step === "profile" ? (
-            <div className="welcome-column" data-wide>
-              <Title
-                title={failed ? "We could not read the site" : kit ? `Here's ${name}, as we read it` : `Reading ${reading.host || "your site"}`}
-                body={failed ? "Try the address again, or another page of the site." : kit ? "Check it and fix anything that's off. Every ad is made from this." : "About half a minute. Your brand fills in as it is found."}
-              />
-              {failed ? <InlineAlert status="error" persistent message={error ?? "Could not read the site."} /> : null}
-              {kit ? null : failed ? null : <ReadStrip reading={reading} kit={kit} found={found} onChange={changeSite} />}
-              {failed ? null : <div className="welcome-brand"><BrandCard kit={kit} found={found} website={website} onEdit={kit ? setPanel : undefined} /></div>}
-              {kit ? <div className="welcome-answers"><AnswerRows rows={answerRows(business)} /></div> : null}
-              <div className="welcome-actions">
-                <Footer onBack={() => { setQuestion(2); setStep("about"); }} onNext={failed ? changeSite : goNext} nextLabel={failed ? "Try another site" : kit ? "Looks right" : "Continue"} nextDisabled={!kit && !failed} />
-              </div>
-              {kit ? <EditPanel panel={panel} kit={kit} onChange={setKit} onClose={() => setPanel(null)} /> : null}
-            </div>
-          ) : null}
+            {step === "about" ? <div className="welcome-card"><AboutStep business={business} index={question} onChange={setBusinessAnswers} onIndex={setQuestion} onBack={goBack} onDone={() => setStep("profile")} /></div> : null}
 
-          {kit && step === "assets" ? <div className="welcome-column">{strip}<div className="welcome-card"><AssetsStep kit={kit} onChange={updateKit} onBack={goBack} onNext={goNext} /></div></div> : null}
-          {kit && step === "competitors" ? <div className="welcome-column">{strip}<div className="welcome-card"><CompetitorsStep kit={kit} onChange={updateKit} onBack={goBack} onNext={goNext} /></div></div> : null}
+            {step === "profile" ? (
+              <>
+                {failed ? <div className="welcome-card"><InlineAlert status="error" persistent message={error ?? "Could not read the site."} /><Button type="button" className="mt-ws-12" onClick={changeSite}>Try another site</Button></div> : null}
+                {failed ? null : <div className="welcome-brand"><BrandCard kit={kit} found={found} website={website} onEdit={kit ? setPanel : undefined} /></div>}
+                {failed ? null : <div className="welcome-under"><Button type="button" disabled={!kit} onClick={goNext}>{kit ? "Looks right" : "Reading…"}</Button></div>}
+                {kit ? <EditPanel panel={panel} kit={kit} onChange={setKit} onClose={() => setPanel(null)} /> : null}
+              </>
+            ) : null}
 
-          {kit && step === "done" ? (
-            <div className="welcome-column text-center">
-              <span className="mx-auto grid size-[44px] place-items-center rounded-full bg-[#1c1917] text-white"><Hi icon={Tick02Icon} size={20} /></span>
-              <Title title={`${kit.name || "Your brand"} is ready`} body="Your brand, goal and rules are set. Every ad starts from here." />
-              <div className="text-left"><AnswerRows rows={doneRows(kit)} /></div>
-              <div className="flex flex-wrap justify-center gap-ws-7">
-                <Button type="button" size="lg" className="rounded-ws-control-full" onClick={save}>Start making ads<Button.Icon icon={GoIcon} /></Button>
-                <Button type="button" size="lg" preset="border" variant="secondary" className="rounded-ws-control-full" onClick={() => setStep("profile")}>Review again</Button>
-              </div>
-            </div>
-          ) : null}
-        </main>
-      </div>
+            {kit && step === "assets" ? <div className="welcome-card"><AssetsStep kit={kit} onChange={updateKit} onBack={goBack} onNext={goNext} /></div> : null}
+            {kit && step === "competitors" ? <div className="welcome-card"><CompetitorsStep kit={kit} onChange={updateKit} onBack={goBack} onNext={goNext} /></div> : null}
+
+            {kit && step === "done" ? (
+              <>
+                <div className="welcome-rows"><AnswerRows rows={doneRows(kit)} /></div>
+                <div className="welcome-under"><Button type="button" onClick={save}>Start making ads</Button></div>
+              </>
+            ) : null}
+          </HeadingOut.Provider>
+
+          <p className="welcome-below">
+            {step === "source" ? null : <button type="button" onClick={goBack}><Hi icon={ArrowLeft01Icon} size={14} />{step === "done" ? "Review again" : "Back"}</button>}
+            {step !== "source" && at ? <span aria-hidden="true">·</span> : null}
+            {at ? <span>Step {at} of {STEPS}</span> : null}
+            {kit && step === "profile" ? <><span aria-hidden="true">·</span><button type="button" onClick={changeSite}>Read a different site</button></> : null}
+          </p>
+        </div>
+      </main>
+
+      {pill ? <ReadPill reading={reading} found={found} /> : step === "source" ? <p className="welcome-note">Adkin reads what you sell, who buys it and how you look. Every ad is made from that.</p> : null}
     </div>
   );
 }
-
-const STEP_NAME: Record<BrandStep, string> = { source: "Website", about: "Questions", profile: "Brand", assets: "Files", competitors: "Competitors", done: "Done" };
 
 function doneRows(kit: BrandKit): [string, string][] {
   const files = kit.business.assets.length + kit.business.adLinks.length;
@@ -223,113 +234,40 @@ function doneRows(kit: BrandKit): [string, string][] {
   ];
 }
 
-/** A step's heading: large, light and tight, with one quiet line under it. */
-function Title({ title, body }: { title: string; body?: string }) {
-  return (
-    <div className="welcome-title">
-      <h1>{title}</h1>
-      {body ? <p>{body}</p> : null}
-    </div>
-  );
-}
-
-const READS = [
-  { title: "What you sell", body: "Products, prices and the buyers they are for." },
-  { title: "How you look", body: "Logo, colours, type and the pictures on your site." },
-  { title: "What you can prove", body: "Numbers and customer quotes, word for word." },
-];
-
-function SourceStep({ website, figma, showFigma, busy, error, onWebsite, onFigma, onToggleFigma, onSubmit }: {
-  website: string; figma: string; showFigma: boolean; busy: boolean; error: string | null;
-  onWebsite: (value: string) => void; onFigma: (value: string) => void; onToggleFigma: () => void; onSubmit: () => void;
-}) {
-  return (
-    <form className="welcome-hero" onSubmit={(event) => { event.preventDefault(); onSubmit(); }}>
-      <p className="welcome-eyebrow">Set up your brand</p>
-      <Title title="Start with your website." body="Adkin reads what you sell, who buys it and how you look. Every ad is made from that." />
-      {error ? <InlineAlert status="error" persistent message={error} className="mx-auto max-w-[560px] text-left" /> : null}
-      <div className="welcome-url">
-        <label htmlFor="welcome-website" className="sr-only">Website</label>
-        <TextInput size="lg" className="min-w-0 flex-1">
-          <TextInput.Prefix inner><TextInput.Icon icon={GlobeIcon} /></TextInput.Prefix>
-          <TextInput.Input id="welcome-website" autoFocus inputMode="url" autoComplete="url" value={website} onChange={(event: ChangeEvent<HTMLInputElement>) => onWebsite(event.target.value)} placeholder="yourcompany.com" />
-        </TextInput>
-        <Button type="submit" size="lg" className="rounded-ws-control-full" disabled={busy || (!website.trim() && !figma.trim())}>Read my site<Button.Icon icon={GoIcon} /></Button>
-      </div>
-      {showFigma ? (
-        <div className="welcome-url" data-quiet>
-          <label htmlFor="welcome-figma" className="sr-only">Figma file</label>
-          <TextInput size="lg" className="min-w-0 flex-1">
-            <TextInput.Prefix inner><TextInput.Icon icon={hi(FigmaIcon)} /></TextInput.Prefix>
-            <TextInput.Input id="welcome-figma" value={figma} onChange={(event: ChangeEvent<HTMLInputElement>) => onFigma(event.target.value)} placeholder="figma.com/design/…" />
-          </TextInput>
-        </div>
-      ) : (
-        <LinkButton asChild variant="secondary">
-          <button type="button" onClick={onToggleFigma} className="inline-flex items-center gap-ws-3"><Hi icon={FigmaIcon} size={14} />Use a Figma file instead</button>
-        </LinkButton>
-      )}
-      <ul className="welcome-reads">
-        {READS.map((item) => <li key={item.title}><p>{item.title}</p><span>{item.body}</span></li>)}
-      </ul>
-    </form>
-  );
-}
-
 /**
- * The site being read, in view on every step: where the reader is, and what it has found so far. Once the brand is
- * there it says what was read, with a way to read another site.
+ * The site being read, at the foot of the page while it runs: whose site, what the reader is doing now, how far along
+ * it is, and the colours and type it has found so far.
  */
-function ReadStrip({ reading, kit, found, onChange }: { reading: ReadingState; kit: BrandKit | null; found: Found; onChange: () => void }) {
-  const failed = Boolean(reading.error) && !reading.busy && !kit;
-  const at = Math.max(0, STAGES.indexOf(reading.stage));
-  const colors = (kit?.colors ?? found.colors ?? []).slice(0, 5);
-  const fonts = kit?.fonts ?? found.fonts ?? [];
-  const logo = kit?.logo ?? found.logo;
-  const mark = logo?.icon || logo?.primary || null;
-  const products = kit?.business.products.length ?? 0;
-  const detail = kit
-    ? [kit.pages.length ? `${kit.pages.length} ${kit.pages.length === 1 ? "page" : "pages"} read` : "Read", products ? `${products} ${products === 1 ? "product" : "products"}` : null].filter(Boolean).join(" · ")
-    : failed ? "Could not read it" : reading.stage;
+function ReadPill({ reading, found }: { reading: ReadingState; found: Found }) {
+  const failed = Boolean(reading.error) && !reading.busy && !reading.ready;
+  const at = reading.ready ? STAGES.length : Math.max(0, STAGES.indexOf(reading.stage));
+  const colors = (found.colors ?? []).slice(0, 5);
+  const mark = found.logo?.icon || found.logo?.primary || null;
   return (
-    <section className="welcome-strip" aria-label="Your website" data-state={kit ? "ready" : failed ? "failed" : "reading"}>
-      <span className="welcome-strip-mark" aria-hidden="true">
+    <section className="welcome-pill" aria-label="Your website" data-state={reading.ready ? "ready" : failed ? "failed" : "reading"}>
+      <span className="welcome-pill-mark" aria-hidden="true">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {mark ? <img src={mark} alt="" /> : kit ? <Hi icon={Tick02Icon} size={18} /> : failed ? <Hi icon={Alert02Icon} size={18} /> : <Hi icon={Loading03Icon} size={18} className="motion-safe:animate-spin" />}
+        {mark ? <img src={mark} alt="" /> : reading.ready ? <Hi icon={Tick02Icon} size={16} /> : failed ? <Hi icon={Alert02Icon} size={16} /> : <Hi icon={Loading03Icon} size={16} className="motion-safe:animate-spin" />}
       </span>
-      <div className="min-w-0 flex-1">
-        <p className="welcome-strip-host">{reading.host || kit?.name || "Your site"}</p>
-        <p className="welcome-strip-stage" aria-live="polite">{detail}</p>
-      </div>
-      {colors.length || fonts.length ? (
-        <div className="welcome-strip-found" aria-hidden="true">
-          {colors.length ? <span className="flex">{colors.map((color, index) => <i key={`${color.hex}${index}`} style={{ background: color.hex }} />)}</span> : null}
-          {fonts[0] ? <b style={{ fontFamily: `"${fonts[0].family}", var(--font-ws-sans)` }}>{fonts[0].family}</b> : null}
-        </div>
-      ) : null}
-      {kit || failed ? (
-        <LinkButton asChild variant="secondary" size="sm"><button type="button" onClick={onChange}>Change</button></LinkButton>
-      ) : (
-        <ol className="welcome-strip-steps" aria-hidden="true">{STAGES.map((label, index) => <li key={label} data-state={index < at ? "done" : index === at ? "now" : "later"} />)}</ol>
-      )}
+      <p className="min-w-0" aria-live="polite">
+        <b>{reading.host || "Your site"}</b>
+        <span>{reading.ready ? "Read. Your brand is ready to look at." : failed ? "Could not be read" : reading.stage}</span>
+      </p>
+      {colors.length ? <span className="welcome-pill-found" aria-hidden="true">{colors.map((color, index) => <i key={`${color.hex}${index}`} style={{ background: color.hex }} />)}</span> : null}
+      <ol className="welcome-pill-steps" aria-hidden="true">{STAGES.map((label, index) => <li key={label} data-state={index < at ? "done" : index === at ? "now" : "later"} />)}</ol>
     </section>
   );
 }
 
-/** The signed-in address, quiet, next to the setup menu. Only rendered under Clerk's provider. */
-function SignedInEmail() {
+/** The one line at the top: whose account this is, and the way out of it. Only rendered under Clerk's provider. */
+function Account() {
   const { user } = useUser();
-  const email = user?.primaryEmailAddress?.emailAddress;
-  return email ? <span className="truncate text-[13px] leading-[18px] text-[#777169] max-sm:hidden">{email}</span> : null;
-}
-
-/** Sign out from inside setup. Only rendered under Clerk's provider. */
-function SignOutItem() {
   const { signOut } = useClerk();
+  const email = user?.primaryEmailAddress?.emailAddress;
   return (
     <>
-      <DropdownMenu.Separator />
-      <DropdownMenu.Item onSelect={() => void signOut({ redirectUrl: "/sign-in" })}>Sign out</DropdownMenu.Item>
+      {email ? <span className="truncate">{email}</span> : null}
+      <button type="button" onClick={() => void signOut({ redirectUrl: "/sign-in" })}>Sign out</button>
     </>
   );
 }

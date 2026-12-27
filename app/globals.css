@@ -3292,280 +3292,261 @@ p.ask-text {
 }
 
 /*
- * The new setup (/onboarding/next), after audienceful.com: a quiet warm page, one centred column between two hairlines,
- * large light headings, pills. The values are read from that site's stylesheet: page #fdfcfc, ink #1c1917, quiet text
- * #777169, soft surfaces #f5f3f1, lines at 6 % of the ink, headings at weight 400 with -0.03em, 16 px cards.
+ * The new setup (/onboarding/next). It looks the way Audienceful's sign-up does: everything centred on a white page; a
+ * 40 px mark; a 24 px bold heading 24 px under it; the step in one card 440 px wide with a 1 px line, 12 px corners and
+ * 46 px of room inside; bold 14 px labels 8 px over 40 px fields with a line; one black 40 px button across the card;
+ * "OR" between two hairlines; a quiet 14 px link under the card. At the top only a thin line with the account.
  */
 .welcome {
-  --w-page: #fdfcfc;
-  --w-ink: #1c1917;
-  --w-muted: #777169;
-  --w-soft: #f5f3f1;
-  --w-line: #1c19170f;
-  --w-ring: 0 0 0 0.5px rgb(0 0 0 / 0.125), 0 1px 1px rgb(0 0 0 / 0.04), 0 2px 4px rgb(0 0 0 / 0.04);
-  background: var(--w-page);
+  --w-ink: #1c1c1c;
+  --w-quiet: #646464;
+  --w-faint: #8d8d8d;
+  --w-line: #e0e0e0;
+  --w-field: #cdcdcd;
+  background: #fff;
   color: var(--w-ink);
 }
-.welcome-frame {
-  position: relative;
-  display: flex;
-  min-height: 100%;
-  max-width: 1120px;
-  flex-direction: column;
-  margin-inline: auto;
-  border-inline: 1px solid var(--w-line);
-}
 .welcome-bar {
-  position: sticky;
-  top: 0;
-  z-index: 2;
   display: flex;
-  height: 56px;
+  height: 40px;
   flex: none;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 16px;
-  padding-inline: 24px;
-  border-bottom: 1px solid var(--w-line);
-  background: color-mix(in srgb, var(--w-page) 86%, transparent);
-  backdrop-filter: blur(10px);
+  padding-inline: 20px;
+  border-bottom: 1px solid #efefef;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--w-quiet);
 }
-/* Where the bar's line meets the frame's: a small dot, as on the site this is drawn after. */
-.welcome-bar::before,
-.welcome-bar::after {
-  content: "";
-  position: absolute;
-  bottom: -2px;
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: var(--w-ink);
-}
-.welcome-bar::before { left: -2px; }
-.welcome-bar::after { right: -2px; }
-.welcome-steps {
-  display: flex;
-  gap: 22px;
-  font-size: 14px;
-  line-height: 20px;
-  color: rgb(28 25 23 / 0.4);
-}
-.welcome-steps li[data-done] { color: rgb(28 25 23 / 0.7); }
-.welcome-steps li[aria-current] { color: var(--w-ink); font-weight: 500; }
-@media (max-width: 860px) {
-  .welcome-steps { display: none; }
-}
+.welcome-bar button { color: var(--w-ink); font-weight: 500; }
+.welcome-bar button:hover { text-decoration: underline; }
 .welcome-main {
   display: flex;
   flex: 1;
   flex-direction: column;
   align-items: center;
-  padding: 64px 24px 88px;
-  animation: welcome-in 0.5s ease both;
+  justify-content: center;
+  padding: 48px 20px 128px;
 }
+.welcome-stack {
+  display: flex;
+  width: 100%;
+  max-width: 440px;
+  flex-direction: column;
+  align-items: center;
+  animation: welcome-in 0.25s ease both;
+}
+.welcome-stack[data-wide] { max-width: 640px; }
 @keyframes welcome-in {
-  from { opacity: 0; transform: translateY(12px); }
+  from { opacity: 0; transform: translateY(6px); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .welcome-main { animation: none; }
+  .welcome-stack { animation: none; }
 }
-.welcome-column {
-  display: flex;
-  width: 100%;
-  max-width: 520px;
-  flex-direction: column;
-  gap: 24px;
-}
-.welcome-column[data-wide] { max-width: 760px; }
-/* Over the brand as it was read, the heading is centred like the card under it. */
-.welcome-column[data-wide] > .welcome-title { text-align: center; }
-.welcome-title h1 {
-  font-size: 40px;
-  line-height: 1.08;
-  font-weight: 400;
-  letter-spacing: -0.03em;
-  text-wrap: balance;
-}
-.welcome-title p {
-  margin-top: 12px;
-  font-size: 18px;
-  line-height: 1.45;
-  color: var(--w-muted);
-  text-wrap: balance;
-}
-
-/* The first screen: the address of the site, and nothing in its way. */
-.welcome-hero {
-  display: flex;
-  width: 100%;
-  max-width: 760px;
-  flex-direction: column;
-  align-items: center;
-  gap: 28px;
-  padding-top: 6vh;
+.welcome-logo.welcome-logo { width: 40px; height: 40px; }
+.welcome-h1 {
+  margin-top: 24px;
+  font-size: 24px;
+  line-height: 30px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
   text-align: center;
+  text-wrap: balance;
 }
-.welcome-hero .welcome-title h1 {
-  font-size: clamp(44px, 6.4vw, 76px);
-  line-height: 1.05;
+.welcome-sub {
+  max-width: 380px;
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--w-quiet);
+  text-align: center;
+  text-wrap: balance;
 }
-.welcome-hero .welcome-title p {
-  max-width: 560px;
-  margin: 16px auto 0;
-  font-size: 19px;
-}
-.welcome-eyebrow {
-  display: inline-flex;
-  height: 28px;
-  align-items: center;
-  padding-inline: 12px;
-  border-radius: 999px;
-  background: var(--w-soft);
-  font-size: 13px;
-  line-height: 18px;
-  font-weight: 500;
-  color: var(--w-muted);
-}
-.welcome-url {
+.welcome-card {
   display: flex;
   width: 100%;
-  max-width: 560px;
-  height: 60px;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 6px 6px 10px;
-  border-radius: 999px;
+  flex-direction: column;
+  margin-top: 24px;
+  padding: 44px 46px 46px;
+  border: 1px solid var(--w-line);
+  border-radius: 12px;
   background: #fff;
-  box-shadow: var(--w-ring);
-  transition: box-shadow 0.15s;
 }
-.welcome-url:focus-within { box-shadow: 0 0 0 1px var(--w-ink), 0 0 0 4px rgb(28 25 23 / 0.08); }
-.welcome-url [data-slot="text-input"][data-slot="text-input"] {
-  height: 48px;
-  border: 0;
-  background: transparent;
+@media (max-width: 520px) {
+  .welcome-card { padding: 28px 20px; }
+}
+.welcome-field { display: flex; flex-direction: column; gap: 8px; }
+.welcome-field label { font-size: 14px; line-height: 20px; font-weight: 600; }
+
+/* Fields: 40 px, white, with a line. */
+.welcome-stack [data-slot="text-input"][data-slot="text-input"],
+.welcome-stack [data-slot="textarea"][data-slot="textarea"] {
+  border: 1px solid var(--w-field);
+  border-radius: 6px;
+  background: #fff;
   box-shadow: none;
-  outline: 0;
-}
-.welcome-url [data-slot="text-input-input"] { font-size: 16px; }
-.welcome-url [data-slot="button"] {
-  height: 48px;
-  flex: none;
-  padding-inline: 20px;
   font-size: 15px;
 }
-.welcome-url[data-quiet] { height: 52px; padding-block: 2px; }
-.welcome-reads {
-  display: grid;
+.welcome-stack [data-slot="text-input"][data-slot="text-input"] { height: 40px; padding-inline: 12px; }
+.welcome-stack [data-slot="text-input"] [data-slot="text-input-input"] { padding-inline: 0; font-size: 15px; }
+.welcome-stack [data-slot="text-input"][data-slot="text-input"]:focus-within,
+.welcome-stack [data-slot="textarea"][data-slot="textarea"]:focus-visible {
+  border-color: var(--w-ink);
+  box-shadow: 0 0 0 3px rgb(28 28 28 / 0.1);
+}
+
+/* Buttons: 40 px across the card, the step's one action black. */
+.welcome-stack [data-slot="button"][data-slot="button"] {
   width: 100%;
-  margin-top: 36px;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  border-top: 1px solid var(--w-line);
-  text-align: left;
+  height: 40px;
+  flex: none;
+  gap: 8px;
+  padding-inline: 14px;
+  border-radius: 6px;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 500;
 }
-.welcome-reads li {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 20px 20px 0;
-  border-left: 1px solid var(--w-line);
-}
-.welcome-reads li:first-child { border-left: 0; padding-left: 0; }
-.welcome-reads p { font-size: 15px; line-height: 22px; font-weight: 500; }
-.welcome-reads span { font-size: 14px; line-height: 20px; color: var(--w-muted); }
-@media (max-width: 640px) {
-  .welcome-reads { grid-template-columns: 1fr; }
-  .welcome-reads li { border-left: 0; padding-left: 0; }
-  .welcome-url { height: auto; flex-direction: column; align-items: stretch; padding: 8px; border-radius: 24px; }
-}
-
-/* A step: one white card on the page. Its heading is the old steps' own, set the new way. */
-.welcome-card {
-  padding: 28px;
-  border-radius: 16px;
-  background: #fff;
-  box-shadow: var(--w-ring);
-}
-.welcome-card h1 {
-  font-size: 30px;
-  line-height: 1.12;
-  font-weight: 400;
-  letter-spacing: -0.03em;
-}
-.welcome-card h1 + p { color: var(--w-muted); }
-
-/* The site being read, in view on every step. */
-.welcome-strip {
+.welcome-or {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 12px 16px 12px 12px;
-  border-radius: 16px;
-  background: var(--w-soft);
+  gap: 12px;
+  margin-block: 20px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--w-faint);
 }
-.welcome-strip-mark {
+.welcome-or::before,
+.welcome-or::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: #e8e8e8;
+}
+.welcome-brand { margin-top: 24px; }
+.welcome-rows { width: 100%; margin-top: 24px; }
+.welcome-under { width: 100%; max-width: 440px; margin-top: 24px; }
+.welcome-below {
+  display: flex;
+  min-height: 20px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 28px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--w-quiet);
+}
+.welcome-below button { display: inline-flex; align-items: center; gap: 4px; }
+.welcome-below button:hover { color: var(--w-ink); }
+.welcome-note {
+  position: fixed;
+  right: 20px;
+  bottom: 28px;
+  left: 20px;
+  max-width: 300px;
+  margin-inline: auto;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--w-quiet);
+  text-align: center;
+  text-wrap: balance;
+  pointer-events: none;
+}
+@media (max-height: 720px) {
+  .welcome-note { display: none; }
+}
+
+/* The site being read, at the foot of the page while it runs. */
+.welcome-pill {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  z-index: 1;
+  display: flex;
+  max-width: calc(100vw - 40px);
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px 8px 8px;
+  border: 1px solid var(--w-line);
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.08), 0 2px 6px rgb(0 0 0 / 0.04);
+  transform: translateX(-50%);
+  animation: welcome-pill-in 0.3s ease both;
+}
+@keyframes welcome-pill-in {
+  from { opacity: 0; transform: translate(-50%, 8px); }
+}
+.welcome-pill-mark {
   display: grid;
-  width: 40px;
-  height: 40px;
+  width: 32px;
+  height: 32px;
   flex: none;
   place-items: center;
   overflow: hidden;
-  border-radius: 10px;
-  background: #fff;
-  box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.125);
-  color: var(--w-muted);
+  border-radius: 50%;
+  background: #f4f4f4;
+  color: var(--w-quiet);
 }
-.welcome-strip-mark img { width: 100%; height: 100%; padding: 7px; object-fit: contain; }
-.welcome-strip[data-state="ready"] .welcome-strip-mark { color: var(--w-ink); }
-.welcome-strip-host,
-.welcome-strip-stage {
+.welcome-pill-mark img { width: 100%; height: 100%; padding: 6px; object-fit: contain; background: #fff; }
+.welcome-pill p { display: flex; flex-direction: column; }
+.welcome-pill p b,
+.welcome-pill p span {
+  max-width: 240px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.welcome-strip-host { font-size: 15px; line-height: 20px; font-weight: 500; }
-.welcome-strip-stage { font-size: 13px; line-height: 18px; color: var(--w-muted); }
-.welcome-strip-found { display: flex; flex: none; align-items: center; gap: 12px; }
-.welcome-strip-found i {
-  width: 18px;
-  height: 18px;
-  margin-left: -5px;
+.welcome-pill p b { font-size: 14px; line-height: 18px; font-weight: 600; }
+.welcome-pill p span { font-size: 13px; line-height: 18px; color: var(--w-quiet); }
+.welcome-pill-found { display: flex; flex: none; }
+.welcome-pill-found i {
+  width: 16px;
+  height: 16px;
+  margin-left: -4px;
   border-radius: 50%;
-  box-shadow: 0 0 0 1.5px var(--w-soft), inset 0 0 0 0.5px rgb(0 0 0 / 0.12);
+  box-shadow: 0 0 0 1.5px #fff, inset 0 0 0 0.5px rgb(0 0 0 / 0.12);
   animation: welcome-in 0.4s ease both;
 }
-.welcome-strip-found i:first-child { margin-left: 0; }
-.welcome-strip-found b {
-  max-width: 120px;
-  overflow: hidden;
-  font-size: 13px;
-  line-height: 18px;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.welcome-strip-steps { display: flex; flex: none; gap: 4px; }
-.welcome-strip-steps li {
-  width: 18px;
+.welcome-pill-found i:first-child { margin-left: 0; }
+.welcome-pill-steps { display: flex; flex: none; gap: 4px; }
+.welcome-pill-steps li {
+  width: 14px;
   height: 4px;
   border-radius: 2px;
-  background: rgb(28 25 23 / 0.12);
+  background: #e0e0e0;
   transition: background 0.3s;
 }
-.welcome-strip-steps li[data-state="done"] { background: var(--w-ink); }
-.welcome-strip-steps li[data-state="now"] { background: var(--w-ink); animation: welcome-now 1.1s ease-in-out infinite; }
+.welcome-pill-steps li[data-state="done"] { background: var(--w-ink); }
+.welcome-pill-steps li[data-state="now"] { background: var(--w-ink); animation: welcome-now 1.1s ease-in-out infinite; }
 @keyframes welcome-now {
   50% { opacity: 0.3; }
 }
-@media (max-width: 640px) {
-  .welcome-strip-found { display: none; }
+@media (max-width: 560px) {
+  .welcome-pill-found { display: none; }
 }
 
-/* The brand as it was read, at the width of the wide column. */
-.welcome-brand { display: flex; justify-content: center; }
-.welcome-answers,
-.welcome-actions {
-  width: 100%;
-  max-width: 520px;
-  margin-inline: auto;
+/* The steps taken over from the setup in use, inside the card. Their heading stands above the card; Back is the link under it. */
+.welcome-card .onboarding-step { animation: none; }
+/* With the heading above the card, what comes first in the step starts at the card's own padding. */
+.welcome-card > * > :first-child,
+.welcome-card .onboarding-step > p:first-child { margin-top: 0; }
+.welcome-card .onboarding-step > p { font-size: 14px; line-height: 20px; font-weight: 600; }
+.welcome-card .onboarding-step > :is([role="group"], [role="radiogroup"]) { margin-top: 8px; gap: 8px; }
+.welcome-card :is([data-slot="tile-checkbox"], [data-slot="tile-radio"]):not(.onboarding-competitor)[data-slot] {
+  min-height: 44px;
+  height: auto;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--w-field);
 }
+.welcome-card :is([data-slot="tile-checkbox"], [data-slot="tile-radio"]):not(.onboarding-competitor)[data-slot]:hover { background: #fafafa; }
+.welcome-card :is([data-slot="tile-checkbox"], [data-slot="tile-radio"]):not(.onboarding-competitor)[data-slot][data-state="checked"] { box-shadow: inset 0 0 0 1.5px var(--w-ink); }
+.welcome-card [data-slot="tile-title"] { font-size: 15px; line-height: 20px; font-weight: 500; }
+/* The step's own Back button gives way to the link under the card. */
+.welcome-card .flex:has(> [data-slot="icon-button"] + [data-slot="button"]) > [data-slot="icon-button"] { display: none; }
+.welcome-card :is(.mt-\[28px\], .mt-ws-14):has(> .flex > [data-slot="button"]) { margin-top: 24px; }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ChangeEvent, type DragEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ChangeEvent, type DragEvent, type ReactNode } from "react";
 import {
   Button,
   Card,
@@ -97,7 +97,16 @@ const CloseIcon = hi(Cancel01Icon);
 export type ReadingState = { host: string; stage: string; busy: boolean; ready: boolean; error: string | null };
 
 /** The page's heading block: left aligned over the narrow column, like every split step. */
+/**
+ * Lets a page show a step's heading somewhere else than over the step. The new setup sets it above its card; with
+ * nothing provided, which is the setup in use, the heading stands where it always did.
+ */
+export const HeadingOut = createContext<((heading: { title: string; body?: string }) => void) | null>(null);
+
 export function Heading({ title, body }: { title: string; body?: string }) {
+  const out = useContext(HeadingOut);
+  useEffect(() => { out?.({ title, body }); }, [out, title, body]);
+  if (out) return null;
   return (
     <div className="flex flex-col">
       <h1 className="font-heading text-[28px] leading-[34px] font-medium tracking-[-0.02em]">{title}</h1>
