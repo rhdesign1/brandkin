@@ -3469,14 +3469,13 @@ p.ask-text {
   background: #fff;
   box-shadow: 0 0 0 0.5px #e9e9e9, 0 4px 6px rgb(0 0 0 / 0.03), 0 1px 1px rgb(0 0 0 / 0.04);
 }
-/* Competitors are round pills, a round logo first and the name beside it. They gather in the middle of the page in
-   rows of uneven length, a loose cluster and not a list. A picked one is black like every other choice; one turned
-   down is outlined with a quiet name. The logos keep their own colours either way. */
+/* Competitors are small outlined chips like every other choice here, the company's logo first and its name beside it,
+   flowing in rows from the left. A picked one is black; one turned down is outlined with a quiet name. The logos keep
+   their own colours either way, on a small white ground so a dark mark still shows on a black chip. */
 .welcome-card [role="group"][aria-label="Competitors"] {
   display: flex;
   max-height: none;
   flex-wrap: wrap;
-  justify-content: center;
   gap: 8px;
   overflow: visible;
 }
@@ -3486,8 +3485,7 @@ p.ask-text {
   min-height: 0;
   flex: none;
   gap: 0;
-  padding: 0 16px 0 6px !important;
-  border-radius: 999px;
+  padding: 0 14px 0 10px !important;
   /* Each one buds off the one before it, as if the pile were multiplying: small and tilted from its neighbour's place,
      a little too big for a moment, then settled. One added later does the same at once. */
   animation: welcome-bud 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.15) calc(var(--i, 0) * 70ms) both;
@@ -3504,27 +3502,27 @@ p.ask-text {
 .welcome-card .onboarding-competitor [data-slot="tile-body"] { align-items: center; gap: 8px; }
 .welcome-card .onboarding-competitor [data-slot="tile-description"],
 .welcome-card .onboarding-competitor .onboarding-check { display: none; }
-.welcome-card .onboarding-competitor [data-slot="tile-icon"],
-.welcome-card .onboarding-competitor [data-slot="tile-icon"] > span,
-.welcome-card .onboarding-competitor [data-slot="tile-body"] > span:first-child { border-radius: 50%; }
-.welcome-card .onboarding-competitor [data-slot="tile-title"] { font-size: 14px; line-height: 20px; white-space: nowrap; }
+.welcome-card .onboarding-competitor [data-slot="tile-icon"] { width: 20px; height: 20px; }
+.welcome-card .onboarding-competitor [data-slot="tile-body"] > span:first-child,
+.welcome-card .onboarding-competitor [data-slot="tile-icon"] > span {
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 5px;
+  background: #fff;
+  font-size: 11px;
+}
+.welcome-card .onboarding-competitor [data-slot="tile-title"] { font-size: 15px; line-height: 20px; white-space: nowrap; }
 .welcome-card .onboarding-competitor[data-state="unchecked"] [data-slot="tile-title"] { color: var(--w-quiet); }
-.welcome-card .onboarding-competitor[data-state="checked"] [data-slot="tile-icon"] > span { border-color: transparent; }
-/* While they are being found: pills waiting in their place. */
-.welcome-card [aria-label="Finding competitors"] { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.welcome-card [aria-label="Finding competitors"] > div { width: 132px; height: 40px; border-radius: 999px; }
+/* While they are being found: chips waiting in their place. */
+.welcome-card [aria-label="Finding competitors"] { display: flex; flex-wrap: wrap; gap: 8px; }
+.welcome-card [aria-label="Finding competitors"] > div { width: 132px; height: 40px; border-radius: 8px; }
 .welcome-card [aria-label="Finding competitors"] > div:nth-child(2) { width: 108px; }
 .welcome-card [aria-label="Finding competitors"] > div:nth-child(3) { width: 148px; }
 .welcome-card [aria-label="Finding competitors"] > div:nth-child(4) { width: 118px; }
-/* Adding one more is a pill of its own under them. */
-.welcome-card [role="group"][aria-label="Competitors"] ~ button.border-dashed,
-.welcome-card [aria-label="Finding competitors"] ~ button.border-dashed {
-  width: auto;
-  height: 40px;
-  align-self: center;
-  padding-inline: 12px 16px;
-  border-radius: 999px;
-}
+/* One more competitor: a quiet line asking for it, and a field that is always there, under the cluster. */
+.welcome-card .competitor-more { margin-top: 24px; color: var(--w-quiet); }
+.welcome-card .competitor-more + form { margin-top: 8px; }
 /* The top of the page: our blue and violet glow, the one behind the composer on Home, wide and soft and fading into
    the white page. It drifts slowly. */
 .welcome-glow {

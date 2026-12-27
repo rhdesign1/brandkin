@@ -144,7 +144,7 @@ export function WelcomeFlow({ preview = false, clerk = false, account }: { previ
 
             {stuck ? <div className="welcome-card"><InlineAlert status="error" persistent message={error ?? "Could not read the site."} /><Footer onBack={goBack} onNext={changeSite} nextLabel="Try another site" /></div> : null}
             {/* Competitors are suggested from what the site says, so the step waits for the brand; the person does not have to. */}
-            {step === "competitors" && kit ? <div className="welcome-card"><CompetitorsStep kit={kit} onChange={changeBrand} onBack={goBack} onNext={goNext} /></div> : null}
+            {step === "competitors" && kit ? <div className="welcome-card"><CompetitorsStep kit={kit} onChange={changeBrand} onBack={goBack} onNext={goNext} addField /></div> : null}
             {step === "competitors" && !kit && !failed ? (
               <div className="welcome-card">
                 <div className="flex flex-col">

@@ -680,7 +680,7 @@ function suggestCompetitors(kit: BrandKit): Promise<Suggested> {
 }
 
 /** Step: competitors the model suggests, confirmed or turned down, plus the ones the person adds. */
-export function CompetitorsStep({ kit, onChange, onBack, onNext }: { kit: BrandKit; onChange: (update: (kit: BrandKit) => BrandKit) => void; onBack: () => void; onNext: () => void }) {
+export function CompetitorsStep({ kit, onChange, onBack, onNext, addField = false }: { kit: BrandKit; onChange: (update: (kit: BrandKit) => BrandKit) => void; onBack: () => void; onNext: () => void; /** The field for one more competitor stands open under the list, with a line asking for it, instead of behind a button. */ addField?: boolean }) {
   const competitors = kit.business.competitors;
   const [state, setState] = useState<"idle" | "loading" | "done" | "error">(competitors.length ? "done" : "idle");
   const [message, setMessage] = useState<string | null>(null);
@@ -769,9 +769,10 @@ export function CompetitorsStep({ kit, onChange, onBack, onNext }: { kit: BrandK
           ))}
         </div>
       ) : null}
-      {open ? (
+      {addField ? <label htmlFor="competitor-more" className="competitor-more mt-ws-12 text-[14px] leading-[20px] text-ws-static-subtle">Anyone else?</label> : null}
+      {open || addField ? (
         <form className="mt-ws-5 flex gap-ws-5" onSubmit={(event) => { event.preventDefault(); void add(); }}>
-          <TextInput autoFocus aria-label="Competitor name or website" placeholder="Name or website" value={typed} onChange={(event) => setTyped(event.target.value)} />
+          <TextInput id={addField ? "competitor-more" : undefined} autoFocus={!addField} aria-label={addField ? undefined : "Competitor name or website"} placeholder={addField ? "Another competitor's name or website" : "Name or website"} value={typed} onChange={(event) => setTyped(event.target.value)} />
           <Button type="submit" preset="border" variant="secondary" className="rounded-ws-control-full" disabled={!typed.trim() || adding}>{adding ? "Adding" : "Add"}</Button>
         </form>
       ) : (
