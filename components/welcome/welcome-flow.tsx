@@ -6,16 +6,16 @@ import { useClerk, useUser } from "@clerk/nextjs";
 import { Button, DropdownMenu, IconButton, InlineAlert, TextInput } from "@wideset/react";
 import { FigmaIcon, MoreHorizontalIcon } from "@hugeicons/core-free-icons";
 import { hi } from "@/components/hugeicon";
-import { ProductMark } from "@/components/product-mark";
 import { AboutStep, AssetsStep, CompetitorsStep, Footer, HeadingOut } from "@/components/onboarding-business";
 import { AnswerRows, answerRows } from "@/components/onboarding-bento";
 import { ReadPill } from "@/components/welcome/read-pill";
+import { WelcomeArt, type WelcomeArtName } from "@/components/welcome/welcome-art";
 import type { BrandKit, BusinessProfile } from "@/lib/generate/types";
 import { changeBrand, draftKit, finishSetup, resetReading, startReading, useReading } from "@/lib/welcome/reading";
 
 /*
  * The new setup, beside the one in use. It looks the way Audienceful's sign-up does (Robin's screenshots of 27 Dec):
- * everything centred on a soft grey page, the mark, a bold heading under it, the step under that in one narrow column,
+ * everything centred on a soft grey page, a small drawing, a bold heading under it, the step under that in one narrow column,
  * fields with a line, Back and one black button under them. Nothing else on the page but a thin line at the top with
  * the account and a menu.
  *
@@ -83,6 +83,7 @@ export function WelcomeFlow({ preview = false, clerk = false, account }: { previ
     : step === "done" ? (kit ? { title: `${name} is ready`, body: "Your brand, goal and rules are set. Every ad starts from here." } : { title: "You are set", body: `${reading.host || "Your site"} is still being read. Go in now: making ads opens as soon as it is done.` })
     : null;
   const shown = own ?? heading;
+  const art: WelcomeArtName = step === "source" ? "site" : step === "about" ? (["goal", "place", "buyers"] as const)[question] ?? "goal" : step === "assets" ? "files" : step === "competitors" ? "rivals" : kit ? "ready" : "site";
   const stuck = failed && (step === "competitors" || step === "done");
 
   return (
@@ -103,7 +104,7 @@ export function WelcomeFlow({ preview = false, clerk = false, account }: { previ
 
       <main className="welcome-main">
         <div key={step === "about" ? `about${question}` : step} className="welcome-stack">
-          <ProductMark className="welcome-logo" />
+          <WelcomeArt name={art} />
           <h1 className="welcome-h1">{shown?.title ?? "\u00a0"}</h1>
           {shown?.body ? <p className="welcome-sub">{shown.body}</p> : null}
 

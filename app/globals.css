@@ -3347,9 +3347,70 @@ p.ask-text {
 @media (prefers-reduced-motion: reduce) {
   .welcome-stack { animation: none; }
 }
-.welcome-logo.welcome-logo { width: 40px; height: 40px; }
+/*
+ * The drawing above a step (Figma 123:2): white cards with a thin line and a soft shadow, quieter cards behind, grey
+ * lines for words. Drawn on 140 by 110; every piece is placed by its own left, top, width and height.
+ */
+.wart { position: relative; display: block; width: 140px; height: 110px; flex: none; }
+.wart-piece { position: absolute; display: block; box-sizing: border-box; }
+.wart-piece[data-as="card"],
+.wart-piece[data-as="ghost"],
+.wart-piece[data-as="badge"] {
+  border: 1px solid rgb(0 0 0 / 0.12);
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.04), 0 1px 2px rgb(0 0 0 / 0.03);
+}
+.wart-piece[data-as="ghost"] { border-color: rgb(0 0 0 / 0.1); opacity: 0.6; }
+.wart-piece[data-as="badge"] { display: grid; place-items: center; border-radius: 999px; color: rgb(0 0 0 / 0.55); }
+.wart-piece[data-as="title"] { border-radius: 1.5px; background: rgb(0 0 0 / 0.16); }
+.wart-piece[data-as="line"] { border-radius: 1px; background: rgb(0 0 0 / 0.08); }
+.wart-piece[data-as="soft"] { background: rgb(0 0 0 / 0.05); }
+.wart-piece[data-as="pill"] { border-radius: 999px; background: rgb(0 0 0 / 0.12); }
+.wart-piece[data-as="pill"] > .wart-piece { background: #fff; }
+.wart-piece[data-as="dot"] { border-radius: 999px; background: rgb(0 0 0 / 0.16); }
+.wart-piece[data-as="rule"] { background: rgb(0 0 0 / 0.07); }
+.wart-piece[data-as="bar"] { border-radius: 2px; transform-origin: 50% 100%; animation: wart-bar 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) var(--wait, 0ms) both; }
+.wart-piece[data-as="check"] { display: grid; place-items: center; border: 1px solid rgb(0 0 0 / 0.16); border-radius: 3.5px; background: #fff; color: rgb(0 0 0 / 0.6); }
+.wart-tick { width: 100%; height: 100%; }
+.wart-piece[data-as="badge"] > svg { width: 14px; height: 14px; }
+.wart-tick path { stroke-dasharray: 1; animation: wart-draw 0.35s ease-out var(--wait, 0ms) both; }
+.wart-arrow { animation: wart-lift 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) 0.7s both; }
+.wart-cursor { position: absolute; width: 11px; height: 13px; animation: wart-cursor 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) var(--wait, 0ms) both; }
+
+/* Coming in. A piece keeps its own turn (rotate), so these move it with translate and scale only. */
+.wart-piece[data-enter] { animation: 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) var(--wait, 0ms) both; }
+.wart-piece[data-enter="rise"] { animation-name: wart-rise; }
+.wart-piece[data-enter="pop"] { animation-name: wart-pop; }
+.wart-piece[data-enter="fade"] { animation-name: wart-fade; animation-duration: 0.35s; }
+.wart-piece[data-enter="grow"] { transform-origin: 0 50%; animation-name: wart-grow; animation-duration: 0.6s; }
+.wart-piece[data-enter="left"] { animation-name: wart-left; }
+.wart-piece[data-enter="right"] { animation-name: wart-right; }
+@keyframes wart-rise { from { opacity: 0; translate: 0 8px; scale: 0.96; } }
+@keyframes wart-pop { from { opacity: 0; scale: 0.7; } 60% { scale: 1.04; } }
+@keyframes wart-fade { from { opacity: 0; translate: 0 2px; } }
+@keyframes wart-grow { from { transform: scaleX(0); } }
+@keyframes wart-left { from { opacity: 0; translate: 18px 0; } }
+@keyframes wart-right { from { opacity: 0; translate: -18px 0; } }
+@keyframes wart-bar { from { transform: scaleY(0); } }
+@keyframes wart-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes wart-lift { from { opacity: 0; translate: 0 4px; } }
+@keyframes wart-cursor { from { opacity: 0; translate: 14px 12px; } 70% { translate: 0 0; scale: 1; } 85% { scale: 0.86; } }
+
+/* A pile that fans out: every card starts straight, one on another, and turns to its place. */
+.wart-fan { position: absolute; inset: 0; display: block; transform-origin: 50% 78%; animation: wart-fan 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.12s both; }
+.wart-fan[data-turn="far"] { --turn: -13deg; --shift: -9px; }
+.wart-fan[data-turn="near"] { --turn: -6deg; --shift: -4px; }
+.wart-fan[data-turn="front"] { --turn: 3deg; --shift: 2px; animation-delay: 0s; }
+.wart-fan[data-turn="left"] { --turn: -9deg; --shift: -15px; }
+.wart-fan[data-turn="right"] { --turn: 9deg; --shift: 15px; }
+.wart-fan { transform: translateX(var(--shift, 0)) rotate(var(--turn, 0deg)); }
+@keyframes wart-fan { from { opacity: 0; transform: translateY(6px) rotate(0deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .wart *, .wart-fan { animation: none !important; }
+}
 .welcome-h1 {
-  margin-top: 24px;
+  margin-top: 16px;
   font-size: 24px;
   line-height: 30px;
   font-weight: 700;
