@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import { BookOpen01Icon, PencilEdit02Icon } from "@hugeicons/core-free-icons";
+import { PencilEdit02Icon } from "@hugeicons/core-free-icons";
 import type { AccountProfile } from "@/components/account-menu";
 import { AppShell, Crumb } from "@/components/app-shell";
 import { AskTalk, focusAgentField } from "@/components/ask/ask-panel";
@@ -27,10 +26,6 @@ export function AgentView({ admin, pending, clerk, profile }: { admin: boolean; 
         <Hi icon={PencilEdit02Icon} size={16} />
         <span>New chat</span>
       </button>
-      <Link href="/brand" className="sub-link" title="What Adkin knows about your brand">
-        <Hi icon={BookOpen01Icon} size={16} />
-        <span>Context</span>
-      </Link>
       {chats.length ? <div className="sub-group">Recent</div> : null}
       {chats.map((item) => (
         <button key={item.id} type="button" className="sub-link" title={item.title} data-on={item.id === current || undefined} aria-current={item.id === current ? "true" : undefined} onClick={() => openChat(item.id)}>
