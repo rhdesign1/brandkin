@@ -3514,6 +3514,13 @@ p.ask-text {
 }
 .welcome-card .onboarding-competitor [data-slot="tile-title"] { font-size: 15px; line-height: 20px; white-space: nowrap; }
 .welcome-card .onboarding-competitor[data-state="unchecked"] [data-slot="tile-title"] { color: var(--w-quiet); }
+/* The first chip picks them all: an icon of its own in place of a logo, and no entrance of its own. */
+.welcome-card .competitor-all.competitor-all[data-slot] { animation: none; }
+.welcome-card .competitor-all [data-slot="tile-icon"] svg { width: 18px; height: 18px; }
+.welcome-card .competitor-all[data-state="unchecked"] [data-slot="tile-title"] { color: var(--w-ink); }
+/* More of them are still being found: chips waiting at the end of the row. */
+.welcome-card .competitor-more-chip { width: 112px; height: 40px; border-radius: 8px; }
+.welcome-card .competitor-more-chip:nth-last-child(2) { width: 136px; }
 /* While they are being found: chips waiting in their place. */
 .welcome-card [aria-label="Finding competitors"] { display: flex; flex-wrap: wrap; gap: 8px; }
 .welcome-card [aria-label="Finding competitors"] > div { width: 132px; height: 40px; border-radius: 8px; }
@@ -3552,6 +3559,8 @@ p.ask-text {
 .welcome-confetti > div { mask-image: radial-gradient(ellipse 340px 400px at 50% 52%, transparent 0 80%, #000 100%); }
 .welcome-field { display: flex; flex-direction: column; gap: 8px; }
 .welcome-field label { font-size: 14px; line-height: 20px; font-weight: 600; }
+/* What is wrong with what was typed, under its field: a plain line, not a box. */
+.welcome-field-error { font-size: 13px; line-height: 18px; color: #c0392b; }
 
 /* Fields: 40 px, white, with a line. */
 .welcome-stack [data-slot="text-input"][data-slot="text-input"],
@@ -3658,10 +3667,8 @@ p.ask-text {
 .welcome-card .onboarding-step > p { font-size: 14px; line-height: 20px; font-weight: 600; }
 .welcome-card .onboarding-step > :is([role="group"], [role="radiogroup"]) { margin-top: 10px; gap: 10px; }
 .welcome-card .onboarding-step > [role="radiogroup"]:first-child { margin-top: 0; }
-/* Where they heard of Adkin: plain answers with the words in the middle; the picked one is black like any other. */
-.welcome-card .heard-tile[data-slot],
-.welcome-card .heard-tile [data-slot="tile-body"] { justify-content: center; }
-.welcome-card .heard-tile [data-slot="tile-title"] { text-align: center; }
+/* Where they heard of Adkin: an icon and the answer on one line, a little smaller than the goals so the longest fits. */
+.welcome-card .heard-tile [data-slot="tile-title"] { font-size: 15px; line-height: 20px; white-space: nowrap; }
 /* Large choices: 68 px tall with 16 px of room, a 24 px icon and a 16 px name. */
 .welcome-card :is([data-slot="tile-checkbox"], [data-slot="tile-radio"]):not(.onboarding-competitor)[data-slot] {
   min-height: 68px;

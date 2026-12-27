@@ -9,13 +9,14 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 /**
- * POST { kit } suggests competitors for the brand and counts their ads in the library.
+ * POST { kit } suggests competitors for the brand and counts their ads in the library; with first: true only the four
+ * closest, answered fast, to show while the whole list is on its way.
  * POST { add: "name or domain" } returns one competitor the person typed, with its library count.
  */
 export async function POST(request: Request) {
   const actor = await signedInActor();
   if ("error" in actor) return NextResponse.json({ error: actor.error }, { status: actor.status });
-  const body = (await request.json().catch(() => ({}))) as { kit?: unknown; add?: string };
+  const body = (await request.json().catch(() => ({}))) as { kit?: unknown; add?: string; first?: boolean };
   const { ads } = await loadAds();
 
   if (typeof body.add === "string") {
@@ -29,12 +30,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ competitor });
   }
 
-  if (tooMany(`competitors:${actor.userId}`, 8, 60_000)) {
+  if (tooMany(`competitors:${actor.userId}`, 12, 60_000)) {
     return NextResponse.json({ error: "Too many requests. Try again in a minute." }, { status: 429 });
   }
   const kit = coerceBrandKit(body.kit);
   if (!kit) return NextResponse.json({ error: "A brand kit is required." }, { status: 400 });
-  const { competitors, provider } = await suggestCompetitors(kit);
+  const { competitors, provider } = await suggestCompetitors(kit, body.first === true);
   const counts = countLibraryAds(ads, competitors);
   const withCounts: Competitor[] = competitors.map((item, index) => ({ ...item, libraryAds: counts[index] ?? 0 }));
   return NextResponse.json({ competitors: withCounts, provider });

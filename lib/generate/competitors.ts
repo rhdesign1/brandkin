@@ -54,10 +54,16 @@ export function domainName(domain: string): string {
   return base ? base.charAt(0).toUpperCase() + base.slice(1) : domain;
 }
 
-/** Ask the copy model for competitors. Returns an empty list when no model is configured, never invented placeholders. */
-export async function suggestCompetitors(kit: BrandKit): Promise<{ competitors: Omit<Competitor, "libraryAds">[]; provider: string }> {
+/** The same question, for the first few only: a short answer that comes back fast, to show while the whole list is still on its way. */
+const FIRST_PROMPT = SUGGEST_PROMPT.replace("Give 10 to 12, the closest first, each with one short reason a buyer would compare them.", "Give only the 4 closest, the closest first, each with one short reason a buyer would compare them.");
+
+/**
+ * Ask the copy model for competitors. Returns an empty list when no model is configured, never invented placeholders.
+ * `first` asks for the four closest only, with little thinking, so they can be shown at once.
+ */
+export async function suggestCompetitors(kit: BrandKit, first = false): Promise<{ competitors: Omit<Competitor, "libraryAds">[]; provider: string }> {
   // Thinking tokens count against the output budget, so leave room for them and the list.
-  const composed = await composeText(SUGGEST_PROMPT, profileBrief(kit), { json: true, maxOutputTokens: 16384 }).catch(() => null);
+  const composed = await composeText(first ? FIRST_PROMPT : SUGGEST_PROMPT, profileBrief(kit), first ? { json: true, maxOutputTokens: 4096, thinking: "LOW", timeoutMs: 25_000 } : { json: true, maxOutputTokens: 16384 }).catch(() => null);
   // "mock" only when no model is configured; a configured model that failed is "error".
   if (!composed?.text || composed.provider === "mock") return { competitors: [], provider: copyBackend() === "mock" ? "mock" : "error" };
   try {
@@ -73,7 +79,7 @@ export async function suggestCompetitors(kit: BrandKit): Promise<{ competitors: 
       if (!name || !key || key === own || key === ownDomain || seen.has(key)) return [];
       seen.add(key);
       return [{ name, domain, reason: String(item.reason ?? "").trim().slice(0, 240), state: "suggested" as const, origin: "suggested" as const }];
-    }).slice(0, 12);
+    }).slice(0, first ? 4 : 12);
     return { competitors, provider: composed.provider };
   } catch {
     return { competitors: [], provider: composed.provider };

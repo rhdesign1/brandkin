@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useClerk, useUser } from "@clerk/nextjs";
-import { Button, DropdownMenu, IconButton, InlineAlert, TextInput } from "@wideset/react";
+import { Button, DropdownMenu, IconButton, TextInput } from "@wideset/react";
 import { FigmaIcon, MoreHorizontalIcon } from "@hugeicons/core-free-icons";
 import { hi } from "@/components/hugeicon";
 import { Confetti } from "@/components/onboarding-stage";
@@ -12,7 +12,7 @@ import { AboutStep, AssetsStep, CompetitorsStep, Footer, HeadingOut, HeardStep }
 import { AnswerRows, answerRows } from "@/components/onboarding-bento";
 import { WelcomeArt, type WelcomeArtName } from "@/components/welcome/welcome-art";
 import type { BrandKit, BusinessProfile } from "@/lib/generate/types";
-import { changeBrand, draftKit, finishSetup, resetReading, startReading, useReading } from "@/lib/welcome/reading";
+import { addressProblem, changeBrand, draftKit, finishSetup, resetReading, startReading, useReading } from "@/lib/welcome/reading";
 
 /*
  * The new setup, beside the one in use. It looks the way Audienceful's sign-up does (Robin's screenshots of 27 Dec):
@@ -49,16 +49,34 @@ export function WelcomeFlow({ preview = false, clerk = false, account }: { previ
   // A new step starts at its top.
   useEffect(() => { rootRef.current?.scrollTo(0, 0); }, [step, question]);
 
-  function read() {
-    if (!website.trim() && !figma.trim()) return;
+  /** What is wrong with the address, said under its field. */
+  const [addressError, setAddressError] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
+
+  /** The address is checked first, so a typo is caught here and not six steps later. Then the reading starts and the questions come. */
+  async function read() {
+    if (checking || (!website.trim() && !figma.trim())) return;
+    if (website.trim()) {
+      setChecking(true);
+      const problem = await addressProblem(website);
+      setChecking(false);
+      setAddressError(problem);
+      if (problem) return;
+    }
     void startReading({ website, figma, preview });
     setQuestion(0);
     setStep("about");
   }
 
+  /** The same site once more, from the step the person is on. Their answers stay. */
+  function readAgain() {
+    void startReading({ website, figma, preview });
+  }
+
   /** Back to the address field to read another site. Answers to the questions are kept. */
   function changeSite() {
     resetReading();
+    setAddressError(null);
     setStep("source");
   }
 
@@ -80,13 +98,12 @@ export function WelcomeFlow({ preview = false, clerk = false, account }: { previ
   const name = kit?.name || reading.found.name || reading.host || "your brand";
   const at = step === "source" ? 1 : step === "about" ? 2 + question : step === "assets" ? 5 : step === "competitors" ? 6 : step === "heard" ? 7 : 0;
   const own = step === "source" ? { title: "Add your website" }
-    : failed && step !== "about" && step !== "assets" ? { title: "We could not read the site", body: "Try the address again, or another page of the site." }
+    : failed ? { title: `We could not read ${reading.host || "your site"}`, body: error ?? undefined }
     : step === "competitors" && !kit ? { title: "Finding your competitors", body: `Still reading ${reading.host || "your site"}. They show up here as soon as it is done.` }
     : step === "done" ? (kit ? { title: `${name} is ready`, body: "Your brand, goal and rules are set. Every ad starts from here." } : { title: "You are set", body: `${reading.host || "Your site"} is still being read. Go in now: making ads opens as soon as it is done.` })
     : null;
   const shown = own ?? heading;
-  const art: WelcomeArtName = step === "source" ? "site" : step === "about" ? (["goal", "place", "buyers"] as const)[question] ?? "goal" : step === "assets" ? "files" : step === "competitors" ? "rivals" : step === "heard" ? "heard" : kit ? "ready" : "site";
-  const stuck = failed && (step === "competitors" || step === "done");
+  const art: WelcomeArtName = step === "source" || failed ? "site" : step === "about" ? (["goal", "place", "buyers"] as const)[question] ?? "goal" : step === "assets" ? "files" : step === "competitors" ? "rivals" : step === "heard" ? "heard" : kit ? "ready" : "site";
 
   return (
     <div ref={rootRef} className="adkin-flow welcome fixed inset-0 z-50 flex flex-col overflow-auto" role="dialog" aria-label="Set up your brand" data-step={step}>
@@ -114,11 +131,11 @@ export function WelcomeFlow({ preview = false, clerk = false, account }: { previ
 
           <HeadingOut.Provider value={setHeading}>
             {step === "source" ? (
-              <form className="welcome-card" onSubmit={(event) => { event.preventDefault(); read(); }}>
-                {error ? <InlineAlert status="error" persistent message={error} className="mb-ws-9" /> : null}
+              <form className="welcome-card" noValidate onSubmit={(event) => { event.preventDefault(); void read(); }}>
                 <div className="welcome-field">
                   <label htmlFor="welcome-website">Website</label>
-                  <TextInput id="welcome-website" autoFocus inputMode="url" autoComplete="url" value={website} onChange={(event: ChangeEvent<HTMLInputElement>) => setWebsite(event.target.value)} placeholder="yourcompany.com" />
+                  <TextInput id="welcome-website" autoFocus inputMode="url" autoComplete="url" value={website} variant={addressError ? "danger" : "primary"} aria-invalid={addressError ? true : undefined} aria-describedby={addressError ? "welcome-website-error" : undefined} onChange={(event: ChangeEvent<HTMLInputElement>) => { setWebsite(event.target.value); setAddressError(null); }} placeholder="yourcompany.com" />
+                  {addressError ? <p id="welcome-website-error" role="alert" className="welcome-field-error">{addressError}</p> : null}
                 </div>
                 {showFigma ? (
                   <div className="welcome-field mt-ws-12">
@@ -126,7 +143,7 @@ export function WelcomeFlow({ preview = false, clerk = false, account }: { previ
                     <TextInput id="welcome-figma" value={figma} onChange={(event: ChangeEvent<HTMLInputElement>) => setFigma(event.target.value)} placeholder="figma.com/design/…" />
                   </div>
                 ) : null}
-                <Button type="submit" className="mt-ws-12" disabled={!website.trim() && !figma.trim()}>Read my site</Button>
+                <Button type="submit" className="mt-ws-12" disabled={checking || (!website.trim() && !figma.trim())}>{checking ? "Checking the address…" : "Read my site"}</Button>
                 {showFigma ? null : (
                   <>
                     <p className="welcome-or">OR</p>
@@ -139,12 +156,18 @@ export function WelcomeFlow({ preview = false, clerk = false, account }: { previ
               </form>
             ) : null}
 
-            {step === "about" ? <div className="welcome-card"><AboutStep business={brand.business} index={question} onChange={setBusiness} onIndex={setQuestion} onBack={goBack} onDone={() => setStep("assets")} /></div> : null}
-            {step === "assets" ? <div className="welcome-card"><AssetsStep kit={brand} onChange={changeBrand} onBack={goBack} onNext={goNext} /></div> : null}
+            {/* A site that could not be read says so at once, on whatever step the person is: try it again from here, or go and change the address. */}
+            {failed && step !== "source" ? (
+              <div className="welcome-card">
+                <Button type="button" onClick={readAgain}>Try again</Button>
+                <Button type="button" preset="border" variant="secondary" className="mt-ws-5" onClick={changeSite}>Use a different address</Button>
+              </div>
+            ) : null}
 
-            {stuck ? <div className="welcome-card"><InlineAlert status="error" persistent message={error ?? "Could not read the site."} /><Footer onBack={goBack} onNext={changeSite} nextLabel="Try another site" /></div> : null}
+            {!failed && step === "about" ? <div className="welcome-card"><AboutStep business={brand.business} index={question} onChange={setBusiness} onIndex={setQuestion} onBack={goBack} onDone={() => setStep("assets")} /></div> : null}
+            {!failed && step === "assets" ? <div className="welcome-card"><AssetsStep kit={brand} onChange={changeBrand} onBack={goBack} onNext={goNext} /></div> : null}
             {/* Competitors are suggested from what the site says, so the step waits for the brand; the person does not have to. */}
-            {step === "competitors" && kit ? <div className="welcome-card"><CompetitorsStep kit={kit} onChange={changeBrand} onBack={goBack} onNext={goNext} addField /></div> : null}
+            {step === "competitors" && kit ? <div className="welcome-card"><CompetitorsStep kit={kit} onChange={changeBrand} onBack={goBack} onNext={goNext} chips /></div> : null}
             {step === "competitors" && !kit && !failed ? (
               <div className="welcome-card">
                 <div className="flex flex-col">
@@ -157,7 +180,7 @@ export function WelcomeFlow({ preview = false, clerk = false, account }: { previ
               </div>
             ) : null}
 
-            {step === "heard" ? <div className="welcome-card"><HeardStep value={brand.business.heardFrom ?? ""} onChange={(heardFrom) => changeBrand((current) => ({ ...current, business: { ...current.business, heardFrom } }))} onBack={goBack} onNext={goNext} /></div> : null}
+            {!failed && step === "heard" ? <div className="welcome-card"><HeardStep value={brand.business.heardFrom ?? ""} onChange={(heardFrom) => changeBrand((current) => ({ ...current, business: { ...current.business, heardFrom } }))} onBack={goBack} onNext={goNext} /></div> : null}
 
             {step === "done" && !failed ? (
               <div className="welcome-card">

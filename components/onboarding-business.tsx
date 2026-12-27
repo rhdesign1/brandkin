@@ -17,7 +17,16 @@ import {
 } from "@wideset/react";
 import {
   Add01Icon,
+  AiChat02Icon,
   ArrowLeft02Icon,
+  MoreHorizontalCircle01Icon,
+  Mail01Icon,
+  Mic01Icon,
+  News01Icon,
+  Search01Icon,
+  ThumbsUpIcon,
+  TickDouble02Icon,
+  UserMultiple02Icon,
   Layers01Icon,
   Briefcase01Icon,
   Building03Icon,
@@ -262,7 +271,16 @@ export function AboutStep({ business, index, onChange, onIndex, onBack, onDone }
 }
 
 /** Where people can say they heard of Adkin. */
-export const HEARD_CHOICES = ["Search engine", "Friend or colleague", "Social media", "AI assistant", "Blog or newsletter", "An email I received", "Podcast or video", "Somewhere else"];
+export const HEARD_CHOICES: { label: string; icon: ReturnType<typeof hi> }[] = [
+  { label: "Search engine", icon: hi(Search01Icon) },
+  { label: "Friend or colleague", icon: hi(UserMultiple02Icon) },
+  { label: "Social media", icon: hi(ThumbsUpIcon) },
+  { label: "AI assistant", icon: hi(AiChat02Icon) },
+  { label: "Blog or newsletter", icon: hi(News01Icon) },
+  { label: "An email I received", icon: hi(Mail01Icon) },
+  { label: "Podcast or video", icon: hi(Mic01Icon) },
+  { label: "Somewhere else", icon: hi(MoreHorizontalCircle01Icon) },
+];
 
 /** Step: one question for us, not for the ads: where the person heard of Adkin. One tap, and it can be skipped. */
 export function HeardStep({ value, onChange, onBack, onNext }: { value: string; onChange: (value: string) => void; onBack: () => void; onNext: () => void }) {
@@ -271,7 +289,7 @@ export function HeardStep({ value, onChange, onBack, onNext }: { value: string; 
       <Heading title="Last thing: how did you hear about us?" body="One tap. It helps us find more people like you." />
       <Tile.RadioGroup aria-label="How did you hear about us?" className="mt-[28px] grid grid-cols-2 gap-ws-5" value={value} onValueChange={onChange}>
         {HEARD_CHOICES.map((choice) => (
-          <Tile.Radio key={choice} value={choice} title={choice} className={`${GRID_TILE} heard-tile`} />
+          <Tile.Radio key={choice.label} value={choice.label} icon={choice.icon} title={choice.label} className={`${GRID_TILE} heard-tile`} />
         ))}
       </Tile.RadioGroup>
       <Footer onBack={onBack} onNext={onNext} nextLabel={value ? "Continue" : "Skip"} />
@@ -659,15 +677,16 @@ function logoIcon(name: string, domain?: string | null): ReturnType<typeof hi> {
 type Suggested = { competitors?: Competitor[]; provider?: string };
 /** Suggestions being asked for, by site: a step that is left and come back to waits for the same answer instead of asking again. */
 const SUGGESTING = new Map<string, Promise<Suggested>>();
-function suggestCompetitors(kit: BrandKit): Promise<Suggested> {
-  const key = kit.website || kit.name;
+/** `first` asks for the four closest only, which come back fast and can be shown while the whole list is on its way. */
+function suggestCompetitors(kit: BrandKit, first = false): Promise<Suggested> {
+  const key = `${first ? "first" : "all"} ${kit.website || kit.name}`;
   let asking = SUGGESTING.get(key);
   if (!asking) {
     asking = (async () => {
       const response = await fetch("/api/generate/competitors", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kit: { ...kit, logo: undefined, visual: undefined } }),
+        body: JSON.stringify({ kit: { ...kit, logo: undefined, visual: undefined }, first: first || undefined }),
       });
       const payload = (await response.json().catch(() => ({}))) as Suggested & { error?: string };
       if (!response.ok) throw new Error(payload.error || "Suggestions did not load.");
@@ -679,8 +698,20 @@ function suggestCompetitors(kit: BrandKit): Promise<Suggested> {
   return asking;
 }
 
+const SelectAllIcon = hi(TickDouble02Icon);
+
 /** Step: competitors the model suggests, confirmed or turned down, plus the ones the person adds. */
-export function CompetitorsStep({ kit, onChange, onBack, onNext, addField = false }: { kit: BrandKit; onChange: (update: (kit: BrandKit) => BrandKit) => void; onBack: () => void; onNext: () => void; /** The field for one more competitor stands open under the list, with a line asking for it, instead of behind a button. */ addField?: boolean }) {
+export function CompetitorsStep({ kit, onChange, onBack, onNext, chips = false }: {
+  kit: BrandKit;
+  onChange: (update: (kit: BrandKit) => BrandKit) => void;
+  onBack: () => void;
+  onNext: () => void;
+  /**
+   * The new setup's way: nothing is picked for the person, a first choice picks them all, the four closest show at
+   * once while the rest are found, and the field for one more stands open under the list.
+   */
+  chips?: boolean;
+}) {
   const competitors = kit.business.competitors;
   const [state, setState] = useState<"idle" | "loading" | "done" | "error">(competitors.length ? "done" : "idle");
   const [message, setMessage] = useState<string | null>(null);
@@ -693,11 +724,20 @@ export function CompetitorsStep({ kit, onChange, onBack, onNext, addField = fals
     if (asked.current || competitors.length) return;
     asked.current = true;
     setState("loading");
+    /** Puts suggestions in, unpicked: those already there keep their place and what the person did with them, new ones follow. */
+    const put = (found: Competitor[]) => onChange((current) => {
+      const have = new Set(current.business.competitors.map((item) => item.name.toLowerCase()));
+      const fresh = found.filter((item) => !have.has(item.name.toLowerCase())).map((item) => ({ ...item, state: "suggested" as const }));
+      return fresh.length ? { ...current, business: { ...current.business, competitors: [...current.business.competitors, ...fresh].slice(0, 24) } } : current;
+    });
     void (async () => {
       try {
+        // The four closest come back fast and are shown at once; the whole list follows and brings the rest.
+        if (chips) void suggestCompetitors(kit, true).then((quick) => put(quick.competitors ?? [])).catch(() => undefined);
         const payload = await suggestCompetitors(kit);
         const suggested = (payload.competitors ?? []).map((item) => ({ ...item, state: "confirmed" as const }));
-        onChange((current) => ({ ...current, business: { ...current.business, competitors: [...suggested, ...current.business.competitors.filter((item) => item.origin === "added")] } }));
+        if (chips) put(payload.competitors ?? []);
+        else onChange((current) => ({ ...current, business: { ...current.business, competitors: [...suggested, ...current.business.competitors.filter((item) => item.origin === "added")] } }));
         if (!suggested.length) setMessage(payload.provider === "mock" ? "Suggestions need a model key on the server. Add your competitors below." : payload.provider === "error" ? "Suggestions didn't come through this time. Add your competitors below." : "We couldn't name competitors from the site. Add them below.");
         setState("done");
       } catch (caught) {
@@ -705,7 +745,12 @@ export function CompetitorsStep({ kit, onChange, onBack, onNext, addField = fals
         setState("error");
       }
     })();
-  }, [competitors.length, kit, onChange]);
+  }, [competitors.length, kit, onChange, chips]);
+
+  /** Picks every one of them, or none. */
+  function setAll(on: boolean) {
+    onChange((current) => ({ ...current, business: { ...current.business, competitors: current.business.competitors.map((item) => ({ ...item, state: on ? "confirmed" as const : "suggested" as const })) } }));
+  }
 
   function setOne(name: string, next: Competitor["state"]) {
     onChange((current) => ({ ...current, business: { ...current.business, competitors: current.business.competitors.map((item) => (item.name === name ? { ...item, state: next } : item)) } }));
@@ -736,9 +781,12 @@ export function CompetitorsStep({ kit, onChange, onBack, onNext, addField = fals
   }
 
   const confirmed = competitors.filter((item) => item.state === "confirmed").length;
-  // How many were there when the list first showed.
-  const arrived = useRef(0);
-  if (!arrived.current && competitors.length) arrived.current = competitors.length;
+  // Each one's place among those that came with it, for a look that brings a batch in one after another.
+  const places = useRef(new Map<string, number>());
+  let place = 0;
+  for (const item of competitors) if (!places.current.has(item.name)) places.current.set(item.name, place++);
+  // The four closest are shown while the rest are still being found.
+  const more = chips && state === "loading" && competitors.length > 0;
   // Waiting rows stand only while there is nothing to show: once companies are listed, the list is what there is.
   const loading = state === "loading" && !competitors.length;
   return (
@@ -752,11 +800,15 @@ export function CompetitorsStep({ kit, onChange, onBack, onNext, addField = fals
       {message ? <InlineAlert className="mt-ws-12" status="info" persistent message={message} /> : null}
       {competitors.length ? (
         <div className="mt-[28px] grid max-h-[376px] gap-ws-5 overflow-y-auto" role="group" aria-label="Competitors">
-          {competitors.map((item, index) => (
+          {chips && competitors.length > 1 ? (
+            <Tile.Checkbox icon={SelectAllIcon} title="Select all" className={`${COMPETITOR_TILE} competitor-all`} checked={confirmed === competitors.length} onCheckedChange={(value) => setAll(value === true)}>
+              <Check />
+            </Tile.Checkbox>
+          ) : null}
+          {competitors.map((item) => (
             <Tile.Checkbox
               key={item.name}
-              // Its place in the first showing, for a look that brings them in one after another; one added later comes at once.
-              style={{ "--i": index < arrived.current ? index : 0 } as CSSProperties}
+              style={{ "--i": places.current.get(item.name) ?? 0 } as CSSProperties}
               icon={logoIcon(item.name, item.domain)}
               title={item.name}
               description={item.domain || (item.libraryAds ? `${item.libraryAds} ads in the library` : undefined)}
@@ -767,12 +819,13 @@ export function CompetitorsStep({ kit, onChange, onBack, onNext, addField = fals
               <Check />
             </Tile.Checkbox>
           ))}
+          {more ? Array.from({ length: 3 }, (_, index) => <div key={`more${index}`} aria-hidden="true" className="competitor-more-chip onboarding-shimmer" />) : null}
         </div>
       ) : null}
-      {addField ? <label htmlFor="competitor-more" className="competitor-more mt-ws-12 text-[14px] leading-[20px] text-ws-static-subtle">Anyone else?</label> : null}
-      {open || addField ? (
+      {chips ? <label htmlFor="competitor-more" className="competitor-more mt-ws-12 text-[14px] leading-[20px] text-ws-static-subtle">Anyone else?</label> : null}
+      {open || chips ? (
         <form className="mt-ws-5 flex gap-ws-5" onSubmit={(event) => { event.preventDefault(); void add(); }}>
-          <TextInput id={addField ? "competitor-more" : undefined} autoFocus={!addField} aria-label={addField ? undefined : "Competitor name or website"} placeholder={addField ? "Another competitor's name or website" : "Name or website"} value={typed} onChange={(event) => setTyped(event.target.value)} />
+          <TextInput id={chips ? "competitor-more" : undefined} autoFocus={!chips} aria-label={chips ? undefined : "Competitor name or website"} placeholder={chips ? "Another competitor's name or website" : "Name or website"} value={typed} onChange={(event) => setTyped(event.target.value)} />
           <Button type="submit" preset="border" variant="secondary" className="rounded-ws-control-full" disabled={!typed.trim() || adding}>{adding ? "Adding" : "Add"}</Button>
         </form>
       ) : (

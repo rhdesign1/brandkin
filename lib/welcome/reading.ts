@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import type { Found } from "@/components/onboarding-bento";
 import { keepKit } from "@/lib/generate/stored-kit";
 import { coerceBrandKit, emptyBusiness, type BrandKit, type BusinessProfile } from "@/lib/generate/types";
+import { checkProblem, readProblem, siteAddress, type SiteCheck } from "@/lib/welcome/site-address";
 
 /*
  * The site being read during the new setup. It lives outside any one screen, so the reading goes on while the person
@@ -16,6 +17,7 @@ export type Reading = {
   /** What the reader is doing now. */
   stage: string;
   busy: boolean;
+  /** Why the site could not be read, in a sentence for the person; never the reader's own words. */
   error: string | null;
   /** The look found so far, before the whole brand is there. */
   found: Found;
@@ -83,6 +85,24 @@ export function draftKit(from: Reading = state): BrandKit {
   return from.kit ?? coerceBrandKit({ name: from.host || "Your brand", website: from.website, business: from.answers })!;
 }
 
+/**
+ * Is this an address that leads somewhere? Asked on the first step, before anything else, so a typo is caught there:
+ * first its form, then whether the name exists. Returns what to tell the person, or null when it is fine. A check that
+ * cannot be made does not hold them up; the reading itself will say.
+ */
+export async function addressProblem(website: string): Promise<string | null> {
+  const address = siteAddress(website);
+  if (!address.ok) return address.message;
+  try {
+    const response = await fetch(`/api/generate/kit/check?website=${encodeURIComponent(website.trim())}`);
+    if (!response.ok) return null;
+    const check = (await response.json()) as SiteCheck;
+    return check.ok ? null : checkProblem(check.reason, address.host);
+  } catch {
+    return null;
+  }
+}
+
 /** Reads the site. Answers already given are kept. */
 export async function startReading(input: { website: string; figma: string; preview: boolean }) {
   const mine = ++turn;
@@ -118,7 +138,7 @@ export async function startReading(input: { website: string; figma: string; prev
     set({ kit: withAnswers(coerceBrandKit(ready) ?? ready, state.answers), busy: false });
     if (state.left) save();
   } catch (caught) {
-    if (mine === turn) set({ error: caught instanceof Error ? caught.message : "Could not read the site.", busy: false });
+    if (mine === turn) set({ error: readProblem(caught instanceof Error ? caught.message : null, state.host), busy: false });
   }
 }
 
