@@ -3628,9 +3628,13 @@ p.ask-text {
   width: 40px;
   height: 40px;
   flex: none;
+  border: 0;
   border-radius: 6px;
-  background: #fff;
+  /* Outlined: flat on the page with the fields' line, no white fill and no shadow under it. */
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--w-field);
 }
+.welcome-card .flex:has(> [data-slot="icon-button"] + [data-slot="button"]) > [data-slot="icon-button"][data-slot]:hover { background: rgb(255 255 255 / 0.55); }
 .welcome-card .flex:has(> [data-slot="icon-button"] + [data-slot="button"]) > [data-slot="button"][data-slot] {
   width: auto;
   flex: 1;
