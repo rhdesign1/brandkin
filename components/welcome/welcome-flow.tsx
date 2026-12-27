@@ -18,7 +18,7 @@ import { changeBrand, draftKit, finishSetup, resetReading, startReading, useRead
  * The new setup, beside the one in use. It looks the way Audienceful's sign-up does (Robin's screenshots of 27 Dec):
  * everything centred on a white page with our blue and violet glow drifting at its top, a small drawing, a bold heading under it, the step under that in one narrow column,
  * fields with a line, Back and one black button under them. Nothing else on the page but a thin line at the top with
- * the logo, the account and a menu; the number of the step stands on the bottom edge of the step's box.
+ * the logo, the account and a menu, and the number of the step at the foot of the page.
  *
  * Reading the site is the heart of it and nobody waits for it: it starts with the address and goes on in the background
  * through every step, without a word on the page. The questions, the files and the competitors are filled in
@@ -167,8 +167,7 @@ export function WelcomeFlow({ preview = false, clerk = false, account }: { previ
             ) : null}
           </HeadingOut.Provider>
 
-          {/* Which step this is stands on the bottom edge of the box. */}
-          {at ? <p className="welcome-step">Step {at} of {STEPS}</p> : null}
+          {step === "source" ? <p className="welcome-below">Adkin reads what you sell, who buys it and how you look. Every ad is made from that.</p> : null}
         </div>
       </main>
 
@@ -176,7 +175,7 @@ export function WelcomeFlow({ preview = false, clerk = false, account }: { previ
       {step === "done" && !failed ? <div className="welcome-confetti"><Confetti /></div> : null}
 
       {/* The foot keeps its height on every step, so the steps do not move up and down between each other. */}
-      <p className="welcome-note">{step === "source" ? "Adkin reads what you sell, who buys it and how you look. Every ad is made from that." : null}</p>
+      <p className="welcome-note">{at ? `Step ${at} of ${STEPS}` : null}</p>
     </div>
   );
 }
