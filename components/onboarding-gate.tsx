@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { readOnboardingStatus } from "@/components/onboarding-journey";
 import { keepKit } from "@/lib/generate/stored-kit";
+import { readingSnapshot } from "@/lib/welcome/reading";
 import type { BrandKit } from "@/lib/generate/types";
 
 /** Send a signed-in person who has never finished or skipped onboarding to /onboarding. */
@@ -11,6 +12,8 @@ export function OnboardingGate() {
   const router = useRouter();
   useEffect(() => {
     if (readOnboardingStatus()) return;
+    // Someone who finished the new setup before their site was read has no brand yet, and is not sent back for one.
+    if (readingSnapshot().busy || readingSnapshot().left) return;
     let local = false;
     try {
       const parsed = JSON.parse(localStorage.getItem("brandkin.kit") || "null") as BrandKit | null;

@@ -13,6 +13,7 @@ import { BrandNudge, useBrandStrength } from "@/components/brand/brand-nudge";
 import { changeStoredKit, useBrandLook, useStoredKit } from "@/components/use-brand-kit";
 import { AskButton, AskColumn } from "@/components/ask/ask-button";
 import { StudioHost } from "@/components/ask/studio-host";
+import { AppReadPill } from "@/components/welcome/read-pill";
 import { ProductMark } from "@/components/product-mark";
 import type { BrandKit } from "@/lib/generate/types";
 import { syncSaved } from "@/lib/shortlist";
@@ -342,6 +343,7 @@ export function AppShell({
         </div>
         {/* On the Agent page the talk is the page itself, so no second copy docks beside it. */}
         {active === "agent" ? null : <AskColumn />}
+        <AppReadPill />
       </div>
       <StudioHost />
     </div>

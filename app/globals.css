@@ -3315,8 +3315,8 @@ p.ask-text {
   flex: none;
   align-items: center;
   justify-content: flex-end;
-  gap: 16px;
-  padding-inline: 20px;
+  gap: 8px;
+  padding-inline: 20px 12px;
   border-bottom: 1px solid #e6e6e6;
   font-size: 13px;
   line-height: 18px;
@@ -3509,6 +3509,7 @@ p.ask-text {
   animation: welcome-in 0.4s ease both;
 }
 .welcome-pill-found i:first-child { margin-left: 0; }
+.welcome-pill-link { flex: none; font-size: 13px; line-height: 18px; font-weight: 500; text-decoration: underline; }
 .welcome-pill-steps { display: flex; flex: none; gap: 4px; }
 .welcome-pill-steps li {
   width: 14px;
@@ -3560,6 +3561,17 @@ p.ask-text {
   .welcome-card :is([data-slot="tile-checkbox"], [data-slot="tile-radio"])[data-slot][data-state="checked"] { transform: none; }
 }
 .welcome-card [data-slot="tile-title"] { font-size: 16px; line-height: 22px; font-weight: 500; }
-/* The step's own Back button gives way to the link under the card. */
-.welcome-card .flex:has(> [data-slot="icon-button"] + [data-slot="button"]) > [data-slot="icon-button"] { display: none; }
+/* Back is the arrow button left of the step's one action, as in the setup in use; the action takes the rest of the row. */
+.welcome-card .flex:has(> [data-slot="icon-button"] + [data-slot="button"]) { gap: 8px; }
+.welcome-card .flex:has(> [data-slot="icon-button"] + [data-slot="button"]) > [data-slot="icon-button"][data-slot] {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 6px;
+  background: #fff;
+}
+.welcome-card .flex:has(> [data-slot="icon-button"] + [data-slot="button"]) > [data-slot="button"][data-slot] {
+  width: auto;
+  flex: 1;
+}
 .welcome-card :is(.mt-\[28px\], .mt-ws-14):has(> .flex > [data-slot="button"]) { margin-top: 24px; }

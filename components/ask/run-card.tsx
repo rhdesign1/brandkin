@@ -1,5 +1,6 @@
 "use client";
 
+import { useReading } from "@/lib/welcome/reading";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useReducedMotion } from "motion/react";
@@ -130,6 +131,7 @@ function RunPick({ chat, message }: { chat: string; message: RunMessage }) {
 /** Four ads made in the chat: what they are, the ads as they appear, and one line that says how far they are. */
 export function RunCard({ chat, message }: { chat: string; message: RunMessage }) {
   const slots = useSlotsById(message.ads);
+  const reading = useReading();
   const session = useCurrentSession();
   const pathname = usePathname();
   const live = isLive(message.id);
@@ -175,7 +177,7 @@ export function RunCard({ chat, message }: { chat: string; message: RunMessage }
       ) : null}
       {state === "pick" && !cut ? <RunPick chat={chat} message={message} /> : null}
       {state === "done" && slots.length && sizes > 1 ? <p className="ask-text">Each ad comes in {sizes} sizes. Open one to see them all.</p> : null}
-      {state === "waiting" ? <p className="ask-text">Your brand is not filled in yet. The ads start as soon as you save it.</p> : null}
+      {state === "waiting" ? <p className="ask-text">{reading.busy ? `${reading.host || "Your site"} is still being read. The ads start as soon as it is done.` : "Your brand is not filled in yet. The ads start as soon as you save it."}</p> : null}
       {cut ? <p className="ask-text">{ready ? `This was cut short after ${ready} of 4 ads.` : "This was cut short, or it runs in another tab."}</p> : null}
       {state === "done" && !slots.length ? <p className="ask-text">These ads are no longer kept in this browser.</p> : null}
       {message.text ? <p className="ask-text">{message.text}</p> : null}
@@ -190,7 +192,7 @@ export function RunCard({ chat, message }: { chat: string; message: RunMessage }
         </InlineAlert>
       ) : null}
       {live && state === "queued" ? <Button type="button" size="sm" preset="border" variant="secondary" className="self-start" onClick={() => leaveQueue(chat, message.id)}>Cancel</Button> : null}
-      {state === "waiting" ? <Button type="button" size="sm" preset="border" variant="secondary" className="self-start" onClick={() => runAgain(chat, message.id)}>Set up your brand</Button> : null}
+      {state === "waiting" && !reading.busy ? <Button type="button" size="sm" preset="border" variant="secondary" className="self-start" onClick={() => runAgain(chat, message.id)}>Set up your brand</Button> : null}
       {cut || state === "failed" ? (
         <Button type="button" size="sm" preset="border" variant="secondary" className="self-start" onClick={() => runAgain(chat, message.id)}>
           <Button.Icon icon={AgainIcon} />

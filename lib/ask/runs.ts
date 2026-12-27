@@ -1,5 +1,6 @@
 "use client";
 
+import { readingSnapshot } from "@/lib/welcome/reading";
 import { useSyncExternalStore } from "react";
 import type { AdSource } from "@/lib/ad-drag";
 import { isOrder, isQuestion, readChange, readType } from "@/lib/ask/order";
@@ -111,7 +112,8 @@ function begin(job: Job) {
   if (!storedKit()) {
     needsBrand = job;
     patch(job, { state: "waiting" });
-    setOnboarding(true);
+    // While the person's site is still being read the ads wait for it; nothing is there to set up yet.
+    if (!readingSnapshot().busy) setOnboarding(true);
     return;
   }
   if (run && needsPick(run)) {
