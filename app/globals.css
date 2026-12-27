@@ -3274,3 +3274,19 @@ p.ask-text {
 @media (pointer: coarse) {
   .proof-act.proof-act { opacity: 1; }
 }
+
+/* An ad found on Meta or LinkedIn, in Brand > Ads: where it runs and for how long, on a dark foot over the picture. */
+.found-ad-line {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 16px 10px 8px;
+  overflow: hidden;
+  background: linear-gradient(180deg, transparent, rgb(0 0 0 / 0.55));
+  color: #fff;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}

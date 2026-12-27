@@ -3,6 +3,7 @@ import { isoDate, linkedinSlug, mapFormat, normalizeItem, searchTerm } from "./a
 import { confirmedCompetitors } from "./import";
 import { fromCompany } from "./match";
 import { metaLibraryUrl, normalizeMetaItem } from "./meta";
+import { ownHandles } from "./own";
 import { mainPageId, runDaysOf, shouldSync } from "./store";
 import { cleanDescription, fallbackStructure, readStructure } from "./structure";
 import { competitorLimit } from "./types";
@@ -157,3 +158,14 @@ assert.equal(normalizeMetaItem({ error: "blocked" }), null);
 assert.equal(mainPageId([{ advertiserId: "1" }, { advertiserId: "2" }, { advertiserId: "2" }, { advertiserId: null }]), "2");
 
 console.log("radar ok");
+
+// The brand's own pages, as its links under Brand > Ads give them: the LinkedIn company and the Facebook page id.
+{
+  assert.deepEqual(ownHandles([
+    "https://drive.google.com/drive/folders/abc",
+    "https://www.facebook.com/ads/library/?active_status=all&ad_type=all&country=ALL&view_all_page_id=104512345678901&search_type=page",
+    "https://www.linkedin.com/company/Cuedesk/posts/",
+  ]), { linkedinSlug: "cuedesk", metaPageId: "104512345678901" });
+  // A search in the Ad Library names no page, and a personal profile is not a company.
+  assert.deepEqual(ownHandles(["https://www.facebook.com/ads/library/?q=cue&search_type=keyword_unordered", "https://www.linkedin.com/in/someone"]), { linkedinSlug: null, metaPageId: null });
+}

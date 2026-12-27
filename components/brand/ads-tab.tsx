@@ -1,8 +1,8 @@
 "use client";
 
-import { useRef, useState, type ChangeEvent, type DragEvent } from "react";
-import { Button, IconButton, InlineAlert, Table } from "@wideset/react";
-import { Delete02Icon, Upload01Icon } from "@hugeicons/core-free-icons";
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DragEvent } from "react";
+import { Button, IconButton, InlineAlert, LinkButton, Table } from "@wideset/react";
+import { Delete02Icon, Search01Icon, Upload01Icon } from "@hugeicons/core-free-icons";
 import { AdFiles } from "@/components/brand/ad-files";
 import { AddPopup } from "@/components/brand/add-popup";
 import { BrandCard, Hint, SoftTable } from "@/components/brand/parts";
@@ -10,9 +10,79 @@ import { hi } from "@/components/hugeicon";
 import { hostOf } from "@/components/onboarding-bento";
 import { assetUrl, uploadOne } from "@/components/onboarding-business";
 import { MAX_BRAND_FILES, type BrandKit } from "@/lib/generate/types";
+import { platformLabel, radarImage, runLabel } from "@/lib/radar/display";
+import type { OwnAds } from "@/lib/radar/own";
+import type { RadarAd } from "@/lib/radar/types";
 
 const RemoveIcon = hi(Delete02Icon);
 const UploadIcon = hi(Upload01Icon);
+const FindIcon = hi(Search01Icon);
+/** How many found ads show before "Show all". */
+const FOUND_SHOWN = 8;
+const POLL_MS = 6000;
+
+/**
+ * The brand's own ads as the Meta Ad Library and LinkedIn show them. Read only when the person asks: each read is a
+ * paid run on both sources, held to once a day. While one is on its way the state is asked for every few seconds.
+ */
+function useOwnAds() {
+  const [own, setOwn] = useState<OwnAds | null>(null);
+  const [starting, setStarting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    const response = await fetch("/api/brand/own-ads").catch(() => null);
+    if (!response?.ok) return;
+    setOwn((await response.json().catch(() => null)) as OwnAds | null);
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    if (own?.state !== "reading") return;
+    const timer = window.setTimeout(() => void load(), POLL_MS);
+    return () => window.clearTimeout(timer);
+  }, [own, load]);
+
+  async function read() {
+    setStarting(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/brand/own-ads", { method: "POST" });
+      const payload = (await response.json().catch(() => ({}))) as OwnAds & { error?: string };
+      if (!response.ok) throw new Error(payload.error || "Your ads could not be read just now. Try again later.");
+      setOwn(payload);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Your ads could not be read just now. Try again later.");
+    } finally {
+      setStarting(false);
+    }
+  }
+
+  return { own, reading: starting || own?.state === "reading", error: error ?? own?.error ?? null, read };
+}
+
+const day = (iso: string) => new Date(iso).toLocaleDateString("en", { day: "numeric", month: "short", year: "numeric" });
+
+function FoundAd({ ad }: { ad: RadarAd }) {
+  const picture = radarImage(ad, 480);
+  const line = [platformLabel(ad.platform), runLabel(ad)].filter(Boolean).join(" · ");
+  const body = (
+    <>
+      {picture
+        // eslint-disable-next-line @next/next/no-img-element
+        ? <img src={picture} alt={ad.headline || `${platformLabel(ad.platform)} ad`} loading="lazy" className="size-full object-cover" />
+        : <span className="grid size-full place-items-center p-ws-7 text-center text-[13px] leading-[18px] text-ws-hint">{ad.headline || (ad.mediaType === "video" ? "Video ad" : "No picture")}</span>}
+      <span className="found-ad-line">{line}</span>
+    </>
+  );
+  return (
+    <li className="relative aspect-square overflow-hidden rounded-ws-card bg-ws-soft">
+      {ad.adLibraryUrl
+        ? <a href={ad.adLibraryUrl} target="_blank" rel="noreferrer" className="block size-full" title={ad.headline ?? undefined}>{body}</a>
+        : body}
+    </li>
+  );
+}
 const ACCEPT = "image/png,image/jpeg,image/webp,image/gif,video/mp4,video/quicktime,video/webm";
 const MAX_FILES = 40;
 const MAX_LINKS = 12;
@@ -28,7 +98,7 @@ function sourceOf(link: string): string {
   return host;
 }
 
-/** The ads the brand runs now, uploaded or linked by hand. Sets made in Adkin live under Generated and Recents. */
+/** The ads the brand runs now: found on Meta and LinkedIn, uploaded, or linked by hand. Sets made in Adkin live under Generated. */
 export function AdsTab({ kit, onUpdate }: { kit: BrandKit; onUpdate: (update: (kit: BrandKit) => BrandKit) => void }) {
   const { assets, adLinks } = kit.business;
   const ads = assets.filter((asset) => asset.kind === "ad" && /^(image|video)\//.test(asset.mime));
@@ -36,6 +106,9 @@ export function AdsTab({ kit, onUpdate }: { kit: BrandKit; onUpdate: (update: (k
   const [dragging, setDragging] = useState(false);
   const [uploading, setUploading] = useState(0);
   const [errors, setErrors] = useState<string[]>([]);
+  const { own, reading, error: readError, read } = useOwnAds();
+  const [allFound, setAllFound] = useState(false);
+  const found = own?.ads ?? [];
 
   function patch(next: (business: BrandKit["business"]) => Partial<BrandKit["business"]>) {
     onUpdate((current) => ({ ...current, business: { ...current.business, ...next(current.business) } }));
@@ -89,16 +162,41 @@ export function AdsTab({ kit, onUpdate }: { kit: BrandKit; onUpdate: (update: (k
       <BrandCard
         shown
         title="Ads you use now"
-        detail={<span aria-live="polite">{uploading ? `Uploading ${uploading} ${uploading === 1 ? "file" : "files"}…` : "Upload the ads you are running."}</span>}
+        detail={<span aria-live="polite">{uploading ? `Uploading ${uploading} ${uploading === 1 ? "file" : "files"}…` : reading ? "Looking for your ads on Meta and LinkedIn. This takes a minute or two." : "Found on Meta and LinkedIn, or uploaded by you."}</span>}
         action={(
-          <Button type="button" size="sm" preset="border" variant="secondary" disabled={uploading > 0} onClick={() => input.current?.click()}>
-            <Button.Icon icon={UploadIcon} />
-            Upload
-          </Button>
+          <>
+            {own && (own.canRead || reading) ? (
+              <Button type="button" size="sm" preset="border" variant="secondary" disabled={reading} onClick={() => void read()}>
+                <Button.Icon icon={FindIcon} />
+                {reading ? "Looking…" : own.state === "ready" ? "Read again" : "Find my ads"}
+              </Button>
+            ) : null}
+            <Button type="button" size="sm" preset="border" variant="secondary" disabled={uploading > 0} onClick={() => input.current?.click()}>
+              <Button.Icon icon={UploadIcon} />
+              Upload
+            </Button>
+          </>
         )}
       >
         <input ref={input} type="file" multiple accept={ACCEPT} className="sr-only" tabIndex={-1} aria-label="Upload ads" onChange={(event: ChangeEvent<HTMLInputElement>) => { const files = Array.from(event.target.files ?? []); event.target.value = ""; if (files.length) void addFiles(files); }} />
         {errors.map((message) => <InlineAlert key={message} className="mb-ws-7" status="error" persistent message={message} />)}
+        {readError ? <InlineAlert className="mb-ws-7" status="error" persistent message={readError} /> : null}
+        {found.length ? (
+          <div className="mb-ws-11">
+            <div className="mb-ws-5 flex items-center gap-ws-5 text-[13px] leading-[18px] text-ws-hint">
+              <span className="min-w-0 flex-1">
+                {`${found.length} found as ${own?.company ?? "your brand"}${own?.readAt ? `, read ${day(own.readAt)}` : ""}. Not yours? Add your page under Links and read again.`}
+              </span>
+              {found.length > FOUND_SHOWN ? <LinkButton asChild variant="secondary" size="sm" className="visual-all"><button type="button" aria-expanded={allFound} onClick={() => setAllFound(!allFound)}>{allFound ? "Show fewer" : "Show all"}</button></LinkButton> : null}
+            </div>
+            <ul className="grid grid-cols-2 gap-ws-7 sm:grid-cols-4">
+              {(allFound ? found : found.slice(0, FOUND_SHOWN)).map((ad) => <FoundAd key={ad.id} ad={ad} />)}
+            </ul>
+          </div>
+        ) : own?.state === "ready" && !reading ? (
+          <p className="mb-ws-7 text-[13px] leading-[18px] text-ws-hint">{`No ads found as ${own.company ?? "your brand"} on Meta or LinkedIn. If you advertise under another page, add it under Links and read again.`}</p>
+        ) : null}
+        {found.length && ads.length ? <p className="mb-ws-5 text-[13px] leading-[18px] text-ws-hint">{`${ads.length} uploaded by you.`}</p> : null}
         <div {...zone} data-dragging={dragging || undefined} className="ads-drop">
           {ads.length ? (
             <ul className="grid grid-cols-2 gap-ws-7 sm:grid-cols-4">

@@ -17,7 +17,7 @@ export const ADS_PER_COMPETITOR = 40;
 /** A run still open after this long is treated as lost. */
 const RUN_LOST_MS = 20 * 60 * 1000;
 
-type CompetitorRow = {
+export type CompetitorRow = {
   id: string;
   company_key: string;
   name: string;
@@ -194,6 +194,21 @@ export async function listWatched(userId: string): Promise<RadarCompetitor[]> {
       syncError: item.sync_error,
     }];
   });
+}
+
+/** The shared row of the company at this website, if the radar has one. */
+export async function competitorByDomain(domain: string): Promise<CompetitorRow | null> {
+  const host = domain.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "");
+  if (!host.includes(".")) return null;
+  const { data } = await supabaseRest<CompetitorRow[]>(`radar_competitors?domain=eq.${encodeURIComponent(host)}&select=*&order=created_at.asc&limit=1`);
+  return data?.[0] ?? null;
+}
+
+/** Remembers a company's Facebook page when someone gives it; a page already known is kept. */
+export async function noteMetaPage(row: CompetitorRow, pageId: string | null): Promise<CompetitorRow> {
+  if (!pageId || row.meta_page_id || !/^\d{5,20}$/.test(pageId)) return row;
+  await supabaseRest(`radar_competitors?id=eq.${row.id}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ meta_page_id: pageId }) });
+  return { ...row, meta_page_id: pageId };
 }
 
 export async function competitorById(id: string): Promise<CompetitorRow | null> {
