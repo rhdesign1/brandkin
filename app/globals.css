@@ -3293,9 +3293,9 @@ p.ask-text {
 
 /*
  * The new setup (/onboarding/next). It looks the way Audienceful's sign-up does: everything centred on a white page; a
- * 40 px mark; a 24 px bold heading 24 px under it; the step in one card 440 px wide with a 1 px line, 12 px corners and
- * 46 px of room inside; bold 14 px labels 8 px over 40 px fields with a line; one black 40 px button across the card;
- * "OR" between two hairlines; a quiet 14 px link under the card. At the top only a thin line with the account.
+ * 40 px mark; a 24 px bold heading 24 px under it; the step in one column 440 px wide, with no box around it (Robin
+ * took the card's frame out on 27 Dec); bold 14 px labels 8 px over 40 px fields with a line; one black 40 px button
+ * across the column; "OR" between two hairlines; a quiet 14 px link under it. At the top only a thin line with the account.
  */
 .welcome {
   --w-ink: #1c1c1c;
@@ -3363,18 +3363,12 @@ p.ask-text {
   text-align: center;
   text-wrap: balance;
 }
+/* The step itself: no box around it, it stands on the page under its heading. */
 .welcome-card {
   display: flex;
   width: 100%;
   flex-direction: column;
-  margin-top: 24px;
-  padding: 44px 46px 46px;
-  border: 1px solid var(--w-line);
-  border-radius: 12px;
-  background: #fff;
-}
-@media (max-width: 520px) {
-  .welcome-card { padding: 28px 20px; }
+  margin-top: 28px;
 }
 .welcome-field { display: flex; flex-direction: column; gap: 8px; }
 .welcome-field label { font-size: 14px; line-height: 20px; font-weight: 600; }
