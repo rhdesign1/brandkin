@@ -30,7 +30,7 @@ export type AdExtras = {
 
 export type Screen = { src: string; width: number; height: number; focus: Box | null };
 /** Pictures the brand gave us. The generated one stays in the ad's imageUrl. */
-export type AdMedia = { screen?: Screen; person?: string; partner?: string; customers?: string[]; /** The point of the ad's picture that stays in view when it is cropped, as shares of the picture. */ focal?: { x: number; y: number } };
+export type AdMedia = { screen?: Screen; person?: string; partner?: string; customers?: string[]; /** The point of the ad's picture that stays in view when it is cropped, as shares of the picture. */ focal?: { x: number; y: number }; /** The ad's picture is one object on a calm ground of its own, light or dark: the words stand on it as they are, with no veil over the picture. */ plain?: "light" | "dark" };
 
 export type AdDesign = {
   family: FamilyId;
@@ -173,6 +173,7 @@ function asMedia(value: unknown): AdMedia {
     ...(partner ? { partner } : {}),
     ...(customers.length ? { customers } : {}),
     ...(focal ? { focal } : {}),
+    ...(raw.plain === "light" || raw.plain === "dark" ? { plain: raw.plain } : {}),
   };
 }
 

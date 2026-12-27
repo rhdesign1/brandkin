@@ -313,15 +313,20 @@ const DRAW: Record<FamilyId, (c: Ctx) => ReactNode> = {
       : params.anchor === "middle"
         ? "linear-gradient(rgba(8,9,14,0.56), rgba(8,9,14,0.56))"
         : `linear-gradient(0deg, ${dark(0.86, 0.62)} 36%, rgba(8,9,14,0) 72%), linear-gradient(180deg, ${dark(0.5, 0)} 24%)`;
-    const words = <Fit anchor={params.anchor} align={params.align} gap={3.6 * c.u}><Headline c={c} size={sized(c, 10.4, 9, 7.8)} weight={heavy(c)} /></Fit>;
     const top = params.anchor === "top";
+    // An object on a calm ground of its own needs no veil: the words stand on the calm part in the ink that reads there.
+    const { plain } = c.spec.media;
+    const brand = hex(c.spec.colors.accent, INK);
+    const light: Ground = { css: "#ffffff", base: "#ffffff", ink: INK, accent: contrast(brand, "#ffffff") >= 3 ? brand : INK, onAccent: "#ffffff", photo: true };
+    const on = plain === "light" ? light : PHOTO;
+    const words = <Fit anchor={params.anchor} align={params.align} gap={3.6 * c.u}><Headline c={c} size={sized(c, 10.4, 9, 7.8)} weight={heavy(c)} style={plain ? { color: on.ink } : undefined} /></Fit>;
     return (
-      <Sheet c={c} ground={PHOTO}>
+      <Sheet c={c} ground={on}>
         <Picture c={c} style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }} />
-        <div style={{ position: "absolute", inset: 0, background: scrim }} />
+        {plain ? null : <div style={{ position: "absolute", inset: 0, background: scrim }} />}
         <Area c={c} gap={4 * c.u}>
-          {top ? words : <Logo c={c} ground={PHOTO} align={params.align} />}
-          {top ? <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flex: "0 0 auto" }}><Logo c={c} ground={PHOTO} /><Cta c={c} ground={PHOTO} /></div> : <>{words}<Cta c={c} ground={PHOTO} align={params.align} /></>}
+          {top ? words : <Logo c={c} ground={on} align={params.align} />}
+          {top ? <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flex: "0 0 auto" }}><Logo c={c} ground={on} /><Cta c={c} ground={on} /></div> : <>{words}<Cta c={c} ground={on} align={params.align} /></>}
         </Area>
       </Sheet>
     );
