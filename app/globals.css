@@ -3311,12 +3311,13 @@ p.ask-text {
 }
 .welcome-bar {
   display: flex;
-  height: 40px;
+  /* As tall as the bar at the top of the app. */
+  height: 52px;
   flex: none;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
-  padding-inline: 16px 12px;
+  padding-inline: 20px 16px;
   border-bottom: 1px solid #e6e6e6;
   font-size: 13px;
   line-height: 18px;
@@ -3324,7 +3325,7 @@ p.ask-text {
 }
 /* The logo stands at the left end of the line; the account and the menu keep the right. */
 .welcome-logo { display: inline-flex; align-items: center; gap: 8px; margin-right: auto; color: var(--w-ink); font-size: 14px; line-height: 20px; font-weight: 600; }
-.welcome-logo svg { width: 22px; height: 22px; }
+.welcome-logo svg { width: 24px; height: 24px; }
 .welcome-bar button { color: var(--w-ink); font-weight: 500; }
 .welcome-bar button:hover { text-decoration: underline; }
 .welcome-main {
