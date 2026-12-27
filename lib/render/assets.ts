@@ -79,6 +79,9 @@ export async function withPictures(spec: AdSpec, userId: string, read = readPict
         ...(spec.media.screen && screen ? { screen: { ...spec.media.screen, src: screen } } : {}),
         ...(person ? { person } : {}), ...(partner ? { partner } : {}),
         ...(customers.some(Boolean) ? { customers: customers.filter((src) => src !== null) } : {}),
+        // What says how the picture is shown goes with it: the point that stays in view, and whether it carries the words bare.
+        ...(spec.media.focal ? { focal: spec.media.focal } : {}),
+        ...(spec.media.plain ? { plain: spec.media.plain } : {}),
       },
       brand: { ...spec.brand, logo: logo && { ...logo, primary, light, dark, icon, ...(current ? { madeFrom: logoKey(primary ?? icon ?? "") } : {}) } },
     },
