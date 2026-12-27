@@ -1,3 +1,4 @@
+import { houseOf } from "@/lib/generate/house";
 import { generationActor } from "@/lib/generate/access";
 import { keepPicture } from "@/lib/generate/keep-picture";
 import { watchedCategory } from "@/lib/generate/competitor-refs";
@@ -122,6 +123,7 @@ export async function POST(request: Request) {
         });
         if (generationId) send({ generationId });
         if (shown.length) send({ references: shown.map(referenceOf) });
+        if (houseOf(kit)) send({ house: true });
         const made: { copy: string; image: string }[] = [];
         for await (const event of streamBuild({ ...plan, keepImage: (url) => keepPicture(actor.userId, url) })) {
           if (event.phase === "done" && event.variant) made.push(event.variant.providers);

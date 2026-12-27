@@ -16,7 +16,8 @@ import type { Tightness } from "@/lib/generate/structure";
 import { darkGround, palette, type Ground } from "@/lib/generate/templates";
 import type { Tilt } from "@/lib/radar/category";
 import { hexColour } from "@/lib/radar/colour";
-import { quoteByline, type AdFormat, type BrandKit, type GeneratedVariant, type HookIdea, type VariantReference } from "@/lib/generate/types";
+import { quoteByline, type AdFormat, type BrandKit, type GeneratedVariant, type HookIdea, type HouseStyle, type VariantReference } from "@/lib/generate/types";
+import { houseGrounds, houseLine, houseOf, houseWords } from "@/lib/generate/house";
 import { mergeProofs, type BrandProof } from "@/lib/proof/proofs";
 import type { AdDesign } from "@/lib/render/design";
 import { defaultParams, FAMILIES, paramsOf, type FamilyId, type RenderParams } from "@/lib/render/families";
@@ -212,7 +213,28 @@ export function planAds(input: Pick<RunPlan, "references" | "archetypeNo" | "fou
   });
   // A layout the person chose, or the one ad they asked to stay close to, is left as it is.
   const kept = (index: number) => Boolean(nth(input.layouts, index)) || (input.references.length === 1 && input.tightness !== "looser");
-  return withOwnPictures(plans, stock, kept);
+  const house = houseOf(input.kit);
+  return inHouseLook(withOwnPictures(plans, stock, kept, house?.picture ?? null), house, input.tilt?.colour ?? null, input.kit);
+}
+
+/**
+ * The look of the brand's own ads on a new set: what each ad stands on, in the shares its own ads use, how the headline
+ * is set, whether it is in capitals and whether the ground carries a grid. The layout and what the ad says are not touched.
+ */
+export function inHouseLook(plans: AdPlan[], house: HouseStyle | null, away: string | null = null, kit: BrandKit | null = null): AdPlan[] {
+  if (!house) return plans;
+  const grounds = houseGrounds(house, plans.length);
+  return plans.map((plan, index) => ({
+    ...plan,
+    params: {
+      ...plan.params,
+      ground: apartFrom(away, grounds[index] ?? plan.params.ground, kit),
+      // An ad that keeps the places of the one it follows keeps its alignment too: the places were set for it.
+      ...(house.align && !plan.places ? { align: house.align } : {}),
+      ...(house.upper ? { upper: true } : {}),
+      ...(house.grid ? { decoration: "grid" as const } : {}),
+    },
+  }));
 }
 
 /** Layouts that are type alone and say nothing a picture beside them would get in the way of. */
@@ -222,18 +244,21 @@ const TYPE_ALONE: FamilyId[] = ["headline", "poster"];
  * A brand that has its own screens or pictures shows them. Where fewer than half of a set would, the ads that are type
  * alone take a layout with a place for one: the product close-up for a screen, the split for a photo or drawing.
  */
-export function withOwnPictures(plans: AdPlan[], stock: Stock, kept: (index: number) => boolean = () => false): AdPlan[] {
+export function withOwnPictures(plans: AdPlan[], stock: Stock, kept: (index: number) => boolean = () => false, own: HouseStyle["picture"] = null): AdPlan[] {
   const screen = stock.screens.length > 0;
   const picture = picturesFor("split", stock.pictures).length > 0;
-  if (!screen && !picture) return plans;
+  // A brand whose own ads are type alone keeps them so.
+  if ((!screen && !picture) || own === "none") return plans;
+  // Where the brand has both, its own ads say which to show: screens for product screens, pictures for photos and drawings.
+  const only = !(screen && picture) ? null : own === "product-ui" ? "screen" : own === "photography" || own === "illustration" ? "picture" : null;
   const shows = (plan: AdPlan) => plan.layout === "ui_crop" || FAMILIES[plan.layout].picture;
   let missing = Math.ceil(plans.length / 2) - plans.filter(shows).length;
   let turn = 0;
   return plans.map((plan, index) => {
     if (missing <= 0 || kept(index) || !TYPE_ALONE.includes(plan.layout)) return plan;
     missing -= 1;
-    // Screens and pictures take turns where the brand has both.
-    const layout: FamilyId = screen && (!picture || turn++ % 2 === 0) ? "ui_crop" : "split";
+    // Otherwise screens and pictures take turns.
+    const layout: FamilyId = (only ? only === "screen" : screen && (!picture || turn++ % 2 === 0)) ? "ui_crop" : "split";
     return { ...plan, layout, params: { ...defaultParams(layout), ground: plan.params.ground }, places: null };
   });
 }
@@ -262,6 +287,7 @@ export function adPrompt(input: RunPlan, plan: AdPlan, index: number, count: num
     message ? `Keep the message of this headline, which is the brand's own, and say it in new words: "${message}".` : "",
     brandFacts(input.kit, input.proofs),
     input.tilt?.line ?? "",
+    ((house) => (house ? houseWords(house) : null))(houseOf(input.kit)) ?? "",
     angle ? `What this ad says: ${angle.angle.replace(/[.\s]+$/, "")}.` : "",
     proof && plan.layout !== "stat" ? `It stands on this fact: "${proof.text.replace(/[.\s]+$/, "")}".` : "",
     angle?.opening ? `How the headline opens: ${angle.opening.replace(/[.\s]+$/, "")}.` : "",
@@ -295,6 +321,7 @@ export async function* streamBuild(input: RunPlan & {
   // The brand's own pictures come before any made one, and with them no icons stand in for the product.
   const keyed = visualKeys(stock);
   const made = madePictures();
+  const house = houseOf(input.kit);
 
   // What each ad says is decided first, with the whole set and all the brand's facts in view. A follow-up already has its message.
   const planned: Promise<(AdAngle | null)[] | null> = status.copy === "mock" || input.messages?.length
@@ -308,6 +335,7 @@ export async function* streamBuild(input: RunPlan & {
       made,
       tilt: input.tilt?.line ?? null,
       direction: input.direction ? DIRECTIONS[input.direction] ?? input.direction : null,
+      house: house ? houseLine(house) : null,
     }, PLAN_MS).catch(() => null);
 
   async function write(index: number): Promise<Written> {

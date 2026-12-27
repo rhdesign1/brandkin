@@ -68,7 +68,9 @@ function groundOf(spec: AdSpec, kind = spec.params.ground): Ground {
   };
   if (kind === "full") {
     const gradient = safeGradient(spec.colors.ground);
-    const base = gradient ? hex(spec.colors.groundBase, accent) : carrying(accent);
+    // Without a gradient the ad stands on one colour: the one the brand's own ads stand on where that is known, else its accent.
+    const flat = hex(spec.colors.groundBase, accent);
+    const base = gradient ? flat : carrying(flat);
     return { ...on(gradient ? `${gradient}, ${base}` : base, base, gradient ? hex(spec.colors.groundText, readable(base)) : readable(base)), uneven: Boolean(gradient) };
   }
   if (kind === "dark") {

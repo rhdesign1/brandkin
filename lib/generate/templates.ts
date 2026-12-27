@@ -1,5 +1,6 @@
 import { withFontFiles } from "@/lib/generate/font-files";
 import { contrast, isChromatic, luminance } from "@/lib/generate/kit-shape";
+import { apart, houseOf } from "@/lib/generate/house";
 import { brandGradients, madeUpColors } from "@/lib/generate/paint";
 import type { AdColors, BrandKit, KitButton, KitFont } from "@/lib/generate/types";
 
@@ -25,7 +26,27 @@ export function palette(kit: BrandKit | null, ground: Ground): AdColors {
   const own = surface?.textOn && contrast(bg, surface.textOn) >= 9 ? surface.textOn : null;
   const fg = own ?? (known.length ? (luminance(bg) > 0.55 ? "#111111" : "#ffffff") : "#1c2430");
   const accent = (hue ?? cta)?.hex ?? (known.length ? fg : "#e4572e");
-  return { bg, fg, accent, ...(gradient ? { ground: gradient.css, groundBase: gradient.base, groundText: gradient.text } : {}) };
+  const colors: AdColors = { bg, fg, accent, ...(gradient ? { ground: gradient.css, groundBase: gradient.base, groundText: gradient.text } : {}) };
+  return inHouseTone(colors, houseOf(kit)?.tones[ground] ?? null, ground);
+}
+
+/** Black or white, whichever reads better on a colour. */
+const inkOn = (colour: string) => (contrast(colour, "#111111") >= contrast(colour, "#ffffff") ? "#111111" : "#ffffff");
+
+/**
+ * Where the brand's own ads agree on the colour they stand on and it is not the site's, new ads stand on that colour.
+ * A colour close to the site's own changes nothing, so the site's gradient and text colour stay.
+ */
+function inHouseTone(colors: AdColors, tone: string | null, ground: Ground): AdColors {
+  if (!tone) return colors;
+  if (ground === "full") {
+    if (apart(tone, colors.groundBase ?? colors.accent) < 30) return colors;
+    // One flat colour, so the site's gradient goes.
+    return { bg: colors.bg, fg: colors.fg, accent: colors.accent, groundBase: tone, groundText: inkOn(tone) };
+  }
+  if (apart(tone, ground === "dark" ? darkGround(colors) : colors.bg) < 30) return colors;
+  // A button in the ground's own colour would vanish on it.
+  return { ...colors, bg: tone, fg: inkOn(tone), accent: apart(colors.accent, tone) < 60 ? inkOn(tone) : colors.accent };
 }
 
 export const INK = "#111216";

@@ -243,7 +243,7 @@ async function checked(variant: GeneratedVariant, brief: string): Promise<Checke
 
 const COUNTED = ["No", "One", "Two", "Three", "Four"];
 
-type StreamLine = BuildEvent & { error?: string; references?: RunMessage["refs"] };
+type StreamLine = BuildEvent & { error?: string; references?: RunMessage["refs"]; house?: boolean };
 
 async function build(job: Job) {
   const message = messageOf(job);
@@ -320,6 +320,7 @@ async function build(job: Job) {
       const event = JSON.parse(line) as StreamLine;
       if (event.error) throw new Error(event.error);
       if (event.references?.length) patch(job, { refs: event.references });
+      else if (event.house) patch(job, { house: true });
       else if (event.phase) {
         events.push(event);
         void play();

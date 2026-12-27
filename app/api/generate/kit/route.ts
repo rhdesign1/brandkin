@@ -8,6 +8,7 @@ import { withLogoVersions } from "@/lib/generate/logo-versions";
 import { asPaint } from "@/lib/generate/paint";
 import { mockKit } from "@/lib/generate/scrape";
 import { shouldPersistBrandKit } from "@/lib/onboarding-path";
+import { ensureHouseStyle } from "@/lib/generate/house-read";
 import { loadBrandKit, saveBrandKit } from "@/lib/generate/store";
 import { confirmedCompetitors, watchKitCompetitors } from "@/lib/radar/import";
 import { coerceBusiness, type BrandKit } from "@/lib/generate/types";
@@ -62,7 +63,14 @@ export async function POST(request: Request) {
   const edited = asKit(body.kit);
   if (edited) {
     edited.brandId = actor.userId === "local" ? edited.brandId || "local" : actor.userId;
+    // The look of the brand's own ads is the server's to keep: the browser's copy of it may be an older one.
+    const stored = persist ? await loadBrandKit(actor.userId).catch(() => null) : null;
+    if (stored) edited.house = stored.house;
     if (persist) await saveBrandKit(actor.userId, edited).catch(() => undefined);
+    // The ads uploaded while setting up are read for their look once the setup is done; later ones are read from Brand > Ads.
+    if (persist && edited.business.confirmedAt && !stored?.business.confirmedAt && edited.house === undefined) {
+      after(() => ensureHouseStyle(actor.userId, edited).then(() => undefined, () => undefined));
+    }
     // Finishing onboarding starts the Competition Radar on the competitors the person confirmed,
     // so their ads are waiting by the time the radar is opened.
     const companies = confirmedCompetitors(edited);

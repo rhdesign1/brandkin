@@ -84,7 +84,7 @@ const SCHEMA = {
 };
 
 export type PlanAd = { family: FamilyId; type: number; reference: ReferenceAd | null; /** Which of the brand's own pictures the layout shows. */ shows?: "screen" | "picture" | null };
-export type PlanInput = { brief: string; facts: string; proofs: BrandProof[]; ads: PlanAd[]; tilt?: string | null; direction?: string | null; /** The brand's own pictures, by key. */ visuals?: KeyedVisual[]; /** Pictures are made by an image model. */ made?: boolean };
+export type PlanInput = { brief: string; facts: string; proofs: BrandProof[]; ads: PlanAd[]; tilt?: string | null; direction?: string | null; /** The brand's own pictures, by key. */ visuals?: KeyedVisual[]; /** Pictures are made by an image model. */ made?: boolean; /** How the brand's own ads look, for the set to keep. */ house?: string | null };
 
 const SHOWS = { screen: "It shows one of the brand's product screens, in a frame: name which in visual, an S key.", picture: "It shows one of the brand's own pictures: name which in visual, a V key." };
 
@@ -99,6 +99,7 @@ export function planAsk(input: PlanInput): string {
     input.visuals?.length ? `The brand's own pictures by key:\n${input.visuals.map((item) => `${item.key} (${item.kind === "screen" ? "product screen" : "picture"}): ${item.label || "no description"}${item.feature ? `. Shows: ${item.feature}` : ""}${item.whole ? ". A whole app window: the ad shows one part of it up close, so prefer a compact screen where one shows the same thing" : ""}`).join("\n")}` : "",
     input.brief ? `Brief: ${input.brief}` : "",
     input.tilt ?? "",
+    input.house ?? "",
     input.direction ? `Direction for the whole set: ${input.direction}.` : "",
     ...input.ads.map((ad, index) => {
       const family = FAMILIES[ad.family];

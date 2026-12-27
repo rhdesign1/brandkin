@@ -1,14 +1,28 @@
 import { supabaseConfigured } from "@/lib/auth";
-import { coerceBrandKit, type BrandKit } from "@/lib/generate/types";
+import { coerceBrandKit, type BrandKit, type HouseStyle } from "@/lib/generate/types";
 import { supabaseRest } from "@/lib/supabase-rest";
+
+/** The look of the brand's own ads as it is stored, whatever the kit in hand says. */
+async function storedHouse(userId: string): Promise<unknown> {
+  const { data } = await supabaseRest<{ house: unknown }[]>(`brand_kits?user_id=eq.${encodeURIComponent(userId)}&select=house:kit->house&limit=1`);
+  return data?.[0]?.house ?? undefined;
+}
 
 export async function saveBrandKit(userId: string, kit: BrandKit): Promise<void> {
   if (!supabaseConfigured() || !userId || userId === "local") return;
+  // The look of the brand's own ads is read and kept by the server: a kit that comes without one keeps the stored one.
+  const house = kit.house === undefined ? await storedHouse(userId).catch(() => undefined) : kit.house;
   await supabaseRest("brand_kits?on_conflict=user_id", {
     method: "POST",
     headers: { Prefer: "resolution=merge-duplicates" },
-    body: JSON.stringify({ user_id: userId, kit, updated_at: new Date().toISOString() }),
+    body: JSON.stringify({ user_id: userId, kit: house === undefined ? kit : { ...kit, house }, updated_at: new Date().toISOString() }),
   });
+}
+
+/** Keeps a newly read look on the kit as it is stored now, so nothing the person changed meanwhile is lost. */
+export async function saveHouseStyle(userId: string, house: HouseStyle | null): Promise<void> {
+  const kit = await loadBrandKit(userId);
+  if (kit) await saveBrandKit(userId, { ...kit, house });
 }
 
 export async function loadBrandKit(userId: string): Promise<BrandKit | null> {

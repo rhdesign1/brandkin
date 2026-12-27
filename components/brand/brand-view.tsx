@@ -101,7 +101,10 @@ function useSavedKit(initial: BrandKit) {
     };
   }, [flush]);
 
-  return { kit, latest, update, replace, flush, failed };
+  /** Saves what is waiting and resolves once the server has it. */
+  const saved = useCallback(() => { flush(); return queue.current; }, [flush]);
+
+  return { kit, latest, update, replace, flush, saved, failed };
 }
 
 /** Reads the brand's site again for its logo, type and quotes. What the person changed meanwhile stays. */
@@ -135,7 +138,7 @@ async function rereadSite(kit: BrandKit, onStage: (stage: string) => void): Prom
 }
 
 export function BrandView({ initial, initialTab, clerk, admin, profile }: { initial: BrandKit; initialTab: BrandTab; clerk: boolean; admin: boolean; profile?: AccountProfile | null }) {
-  const { kit, latest, update, replace, flush, failed } = useSavedKit(initial);
+  const { kit, latest, update, replace, flush, saved, failed } = useSavedKit(initial);
   useBrandLook(kit, update);
   const [tab, setTab] = useState<BrandTab>(initialTab);
   const [panel, setPanel] = useState<BrandPanel | null>(null);
@@ -275,7 +278,7 @@ export function BrandView({ initial, initialTab, clerk, admin, profile }: { init
           {tab === "voice" ? <VoiceTab kit={kit} onEdit={(next) => edit(next)} onUpdate={update} /> : null}
           {tab === "visuals" ? <VisualsTab kit={kit} visuals={visuals} /> : null}
           {tab === "competitors" ? <CompetitorsTab kit={kit} onUpdate={update} /> : null}
-          {tab === "ads" ? <AdsTab kit={kit} onUpdate={update} /> : null}
+          {tab === "ads" ? <AdsTab kit={kit} onUpdate={update} saved={saved} /> : null}
         </div>
       </div>
       <EditPanel panel={panel} field={field} kit={kit} onSave={update} onClose={() => setPanel(null)} />

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DragEvent } from "react";
-import { Button, IconButton, InlineAlert, LinkButton, Table } from "@wideset/react";
+import { Button, IconButton, InlineAlert, LinkButton, Switch, Table } from "@wideset/react";
 import { Delete02Icon, Search01Icon, Upload01Icon } from "@hugeicons/core-free-icons";
 import { AdFiles } from "@/components/brand/ad-files";
 import { AddPopup } from "@/components/brand/add-popup";
@@ -9,7 +9,8 @@ import { BrandCard, Hint, SoftTable } from "@/components/brand/parts";
 import { hi } from "@/components/hugeicon";
 import { hostOf } from "@/components/onboarding-bento";
 import { assetUrl, uploadOne } from "@/components/onboarding-business";
-import { MAX_BRAND_FILES, type BrandKit } from "@/lib/generate/types";
+import { houseSummary } from "@/lib/generate/house";
+import { MAX_BRAND_FILES, type BrandKit, type HouseStyle } from "@/lib/generate/types";
 import { platformLabel, radarImage, runLabel } from "@/lib/radar/display";
 import type { OwnAds } from "@/lib/radar/own";
 import type { RadarAd } from "@/lib/radar/types";
@@ -99,7 +100,7 @@ function sourceOf(link: string): string {
 }
 
 /** The ads the brand runs now: found on Meta and LinkedIn, uploaded, or linked by hand. Sets made in Adkin live under Generated. */
-export function AdsTab({ kit, onUpdate }: { kit: BrandKit; onUpdate: (update: (kit: BrandKit) => BrandKit) => void }) {
+export function AdsTab({ kit, onUpdate, saved }: { kit: BrandKit; onUpdate: (update: (kit: BrandKit) => BrandKit) => void; /** Saves what is waiting; resolves once the server has it. */ saved: () => Promise<void> }) {
   const { assets, adLinks } = kit.business;
   const ads = assets.filter((asset) => asset.kind === "ad" && /^(image|video)\//.test(asset.mime));
   const input = useRef<HTMLInputElement>(null);
@@ -109,6 +110,25 @@ export function AdsTab({ kit, onUpdate }: { kit: BrandKit; onUpdate: (update: (k
   const { own, reading, error: readError, read } = useOwnAds();
   const [allFound, setAllFound] = useState(false);
   const found = own?.ads ?? [];
+  const [house, setHouse] = useState<HouseStyle | null>(kit.house ?? null);
+  const known = own !== null;
+  // The look is read from the pictures among these; the server reads again only when they changed.
+  const sources = [...found.map((ad) => ad.id), ...ads.filter((asset) => asset.mime.startsWith("image/")).map((asset) => asset.key)].join(",");
+
+  useEffect(() => {
+    if (!known || reading || uploading > 0) return;
+    if (!sources) { setHouse(null); return; }
+    let live = true;
+    void (async () => {
+      // The server reads the saved brand, so what was just uploaded has to be there first.
+      await saved();
+      const response = live ? await fetch("/api/brand/house-style", { method: "POST" }).catch(() => null) : null;
+      if (!response?.ok) return;
+      const payload = (await response.json().catch(() => null)) as { house?: HouseStyle | null } | null;
+      if (live && payload) setHouse(payload.house ?? null);
+    })();
+    return () => { live = false; };
+  }, [known, reading, uploading, sources, saved]);
 
   function patch(next: (business: BrandKit["business"]) => Partial<BrandKit["business"]>) {
     onUpdate((current) => ({ ...current, business: { ...current.business, ...next(current.business) } }));
@@ -181,6 +201,15 @@ export function AdsTab({ kit, onUpdate }: { kit: BrandKit; onUpdate: (update: (k
         <input ref={input} type="file" multiple accept={ACCEPT} className="sr-only" tabIndex={-1} aria-label="Upload ads" onChange={(event: ChangeEvent<HTMLInputElement>) => { const files = Array.from(event.target.files ?? []); event.target.value = ""; if (files.length) void addFiles(files); }} />
         {errors.map((message) => <InlineAlert key={message} className="mb-ws-7" status="error" persistent message={message} />)}
         {readError ? <InlineAlert className="mb-ws-7" status="error" persistent message={readError} /> : null}
+        {house ? (
+          <div className="soft-box mb-ws-11 flex items-center gap-ws-9 px-ws-9 py-ws-7">
+            <div className="min-w-0 flex-1">
+              <p id="house-label" className="text-[14px] leading-[20px] font-medium text-ws-ink">New ads follow the look of these ads</p>
+              <p className="text-[13px] leading-[18px] text-ws-hint">{houseSummary(house)}</p>
+            </div>
+            <Switch size="sm" aria-labelledby="house-label" checked={!kit.business.houseOff} onCheckedChange={(on) => patch(() => ({ houseOff: !on }))} />
+          </div>
+        ) : null}
         {found.length ? (
           <div className="mb-ws-11">
             <div className="mb-ws-5 flex items-center gap-ws-5 text-[13px] leading-[18px] text-ws-hint">

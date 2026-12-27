@@ -159,6 +159,7 @@ export function RunCard({ chat, message }: { chat: string; message: RunMessage }
           </div>
         </div>
       ) : null}
+      {message.house ? <p className="text-[14px] leading-[20px] text-ws-muted">In the look of your own ads</p> : null}
       {slots.length ? (
         <div className="ask-run">
           {slots.map((slot, index) => <RunAd key={slot.id} slot={slot} order={index} message={message} />)}

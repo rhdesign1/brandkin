@@ -87,6 +87,35 @@ export type KitPaint = { style: "gradient" | "solid"; gradients: KitGradient[] }
 /** An ad's colors. `ground` is a gradient from the brand's site for the ads set on a full color. */
 export type AdColors = { bg: string; fg: string; accent: string; ground?: string; groundBase?: string; groundText?: string };
 
+/** What one of the brand's own ads stands on: its light page, a full colour, a dark, or a photo edge to edge. */
+export type HouseGround = "page" | "full" | "dark" | "photo";
+
+/**
+ * How the brand's own ads look, read from the ads it runs and the ones it uploaded. New ads take their look from it.
+ * It holds no words, numbers or names from those ads. The server reads and keeps it: a save from the browser never changes it.
+ */
+export type HouseStyle = {
+  /** The ground of each ad that was read. */
+  grounds: HouseGround[];
+  /** The colour most of the ads of one ground stand on, where they agree. */
+  tones: { page?: string; full?: string; dark?: string };
+  /** How most of them set their headline, when they agree. */
+  align: "left" | "center" | null;
+  /** Most of them set the headline in capitals. */
+  upper: boolean;
+  /** Most of them have a fine grid or dots on the ground. */
+  grid: boolean;
+  /** What most of them show beside the words. */
+  picture: "product-ui" | "photography" | "illustration" | "none" | "mixed" | null;
+  /** How much text they carry. */
+  density: "low" | "medium" | "high" | null;
+  /** One or two sentences on the look, without anything the ads say. */
+  notes: string;
+  /** Which ads it was read from, so a changed set is read again. */
+  signature: string;
+  readAt: string;
+};
+
 export type VisualStyle = {
   kind: "product-ui" | "photography" | "illustration" | "3d" | "mixed";
   notes: string;
@@ -188,6 +217,8 @@ export type BusinessProfile = {
   figmaLinks: string[];
   /** Links to ads the person runs now: an ad library page, a drive folder, a board. */
   adLinks: string[];
+  /** The person turned off "new ads follow the look of my ads". */
+  houseOff?: boolean;
   manual: ManualReading | null;
   /** Pasted text the site doesn't show: legal lines, product claims, do's and don'ts. */
   notes: string;
@@ -220,6 +251,8 @@ export type BrandKit = {
   /** Customer quotes printed on the brand's own site, word for word, with who said them. Older kits have none. */
   quotes?: KitQuote[];
   paint?: KitPaint;
+  /** The look of the brand's own ads. Missing: never read. Null: read, and there was nothing to go by. */
+  house?: HouseStyle | null;
 };
 
 export type KitQuote = { text: string; name: string; role: string; company: string };
@@ -364,6 +397,7 @@ export function coerceBusiness(value: unknown): BusinessProfile {
     }),
     figmaLinks: stringList(raw.figmaLinks, 6).map((item) => item.trim()).filter((item) => /^https:\/\/(www\.)?figma\.com\//.test(item)),
     adLinks: stringList(raw.adLinks, 12).map((item) => item.trim()).filter((item) => /^https:\/\/[^\s]+$/.test(item)).map((item) => item.slice(0, 500)),
+    ...(raw.houseOff === true ? { houseOff: true } : {}),
     manual: manual && typeof manual.key === "string"
       ? {
           key: manual.key,
@@ -521,6 +555,32 @@ export function coerceBrandKit(value: unknown): BrandKit | null {
     business: coerceBusiness(raw.business),
     quotes: asQuotes(raw.quotes),
     ...(paint ? { paint } : {}),
+    ...(raw.house === undefined ? {} : { house: asHouse(raw.house) }),
+  };
+}
+
+const HEX = /^#[0-9a-f]{6}$/i;
+const oneOf = <T extends string>(value: unknown, list: readonly T[]): T | null => (list.includes(value as T) ? (value as T) : null);
+
+/** A stored house style in its current shape, or null when it holds no ad. */
+export function asHouse(value: unknown): HouseStyle | null {
+  if (!value || typeof value !== "object") return null;
+  const raw = value as Partial<HouseStyle>;
+  const grounds = (Array.isArray(raw.grounds) ? raw.grounds : []).flatMap((item) => oneOf(item, ["page", "full", "dark", "photo"] as const) ?? []).slice(0, 24);
+  if (!grounds.length) return null;
+  const tones = (raw.tones ?? {}) as Record<string, unknown>;
+  const tone = (key: "page" | "full" | "dark") => (typeof tones[key] === "string" && HEX.test(tones[key] as string) ? { [key]: (tones[key] as string).toLowerCase() } : {});
+  return {
+    grounds,
+    tones: { ...tone("page"), ...tone("full"), ...tone("dark") },
+    align: oneOf(raw.align, ["left", "center"] as const),
+    upper: raw.upper === true,
+    grid: raw.grid === true,
+    picture: oneOf(raw.picture, ["product-ui", "photography", "illustration", "none", "mixed"] as const),
+    density: oneOf(raw.density, ["low", "medium", "high"] as const),
+    notes: typeof raw.notes === "string" ? raw.notes.replace(/\s+/g, " ").trim().slice(0, 280) : "",
+    signature: typeof raw.signature === "string" ? raw.signature.slice(0, 80) : "",
+    readAt: typeof raw.readAt === "string" ? raw.readAt.slice(0, 40) : "",
   };
 }
 
