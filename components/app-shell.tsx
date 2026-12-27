@@ -13,7 +13,7 @@ import { BrandNudge, useBrandStrength } from "@/components/brand/brand-nudge";
 import { changeStoredKit, useBrandLook, useStoredKit } from "@/components/use-brand-kit";
 import { AskButton, AskColumn } from "@/components/ask/ask-button";
 import { StudioHost } from "@/components/ask/studio-host";
-import { AppReadPill } from "@/components/welcome/read-pill";
+import { ReadingStatus } from "@/components/welcome/reading-status";
 import { ProductMark } from "@/components/product-mark";
 import type { BrandKit } from "@/lib/generate/types";
 import { syncSaved } from "@/lib/shortlist";
@@ -340,10 +340,10 @@ export function AppShell({
           {panel}
           <div className={scroll ? "min-h-0 min-w-0 flex-1 overflow-auto" : "flex min-h-0 min-w-0 flex-1 overflow-hidden"}>{children}</div>
         </div>
+        <ReadingStatus />
         </div>
         {/* On the Agent page the talk is the page itself, so no second copy docks beside it. */}
         {active === "agent" ? null : <AskColumn />}
-        <AppReadPill />
       </div>
       <StudioHost />
     </div>

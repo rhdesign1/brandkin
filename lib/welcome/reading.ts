@@ -71,6 +71,7 @@ export function withAnswers(kit: BrandKit, answers: BusinessProfile): BrandKit {
       adLinks: [...new Set([...kit.business.adLinks, ...answers.adLinks])],
       figmaLinks: [...new Set([...kit.business.figmaLinks, ...answers.figmaLinks])],
       notes: answers.notes || kit.business.notes,
+      ...(answers.heardFrom ? { heardFrom: answers.heardFrom } : {}),
       manual: answers.manual ?? kit.business.manual,
       competitors: [...answers.competitors, ...kit.business.competitors.filter((item) => !theirs.has(nameKey(item.name)))],
     },

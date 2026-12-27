@@ -261,6 +261,24 @@ export function AboutStep({ business, index, onChange, onIndex, onBack, onDone }
   );
 }
 
+/** Where people can say they heard of Adkin. */
+export const HEARD_CHOICES = ["Search engine", "Friend or colleague", "Social media", "AI assistant", "Blog or newsletter", "An email I received", "Podcast or video", "Somewhere else"];
+
+/** Step: one question for us, not for the ads: where the person heard of Adkin. One tap, and it can be skipped. */
+export function HeardStep({ value, onChange, onBack, onNext }: { value: string; onChange: (value: string) => void; onBack: () => void; onNext: () => void }) {
+  return (
+    <div className="onboarding-step flex flex-col">
+      <Heading title="Last thing: how did you hear about us?" body="One tap. It helps us find more people like you." />
+      <Tile.RadioGroup aria-label="How did you hear about us?" className="mt-[28px] grid grid-cols-2 gap-ws-5" value={value} onValueChange={onChange}>
+        {HEARD_CHOICES.map((choice) => (
+          <Tile.Radio key={choice} value={choice} title={choice} className={`${GRID_TILE} heard-tile`} />
+        ))}
+      </Tile.RadioGroup>
+      <Footer onBack={onBack} onNext={onNext} nextLabel={value ? "Continue" : "Skip"} />
+    </div>
+  );
+}
+
 export function ListEditor<T>({ label, items, empty, render, onAdd, addLabel, onRemove }: {
   label: string;
   items: T[];

@@ -219,6 +219,8 @@ export type BusinessProfile = {
   adLinks: string[];
   /** The person turned off "new ads follow the look of my ads". */
   houseOff?: boolean;
+  /** Where the person says they heard of Adkin, asked once in the setup. For us to read; no ad is made from it. */
+  heardFrom?: string;
   manual: ManualReading | null;
   /** Pasted text the site doesn't show: legal lines, product claims, do's and don'ts. */
   notes: string;
@@ -398,6 +400,7 @@ export function coerceBusiness(value: unknown): BusinessProfile {
     figmaLinks: stringList(raw.figmaLinks, 6).map((item) => item.trim()).filter((item) => /^https:\/\/(www\.)?figma\.com\//.test(item)),
     adLinks: stringList(raw.adLinks, 12).map((item) => item.trim()).filter((item) => /^https:\/\/[^\s]+$/.test(item)).map((item) => item.slice(0, 500)),
     ...(raw.houseOff === true ? { houseOff: true } : {}),
+    ...(typeof raw.heardFrom === "string" && raw.heardFrom.trim() ? { heardFrom: text(raw.heardFrom, 40) } : {}),
     manual: manual && typeof manual.key === "string"
       ? {
           key: manual.key,

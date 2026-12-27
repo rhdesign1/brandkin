@@ -6,13 +6,13 @@ import type { CSSProperties, ReactNode } from "react";
  * in piece by piece when its step loads. Only a picture: the heading under it says the same in words.
  */
 
-export type WelcomeArtName = "site" | "goal" | "place" | "buyers" | "files" | "rivals" | "ready";
+export type WelcomeArtName = "site" | "goal" | "place" | "buyers" | "files" | "rivals" | "heard" | "ready";
 
 type Box = { x: number; y: number; w: number; h: number };
 type Piece = Box & {
   /** What it is: its look comes from this. */
   as: "card" | "ghost" | "title" | "line" | "soft" | "pill" | "dot" | "field" | "rule" | "bar" | "check" | "badge";
-  r?: number;
+  r?: number | string;
   rot?: number;
   /** How it comes in, and how long after the step loads (ms). */
   enter?: "rise" | "grow" | "pop" | "fade" | "up" | "left" | "right";
@@ -162,6 +162,24 @@ const rivals = (
   </P>
 );
 
+/** Someone telling someone: a line said, and an answer on its way. */
+const heard = (
+  <>
+    <P as="dot" x={12} y={40} w={12} h={12} enter="pop" />
+    <P as="card" x={30} y={12} w={86} h={40} r="10px 10px 10px 3px" enter="left" wait={80}>
+      <P as="title" x={10} y={10} w={38} h={3} />
+      <P as="line" x={10} y={18} w={60} h={2} />
+      <P as="line" x={10} y={24} w={40} h={2} />
+    </P>
+    <P as="dot" x={116} y={84} w={12} h={12} tone={0.1} enter="pop" wait={300} />
+    <P as="card" x={52} y={62} w={58} h={32} r="10px 10px 3px 10px" enter="right" wait={380}>
+      <P as="dot" x={14} y={12} w={6} h={6} tone={0.28} enter="pop" wait={700} />
+      <P as="dot" x={25} y={12} w={6} h={6} tone={0.18} enter="pop" wait={800} />
+      <P as="dot" x={36} y={12} w={6} h={6} tone={0.1} enter="pop" wait={900} />
+    </P>
+  </>
+);
+
 const ad = (
   <>
     <P as="soft" x={6} y={6} w={38} h={40} r={4} />
@@ -180,7 +198,7 @@ const ready = (
   </>
 );
 
-const ART: Record<WelcomeArtName, ReactNode> = { site, goal, place, buyers, files, rivals, ready };
+const ART: Record<WelcomeArtName, ReactNode> = { site, goal, place, buyers, files, rivals, heard, ready };
 
 export function WelcomeArt({ name }: { name: WelcomeArtName }) {
   return <span className="wart" data-art={name} aria-hidden="true">{ART[name]}</span>;

@@ -6,9 +6,9 @@ import { useClerk, useUser } from "@clerk/nextjs";
 import { Button, DropdownMenu, IconButton, InlineAlert, TextInput } from "@wideset/react";
 import { FigmaIcon, MoreHorizontalIcon } from "@hugeicons/core-free-icons";
 import { hi } from "@/components/hugeicon";
-import { AboutStep, AssetsStep, CompetitorsStep, Footer, HeadingOut } from "@/components/onboarding-business";
+import { ProductMark } from "@/components/product-mark";
+import { AboutStep, AssetsStep, CompetitorsStep, Footer, HeadingOut, HeardStep } from "@/components/onboarding-business";
 import { AnswerRows, answerRows } from "@/components/onboarding-bento";
-import { ReadPill } from "@/components/welcome/read-pill";
 import { WelcomeArt, type WelcomeArtName } from "@/components/welcome/welcome-art";
 import type { BrandKit, BusinessProfile } from "@/lib/generate/types";
 import { changeBrand, draftKit, finishSetup, resetReading, startReading, useReading } from "@/lib/welcome/reading";
@@ -17,18 +17,19 @@ import { changeBrand, draftKit, finishSetup, resetReading, startReading, useRead
  * The new setup, beside the one in use. It looks the way Audienceful's sign-up does (Robin's screenshots of 27 Dec):
  * everything centred on a soft grey page, a small drawing, a bold heading under it, the step under that in one narrow column,
  * fields with a line, Back and one black button under them. Nothing else on the page but a thin line at the top with
- * the account and a menu.
+ * the logo, the account and a menu; the number of the step stands on the bottom edge of the step's box.
  *
  * Reading the site is the heart of it and nobody waits for it: it starts with the address and goes on in the background
- * through every step, shown at the foot of the page. The questions, the files and the competitors are filled in
- * meanwhile, and whoever finishes first goes into the app, where only making ads waits for the reading. The steps'
+ * through every step, without a word on the page. The questions, the files and the competitors are filled in
+ * meanwhile, and whoever finishes first goes into the app, where a dark pill in the corner says the site is still
+ * being read and only making ads waits for it. The steps'
  * questions and what they save are those of the setup in use. Sign-in and sign-up are not part of it.
  */
 
-type Step = "source" | "about" | "assets" | "competitors" | "done";
-const ORDER: Step[] = ["source", "about", "assets", "competitors", "done"];
-/** The site, three questions, files, competitors. */
-const STEPS = 6;
+type Step = "source" | "about" | "assets" | "competitors" | "heard" | "done";
+const ORDER: Step[] = ["source", "about", "assets", "competitors", "heard", "done"];
+/** The site, three questions, files, competitors, where they heard of Adkin. */
+const STEPS = 7;
 const MoreIcon = hi(MoreHorizontalIcon);
 
 export function WelcomeFlow({ preview = false, clerk = false, account }: { preview?: boolean; clerk?: boolean; /** An address to show top right where there is no account to read it from, as in a local preview. */ account?: string }) {
@@ -76,19 +77,20 @@ export function WelcomeFlow({ preview = false, clerk = false, account }: { previ
   const brand: BrandKit = draftKit(reading);
   const failed = !kit && Boolean(error) && !busy;
   const name = kit?.name || reading.found.name || reading.host || "your brand";
-  const at = step === "source" ? 1 : step === "about" ? 2 + question : step === "assets" ? 5 : step === "competitors" ? 6 : 0;
+  const at = step === "source" ? 1 : step === "about" ? 2 + question : step === "assets" ? 5 : step === "competitors" ? 6 : step === "heard" ? 7 : 0;
   const own = step === "source" ? { title: "Add your website" }
     : failed && step !== "about" && step !== "assets" ? { title: "We could not read the site", body: "Try the address again, or another page of the site." }
     : step === "competitors" && !kit ? { title: "Your competitors", body: `They are suggested from ${reading.host || "your site"} once it is read. You can go on, and confirm them later under Brand.` }
     : step === "done" ? (kit ? { title: `${name} is ready`, body: "Your brand, goal and rules are set. Every ad starts from here." } : { title: "You are set", body: `${reading.host || "Your site"} is still being read. Go in now: making ads opens as soon as it is done.` })
     : null;
   const shown = own ?? heading;
-  const art: WelcomeArtName = step === "source" ? "site" : step === "about" ? (["goal", "place", "buyers"] as const)[question] ?? "goal" : step === "assets" ? "files" : step === "competitors" ? "rivals" : kit ? "ready" : "site";
+  const art: WelcomeArtName = step === "source" ? "site" : step === "about" ? (["goal", "place", "buyers"] as const)[question] ?? "goal" : step === "assets" ? "files" : step === "competitors" ? "rivals" : step === "heard" ? "heard" : kit ? "ready" : "site";
   const stuck = failed && (step === "competitors" || step === "done");
 
   return (
     <div ref={rootRef} className="adkin-flow welcome fixed inset-0 z-50 flex flex-col overflow-auto" role="dialog" aria-label="Set up your brand" data-step={step}>
       <header className="welcome-bar">
+        <span className="welcome-logo"><ProductMark />Adkin</span>
         {clerk ? <SignedInEmail /> : account ? <span className="truncate">{account}</span> : null}
         <DropdownMenu>
           <DropdownMenu.Trigger asChild>
@@ -143,6 +145,8 @@ export function WelcomeFlow({ preview = false, clerk = false, account }: { previ
             {step === "competitors" && kit ? <div className="welcome-card"><CompetitorsStep kit={kit} onChange={changeBrand} onBack={goBack} onNext={goNext} /></div> : null}
             {step === "competitors" && !kit && !failed ? <div className="welcome-card"><Footer onBack={goBack} onNext={goNext} nextLabel="Continue" /></div> : null}
 
+            {step === "heard" ? <div className="welcome-card"><HeardStep value={brand.business.heardFrom ?? ""} onChange={(heardFrom) => changeBrand((current) => ({ ...current, business: { ...current.business, heardFrom } }))} onBack={goBack} onNext={goNext} /></div> : null}
+
             {step === "done" && !failed ? (
               <div className="welcome-card">
                 <AnswerRows rows={kit ? doneRows(kit) : answerRows(brand.business)} />
@@ -151,11 +155,13 @@ export function WelcomeFlow({ preview = false, clerk = false, account }: { previ
             ) : null}
           </HeadingOut.Provider>
 
-          {at ? <p className="welcome-below">Step {at} of {STEPS}</p> : null}
+          {/* Which step this is stands on the bottom edge of the box. */}
+          {at ? <p className="welcome-step">Step {at} of {STEPS}</p> : null}
         </div>
       </main>
 
-      {step === "source" ? <p className="welcome-note">Adkin reads what you sell, who buys it and how you look. Every ad is made from that.</p> : busy || kit || failed ? <ReadPill reading={reading} /> : null}
+      {/* The foot keeps its height on every step, so the steps do not move up and down between each other. */}
+      <p className="welcome-note">{step === "source" ? "Adkin reads what you sell, who buys it and how you look. Every ad is made from that." : null}</p>
     </div>
   );
 }
