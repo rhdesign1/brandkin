@@ -618,6 +618,67 @@ function initialIcon(name: string): ReturnType<typeof hi> {
   return icon;
 }
 
+/**
+ * A competitor's logo as the tile's leading icon, taken by the company's own domain the way the rest of the app shows
+ * company logos; its initial where there is no domain or no logo. One component per company, made once.
+ */
+const LOGOS = new Map<string, ReturnType<typeof hi>>();
+function logoIcon(name: string, domain?: string | null): ReturnType<typeof hi> {
+  const site = (domain ?? "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "");
+  if (!site) return initialIcon(name);
+  const key = `${site} ${name}`;
+  let icon = LOGOS.get(key);
+  if (!icon) {
+    const Initial = initialIcon(name);
+    const Logo = () => {
+      const [failed, setFailed] = useState(false);
+      if (failed) return <Initial />;
+      return (
+        <span aria-hidden="true" className="grid size-[28px] shrink-0 place-items-center overflow-hidden rounded-[6px] border border-ws-static-subtle bg-ws-static-container">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(site)}&sz=64`}
+            alt=""
+            width={28}
+            height={28}
+            className="size-full object-cover"
+            onError={() => setFailed(true)}
+            // The service answers a site it has no logo for with a 16 px globe: the initial says more.
+            onLoad={(event) => { if (event.currentTarget.naturalWidth > 0 && event.currentTarget.naturalWidth <= 16) setFailed(true); }}
+          />
+        </span>
+      );
+    };
+    Logo.displayName = "CompetitorLogo";
+    icon = Logo as unknown as ReturnType<typeof hi>;
+    LOGOS.set(key, icon);
+  }
+  return icon;
+}
+
+type Suggested = { competitors?: Competitor[]; provider?: string };
+/** Suggestions being asked for, by site: a step that is left and come back to waits for the same answer instead of asking again. */
+const SUGGESTING = new Map<string, Promise<Suggested>>();
+function suggestCompetitors(kit: BrandKit): Promise<Suggested> {
+  const key = kit.website || kit.name;
+  let asking = SUGGESTING.get(key);
+  if (!asking) {
+    asking = (async () => {
+      const response = await fetch("/api/generate/competitors", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kit: { ...kit, logo: undefined, visual: undefined } }),
+      });
+      const payload = (await response.json().catch(() => ({}))) as Suggested & { error?: string };
+      if (!response.ok) throw new Error(payload.error || "Suggestions did not load.");
+      return payload;
+    })();
+    SUGGESTING.set(key, asking);
+    void asking.catch(() => undefined).finally(() => SUGGESTING.delete(key));
+  }
+  return asking;
+}
+
 /** Step: competitors the model suggests, confirmed or turned down, plus the ones the person adds. */
 export function CompetitorsStep({ kit, onChange, onBack, onNext }: { kit: BrandKit; onChange: (update: (kit: BrandKit) => BrandKit) => void; onBack: () => void; onNext: () => void }) {
   const competitors = kit.business.competitors;
@@ -634,13 +695,7 @@ export function CompetitorsStep({ kit, onChange, onBack, onNext }: { kit: BrandK
     setState("loading");
     void (async () => {
       try {
-        const response = await fetch("/api/generate/competitors", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ kit: { ...kit, logo: undefined, visual: undefined } }),
-        });
-        const payload = (await response.json().catch(() => ({}))) as { competitors?: Competitor[]; provider?: string; error?: string };
-        if (!response.ok) throw new Error(payload.error || "Suggestions did not load.");
+        const payload = await suggestCompetitors(kit);
         const suggested = (payload.competitors ?? []).map((item) => ({ ...item, state: "confirmed" as const }));
         onChange((current) => ({ ...current, business: { ...current.business, competitors: [...suggested, ...current.business.competitors.filter((item) => item.origin === "added")] } }));
         if (!suggested.length) setMessage(payload.provider === "mock" ? "Suggestions need a model key on the server. Add your competitors below." : payload.provider === "error" ? "Suggestions didn't come through this time. Add your competitors below." : "We couldn't name competitors from the site. Add them below.");
@@ -681,10 +736,12 @@ export function CompetitorsStep({ kit, onChange, onBack, onNext }: { kit: BrandK
   }
 
   const confirmed = competitors.filter((item) => item.state === "confirmed").length;
+  // Waiting rows stand only while there is nothing to show: once companies are listed, the list is what there is.
+  const loading = state === "loading" && !competitors.length;
   return (
     <div className="flex flex-col">
       <Heading title="Are these your competitors?" body="We'll study their ads so yours stand apart." />
-      {state === "loading" ? (
+      {loading ? (
         <div className="mt-[28px] grid gap-ws-5" aria-busy="true" aria-label="Finding competitors">
           {Array.from({ length: 4 }, (_, index) => <div key={index} className="onboarding-shimmer h-[64px] rounded-[10px]" />)}
         </div>
@@ -695,7 +752,7 @@ export function CompetitorsStep({ kit, onChange, onBack, onNext }: { kit: BrandK
           {competitors.map((item) => (
             <Tile.Checkbox
               key={item.name}
-              icon={initialIcon(item.name)}
+              icon={logoIcon(item.name, item.domain)}
               title={item.name}
               description={item.domain || (item.libraryAds ? `${item.libraryAds} ads in the library` : undefined)}
               className={COMPETITOR_TILE}
@@ -718,7 +775,7 @@ export function CompetitorsStep({ kit, onChange, onBack, onNext }: { kit: BrandK
           Add a competitor
         </button>
       )}
-      <Footer onBack={onBack} onNext={onNext} nextLabel={confirmed ? `Confirm ${confirmed}` : "Skip for now"} nextDisabled={state === "loading"} />
+      <Footer onBack={onBack} onNext={onNext} nextLabel={confirmed ? `Confirm ${confirmed}` : "Skip for now"} nextDisabled={loading} />
     </div>
   );
 }

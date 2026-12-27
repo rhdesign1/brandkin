@@ -80,7 +80,7 @@ export function WelcomeFlow({ preview = false, clerk = false, account }: { previ
   const at = step === "source" ? 1 : step === "about" ? 2 + question : step === "assets" ? 5 : step === "competitors" ? 6 : step === "heard" ? 7 : 0;
   const own = step === "source" ? { title: "Add your website" }
     : failed && step !== "about" && step !== "assets" ? { title: "We could not read the site", body: "Try the address again, or another page of the site." }
-    : step === "competitors" && !kit ? { title: "Your competitors", body: `They are suggested from ${reading.host || "your site"} once it is read. You can go on, and confirm them later under Brand.` }
+    : step === "competitors" && !kit ? { title: "Finding your competitors", body: `Still reading ${reading.host || "your site"}. They show up here as soon as it is done.` }
     : step === "done" ? (kit ? { title: `${name} is ready`, body: "Your brand, goal and rules are set. Every ad starts from here." } : { title: "You are set", body: `${reading.host || "Your site"} is still being read. Go in now: making ads opens as soon as it is done.` })
     : null;
   const shown = own ?? heading;
@@ -143,7 +143,17 @@ export function WelcomeFlow({ preview = false, clerk = false, account }: { previ
             {stuck ? <div className="welcome-card"><InlineAlert status="error" persistent message={error ?? "Could not read the site."} /><Footer onBack={goBack} onNext={changeSite} nextLabel="Try another site" /></div> : null}
             {/* Competitors are suggested from what the site says, so the step waits for the brand; the person does not have to. */}
             {step === "competitors" && kit ? <div className="welcome-card"><CompetitorsStep kit={kit} onChange={changeBrand} onBack={goBack} onNext={goNext} /></div> : null}
-            {step === "competitors" && !kit && !failed ? <div className="welcome-card"><Footer onBack={goBack} onNext={goNext} nextLabel="Continue" /></div> : null}
+            {step === "competitors" && !kit && !failed ? (
+              <div className="welcome-card">
+                <div className="flex flex-col">
+                  {/* The same waiting rows the step itself shows while it asks for suggestions, so one runs into the other. */}
+                  <div className="grid gap-ws-5" aria-busy="true" aria-label="Finding competitors">
+                    {Array.from({ length: 4 }, (_, index) => <div key={index} className="onboarding-shimmer h-[64px] rounded-[10px]" />)}
+                  </div>
+                  <Footer onBack={goBack} onNext={goNext} nextLabel="Skip for now" />
+                </div>
+              </div>
+            ) : null}
 
             {step === "heard" ? <div className="welcome-card"><HeardStep value={brand.business.heardFrom ?? ""} onChange={(heardFrom) => changeBrand((current) => ({ ...current, business: { ...current.business, heardFrom } }))} onBack={goBack} onNext={goNext} /></div> : null}
 

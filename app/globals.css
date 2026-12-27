@@ -3521,6 +3521,11 @@ p.ask-text {
   line-height: 20px;
   font-weight: 500;
 }
+/* A field with its own button beside it (a link to add, a competitor to add): the field takes the row and the button is
+   as wide as its word. */
+.welcome-card form.flex { gap: 8px; }
+.welcome-card form.flex > [data-slot="text-input"][data-slot] { min-width: 0; flex: 1; }
+.welcome-card form.flex > [data-slot="button"][data-slot="button"] { width: auto; }
 .welcome-or {
   display: flex;
   align-items: center;
@@ -3563,37 +3568,25 @@ p.ask-text {
   text-wrap: balance;
 }
 
-/* In the app, while a site is still being read after the setup: a dark pill in the lower right corner of the page. */
+/* In the app, while a site is still being read after the setup: the app's own system message (Wideset Toast) in the
+   lower right corner of the page. Only its place and the small ring of progress are set here. */
 .reading-status {
   position: absolute;
   right: 16px;
   bottom: 16px;
   z-index: 5;
-  display: flex;
-  max-width: calc(100% - 32px);
-  align-items: center;
-  gap: 10px;
-  padding: 8px 16px 8px 12px;
-  border-radius: 999px;
-  background: #1c1c1c;
-  color: #fff;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12), 0 8px 24px rgb(0 0 0 / 0.16);
-  font-size: 13px;
-  line-height: 18px;
+  width: max-content;
+  max-width: min(560px, calc(100% - 32px));
   animation: welcome-in 0.3s ease both;
 }
-.reading-status > svg { width: 16px; height: 16px; flex: none; }
-.reading-status[data-state="reading"] > svg { rotate: -90deg; }
-.reading-status[data-state="reading"] circle { fill: none; stroke-width: 2; }
-.reading-status[data-state="reading"] circle:first-child { stroke: rgb(255 255 255 / 0.24); }
-.reading-status[data-state="reading"] circle:last-child { stroke: #fff; stroke-linecap: round; transition: stroke-dashoffset 0.8s cubic-bezier(0.2, 0.8, 0.2, 1); }
-.reading-status p { display: flex; min-width: 0; flex-wrap: wrap; column-gap: 8px; }
-.reading-status b { font-weight: 500; }
-.reading-status span { color: rgb(255 255 255 / 0.6); }
-.reading-status a { flex: none; font-weight: 500; text-decoration: underline; }
+.reading-status-line { display: inline-flex; align-items: center; gap: 10px; }
+.reading-status-line svg { width: 16px; height: 16px; flex: none; rotate: -90deg; }
+.reading-status-line circle { fill: none; stroke-width: 2; }
+.reading-status-line circle:first-child { stroke: currentColor; opacity: 0.28; }
+.reading-status-line circle:last-child { stroke: currentColor; stroke-linecap: round; transition: stroke-dashoffset 0.8s cubic-bezier(0.2, 0.8, 0.2, 1); }
 @media (prefers-reduced-motion: reduce) {
   .reading-status { animation: none; }
-  .reading-status[data-state="reading"] circle:last-child { transition: none; }
+  .reading-status-line circle:last-child { transition: none; }
 }
 
 /* The steps taken over from the setup in use, inside the card. Their heading stands above the card; Back is the link under it. */
