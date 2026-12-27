@@ -3303,9 +3303,9 @@ p.ask-text {
   --w-faint: #8d8d8d;
   --w-line: #e0e0e0;
   --w-field: #cdcdcd;
-  --w-page: #f5f5f5;
-  /* What is picked comes off the page: white, with a soft shadow under it. */
-  --w-lift: 0 0 0 1px rgb(0 0 0 / 0.06), 0 1px 2px rgb(0 0 0 / 0.06), 0 6px 16px rgb(0 0 0 / 0.08);
+  --w-page: #fff;
+  /* A choice at rest: a quiet grey on the white page. */
+  --w-rest: #f5f5f5;
   background: var(--w-page);
   color: var(--w-ink);
 }
@@ -3318,7 +3318,7 @@ p.ask-text {
   justify-content: flex-end;
   gap: 8px;
   padding-inline: 20px 16px;
-  border-bottom: 1px solid #e6e6e6;
+  border-bottom: 1px solid rgb(0 0 0 / 0.06);
   font-size: 13px;
   line-height: 18px;
   color: var(--w-quiet);
@@ -3431,7 +3431,7 @@ p.ask-text {
   text-wrap: balance;
 }
 /* The step itself: no box around it, it stands on the page under its heading. */
-/* The step sits in an outlined box; the drawing and the heading stand above it, outside. No fill, so a picked choice still comes up white. */
+/* The step sits in an outlined box; the drawing and the heading stand above it, outside. */
 .welcome-card {
   display: flex;
   width: 100%;
@@ -3475,15 +3475,74 @@ p.ask-text {
   background: #fff;
   box-shadow: 0 0 0 0.5px #e9e9e9, 0 4px 6px rgb(0 0 0 / 0.03), 0 1px 1px rgb(0 0 0 / 0.04);
 }
-/* A long list of competitors scrolls. It gets room around it, so the shadow under a picked one is not cut off at the
-   edges, and it fades out where it runs under the top and the bottom. */
+/* Competitors are round pills, the logo first and the name beside it, flowing in rows: all of them fit without a list
+   to scroll. A picked one is black like every other choice; one turned down lies flat and grey with a quiet name. */
 .welcome-card [role="group"][aria-label="Competitors"] {
-  max-height: 398px;
-  margin: 18px -16px -12px;
-  padding: 10px 16px 12px;
-  mask-image: linear-gradient(to bottom, transparent, #000 10px, #000 calc(100% - 12px), transparent);
+  display: flex;
+  max-height: none;
+  flex-wrap: wrap;
+  gap: 8px;
+  overflow: visible;
 }
-.welcome-card > .flex > [role="group"][aria-label="Competitors"]:first-child { margin-top: -10px; }
+.welcome-card .onboarding-competitor[data-slot] {
+  width: auto;
+  height: 40px;
+  min-height: 0;
+  flex: none;
+  gap: 0;
+  padding: 0 14px 0 6px !important;
+  border-radius: 999px;
+}
+.welcome-card .onboarding-competitor [data-slot="tile-body"] { align-items: center; gap: 8px; }
+.welcome-card .onboarding-competitor [data-slot="tile-description"],
+.welcome-card .onboarding-competitor .onboarding-check { display: none; }
+.welcome-card .onboarding-competitor [data-slot="tile-icon"] > span { border-radius: 50%; }
+.welcome-card .onboarding-competitor [data-slot="tile-title"] { font-size: 14px; line-height: 20px; white-space: nowrap; }
+.welcome-card .onboarding-competitor[data-state="unchecked"] [data-slot="tile-title"] { color: var(--w-quiet); }
+.welcome-card .onboarding-competitor[data-state="unchecked"] [data-slot="tile-icon"] { opacity: 0.6; }
+.welcome-card .onboarding-competitor[data-state="checked"] [data-slot="tile-icon"] > span { border-color: transparent; }
+/* While they are being found: pills waiting in their place. */
+.welcome-card [aria-label="Finding competitors"] { display: flex; flex-wrap: wrap; gap: 8px; }
+.welcome-card [aria-label="Finding competitors"] > div { width: 132px; height: 40px; border-radius: 999px; }
+.welcome-card [aria-label="Finding competitors"] > div:nth-child(2) { width: 108px; }
+.welcome-card [aria-label="Finding competitors"] > div:nth-child(3) { width: 148px; }
+.welcome-card [aria-label="Finding competitors"] > div:nth-child(4) { width: 118px; }
+/* Adding one more is a pill of its own under them. */
+.welcome-card [role="group"][aria-label="Competitors"] ~ button.border-dashed,
+.welcome-card [aria-label="Finding competitors"] ~ button.border-dashed {
+  width: auto;
+  height: 40px;
+  align-self: flex-start;
+  padding-inline: 12px 16px;
+  border-radius: 999px;
+}
+/* The top of the page: our blue and violet glow, the one behind the composer on Home, wide and soft and fading into
+   the white page. It drifts slowly. */
+.welcome-glow {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 0;
+  height: min(46vh, 420px);
+  overflow: hidden;
+  pointer-events: none;
+  mask-image: linear-gradient(to bottom, #000, rgb(0 0 0 / 0.55) 42%, transparent);
+}
+.welcome-glow i { position: absolute; border-radius: 50%; filter: blur(72px); will-change: transform; }
+.welcome-glow i:nth-child(1) { top: -70%; left: -12%; width: 62%; height: 150%; background: linear-gradient(90deg, #c5dded 4%, #6bbbfd 45%, #1979ff); opacity: 0.28; animation: welcome-drift-a 19s ease-in-out infinite alternate; }
+.welcome-glow i:nth-child(2) { top: -80%; right: -10%; width: 58%; height: 150%; background: linear-gradient(90deg, #7e6bfd, #bf00e5 70%); opacity: 0.16; animation: welcome-drift-b 23s ease-in-out infinite alternate; }
+.welcome-glow i:nth-child(3) { top: -90%; left: 30%; width: 44%; height: 140%; background: linear-gradient(90deg, #6bbbfd, #7e6bfd); opacity: 0.18; animation: welcome-drift-c 27s ease-in-out infinite alternate; }
+@keyframes welcome-drift-a { to { transform: translate(10%, 12%) scale(1.08); } }
+@keyframes welcome-drift-b { to { transform: translate(-12%, 10%) scale(1.12); } }
+@keyframes welcome-drift-c { to { transform: translate(8%, 16%) scale(0.92); } }
+@media (prefers-reduced-motion: reduce) {
+  .welcome-glow i { animation: none; }
+}
+/* The end of the setup is marked by confetti over the whole screen; everything else stands in front of it. */
+.welcome-bar, .welcome-main, .welcome-note { position: relative; z-index: 1; }
+/* The middle of the page stays clear of it, so no piece lies across the words of the summary. */
+.welcome-confetti > div { mask-image: radial-gradient(ellipse 340px 400px at 50% 52%, transparent 0 80%, #000 100%); }
 /* The summary at the end is a list in the box, not a second box inside it. */
 .welcome-card > dl { margin-top: -10px; border: 0; border-radius: 0; }
 .welcome-card > dl > div { padding-inline: 0; }
@@ -3597,7 +3656,7 @@ p.ask-text {
 .welcome-card .onboarding-step > p { font-size: 14px; line-height: 20px; font-weight: 600; }
 .welcome-card .onboarding-step > :is([role="group"], [role="radiogroup"]) { margin-top: 10px; gap: 10px; }
 .welcome-card .onboarding-step > [role="radiogroup"]:first-child { margin-top: 0; }
-/* Where they heard of Adkin: plain answers with the words in the middle; the picked one comes up white like any other. */
+/* Where they heard of Adkin: plain answers with the words in the middle; the picked one is black like any other. */
 .welcome-card .heard-tile[data-slot],
 .welcome-card .heard-tile [data-slot="tile-body"] { justify-content: center; }
 .welcome-card .heard-tile [data-slot="tile-title"] { text-align: center; }
@@ -3613,19 +3672,22 @@ p.ask-text {
 /* A choice lies flat on the grey page until it is picked; then it turns white and comes up off the page. */
 .welcome-card :is([data-slot="tile-checkbox"], [data-slot="tile-radio"])[data-slot] {
   border-radius: 8px;
-  background: transparent;
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.1);
+  background: var(--w-rest);
+  box-shadow: none;
   transition: background-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
 }
-.welcome-card :is([data-slot="tile-checkbox"], [data-slot="tile-radio"])[data-slot]:hover { background: rgb(255 255 255 / 0.55); }
+.welcome-card :is([data-slot="tile-checkbox"], [data-slot="tile-radio"])[data-slot]:hover { background: #eeeeee; }
+/* What is picked is black, with its words, icon and mark in white. */
 .welcome-card :is([data-slot="tile-checkbox"], [data-slot="tile-radio"])[data-slot][data-state="checked"] {
-  background: #fff;
-  box-shadow: var(--w-lift);
-  transform: translateY(-1px);
+  background: var(--w-ink);
+  box-shadow: none;
+  color: #fff;
 }
+.welcome-card :is([data-slot="tile-checkbox"], [data-slot="tile-radio"])[data-state="checked"] :is([data-slot="tile-title"], [data-slot="tile-icon"], [data-slot="tile-icon"] > svg) { color: #fff !important; }
+.welcome-card :is([data-slot="tile-checkbox"], [data-slot="tile-radio"])[data-state="checked"] [data-slot="tile-description"] { color: rgb(255 255 255 / 0.66); }
+.welcome-card :is([data-slot="tile-checkbox"], [data-slot="tile-radio"])[data-state="checked"] .onboarding-check { background: #fff; box-shadow: none; color: var(--w-ink); }
 @media (prefers-reduced-motion: reduce) {
   .welcome-card :is([data-slot="tile-checkbox"], [data-slot="tile-radio"])[data-slot] { transition: none; }
-  .welcome-card :is([data-slot="tile-checkbox"], [data-slot="tile-radio"])[data-slot][data-state="checked"] { transform: none; }
 }
 .welcome-card [data-slot="tile-title"] { font-size: 16px; line-height: 22px; font-weight: 500; }
 /* Back is the arrow button left of the step's one action, as in the setup in use; the action takes the rest of the row. */
@@ -3640,7 +3702,7 @@ p.ask-text {
   background: transparent;
   box-shadow: inset 0 0 0 1px var(--w-field);
 }
-.welcome-card .flex:has(> [data-slot="icon-button"] + [data-slot="button"]) > [data-slot="icon-button"][data-slot]:hover { background: rgb(255 255 255 / 0.55); }
+.welcome-card .flex:has(> [data-slot="icon-button"] + [data-slot="button"]) > [data-slot="icon-button"][data-slot]:hover { background: var(--w-rest); }
 .welcome-card .flex:has(> [data-slot="icon-button"] + [data-slot="button"]) > [data-slot="button"][data-slot] {
   width: auto;
   flex: 1;

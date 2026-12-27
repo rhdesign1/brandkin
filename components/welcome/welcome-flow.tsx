@@ -6,6 +6,7 @@ import { useClerk, useUser } from "@clerk/nextjs";
 import { Button, DropdownMenu, IconButton, InlineAlert, TextInput } from "@wideset/react";
 import { FigmaIcon, MoreHorizontalIcon } from "@hugeicons/core-free-icons";
 import { hi } from "@/components/hugeicon";
+import { Confetti } from "@/components/onboarding-stage";
 import { ProductMark } from "@/components/product-mark";
 import { AboutStep, AssetsStep, CompetitorsStep, Footer, HeadingOut, HeardStep } from "@/components/onboarding-business";
 import { AnswerRows, answerRows } from "@/components/onboarding-bento";
@@ -15,7 +16,7 @@ import { changeBrand, draftKit, finishSetup, resetReading, startReading, useRead
 
 /*
  * The new setup, beside the one in use. It looks the way Audienceful's sign-up does (Robin's screenshots of 27 Dec):
- * everything centred on a soft grey page, a small drawing, a bold heading under it, the step under that in one narrow column,
+ * everything centred on a white page with our blue and violet glow drifting at its top, a small drawing, a bold heading under it, the step under that in one narrow column,
  * fields with a line, Back and one black button under them. Nothing else on the page but a thin line at the top with
  * the logo, the account and a menu; the number of the step stands on the bottom edge of the step's box.
  *
@@ -89,6 +90,7 @@ export function WelcomeFlow({ preview = false, clerk = false, account }: { previ
 
   return (
     <div ref={rootRef} className="adkin-flow welcome fixed inset-0 z-50 flex flex-col overflow-auto" role="dialog" aria-label="Set up your brand" data-step={step}>
+      <div className="welcome-glow" aria-hidden="true"><i /><i /><i /></div>
       <header className="welcome-bar">
         <span className="welcome-logo"><ProductMark />Adkin</span>
         {clerk ? <SignedInEmail /> : account ? <span className="truncate">{account}</span> : null}
@@ -169,6 +171,9 @@ export function WelcomeFlow({ preview = false, clerk = false, account }: { previ
           {at ? <p className="welcome-step">Step {at} of {STEPS}</p> : null}
         </div>
       </main>
+
+      {/* The last step, as in the setup in use: a short burst of confetti over the whole screen. */}
+      {step === "done" && !failed ? <div className="welcome-confetti"><Confetti /></div> : null}
 
       {/* The foot keeps its height on every step, so the steps do not move up and down between each other. */}
       <p className="welcome-note">{step === "source" ? "Adkin reads what you sell, who buys it and how you look. Every ad is made from that." : null}</p>
