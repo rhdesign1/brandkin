@@ -23,13 +23,23 @@ export const madePictures = (env: Record<string, string | undefined> = process.e
 /** Layouts whose picture runs edge to edge: it is enlarged the most, so it has to be the largest file. */
 const EDGE_TO_EDGE: FamilyId[] = ["photo_overlay", "photo_card"];
 
-/** The brand's pictures sharp enough for a layout. */
+/**
+ * A picture whose subject takes up most of it (a phone held up with its screen full of words, a laptop's screen) leaves
+ * no calm place for a line set over it. It stands beside the words instead.
+ */
+export const filled = (picture: Pick<BrandPicture, "focus">): boolean => Boolean(picture.focus && picture.focus.w * picture.focus.h >= 0.6);
+
+/** The brand's pictures a layout can show: sharp enough for it, and with room for the line where the line goes over them. */
 export function picturesFor(id: FamilyId, pictures: BrandPicture[]): BrandPicture[] {
-  const least = EDGE_TO_EDGE.includes(id) ? 900 : 560;
-  return pictures.filter((picture) => Math.min(picture.width, picture.height) >= least);
+  const over = EDGE_TO_EDGE.includes(id);
+  const least = over ? 900 : 560;
+  return pictures.filter((picture) => Math.min(picture.width, picture.height) >= least && !(over && filled(picture)));
 }
 
-export type Visuals = { screens: { src: string; label: string; feature?: string }[]; pictures: BrandPicture[] };
+/** A whole app window: large and wide, with more on it than an ad can show readably. A captured part of a page is compact. */
+export const wholeWindow = (screen: { width: number; height: number }): boolean => screen.width >= 1400 && screen.width / Math.max(1, screen.height) >= 1.2;
+
+export type Visuals = { screens: { src: string; label: string; feature?: string; width?: number; height?: number }[]; pictures: BrandPicture[] };
 
 /** What a layout that has a picture becomes for this brand: itself with one of the brand's pictures, a layout its pictures or screens can fill, or type alone. */
 export function pictured(id: FamilyId, stock: Visuals, made = madePictures()): FamilyId {
@@ -40,12 +50,12 @@ export function pictured(id: FamilyId, stock: Visuals, made = madePictures()): F
   return id === "photo_overlay" ? "poster" : "headline";
 }
 
-export type KeyedVisual = { key: string; kind: "screen" | "picture"; label: string; feature: string; src: string };
+export type KeyedVisual = { key: string; kind: "screen" | "picture"; label: string; feature: string; src: string; /** A whole app window: the ad shows one part of it up close. */ whole?: boolean };
 
 /** Short keys for the brand's pictures, so the plan can name one: S for a product screen, V for a photo or drawing. */
 export function visualKeys(stock: Visuals): KeyedVisual[] {
   return [
-    ...stock.screens.slice(0, 8).map((screen, index) => ({ key: `S${index + 1}`, kind: "screen" as const, label: screen.label, feature: screen.feature ?? "", src: screen.src })),
+    ...stock.screens.slice(0, 8).map((screen, index) => ({ key: `S${index + 1}`, kind: "screen" as const, label: screen.label, feature: screen.feature ?? "", src: screen.src, ...(screen.width && screen.height && wholeWindow({ width: screen.width, height: screen.height }) ? { whole: true } : {}) })),
     ...stock.pictures.slice(0, 8).map((picture, index) => ({ key: `V${index + 1}`, kind: "picture" as const, label: picture.label, feature: picture.feature, src: picture.src })),
   ];
 }

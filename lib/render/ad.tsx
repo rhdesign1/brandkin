@@ -242,8 +242,11 @@ const hairline = (ground: Ground, share = 0.14) => mix(ground.ink, ground.base, 
 function ScreenView({ c, screen, width, height, style }: { c: Ctx; screen: Screen; width: number; height: number; style?: CSSProperties }) {
   const focus = screen.focus ?? { x: 0, y: 0, w: 1, h: 1 };
   const shape = screen.width / screen.height;
-  // Wide enough that the focus fills the window, tall enough that the window is never empty, and no closer than the file is sharp.
-  const shown = Math.max(width, height * shape, Math.min(width / focus.w, screen.width * 1.4));
+  // A large capture shrunk to fit cannot be read at ad size: it is drawn at nine tenths of its own size or more, from the
+  // detail on, and runs off the window's edge. A phone's screen always shows whole in its phone.
+  const readable = c.spec.params.frame !== "phone" && screen.width >= 1400 ? screen.width * 0.9 : 0;
+  // Wide enough that the detail fills the window, tall enough that the window is never empty, and no closer than the file is sharp.
+  const shown = Math.max(width, height * shape, readable, Math.min(width / focus.w, screen.width * 1.4));
   const tall = shown / shape;
   // A detail wider than the window starts at its left edge, where its text starts.
   const start = focus.w * shown > width ? focus.x * shown : (focus.x + focus.w / 2) * shown - width / 2;

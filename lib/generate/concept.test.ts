@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { kitProofs, mergeProofs, proofKey, type BrandProof } from "../proof/proofs";
 import { FAMILY_IDS } from "../render/families";
-import { briefProof, chooseAlone, copySystem, lineProblem, numberSources, ownDraft, readDraft, short, statOf, vetted, vettedExtras } from "./concept";
+import { briefProof, chooseAlone, copySystem, lineProblem, looseJson, numberSources, ownDraft, readDraft, short, statOf, unsigned, vetted, vettedExtras } from "./concept";
 import { readChoice } from "./director";
 import { figureIn, labelOf, numbersIn, strayNumbers } from "./numbers";
 import { familiesFor, fitting, gapsFor, stockOf } from "./readiness";
@@ -132,3 +132,22 @@ assert.ok(!ownDraft(null, "split", 0).headlines.includes("Make 4 ads"));
   assert.deepEqual(statOf(proof, "per month-end close, down from 11 — Ledgerfen customers", null), { figure: "4 days", label: "per month-end close, down from 11", source: "" });
 }
 console.log("concept ok");
+
+// An answer cut off half way still gives its headlines; one that never held an object gives nothing.
+{
+  const cut = '{"headlines":["Reply from one inbox","Every channel, one place"],"body":"We answer faster.","items":["WhatsApp","Phone","Ema';
+  assert.deepEqual(looseJson(cut), { headlines: ["Reply from one inbox", "Every channel, one place"], body: "We answer faster.", items: ["WhatsApp", "Phone"] });
+  assert.deepEqual(readDraft(cut)?.headlines, ["Reply from one inbox", "Every channel, one place"]);
+  assert.deepEqual(readDraft('Here you go:\n```json\n{"title":"One inbox for five channels","body":"A comma, and a brace } inside a string."}\n```')?.headlines, ["One inbox for five channels"]);
+  assert.equal(readDraft("I cannot write that."), null);
+  assert.equal(looseJson('{"headlines":["Only one'), null);
+}
+
+// A post is the brand's own: a name signed under it is taken off, a dash inside a sentence stays.
+{
+  assert.equal(unsigned("I let go of my ring. The words were already in my draft.\n\n— Maya Ellis"), "I let go of my ring. The words were already in my draft.");
+  assert.equal(unsigned("We answer in minutes. - Jan Novák, Head of Support"), "We answer in minutes.");
+  assert.equal(unsigned("One inbox - five channels. We built it for support teams."), "One inbox - five channels. We built it for support teams.");
+  assert.equal(readDraft('{"headlines":["We moved every channel into one inbox"],"body":"Nothing slips now.\\n\\n— Maya Ellis"}')?.body, "Nothing slips now.");
+  assert.match(copySystem("post"), /never sign it and never name a person/);
+}

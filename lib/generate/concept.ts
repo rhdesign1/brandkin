@@ -46,7 +46,7 @@ export function copySystem(id: FamilyId, buttons: string[] = []): string {
   return [
     `You write one B2B ad. Its layout: ${family.about}. Answer with JSON only: {${fields.join(",")}}.`,
     `headlines: ${CANDIDATES} headlines for this one ad, at most ${Math.min(family.words, 14)} words each, each opening in a different way, the strongest first. Each says one thing, in concrete words the buyer uses about their own work. A headline that a competitor could print unchanged is wrong: name what is particular to this product or this buyer. Avoid two short parallel sentences of the kind "Not this. That." unless the ad's hook asks for them. No colon, no exclamation mark, no quotation marks, no emoji.`,
-    ...(id === "post" ? ["body: two or three short plain sentences that go on from the headline the way a person writes a post, at most 40 words. No hashtags and no emoji."] : family.body ? ["body: one short sentence that adds to the headline and never repeats it, at most 18 words."] : id === "poster" ? ["body: at most 12 words, or an empty string."] : []),
+    ...(id === "post" ? ["body: two or three short plain sentences that go on from the headline the way a person writes a post, at most 40 words. No hashtags and no emoji. The post is the brand's own and its name already stands above it: write as the company (we), never as a customer or an employee telling their story, never sign it and never name a person."] : family.body ? ["body: one short sentence that adds to the headline and never repeats it, at most 18 words."] : id === "poster" ? ["body: at most 12 words, or an empty string."] : []),
     ...(family.cta ? [buttons.length ? `cta: exactly one of these, as written: ${buttons.map((item) => `"${item}"`).join(", ")}. A button is a promise, so never write another.` : "cta: at most 3 words, what happens after the click."] : []),
     ...parts.map((part) => PARTS[part].rule),
     ...(family.picture ? ["picture: what the photo shows, 1 or 2 plain sentences that fit every one of the headlines: a moment the buyer lives through, who is there, where, what they do, one or two everyday objects. Real people at work, never a symbol, a metaphor or an empty room. Nothing in it carries writing and every screen faces away."] : []),
@@ -59,19 +59,64 @@ export function copySystem(id: FamilyId, buttons: string[] = []): string {
 /** A model's line as plain words: without the marks of a formatting language (struck out, bold, code) it sometimes writes in. */
 const clean = (value: unknown, max: number) => (typeof value === "string" ? value.replace(/~~[^~]*~~/g, " ").replace(/\*\*|__|`/g, "").replace(/\s+/g, " ").trim().replace(/^["'“”]+|["'“”]+$/g, "").slice(0, max).trim() : "");
 
+/**
+ * The object in a model's answer. An answer cut off before its end (it ran out of room) is read up to the last
+ * whole value: the headlines come first, so an ad is not lost because its last list stopped half way.
+ */
+export function looseJson(text: string): Record<string, unknown> | null {
+  const start = text.indexOf("{");
+  if (start < 0) return null;
+  const whole = (value: string): Record<string, unknown> | null => {
+    try {
+      const parsed = JSON.parse(value) as unknown;
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : null;
+    } catch {
+      return null;
+    }
+  };
+  const full = whole(text.slice(start, text.lastIndexOf("}") + 1));
+  if (full) return full;
+  // Walk the text once, remembering after each comma which brackets were open there.
+  const body = text.slice(start);
+  const cuts: { at: number; open: string }[] = [];
+  let open = "";
+  let quoted = false;
+  for (let at = 0; at < body.length; at += 1) {
+    const char = body[at];
+    if (quoted) {
+      if (char === "\\") at += 1;
+      else if (char === '"') quoted = false;
+    } else if (char === '"') quoted = true;
+    else if (char === "{" || char === "[") open += char;
+    else if (char === "}" || char === "]") open = open.slice(0, -1);
+    else if (char === ",") cuts.push({ at, open });
+  }
+  const close = (brackets: string) => [...brackets].reverse().map((char) => (char === "{" ? "}" : "]")).join("");
+  for (const cut of cuts.reverse().slice(0, 60)) {
+    const cutOff = whole(body.slice(0, cut.at) + close(cut.open));
+    if (cutOff) return cutOff;
+  }
+  return null;
+}
+
+/** A name signed under a post ("— Maya Ellis"): nobody the brand named said these words, so the line goes. */
+export function unsigned(body: string): string {
+  return body.replace(/(?:\s*\n|\s+)[—–-]{1,2}\s*\p{Lu}[\p{L}.'’-]+(?:\s+\p{Lu}[\p{L}.'’-]+){0,3}(?:,[^\n]{0,60})?\s*$/u, "").trim();
+}
+
 export function readDraft(text: string | null | undefined): Draft | null {
   if (!text) return null;
-  let raw: Record<string, unknown>;
-  try {
-    raw = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as Record<string, unknown>;
-  } catch {
-    return null;
-  }
-  const headlines = [...new Set((Array.isArray(raw.headlines) ? raw.headlines : [raw.headline]).map((item) => clean(item, 160)).filter(Boolean))];
+  const raw = looseJson(text);
+  if (!raw) return null;
+  // The headlines under the name asked for, or under the one a model sometimes uses instead.
+  const written = [raw.headlines, raw.headline, raw.titles, raw.title].flatMap((value) => (Array.isArray(value) ? value : [value]));
+  const headlines = [...new Set(written.map((item) => clean(item, 160)).filter(Boolean))];
   if (!headlines.length) return null;
   const scene = clean(raw.picture, 420);
   const stat = raw.stat && typeof raw.stat === "object" ? (raw.stat as Record<string, unknown>) : null;
-  return { headlines, body: clean(raw.body, 240), cta: clean(raw.cta, 32), extras: asExtras(raw), scene: scene.length >= 20 ? scene : null, statLabel: clean(stat?.label, 120) };
+  // A body keeps its line breaks until a signature under it is taken off.
+  const body = typeof raw.body === "string" ? clean(unsigned(raw.body), 240) : "";
+  return { headlines, body, cta: clean(raw.cta, 32), extras: asExtras(raw), scene: scene.length >= 20 ? scene : null, statLabel: clean(stat?.label, 120) };
 }
 
 /** Everything written on an ad. */

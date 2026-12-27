@@ -2,7 +2,7 @@ import { assetSrc } from "@/lib/asset-src";
 import type { Requirement } from "@/lib/blueprint/shape";
 import { numbersIn } from "@/lib/generate/numbers";
 import type { BrandAsset, BrandKit } from "@/lib/generate/types";
-import { pictured, visualKeys, type BrandPicture } from "@/lib/generate/visuals";
+import { pictured, visualKeys, type BrandPicture, wholeWindow } from "@/lib/generate/visuals";
 import { sourceOfProof, type BrandProof } from "@/lib/proof/proofs";
 import type { AdMedia, Screen } from "@/lib/render/design";
 import { FAMILIES, FAMILY_IDS, type FamilyId } from "@/lib/render/families";
@@ -35,7 +35,8 @@ export function stockOf(kit: BrandKit | null, proofs: BrandProof[]): Stock {
     facts,
     numbers: facts.filter((proof) => proof.kind === "number" && proof.value),
     quotes: facts.filter((proof) => proof.kind === "quote" && (proof.person || proof.company)).sort((a, b) => a.text.length - b.text.length),
-    screens: of("screenshot").map(screenOf),
+    // A compact part of the product reads at ad size; a whole app window is shown as a detail, so it comes after them.
+    screens: of("screenshot").map(screenOf).sort((a, b) => Number(wholeWindow(a)) - Number(wholeWindow(b))),
     // Words set into a picture would stand beside the ad's own headline.
     pictures: [...of("photo"), ...of("illustration")].filter((asset) => !asset.bakedText && asset.width && asset.height).map(pictureOf),
     customers: of("customer-logo").map((asset) => assetSrc(asset.key)),

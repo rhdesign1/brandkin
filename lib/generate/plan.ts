@@ -96,7 +96,7 @@ export function planAsk(input: PlanInput): string {
   return [
     input.facts,
     keyed.length ? `Facts by key:\n${keyed.map(({ key, proof }) => `${key} (${proof.kind}): ${proof.text.slice(0, 260)}`).join("\n")}` : "The brand lists no facts, so no ad may lead with a number or a quote.",
-    input.visuals?.length ? `The brand's own pictures by key:\n${input.visuals.map((item) => `${item.key} (${item.kind === "screen" ? "product screen" : "picture"}): ${item.label || "no description"}${item.feature ? `. Shows: ${item.feature}` : ""}`).join("\n")}` : "",
+    input.visuals?.length ? `The brand's own pictures by key:\n${input.visuals.map((item) => `${item.key} (${item.kind === "screen" ? "product screen" : "picture"}): ${item.label || "no description"}${item.feature ? `. Shows: ${item.feature}` : ""}${item.whole ? ". A whole app window: the ad shows one part of it up close, so prefer a compact screen where one shows the same thing" : ""}`).join("\n")}` : "",
     input.brief ? `Brief: ${input.brief}` : "",
     input.tilt ?? "",
     input.direction ? `Direction for the whole set: ${input.direction}.` : "",

@@ -5,6 +5,8 @@ import type { Ad } from "../types";
 import { toReference } from "./references";
 import type { BrandProof } from "../proof/proofs";
 import { adPrompt, planAds, streamBuild, type RunPlan } from "./run";
+import { stockOf } from "./readiness";
+import { filled, visualKeys, wholeWindow } from "./visuals";
 import { coerceBrandKit, formatById, type BrandAsset, type GeneratedVariant } from "./types";
 
 for (const key of ["OPENAI_API_KEY", "GEMINI_API_KEY", "ANTHROPIC_API_KEY", "HIGGSFIELD_API_KEY", "HF_KEY"]) delete process.env[key];
@@ -100,6 +102,30 @@ async function own() {
   // A picture read off the site waits for the person's yes, and one with words set into it never stands beside a headline.
   assert.deepEqual(layoutsOf([asset({ source: "website", verified: false })]), ["headline", "headline", "poster", "headline"]);
   assert.deepEqual(layoutsOf([asset({ bakedText: true })]), ["headline", "headline", "poster", "headline"]);
+
+  // A photo whose subject fills it (a phone held up, its screen full of words) leaves no calm place for a line over it: it stands beside the words.
+  assert.equal(filled({ focus: { x: 0.1, y: 0.05, w: 0.8, h: 0.9 } }), true);
+  assert.equal(filled({ focus: { x: 0.2, y: 0.4, w: 0.4, h: 0.4 } }), false);
+  assert.equal(filled({ focus: { x: 0.1, y: 0.1, w: 0.7, h: 0.73 } }), false);
+  assert.equal(filled({ focus: null }), false);
+  assert.deepEqual(layoutsOf([asset({ focus: { x: 0.1, y: 0.05, w: 0.8, h: 0.9 } })]), ["split", "split", "poster", "split"]);
+
+  // Ads that would be type alone take the brand's own screen or picture, until half of the set shows one.
+  const typed = (assets: BrandAsset[], more: Partial<RunPlan> = {}) => planAds(plan({ archetypeNo: 11, kit: kit(assets), ...more })).map((item) => item.layout);
+  assert.deepEqual(typed([]), ["headline", "poster", "headline", "poster"]);
+  assert.deepEqual(typed([screen]), ["ui_crop", "ui_crop", "headline", "poster"]);
+  assert.deepEqual(typed([screen, asset({})]), ["ui_crop", "split", "headline", "poster"]);
+  assert.deepEqual(typed([asset({})]), ["split", "split", "headline", "poster"]);
+  // A layout the person chose stays, and so does a set that already shows enough.
+  assert.deepEqual(typed([screen], { layouts: ["headline"] }), ["headline", "headline", "headline", "headline"]);
+  assert.deepEqual(layoutsOf([screen]), ["ui_crop", "ui_crop", "poster", "ui_crop"]);
+
+  // A whole app window is too dense to show whole: compact screens come first, and the plan is told which is which.
+  assert.deepEqual([wholeWindow({ width: 1600, height: 1000 }), wholeWindow({ width: 900, height: 700 }), wholeWindow({ width: 1500, height: 2800 })], [true, false, false]);
+  const part = asset({ key: "brand/u/screenshot-2.webp", kind: "screenshot", label: "Schedule send", width: 880, height: 620 });
+  const stock = stockOf(kit([screen, part]), []);
+  assert.deepEqual(stock.screens.map((item) => item.label), ["Schedule send", "Email editor"]);
+  assert.deepEqual(visualKeys(stock).map((item) => [item.key, item.label, item.whole ?? false]), [["S1", "Schedule send", false], ["S2", "Email editor", true]]);
 
   const made: GeneratedVariant[] = [];
   for await (const event of streamBuild({ ...plan({ references: three.slice(0, 2), kit: kit([asset({ focus: { x: 0.2, y: 0.4, w: 0.4, h: 0.4 } })]), count: 2 }), runId: "own" })) if (event.variant) made.push(event.variant);

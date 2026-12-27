@@ -4,7 +4,7 @@ import { briefProof, chooseAlone, copySystem, NO_GUARD, numberSources, ownDraft,
 import { ctaChoices, pickCta } from "@/lib/generate/cta";
 import { chooseTogether } from "@/lib/generate/director";
 import { layoutHasImage, setRule, withoutHeadline, type AdLayout } from "@/lib/generate/layouts";
-import { fitFrame, focalOf, madePictures, pictureFor, shownBy, visualKeys, type BrandPicture } from "@/lib/generate/visuals";
+import { fitFrame, focalOf, madePictures, pictureFor, picturesFor, shownBy, visualKeys, type BrandPicture } from "@/lib/generate/visuals";
 import { modelChoice } from "@/lib/generate/models";
 import { numbersIn, strayNumbers } from "@/lib/generate/numbers";
 import { picturePrompt, pictureRatio } from "@/lib/generate/picture";
@@ -19,7 +19,7 @@ import { hexColour } from "@/lib/radar/colour";
 import { quoteByline, type AdFormat, type BrandKit, type GeneratedVariant, type HookIdea, type VariantReference } from "@/lib/generate/types";
 import { mergeProofs, type BrandProof } from "@/lib/proof/proofs";
 import type { AdDesign } from "@/lib/render/design";
-import { defaultParams, FAMILIES, paramsOf, type RenderParams } from "@/lib/render/families";
+import { defaultParams, FAMILIES, paramsOf, type FamilyId, type RenderParams } from "@/lib/render/families";
 import { holds, layoutOf, showsPicture, type ZoneLayout } from "@/lib/render/layout";
 import { ARCHETYPE_FULL, ARCHETYPE_NOTE } from "@/lib/taxonomy";
 
@@ -196,7 +196,7 @@ const nth = <T,>(items: T[] | undefined, index: number): T | null => (items?.len
 export function planAds(input: Pick<RunPlan, "references" | "archetypeNo" | "found" | "layouts" | "kit" | "count" | "proofs" | "tightness" | "tilt"> & { brief?: string }, stock: Stock = stockOf(input.kit, input.proofs ?? mergeProofs(input.kit, null))): AdPlan[] {
   const count = Math.min(8, Math.max(1, input.count ?? 4));
   const fidelity = input.tightness === "looser" ? "inspired" : "close";
-  return Array.from({ length: count }, (_, index) => {
+  const plans = Array.from({ length: count }, (_, index) => {
     const reference = nth(input.references, index);
     const archetypeNo = reference?.archetypeNo ?? input.archetypeNo ?? 1;
     // Without an ad to follow, the layouts made for the type that this brand can fill, one after another.
@@ -209,6 +209,32 @@ export function planAds(input: Pick<RunPlan, "references" | "archetypeNo" | "fou
     const params = reference && follows ? paramsOf(layout, reference.built, fidelity) : defaultParams(layout);
     const places = reference && follows && fidelity === "close" ? layoutOf(reference.built.blueprint, layout) : null;
     return { reference, archetypeNo, wanted, layout, params: { ...params, ground: apartFrom(input.tilt?.colour ?? null, params.ground, input.kit) }, places };
+  });
+  // A layout the person chose, or the one ad they asked to stay close to, is left as it is.
+  const kept = (index: number) => Boolean(nth(input.layouts, index)) || (input.references.length === 1 && input.tightness !== "looser");
+  return withOwnPictures(plans, stock, kept);
+}
+
+/** Layouts that are type alone and say nothing a picture beside them would get in the way of. */
+const TYPE_ALONE: FamilyId[] = ["headline", "poster"];
+
+/**
+ * A brand that has its own screens or pictures shows them. Where fewer than half of a set would, the ads that are type
+ * alone take a layout with a place for one: the product close-up for a screen, the split for a photo or drawing.
+ */
+export function withOwnPictures(plans: AdPlan[], stock: Stock, kept: (index: number) => boolean = () => false): AdPlan[] {
+  const screen = stock.screens.length > 0;
+  const picture = picturesFor("split", stock.pictures).length > 0;
+  if (!screen && !picture) return plans;
+  const shows = (plan: AdPlan) => plan.layout === "ui_crop" || FAMILIES[plan.layout].picture;
+  let missing = Math.ceil(plans.length / 2) - plans.filter(shows).length;
+  let turn = 0;
+  return plans.map((plan, index) => {
+    if (missing <= 0 || kept(index) || !TYPE_ALONE.includes(plan.layout)) return plan;
+    missing -= 1;
+    // Screens and pictures take turns where the brand has both.
+    const layout: FamilyId = screen && (!picture || turn++ % 2 === 0) ? "ui_crop" : "split";
+    return { ...plan, layout, params: { ...defaultParams(layout), ground: plan.params.ground }, places: null };
   });
 }
 
@@ -312,7 +338,8 @@ export async function* streamBuild(input: RunPlan & {
     let draft = readDraft(composed?.text);
     // An answer that is not the JSON asked for is asked for once more, before the brand's own lines stand in.
     if (composed?.text && !draft) {
-      console.warn(`[build] the copy from ${composed.provider} could not be read, asking once more: ${composed.text.slice(0, 160)}`);
+      // Both ends are logged: an answer that starts well and cannot be read was usually cut off or closed wrongly.
+      console.warn(`[build] the copy from ${composed.provider} could not be read (${composed.text.length} characters), asking once more: ${composed.text.slice(0, 160)} … ${composed.text.slice(-160)}`);
       composed = await ask(15_000);
       draft = readDraft(composed?.text);
     }
