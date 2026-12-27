@@ -61,6 +61,7 @@ const SYSTEM = [
   "opening: how the headline should open and move, in general words, never the finished headline. When the ad follows another ad, keep to that ad's hook and headline shape; its shape is a pattern to fill with this brand's material. Two short parallel sentences (\"Not this. That.\") read as machine-written: use that shape only when it is the followed ad's own hook.",
   "visual: the key of the brand's own picture the ad shows, such as S2 or V1, or an empty string for an ad that shows none. These are real pictures of the product, shown as they are. Take the picture that shows what the ad says, and build the angle on what that picture really shows: never promise in words what the picture beside them does not show. Use each picture for one ad while there are more.",
   "scene: only for a layout with a generated picture, otherwise an empty string. What the picture shows so the claim is seen at a glance: who, where, doing what, with one or two telling objects, as a photo editor briefs a photographer, in one or two sentences. Follow the kind of picture the followed ad uses. Real work in a real place for this buyer; no symbol or metaphor, no posed stock scene of people smiling at a laptop, and nobody holding their head or rubbing their eyes to act out stress. Nothing in it carries writing and every screen faces away.",
+  "For an ad that shows a made object, scene is that object instead, and it is always given: one thing, or a few of the same thing, that stands for what this ad says, the way a product designer would have it built and shot alone in a studio. Say what it is, what it is made of, its colours and one telling detail, in one sentence of at most 40 words. Take something from the buyer's world or from the old way of doing the job that anyone knows at a glance: for a tool that replaces handwritten notes, a small pile of crumpled sticky notes. Never a person or a part of one, never an office or a desk scene, never a screen, a phone or a laptop, never a logo, and nothing with writing on it. Every such ad of a set takes a different object, and its angle is one the object makes clear.",
   "An ad speaks to a kind of buyer, never to a company by name: a customer's name may stand as proof and is never the one addressed, unless the brief names the company to reach. When the followed ad's hook drops a name, address the buyer's role instead.",
   "The ads are seen side by side, so each takes a different angle: one the cost of the problem, one the result, one how it works, one the proof. When the brief asks for one specific message, every ad keeps it and they differ in the angle onto it.",
   "Answer for every ad, in the order given, counted from 0.",
@@ -83,10 +84,14 @@ const SCHEMA = {
   },
 };
 
-export type PlanAd = { family: FamilyId; type: number; reference: ReferenceAd | null; /** Which of the brand's own pictures the layout shows. */ shows?: "screen" | "picture" | null };
+export type PlanAd = { family: FamilyId; type: number; reference: ReferenceAd | null; /** Which of the brand's own pictures the layout shows. */ shows?: "screen" | "picture" | "object" | null };
 export type PlanInput = { brief: string; facts: string; proofs: BrandProof[]; ads: PlanAd[]; tilt?: string | null; direction?: string | null; /** The brand's own pictures, by key. */ visuals?: KeyedVisual[]; /** Pictures are made by an image model. */ made?: boolean; /** How the brand's own ads look, for the set to keep. */ house?: string | null };
 
-const SHOWS = { screen: "It shows one of the brand's product screens, in a frame: name which in visual, an S key.", picture: "It shows one of the brand's own pictures: name which in visual, a V key." };
+const SHOWS = {
+  screen: "It shows one of the brand's product screens, in a frame: name which in visual, an S key.",
+  picture: "It shows one of the brand's own pictures: name which in visual, a V key.",
+  object: "It shows one made picture of a single object on the brand's colour, and nothing else: say which object in scene.",
+};
 
 /** Short keys for the proofs, so the plan can name one without copying it. */
 export const proofKeys = (proofs: BrandProof[]) => proofs.slice(0, 12).map((proof, index) => ({ key: `P${index + 1}`, proof }));
@@ -127,8 +132,8 @@ export function readPlan(value: unknown, input: PlanInput): (AdAngle | null)[] {
       angle,
       proofId: keyed.find(({ key }) => key === line(row.proof, 8).toUpperCase())?.proof.id ?? null,
       opening: line(row.opening, 300) || null,
-      scene: FAMILIES[ad.family].picture && !ad.shows && input.made !== false && scene.length >= 20 ? scene : null,
-      visual: ad.shows ? input.visuals?.find((item) => item.key === line(row.visual, 6).toUpperCase() && item.kind === ad.shows)?.key ?? null : null,
+      scene: (ad.shows === "object" || (FAMILIES[ad.family].picture && !ad.shows && input.made !== false)) && scene.length >= 20 ? scene : null,
+      visual: ad.shows && ad.shows !== "object" ? input.visuals?.find((item) => item.key === line(row.visual, 6).toUpperCase() && item.kind === ad.shows)?.key ?? null : null,
     };
   });
 }

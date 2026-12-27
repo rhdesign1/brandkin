@@ -99,7 +99,8 @@ export async function POST(request: Request) {
       // The first version that made this brief decides which library ads it follows.
       const order = new Map(versions.map((row, index) => [row.id, index]));
       const refs = ads.filter((ad) => ad.brief_id === brief.id && ad.refs.length).sort((a, b) => (order.get(a.version_id) ?? 99) - (order.get(b.version_id) ?? 99))[0]?.refs ?? [];
-      await addEvalAds(await makeBrief({ version, brief, refs, userId }));
+      // The tester may ask for a whole set of four, as the app makes one: one ad in four shows a made object.
+      await addEvalAds(await makeBrief({ version, brief, refs, userId, ...(actor.runner && body.ads === 4 ? { ads: 4 } : {}) }));
       return Response.json({ ok: true });
     }
     return Response.json({ error: "Unknown action." }, { status: 400 });

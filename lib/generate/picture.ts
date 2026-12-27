@@ -61,6 +61,34 @@ export function cleanScene(text: string | null | undefined, kit: BrandKit | null
   return line.length >= 20 ? line.slice(0, 420) : null;
 }
 
+/** What the object is made to look like: a soft render for software, a studio photo for a brand that sells a thing one can hold. */
+const OBJECT_LOOK = {
+  render: "Soft 3D render with matte and glossy materials.",
+  photo: "Photoreal studio picture with fine material detail.",
+};
+
+/** The ground an object stands on, in words an image model follows: the very colour the ad would stand on. */
+export type ObjectGround = { base: string; /** The colours a gradient washes over its base. */ wash?: string[]; dark?: boolean };
+
+/**
+ * The prompt for a made object: one thing that stands for what the ad says, alone on the brand's colour, with the top of
+ * the frame left calm for the ad's line. Never people, never a place, never writing.
+ */
+export function objectPrompt(scene: string, look: keyof typeof OBJECT_LOOK, ground: ObjectGround, accent: string | null, kit: BrandKit | null): string {
+  const shown = (cleanScene(scene, kit) ?? scene).replace(/[.\s]+$/, "");
+  const wash = ground.wash?.slice(0, 2) ?? [];
+  return [
+    OBJECT_LOOK[look],
+    `${shown}.`,
+    accent ? `Its colours are quiet and neutral, with one part of it in ${accent}.` : "",
+    wash.length
+      ? `The background is one smooth, soft gradient that fills the whole frame edge to edge: ${ground.base} washed with pale ${wash.join(" and ")}, a little deeper toward the bottom, with a soft glow behind the subject; no visible horizon.`
+      : `The background is one smooth colour (${ground.base}) that fills the whole frame edge to edge${ground.dark ? ", with a faint warm glow on the floor under the subject" : ""}; the floor and the wall are the same colour, with no visible horizon.`,
+    "Soft studio light from the top left and a soft shadow under the subject. One subject only, centred in the lower two thirds of the frame. The top third of the frame is empty, calm background and nothing else.",
+    "No text, no letters, no numbers, no logos, no people, no hands, no screens, no frame or border.",
+  ].filter(Boolean).join(" ");
+}
+
 /** The prompt for an ad's picture. `scene` comes with the ad's copy; without one it shows the buyer at work. */
 export function picturePrompt(scene: string | null, id: FamilyId, params: Pick<RenderParams, "anchor">, kit: BrandKit | null, places: ZoneLayout | null = null): string {
   // In the places of a followed ad the picture stays calm where that ad sets its line on it, and is a plain close view where it sets none.

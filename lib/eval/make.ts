@@ -57,18 +57,19 @@ function choiceOf(version: VersionRow) {
   }
 }
 
-export function makeBrief(input: { version: VersionRow; brief: EvalBrief; refs: string[]; userId: string }): Promise<EvalAdRow[]> {
+export function makeBrief(input: { version: VersionRow; brief: EvalBrief; refs: string[]; userId: string; /** A whole set, as the app makes one, where the tester asks for it: some things only show in a set of four. */ ads?: number }): Promise<EvalAdRow[]> {
   return withModels(choiceOf(input.version), () => makeWith(input));
 }
 
-async function makeWith(input: { version: VersionRow; brief: EvalBrief; refs: string[]; userId: string }): Promise<EvalAdRow[]> {
+async function makeWith(input: { version: VersionRow; brief: EvalBrief; refs: string[]; userId: string; ads?: number }): Promise<EvalAdRow[]> {
   const { version, brief, userId } = input;
+  const count = input.ads === 4 ? 4 : ADS_PER_BRIEF;
   const { kit, proofs } = brandOf(brief, version);
   const formats = brief.formats.map(formatById);
   const kept = input.refs.length ? await pickedStarts(userId, input.refs) : null;
   const { references, words } = kept?.references.length
     ? kept
-    : await libraryStarts({ brief: brief.text, kit, stock: stockOf(kit, proofs), format: formats[0], request: { goal: null, archetypeNo: brief.type }, count: ADS_PER_BRIEF, seed: brief.id });
+    : await libraryStarts({ brief: brief.text, kit, stock: stockOf(kit, proofs), format: formats[0], request: { goal: null, archetypeNo: brief.type }, count, seed: brief.id });
   const refs = references.map((item) => item.id);
   const guard = guardFor(words, kit, brief.text);
   const keepImage = (url: string) => keepPicture(userId, url);
@@ -76,7 +77,7 @@ async function makeWith(input: { version: VersionRow; brief: EvalBrief; refs: st
   const started = Date.now();
   const made: { variant: GeneratedVariant; slot: number; ms: number }[] = [];
   const { spend } = await metered(async () => {
-    for await (const event of streamBuild({ brief: brief.text, kit, proofs, formats, count: ADS_PER_BRIEF, runId: `eval-${Date.now().toString(36)}`, references, tightness: "match", archetypeNo: brief.type, found: true, guard, keepImage })) {
+    for await (const event of streamBuild({ brief: brief.text, kit, proofs, formats, count, runId: `eval-${Date.now().toString(36)}`, references, tightness: "match", archetypeNo: brief.type, found: true, guard, keepImage })) {
       if (event.phase === "done" && event.variant) made.push({ variant: event.variant, slot: event.index, ms: Date.now() - started });
     }
   });

@@ -4,11 +4,13 @@ import { briefProof, chooseAlone, copySystem, NO_GUARD, numberSources, ownDraft,
 import { ctaChoices, pickCta } from "@/lib/generate/cta";
 import { chooseTogether } from "@/lib/generate/director";
 import { layoutHasImage, setRule, withoutHeadline, type AdLayout } from "@/lib/generate/layouts";
-import { fitFrame, focalOf, madePictures, pictureFor, picturesFor, shownBy, visualKeys, type BrandPicture } from "@/lib/generate/visuals";
+import { fitFrame, focalOf, madeObjects, madePictures, pictureFor, picturesFor, shownBy, visualKeys, type BrandPicture } from "@/lib/generate/visuals";
 import { modelChoice } from "@/lib/generate/models";
 import { numbersIn, strayNumbers } from "@/lib/generate/numbers";
-import { picturePrompt, pictureRatio } from "@/lib/generate/picture";
+import { objectPrompt, picturePrompt, pictureRatio, type ObjectGround } from "@/lib/generate/picture";
 import { dnaOf, planSet, type AdAngle } from "@/lib/generate/plan";
+import { brandGradients } from "@/lib/generate/paint";
+import { calmTone } from "@/lib/generate/picture-tone";
 import { composeText, generateSupportingImage, providerStatus } from "@/lib/generate/providers";
 import { familiesFor, fitting, mediaFor, personOf, stockOf, type Stock } from "@/lib/generate/readiness";
 import type { ReferenceAd } from "@/lib/generate/references";
@@ -17,7 +19,8 @@ import { darkGround, palette, type Ground } from "@/lib/generate/templates";
 import type { Tilt } from "@/lib/radar/category";
 import { hexColour } from "@/lib/radar/colour";
 import { quoteByline, type AdFormat, type BrandKit, type GeneratedVariant, type HookIdea, type HouseStyle, type VariantReference } from "@/lib/generate/types";
-import { houseGrounds, houseLine, houseOf, houseWords } from "@/lib/generate/house";
+import { apart, houseGrounds, houseLine, houseOf, houseWords } from "@/lib/generate/house";
+import { luminance } from "@/lib/generate/kit-shape";
 import { mergeProofs, type BrandProof } from "@/lib/proof/proofs";
 import type { AdDesign } from "@/lib/render/design";
 import { defaultParams, FAMILIES, paramsOf, type FamilyId, type RenderParams } from "@/lib/render/families";
@@ -177,7 +180,7 @@ export type RunPlan = {
 };
 
 /** `wanted` is the layout of the ad it follows; `layout` the one the brand can fill. */
-export type AdPlan = { reference: ReferenceAd | null; archetypeNo: number; wanted: AdLayout; layout: AdLayout; params: RenderParams; /** Where the followed ad has its parts, when it was read and the new ad stays close to it. */ places: ZoneLayout | null };
+export type AdPlan = { reference: ReferenceAd | null; archetypeNo: number; wanted: AdLayout; layout: AdLayout; params: RenderParams; /** Where the followed ad has its parts, when it was read and the new ad stays close to it. */ places: ZoneLayout | null; /** The ad shows a made picture of one object on the brand's colour. */ object?: boolean; /** The ad it is where no such picture can be made. */ instead?: AdPlan };
 
 /** The colour an ad stands on, as people would name it. */
 function groundColour(ground: Ground, kit: BrandKit | null): string | null {
@@ -214,7 +217,35 @@ export function planAds(input: Pick<RunPlan, "references" | "archetypeNo" | "fou
   // A layout the person chose, or the one ad they asked to stay close to, is left as it is.
   const kept = (index: number) => Boolean(nth(input.layouts, index)) || (input.references.length === 1 && input.tightness !== "looser");
   const house = houseOf(input.kit);
-  return inHouseLook(withOwnPictures(plans, stock, kept, house?.picture ?? null), house, input.tilt?.colour ?? null, input.kit);
+  return withMadeObjects(inHouseLook(withOwnPictures(plans, stock, kept, house?.picture ?? null), house, input.tilt?.colour ?? null, input.kit), kept, input.kit);
+}
+
+/** Layouts that show a picture or a screen. */
+const SHOWS_PICTURE: FamilyId[] = ["ui_crop", "split", "stack", "photo_overlay", "photo_card"];
+
+/** Made objects are on, and there is a model to make them. */
+const objectsOn = () => madeObjects() && providerStatus().image !== "mock";
+
+/**
+ * One ad in four shows a made picture of a single object that stands for what the ad says, on the brand's own colour,
+ * with the line over its calm top. An ad that is type alone gives its place first, so the brand's real screens stay in
+ * the set; where there is none, the last ad that shows one does. Numbers, quotes, lists and tables are never given up.
+ */
+export function withMadeObjects(plans: AdPlan[], kept: (index: number) => boolean, kit: BrandKit | null, on = objectsOn()): AdPlan[] {
+  const wanted = on ? Math.floor(plans.length / 4) : 0;
+  if (!wanted) return plans;
+  const free = plans.map((_, index) => index).filter((index) => !kept(index));
+  const order = [...free.filter((index) => TYPE_ALONE.includes(plans[index].layout)).reverse(), ...free.filter((index) => SHOWS_PICTURE.includes(plans[index].layout)).reverse()];
+  const slots = order.slice(0, wanted);
+  const house = houseOf(kit);
+  // Without a look of its own to keep, the object stands on the brand's gradient where it has one, else on its page; a second one on the other ground.
+  const cycle: Ground[] = brandGradients(kit).length ? ["full", "page"] : ["page", "dark"];
+  return plans.map((plan, index) => {
+    const turn = slots.indexOf(index);
+    if (turn < 0) return plan;
+    const params: RenderParams = { ...defaultParams("photo_overlay"), anchor: "top", ground: house ? plan.params.ground : cycle[turn % cycle.length], align: house?.align ?? "left", upper: plan.params.upper };
+    return { ...plan, layout: "photo_overlay", params, places: null, object: true, instead: plan };
+  });
 }
 
 /**
@@ -330,7 +361,7 @@ export async function* streamBuild(input: RunPlan & {
       brief: input.brief,
       facts: brandFacts(input.kit, proofs),
       proofs: stock.facts,
-      ads: plans.map((plan) => ({ family: plan.layout, type: plan.archetypeNo, reference: plan.reference, shows: shownBy(plan.layout, layoutHasImage(plan.layout), stock) })),
+      ads: plans.map((plan) => ({ family: plan.layout, type: plan.archetypeNo, reference: plan.reference, shows: plan.object ? "object" as const : shownBy(plan.layout, layoutHasImage(plan.layout), stock) })),
       visuals: keyed,
       made,
       tilt: input.tilt?.line ?? null,
@@ -338,10 +369,20 @@ export async function* streamBuild(input: RunPlan & {
       house: house ? houseLine(house) : null,
     }, PLAN_MS).catch(() => null);
 
+  // An object nobody described cannot be made: that ad is what it would have been without one.
+  const settled = planned.then((angles) => {
+    plans.forEach((plan, index) => {
+      if (!plan.object || !plan.instead || angles?.[index]?.scene) return;
+      plans[index] = plan.instead;
+      layouts[index] = plan.instead.layout;
+    });
+    return angles;
+  });
+
   async function write(index: number): Promise<Written> {
+    const angle = (await settled)?.[index] ?? null;
     const plan = plans[index];
     const { layout } = plan;
-    const angle = (await planned)?.[index] ?? null;
     const buttons = ctaChoices(input.kit, input.brief, plan.archetypeNo);
     const own = { ...ownDraft(input.kit, layout, index), cta: pickCta(null, buttons) };
     const said = angle?.angle ?? null;
@@ -353,9 +394,10 @@ export async function* streamBuild(input: RunPlan & {
     const stat = layout === "stat" ? (asked && index === 0 ? asked : numbers.find((item) => item.id === angle?.proofId) ?? nth(numbers, index)) : null;
     const proof = stock.facts.find((item) => item.id === angle?.proofId) ?? null;
     const ask = (timeoutMs: number) => composeText(
-      copySystem(layout, buttons),
+      copySystem(layout, buttons, !plan.object),
       [
         adPrompt(input, plan, index, plans.length, angle, proof),
+        plan.object && angle?.scene ? `The ad shows one made picture and nothing else: ${angle.scene.replace(/[.\s]+$/, "")}. The headline goes with that object: it may name it or play on it, and it never speaks of anything else in a picture.` : "",
         seen ? `Beside the words the ad shows the brand's own ${seen.kind === "screen" ? "product screen" : "picture"}: ${seen.label}${seen.feature ? ` (${seen.feature})` : ""}. The words go with what it shows and never describe something it does not show.` : "",
         angle ? "" : setRule(layouts, index),
         stat ? `The ad is this fact: "${stat.text}". Its number, ${stat.value}, stands very large, and stat.label reads on from it. The headlines are one more line under the two: they say what the fact means for the buyer's work, and repeat neither the number nor the words of the fact. Someone who reads only the number, the label and that line must know what was measured: where the fact's own words leave it out (which work took the days, what rose by the percent), the label names it, and if the label cannot, the headline does. ${stat.value} is the only number shown large: where the plan speaks of another number of the same fact, the label and the line still say what ${stat.value} measures.` : "",
@@ -373,7 +415,7 @@ export async function* streamBuild(input: RunPlan & {
     }
     const headlines = draft ? vetted(draft.headlines, layout, allowed, guard) : [];
     if (draft && !headlines.length) console.warn("[build] every headline broke a rule, the brand's own line is used");
-    if (!draft || !headlines.length) return { ...own, extras: vettedExtras(own.extras, allowed, guard), writer: null, stat, quote: null, angle: said, visual: angle?.visual ?? null };
+    if (!draft || !headlines.length) return { ...own, extras: vettedExtras(own.extras, allowed, guard), scene: angle?.scene ?? own.scene, writer: null, stat, quote: null, angle: said, visual: angle?.visual ?? null };
     const fine = (line: string) => vetted([line], layout, allowed, guard).length > 0;
     return {
       ...draft,
@@ -404,8 +446,28 @@ export async function* streamBuild(input: RunPlan & {
 
   // Every card gets its own picture, drawn from what the card says. It starts with the copy and runs while the headline is chosen.
   const noImage = { url: null, provider: "mock" as const, prompt: "" };
-  async function picture(index: number, scene: string | null, places: ZoneLayout | null, shown = false, own: BrandPicture | null = null): Promise<{ url: string | null; provider: string; prompt: string }> {
+  // A soft render for a brand shown by its screens, a studio photo for one shown by photos of a thing one can hold.
+  const objectLook = stock.screens.length >= stock.pictures.filter((item) => item.kind === "photo").length ? "render" : "photo";
+  const objectGround = (ground: Ground): ObjectGround => {
+    const colors = palette(input.kit, ground);
+    if (ground === "dark") return { base: darkGround(colors), dark: true };
+    if (ground === "page") return { base: colors.bg, dark: luminance(colors.bg) < 0.3 };
+    const [gradient] = colors.ground ? brandGradients(input.kit) : [];
+    return gradient ? { base: gradient.base, wash: gradient.colors } : { base: colors.groundBase ?? colors.accent };
+  };
+  async function picture(index: number, scene: string | null, places: ZoneLayout | null, shown = false, own: BrandPicture | null = null): Promise<{ url: string | null; provider: string; prompt: string; /** A made object's calm top, light or dark. */ plain?: "light" | "dark" | null }> {
     const { layout, params } = plans[index];
+    if (plans[index].object) {
+      if (!scene || status.image === "mock") return noImage;
+      const ground = objectGround(params.ground);
+      const { accent } = palette(input.kit, params.ground);
+      // One part of the object takes the brand's accent, unless it would stand on that very colour.
+      const prompt = objectPrompt(scene, objectLook, ground, apart(accent, ground.base) < 60 ? null : accent, input.kit);
+      const making = generateSupportingImage(prompt, pictureRatio(layout, params, input.formats, null))
+        .then(async (made) => ({ ...made, plain: made.url ? await calmTone(made.url) : null, url: made.url && input.keepImage ? await input.keepImage(made.url) : made.url, prompt }))
+        .catch((error) => { console.error("[build] object picture failed:", error); return noImage; });
+      return Promise.race([making, beat(Math.max(0, left())).then(() => noImage)]);
+    }
     // The brand's own picture is shown as it is. Nothing is made beside it or in its place.
     if (own) return layoutHasImage(layout) || shown ? { url: own.src, provider: "brand", prompt: "" } : noImage;
     // A layout without a picture still gets one where the ad it follows has a place that will show it.
@@ -418,14 +480,15 @@ export async function* streamBuild(input: RunPlan & {
   }
 
   const one = async function* (index: number): AsyncGenerator<BuildEvent> {
-    const { reference, archetypeNo, layout, params } = plans[index];
     yield { index, phase: "headline", status: phaseLabel("headline") };
     const draft = await written[index];
+    // Read once the ad is written: an ad planned around a made object may by now be the ad it was before.
+    const { reference, archetypeNo, layout, params, object } = plans[index];
     yield { index, phase: "copy", status: phaseLabel("copy") };
     // An ad about named channels or tools shows those. Any other gets a picture of the moment it is about.
-    const named = !keyed.length && draft.headlines.some((line) => adIcons(line, layout, input.kit).length);
+    const named = !object && !keyed.length && draft.headlines.some((line) => adIcons(line, layout, input.kit).length);
     // Which of the brand's pictures this ad shows: where the layout has none of its own, one for the place the followed ad has.
-    const own = layout === "ui_crop" ? null : pictureFor(layoutHasImage(layout) ? layout : "split", stock, index, draft.visual ?? null);
+    const own = object || layout === "ui_crop" ? null : pictureFor(layoutHasImage(layout) ? layout : "split", stock, index, draft.visual ?? null);
     const { quote, stat } = draft;
     const face = quote && personOf(quote.proof, stock);
     const post = layout === "post" ? { name: input.kit?.name ?? "", role: "" } : null;
@@ -452,7 +515,13 @@ export async function* streamBuild(input: RunPlan & {
     const image = icons.length ? noImage : await (early ?? picture(index, draft.scene, roomy, shown, own));
     yield { index, phase: "review", status: phaseLabel("review") };
     const places = held(headline, Boolean(image.url) || icons.length > 0);
-    const design: AdDesign = { family: layout, params: media.screen ? { ...params, frame: fitFrame(params.frame, media.screen) } : params, ...(places ? { layout: places } : {}), extras, media };
+    // The object did not come: the ad is type alone on the same ground, which its words already fit.
+    const bare = Boolean(object) && !image.url;
+    const family: AdLayout = bare ? "poster" : layout;
+    const drawn: RenderParams = bare ? { ...defaultParams("poster"), ground: params.ground, align: params.align, upper: params.upper } : params;
+    // The words stand on the object's calm top as they are, in the ink that reads there.
+    if (object && image.url && image.plain) media.plain = image.plain;
+    const design: AdDesign = { family, params: media.screen ? { ...drawn, frame: fitFrame(drawn.frame, media.screen) } : drawn, ...(places ? { layout: places } : {}), extras, media };
     const body = withoutHeadline(draft.body, headline);
     // Which proofs the finished ad stands on, worked out from what it says rather than asked for.
     const said = numbersIn(wordsOf({ headline, body, cta: draft.cta, extras: design.extras }).join(" . ")).map((item) => item.value);
@@ -468,11 +537,11 @@ export async function* streamBuild(input: RunPlan & {
       cta: draft.cta,
       format,
       ...(input.formats.length > 1 ? { formats: input.formats } : {}),
-      colors: palette(input.kit, params.ground),
+      colors: palette(input.kit, drawn.ground),
       imagePrompt: image.prompt,
       imageUrl: image.url,
       design,
-      layout,
+      layout: family,
       ...(icons.length ? { icons } : {}),
       ...(draft.headlines.length > 1 && !quote ? { lines: draft.headlines.filter((line) => line !== headline) } : {}),
       ...(quote ? { quoteBy: quoteByline({ text: quote.text, name: quote.proof.person, role: quote.proof.role, company: quote.proof.company }) } : {}),

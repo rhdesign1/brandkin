@@ -20,6 +20,12 @@ export type BrandPicture = {
 /** Pictures made by an image model are off unless someone turns them on. */
 export const madePictures = (env: Record<string, string | undefined> = process.env): boolean => env.MADE_PICTURES === "on";
 
+/**
+ * One ad in four shows a made picture of a single object that stands for what the ad says, on the brand's own colour:
+ * never people, never an office. On unless someone turns it off.
+ */
+export const madeObjects = (env: Record<string, string | undefined> = process.env): boolean => env.MADE_OBJECTS !== "off";
+
 /** Layouts whose picture runs edge to edge: it is enlarged the most, so it has to be the largest file. */
 const EDGE_TO_EDGE: FamilyId[] = ["photo_overlay", "photo_card"];
 

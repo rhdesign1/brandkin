@@ -33,8 +33,8 @@ const isPart = (slot: Slot): slot is keyof typeof PARTS => slot in PARTS;
 export const CANDIDATES = 6;
 
 /** The rules for one layout. What the ad is about comes in the other message. */
-export function copySystem(id: FamilyId, buttons: string[] = []): string {
-  const family = FAMILIES[id];
+export function copySystem(id: FamilyId, buttons: string[] = [], /** The writer says what the photo shows. Not where the picture is already decided. */ pictured = true): string {
+  const family = { ...FAMILIES[id], picture: FAMILIES[id].picture && pictured };
   const parts = family.slots.filter(isPart);
   const fields = [
     `"headlines":[${Array.from({ length: CANDIDATES }, () => '""').join(",")}]`,
