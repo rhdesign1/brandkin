@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useClerk, useUser } from "@clerk/nextjs";
-import { Button, InlineAlert, TextInput } from "@wideset/react";
-import { Alert02Icon, ArrowLeft01Icon, FigmaIcon, Loading03Icon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { Button, DropdownMenu, IconButton, InlineAlert, TextInput } from "@wideset/react";
+import { Alert02Icon, ArrowLeft01Icon, FigmaIcon, Loading03Icon, MoreHorizontalIcon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { Hi, hi } from "@/components/hugeicon";
 import { ProductMark } from "@/components/product-mark";
 import { AboutStep, AssetsStep, CompetitorsStep, HeadingOut, type ReadingState } from "@/components/onboarding-business";
@@ -151,7 +151,18 @@ export function WelcomeFlow({ preview = false, clerk = false }: { preview?: bool
 
   return (
     <div ref={rootRef} className="adkin-flow welcome fixed inset-0 z-50 flex flex-col overflow-auto" role="dialog" aria-label="Set up your brand" data-step={step}>
-      <header className="welcome-bar">{clerk ? <Account /> : <span>Preview</span>}</header>
+      <header className="welcome-bar">
+        <DropdownMenu>
+          <DropdownMenu.Trigger asChild>
+            <IconButton type="button" icon={MoreIcon} aria-label="Setup options" size="sm" preset="ghost" variant="secondary" />
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Content align="end">
+            {step !== "source" ? <DropdownMenu.Item onSelect={changeSite}>Read a different site</DropdownMenu.Item> : null}
+            <DropdownMenu.Item onSelect={() => router.push("/")}>Leave setup</DropdownMenu.Item>
+            {clerk ? <SignOutItem /> : null}
+          </DropdownMenu.Content>
+        </DropdownMenu>
+      </header>
 
       <main className="welcome-main">
         <div key={step === "about" ? `about${question}` : step} className="welcome-stack" data-wide={step === "profile" || undefined}>
@@ -212,7 +223,6 @@ export function WelcomeFlow({ preview = false, clerk = false }: { preview?: bool
             {step === "source" ? null : <button type="button" onClick={goBack}><Hi icon={ArrowLeft01Icon} size={14} />{step === "done" ? "Review again" : "Back"}</button>}
             {step !== "source" && at ? <span aria-hidden="true">·</span> : null}
             {at ? <span>Step {at} of {STEPS}</span> : null}
-            {kit && step === "profile" ? <><span aria-hidden="true">·</span><button type="button" onClick={changeSite}>Read a different site</button></> : null}
           </p>
         </div>
       </main>
@@ -259,15 +269,18 @@ function ReadPill({ reading, found }: { reading: ReadingState; found: Found }) {
   );
 }
 
-/** The one line at the top: whose account this is, and the way out of it. Only rendered under Clerk's provider. */
-function Account() {
+const MoreIcon = hi(MoreHorizontalIcon);
+
+/** Whose account this is, and the way out of it, in the menu behind the three dots. Only rendered under Clerk's provider. */
+function SignOutItem() {
   const { user } = useUser();
   const { signOut } = useClerk();
   const email = user?.primaryEmailAddress?.emailAddress;
   return (
     <>
-      {email ? <span className="truncate">{email}</span> : null}
-      <button type="button" onClick={() => void signOut({ redirectUrl: "/sign-in" })}>Sign out</button>
+      <DropdownMenu.Separator />
+      {email ? <DropdownMenu.Item disabled>{email}</DropdownMenu.Item> : null}
+      <DropdownMenu.Item onSelect={() => void signOut({ redirectUrl: "/sign-in" })}>Sign out</DropdownMenu.Item>
     </>
   );
 }

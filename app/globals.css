@@ -3303,7 +3303,10 @@ p.ask-text {
   --w-faint: #8d8d8d;
   --w-line: #e0e0e0;
   --w-field: #cdcdcd;
-  background: #fff;
+  --w-page: #f5f5f5;
+  /* What is picked comes off the page: white, with a soft shadow under it. */
+  --w-lift: 0 0 0 1px rgb(0 0 0 / 0.06), 0 1px 2px rgb(0 0 0 / 0.06), 0 6px 16px rgb(0 0 0 / 0.08);
+  background: var(--w-page);
   color: var(--w-ink);
 }
 .welcome-bar {
@@ -3314,7 +3317,7 @@ p.ask-text {
   justify-content: flex-end;
   gap: 16px;
   padding-inline: 20px;
-  border-bottom: 1px solid #efefef;
+  border-bottom: 1px solid #e6e6e6;
   font-size: 13px;
   line-height: 18px;
   color: var(--w-quiet);
@@ -3534,12 +3537,24 @@ p.ask-text {
   min-height: 44px;
   height: auto;
   padding: 10px 12px;
-  border-radius: 6px;
-  background: #fff;
-  box-shadow: inset 0 0 0 1px var(--w-field);
 }
-.welcome-card :is([data-slot="tile-checkbox"], [data-slot="tile-radio"]):not(.onboarding-competitor)[data-slot]:hover { background: #fafafa; }
-.welcome-card :is([data-slot="tile-checkbox"], [data-slot="tile-radio"]):not(.onboarding-competitor)[data-slot][data-state="checked"] { box-shadow: inset 0 0 0 1.5px var(--w-ink); }
+/* A choice lies flat on the grey page until it is picked; then it turns white and comes up off the page. */
+.welcome-card :is([data-slot="tile-checkbox"], [data-slot="tile-radio"])[data-slot] {
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.1);
+  transition: background-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+.welcome-card :is([data-slot="tile-checkbox"], [data-slot="tile-radio"])[data-slot]:hover { background: rgb(255 255 255 / 0.55); }
+.welcome-card :is([data-slot="tile-checkbox"], [data-slot="tile-radio"])[data-slot][data-state="checked"] {
+  background: #fff;
+  box-shadow: var(--w-lift);
+  transform: translateY(-1px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .welcome-card :is([data-slot="tile-checkbox"], [data-slot="tile-radio"])[data-slot] { transition: none; }
+  .welcome-card :is([data-slot="tile-checkbox"], [data-slot="tile-radio"])[data-slot][data-state="checked"] { transform: none; }
+}
 .welcome-card [data-slot="tile-title"] { font-size: 15px; line-height: 20px; font-weight: 500; }
 /* The step's own Back button gives way to the link under the card. */
 .welcome-card .flex:has(> [data-slot="icon-button"] + [data-slot="button"]) > [data-slot="icon-button"] { display: none; }
