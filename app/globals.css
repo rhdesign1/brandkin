@@ -3290,3 +3290,282 @@ p.ask-text {
   white-space: nowrap;
   pointer-events: none;
 }
+
+/*
+ * The new setup (/onboarding/next), after audienceful.com: a quiet warm page, one centred column between two hairlines,
+ * large light headings, pills. The values are read from that site's stylesheet: page #fdfcfc, ink #1c1917, quiet text
+ * #777169, soft surfaces #f5f3f1, lines at 6 % of the ink, headings at weight 400 with -0.03em, 16 px cards.
+ */
+.welcome {
+  --w-page: #fdfcfc;
+  --w-ink: #1c1917;
+  --w-muted: #777169;
+  --w-soft: #f5f3f1;
+  --w-line: #1c19170f;
+  --w-ring: 0 0 0 0.5px rgb(0 0 0 / 0.125), 0 1px 1px rgb(0 0 0 / 0.04), 0 2px 4px rgb(0 0 0 / 0.04);
+  background: var(--w-page);
+  color: var(--w-ink);
+}
+.welcome-frame {
+  position: relative;
+  display: flex;
+  min-height: 100%;
+  max-width: 1120px;
+  flex-direction: column;
+  margin-inline: auto;
+  border-inline: 1px solid var(--w-line);
+}
+.welcome-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  height: 56px;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-inline: 24px;
+  border-bottom: 1px solid var(--w-line);
+  background: color-mix(in srgb, var(--w-page) 86%, transparent);
+  backdrop-filter: blur(10px);
+}
+/* Where the bar's line meets the frame's: a small dot, as on the site this is drawn after. */
+.welcome-bar::before,
+.welcome-bar::after {
+  content: "";
+  position: absolute;
+  bottom: -2px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--w-ink);
+}
+.welcome-bar::before { left: -2px; }
+.welcome-bar::after { right: -2px; }
+.welcome-steps {
+  display: flex;
+  gap: 22px;
+  font-size: 14px;
+  line-height: 20px;
+  color: rgb(28 25 23 / 0.4);
+}
+.welcome-steps li[data-done] { color: rgb(28 25 23 / 0.7); }
+.welcome-steps li[aria-current] { color: var(--w-ink); font-weight: 500; }
+@media (max-width: 860px) {
+  .welcome-steps { display: none; }
+}
+.welcome-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  padding: 64px 24px 88px;
+  animation: welcome-in 0.5s ease both;
+}
+@keyframes welcome-in {
+  from { opacity: 0; transform: translateY(12px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .welcome-main { animation: none; }
+}
+.welcome-column {
+  display: flex;
+  width: 100%;
+  max-width: 520px;
+  flex-direction: column;
+  gap: 24px;
+}
+.welcome-column[data-wide] { max-width: 760px; }
+/* Over the brand as it was read, the heading is centred like the card under it. */
+.welcome-column[data-wide] > .welcome-title { text-align: center; }
+.welcome-title h1 {
+  font-size: 40px;
+  line-height: 1.08;
+  font-weight: 400;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.welcome-title p {
+  margin-top: 12px;
+  font-size: 18px;
+  line-height: 1.45;
+  color: var(--w-muted);
+  text-wrap: balance;
+}
+
+/* The first screen: the address of the site, and nothing in its way. */
+.welcome-hero {
+  display: flex;
+  width: 100%;
+  max-width: 760px;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+  padding-top: 6vh;
+  text-align: center;
+}
+.welcome-hero .welcome-title h1 {
+  font-size: clamp(44px, 6.4vw, 76px);
+  line-height: 1.05;
+}
+.welcome-hero .welcome-title p {
+  max-width: 560px;
+  margin: 16px auto 0;
+  font-size: 19px;
+}
+.welcome-eyebrow {
+  display: inline-flex;
+  height: 28px;
+  align-items: center;
+  padding-inline: 12px;
+  border-radius: 999px;
+  background: var(--w-soft);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--w-muted);
+}
+.welcome-url {
+  display: flex;
+  width: 100%;
+  max-width: 560px;
+  height: 60px;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 10px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: var(--w-ring);
+  transition: box-shadow 0.15s;
+}
+.welcome-url:focus-within { box-shadow: 0 0 0 1px var(--w-ink), 0 0 0 4px rgb(28 25 23 / 0.08); }
+.welcome-url [data-slot="text-input"][data-slot="text-input"] {
+  height: 48px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: 0;
+}
+.welcome-url [data-slot="text-input-input"] { font-size: 16px; }
+.welcome-url [data-slot="button"] {
+  height: 48px;
+  flex: none;
+  padding-inline: 20px;
+  font-size: 15px;
+}
+.welcome-url[data-quiet] { height: 52px; padding-block: 2px; }
+.welcome-reads {
+  display: grid;
+  width: 100%;
+  margin-top: 36px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--w-line);
+  text-align: left;
+}
+.welcome-reads li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 20px 20px 0;
+  border-left: 1px solid var(--w-line);
+}
+.welcome-reads li:first-child { border-left: 0; padding-left: 0; }
+.welcome-reads p { font-size: 15px; line-height: 22px; font-weight: 500; }
+.welcome-reads span { font-size: 14px; line-height: 20px; color: var(--w-muted); }
+@media (max-width: 640px) {
+  .welcome-reads { grid-template-columns: 1fr; }
+  .welcome-reads li { border-left: 0; padding-left: 0; }
+  .welcome-url { height: auto; flex-direction: column; align-items: stretch; padding: 8px; border-radius: 24px; }
+}
+
+/* A step: one white card on the page. Its heading is the old steps' own, set the new way. */
+.welcome-card {
+  padding: 28px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: var(--w-ring);
+}
+.welcome-card h1 {
+  font-size: 30px;
+  line-height: 1.12;
+  font-weight: 400;
+  letter-spacing: -0.03em;
+}
+.welcome-card h1 + p { color: var(--w-muted); }
+
+/* The site being read, in view on every step. */
+.welcome-strip {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px 12px 12px;
+  border-radius: 16px;
+  background: var(--w-soft);
+}
+.welcome-strip-mark {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.125);
+  color: var(--w-muted);
+}
+.welcome-strip-mark img { width: 100%; height: 100%; padding: 7px; object-fit: contain; }
+.welcome-strip[data-state="ready"] .welcome-strip-mark { color: var(--w-ink); }
+.welcome-strip-host,
+.welcome-strip-stage {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.welcome-strip-host { font-size: 15px; line-height: 20px; font-weight: 500; }
+.welcome-strip-stage { font-size: 13px; line-height: 18px; color: var(--w-muted); }
+.welcome-strip-found { display: flex; flex: none; align-items: center; gap: 12px; }
+.welcome-strip-found i {
+  width: 18px;
+  height: 18px;
+  margin-left: -5px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px var(--w-soft), inset 0 0 0 0.5px rgb(0 0 0 / 0.12);
+  animation: welcome-in 0.4s ease both;
+}
+.welcome-strip-found i:first-child { margin-left: 0; }
+.welcome-strip-found b {
+  max-width: 120px;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.welcome-strip-steps { display: flex; flex: none; gap: 4px; }
+.welcome-strip-steps li {
+  width: 18px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgb(28 25 23 / 0.12);
+  transition: background 0.3s;
+}
+.welcome-strip-steps li[data-state="done"] { background: var(--w-ink); }
+.welcome-strip-steps li[data-state="now"] { background: var(--w-ink); animation: welcome-now 1.1s ease-in-out infinite; }
+@keyframes welcome-now {
+  50% { opacity: 0.3; }
+}
+@media (max-width: 640px) {
+  .welcome-strip-found { display: none; }
+}
+
+/* The brand as it was read, at the width of the wide column. */
+.welcome-brand { display: flex; justify-content: center; }
+.welcome-answers,
+.welcome-actions {
+  width: 100%;
+  max-width: 520px;
+  margin-inline: auto;
+}

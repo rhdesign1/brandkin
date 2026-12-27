@@ -23,7 +23,7 @@ export type Found = {
   visual?: VisualStyle;
 };
 
-type Panel = "brand" | "colors" | "type" | "buttons" | "buyers" | "products" | "positioning" | "visual";
+export type Panel = "brand" | "colors" | "type" | "buttons" | "buyers" | "products" | "positioning" | "visual";
 
 const EditIcon = hi(PencilEdit02Icon);
 const AddIcon = hi(Add01Icon);
@@ -400,7 +400,7 @@ const PANEL_TITLE: Record<Panel, string> = {
   visual: "Look of the images",
 };
 
-function EditPanel({ panel, kit, onChange, onClose }: { panel: Panel | null; kit: BrandKit; onChange: (kit: BrandKit) => void; onClose: () => void }) {
+export function EditPanel({ panel, kit, onChange, onClose }: { panel: Panel | null; kit: BrandKit; onChange: (kit: BrandKit) => void; onClose: () => void }) {
   return (
     <PanelFrame
       title={panel ? PANEL_TITLE[panel] : ""}
