@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, useState, type ChangeEvent, type DragEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type DragEvent, type ReactNode } from "react";
 import {
   Button,
   Card,
@@ -736,6 +736,9 @@ export function CompetitorsStep({ kit, onChange, onBack, onNext }: { kit: BrandK
   }
 
   const confirmed = competitors.filter((item) => item.state === "confirmed").length;
+  // How many were there when the list first showed.
+  const arrived = useRef(0);
+  if (!arrived.current && competitors.length) arrived.current = competitors.length;
   // Waiting rows stand only while there is nothing to show: once companies are listed, the list is what there is.
   const loading = state === "loading" && !competitors.length;
   return (
@@ -749,9 +752,11 @@ export function CompetitorsStep({ kit, onChange, onBack, onNext }: { kit: BrandK
       {message ? <InlineAlert className="mt-ws-12" status="info" persistent message={message} /> : null}
       {competitors.length ? (
         <div className="mt-[28px] grid max-h-[376px] gap-ws-5 overflow-y-auto" role="group" aria-label="Competitors">
-          {competitors.map((item) => (
+          {competitors.map((item, index) => (
             <Tile.Checkbox
               key={item.name}
+              // Its place in the first showing, for a look that brings them in one after another; one added later comes at once.
+              style={{ "--i": index < arrived.current ? index : 0 } as CSSProperties}
               icon={logoIcon(item.name, item.domain)}
               title={item.name}
               description={item.domain || (item.libraryAds ? `${item.libraryAds} ads in the library` : undefined)}
