@@ -55,15 +55,18 @@ export function domainName(domain: string): string {
 }
 
 /** The same question, for the first few only: a short answer that comes back fast, to show while the whole list is still on its way. */
-const FIRST_PROMPT = SUGGEST_PROMPT.replace("Give 10 to 12, the closest first, each with one short reason a buyer would compare them.", "Give only the 4 closest, the closest first, each with one short reason a buyer would compare them.");
+const FIRST_PROMPT = SUGGEST_PROMPT
+  .replace("Give 10 to 12, the closest first, each with one short reason a buyer would compare them.", "Give only the 4 closest, the closest first. Leave the reason out: only the name and the domain.")
+  .replace('JSON only: {"competitors":[{"name":"","domain":"example.com","reason":""}]}', 'JSON only: {"competitors":[{"name":"","domain":"example.com"}]}');
 
 /**
  * Ask the copy model for competitors. Returns an empty list when no model is configured, never invented placeholders.
  * `first` asks for the four closest only, with little thinking, so they can be shown at once.
  */
 export async function suggestCompetitors(kit: BrandKit, first = false): Promise<{ competitors: Omit<Competitor, "libraryAds">[]; provider: string }> {
-  // Thinking tokens count against the output budget, so leave room for them and the list.
-  const composed = await composeText(first ? FIRST_PROMPT : SUGGEST_PROMPT, profileBrief(kit), first ? { json: true, maxOutputTokens: 4096, thinking: "LOW", timeoutMs: 25_000 } : { json: true, maxOutputTokens: 16384 }).catch(() => null);
+  // Thinking tokens count against the output budget, so leave room for them and the list. The first few get 45 s in
+  // all: of any limit, 20 s are kept back for the fallback model, and with less the first model was cut off after 5 s.
+  const composed = await composeText(first ? FIRST_PROMPT : SUGGEST_PROMPT, profileBrief(kit), first ? { json: true, maxOutputTokens: 4096, thinking: "LOW", timeoutMs: 45_000 } : { json: true, maxOutputTokens: 16384 }).catch(() => null);
   // "mock" only when no model is configured; a configured model that failed is "error".
   if (!composed?.text || composed.provider === "mock") return { competitors: [], provider: copyBackend() === "mock" ? "mock" : "error" };
   try {
