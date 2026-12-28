@@ -70,6 +70,19 @@ function BarButton({ label, icon, onClick }: { label: string; icon: ReturnType<t
   );
 }
 
+/** An ad the person sent along. A click opens it large: in place where the page holds it, else in the library or the Radar. */
+function SentAd({ ad }: { ad: AskAttachment }) {
+  const href = ad.id.startsWith("radar-") ? `/radar?ad=${encodeURIComponent(ad.id.slice(6))}` : `/?ad=${encodeURIComponent(ad.id)}`;
+  return (
+    <Link href={href} title={ad.company} aria-label={`Open the ${ad.company} ad`} className="ask-sent" onClick={(event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+      if (openHere(ad.id)) event.preventDefault();
+    }}>
+      <RefThumb src={ad.thumb} company={ad.company} className="ask-thumb" />
+    </Link>
+  );
+}
+
 function PastChats({ chats, current }: { chats: AskChat[]; current: string | null }) {
   return (
     <DropdownMenu>
@@ -265,7 +278,7 @@ export function AskTalk({ page = false }: { page?: boolean }) {
             <div key={message.id} className="ask-you">
               {message.attached.length ? (
                 <div className="flex gap-ws-3">
-                  {message.attached.map((ad) => <span key={ad.id} title={ad.company}><RefThumb src={ad.thumb} company={ad.company} className="ask-thumb" /></span>)}
+                  {message.attached.map((ad) => <SentAd key={ad.id} ad={ad} />)}
                 </div>
               ) : null}
               <p className="ask-bubble">{message.text}</p>
