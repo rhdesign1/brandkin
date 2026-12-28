@@ -26,7 +26,13 @@ export type AdExtras = {
   event?: { title: string; when: string; where: string };
   post?: { name: string; role: string };
   note?: { title: string; detail: string };
+  /**
+   * A line chart drawn from one true number: the brand's line goes up or down to it, beside the way things were, which
+   * stays level. No other value is on it, so it shows nothing the number does not say.
+   */
+  chart?: Chart;
 };
+export type Chart = { /** The number at the end of the brand's line, as the fact gives it. */ figure: string; /** What it measures. */ label: string; /** What the level line is: how it was before. */ base: string; shape: "up" | "down" };
 
 export type Screen = { src: string; width: number; height: number; focus: Box | null };
 /** Pictures the brand gave us. The generated one stays in the ad's imageUrl. */
@@ -143,6 +149,8 @@ export function asExtras(value: unknown): AdExtras {
   if (post && line(post.name, 60)) out.post = { name: line(post.name, 60), role: line(post.role, 80) };
   const note = record(raw.note);
   if (note && line(note.title, 60)) out.note = { title: line(note.title, 60), detail: line(note.detail, 90) };
+  const chart = record(raw.chart);
+  if (chart && line(chart.figure, 16)) out.chart = { figure: line(chart.figure, 16), label: line(chart.label, 60), base: line(chart.base, 40), shape: chart.shape === "down" ? "down" : "up" };
   return out;
 }
 

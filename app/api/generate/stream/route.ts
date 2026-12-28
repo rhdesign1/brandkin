@@ -40,6 +40,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
 export async function POST(request: Request) {
+  const began = Date.now();
   const actor = await generationActor();
   if ("error" in actor) return Response.json({ error: actor.error }, { status: actor.status });
   const body = (await request.json().catch(() => ({}))) as {
@@ -125,7 +126,7 @@ export async function POST(request: Request) {
         if (shown.length) send({ references: shown.map(referenceOf) });
         if (houseOf(kit)) send({ house: true });
         const made: { copy: string; image: string }[] = [];
-        for await (const event of streamBuild({ ...plan, keepImage: (url) => keepPicture(actor.userId, url) })) {
+        for await (const event of streamBuild({ ...plan, startedAt: began, keepImage: (url) => keepPicture(actor.userId, url) })) {
           if (event.phase === "done" && event.variant) made.push(event.variant.providers);
           if (event.phase === "done" && event.variant && generationId) {
             const logId = await logVariant(generationId, event.index, event.variant);

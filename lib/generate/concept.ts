@@ -3,7 +3,7 @@ import { namesCompany, sharesWording } from "@/lib/generate/leak";
 import { labelOf, numbersIn, strayNumbers } from "@/lib/generate/numbers";
 import type { BrandKit } from "@/lib/generate/types";
 import { sourceOfProof, type BrandProof } from "@/lib/proof/proofs";
-import { asExtras, siteOf, splitFigure, type AdExtras } from "@/lib/render/design";
+import { asExtras, siteOf, splitFigure, type AdExtras, type Chart } from "@/lib/render/design";
 import { FAMILIES, type FamilyId, type Slot } from "@/lib/render/families";
 
 /** What one ad says: asked for as a whole from the copy model, checked here, and written from the brand's own lines when no model answers. */
@@ -148,6 +148,8 @@ export function vetted(headlines: string[], id: FamilyId, sources: string[], gua
 export function vettedExtras(extras: AdExtras, sources: string[], guard: Guard): AdExtras {
   const fine = (value: unknown) => wordsOf({ headline: "", extras: value as AdExtras }).every((line) => !lineProblem(line, sources, guard));
   const out: AdExtras = { ...extras };
+  // A chart is drawn from a fact by the code that builds the ad. One a writer made up is not a chart of anything.
+  delete out.chart;
   if (out.items) {
     const items = out.items.filter(fine);
     if (items.length >= 3) out.items = items;
@@ -218,6 +220,21 @@ export function briefProof(brief: string): BrandProof | null {
 }
 
 /** An ad from the brand's own lines, for when the copy model does not answer. Never the person's request. */
+/** Words in a fact that say its number went down. Anything else is drawn going up. */
+const WENT_DOWN = /\b(decreas|reduc|fewer|less|lower|drop|declin|cut|down|shorter|sav)\w*/i;
+
+/**
+ * A fact as a line chart: its number at the end of the brand's line, what it measures, and the level it started from.
+ * Null when nothing says what the number measures: a line to a bare number says nothing.
+ */
+export function chartOf(proof: BrandProof, label: string | undefined, kit: BrandKit | null): Chart | null {
+  const stat = statOf(proof, label, kit);
+  // Words, not the number said again.
+  if (!stat.figure || stat.label.replace(stat.figure, "").replace(/[^\p{L}]/gu, "").length < 3) return null;
+  const name = kit?.name?.trim() ?? "";
+  return { figure: stat.figure, label: stat.label, base: name && name.length <= 14 ? `Before ${name}` : "Before", shape: WENT_DOWN.test(`${proof.text} ${stat.label}`) ? "down" : "up" };
+}
+
 export function ownDraft(kit: BrandKit | null, id: FamilyId, index: number): Draft {
   const name = kit?.name || "The product";
   const business = kit?.business;

@@ -21,7 +21,13 @@ export type LayoutZone = {
   heavy: boolean;
   upper: boolean;
 };
-export type ZoneLayout = { /** Width over height of the canvas the zones were read on. */ ratio: number; zones: LayoutZone[] };
+export type ZoneLayout = {
+  /** Width over height of the canvas the zones were read on. */
+  ratio: number;
+  zones: LayoutZone[];
+  /** Shapes of canvas, width over height, in which these places did not hold the ad. There it is drawn as its family, and the other sizes keep the places. */
+  not?: number[];
+};
 
 const ROLES: readonly ZoneRole[] = [
   "eyebrow", "headline", "subhead", "body", "cta", "logo", "stat", "stat_label", "source", "quote", "attribution", "ui_shot", "photo",
@@ -78,7 +84,8 @@ export function asLayout(value: unknown): ZoneLayout | null {
       upper: item.upper === true,
     }];
   });
-  return zones.some((zone) => zone.role === "headline" || zone.role === "quote" || zone.role === "stat") ? { ratio, zones } : null;
+  const not = (Array.isArray(raw.not) ? raw.not : []).filter((item): item is number => typeof item === "number" && item > 0.3 && item < 3).slice(0, 8);
+  return zones.some((zone) => zone.role === "headline" || zone.role === "quote" || zone.role === "stat") ? { ratio, zones, ...(not.length ? { not } : {}) } : null;
 }
 
 /** The part of a canvas, from top to bottom, that text may use: all of it, or on a tall ad what the app that shows it leaves uncovered. */
@@ -90,6 +97,7 @@ const liveRatio = (ratio: number) => ratio / (band(ratio).bottom - band(ratio).t
  * may use: a story's is nearly a 4:5 ad, so the two can follow one another. Further apart, shares of a canvas mean something else.
  */
 export function near(layout: ZoneLayout, width: number, height: number): boolean {
+  if (layout.not?.some((ratio) => Math.abs(ratio - width / height) < 0.005)) return false;
   return Math.abs(Math.log(liveRatio(width / height) / liveRatio(layout.ratio))) <= Math.log(1.32);
 }
 
@@ -116,7 +124,7 @@ export type Part = { kind: PartKind; /** Font size to start from, in pixels. */ 
 /** Texts that stand under one another and move together when one of them grows. */
 export type Group = { room: Px; anchor: "top" | "bottom"; align: "left" | "center" | "right"; under: Under; parts: Part[] };
 export type Mark = { kind: "logo" | "cta" | "note"; box: Px; align: "left" | "center" | "right"; under: Under };
-export type Shot = { kind: "picture" | "screen" | "person"; box: Px; /** It runs to an edge of the ad. */ bleed: boolean };
+export type Shot = { /** A chart is drawn on the ad's own ground: nothing stands on it and no veil is laid over it. */ kind: "picture" | "screen" | "person" | "chart"; box: Px; /** It runs to an edge of the ad. */ bleed: boolean };
 export type Panel = { box: Px; tone: "accent" | "muted" };
 /** Darkening of a picture where text stands on it. `reach` is how far into the picture the text goes, as a share of it. */
 export type Scrim = { box: Px; side: "top" | "bottom" | "all"; reach: number };
@@ -135,6 +143,8 @@ export type Content = {
   note: boolean;
   event: boolean;
   picture: boolean;
+  /** A chart drawn from one of the brand's numbers stands where the followed ad has its picture. */
+  chart: boolean;
   screen: boolean;
   person: boolean;
   /** How long the texts are, in letters: a place is taken only when the words fit it at a size worth reading. */
@@ -159,6 +169,7 @@ export function contentOf(said: Said): Content {
   const stat = family === "stat" ? extras.stat : undefined;
   const event = family === "announcement" ? extras.event : undefined;
   const note = family === "photo_card" ? extras.note : undefined;
+  const chart = Boolean(extras.chart) && FAMILIES[family].picture;
   return {
     family,
     headline: stat ? Boolean(stat.label && said.headline && said.headline !== stat.label) : Boolean(said.headline),
@@ -173,7 +184,8 @@ export function contentOf(said: Said): Content {
     event: Boolean(event?.when || event?.where),
     // Never beside a customer's words: a made photo of a person there passes for the person quoted. And never beside the
     // brand's own screen, which is the picture of such an ad.
-    picture: said.picture && family !== "quote" && family !== "ui_crop",
+    picture: said.picture && !chart && family !== "quote" && family !== "ui_crop",
+    chart,
     screen: family === "ui_crop" && Boolean(media.screen),
     person: family === "quote" && Boolean(media.person),
     chars: { headline: said.headline.length, body: said.body.length, label: (stat?.label || said.headline).length },
@@ -266,9 +278,10 @@ function attempt(layout: ZoneLayout, content: Content, canvas: Canvas, corner0: 
   const taken = new Set<LayoutZone>();
   const put = (zone: LayoutZone | null, kind: Shot["kind"]): boolean => {
     if (!zone) return false;
-    const box = surface(zone.box);
+    // A chart keeps the margins text keeps; a picture may run to the edge.
+    const box = kind === "chart" ? inside(px(zone.box)) : surface(zone.box);
     taken.add(zone);
-    shots.push({ kind, box, bleed: box.x <= 0 || box.y <= 0 || box.x + box.w >= W || box.y + box.h >= H });
+    shots.push({ kind, box, bleed: kind !== "chart" && (box.x <= 0 || box.y <= 0 || box.x + box.w >= W || box.y + box.h >= H) });
     return true;
   };
   const byline = of("attribution")[0] ?? null;
@@ -282,7 +295,19 @@ function attempt(layout: ZoneLayout, content: Content, canvas: Canvas, corner0: 
   }
   const open = (...roles: ZoneRole[]) => of(...roles).filter((zone) => !taken.has(zone));
   // A layout built around a picture is nothing without it: the family has its own way to do without.
-  if (FAMILIES[content.family].picture && !content.picture) return no("no picture");
+  if (FAMILIES[content.family].picture && !content.picture && !content.chart) return no("no picture");
+  // A number and its label that the followed ad sets at its chart are part of the chart: the new one takes their room too,
+  // down to the foot of the text above it.
+  const withFigure = (zone: LayoutZone | null): LayoutZone | null => {
+    if (!zone) return null;
+    const { box } = zone;
+    const own = of("stat", "stat_label").filter((item) => item.box.x < box.x + box.w && item.box.x + item.box.w > box.x && item.box.y + item.box.h > box.y - 0.1 && item.box.y < box.y + box.h + 0.1);
+    const above = of("headline", "quote", "subhead", "body").filter((item) => item.box.y + item.box.h / 2 < box.y).map((item) => item.box.y + item.box.h);
+    const top = Math.min(box.y, Math.max(Math.min(box.y, ...own.map((item) => item.box.y)), ...above));
+    const bottom = Math.max(box.y + box.h, ...own.map((item) => item.box.y + item.box.h));
+    return { ...zone, box: { ...box, y: top, h: bottom - top } };
+  };
+  if (content.chart && !put(withFigure(largest(open("illustration", "photo"))), "chart") && !put(withFigure(largest(open("ui_shot", "device"))), "chart")) return no("no place for the chart");
   // The brand's screen is the one picture of its ad, so it takes the largest place for any picture.
   if (content.screen && !put(largest(open(...PICTURES)), "screen")) return no("no place for the screen");
   if (content.picture && !put(largest(open("photo", "illustration")), "picture") && !put(largest(open("ui_shot", "device")), "picture") && FAMILIES[content.family].picture) return no("no place for the picture");
@@ -417,7 +442,7 @@ function attempt(layout: ZoneLayout, content: Content, canvas: Canvas, corner0: 
   // What a thing stands on: the topmost picture or field of colour that holds most of it.
   const layers: { box: Px; under: Under; screen: boolean }[] = [
     ...panels.map((panel) => ({ box: panel.box, under: panel.tone as Under, screen: false })),
-    ...shots.filter((shot) => shot.kind !== "person").map((shot) => ({ box: shot.box, under: "photo" as Under, screen: shot.kind === "screen" })),
+    ...shots.filter((shot) => shot.kind !== "person" && shot.kind !== "chart").map((shot) => ({ box: shot.box, under: "photo" as Under, screen: shot.kind === "screen" })),
   ];
   const below = (box: Px) => layers.findLast((layer) => across(layer.box, box) * down(layer.box, box) >= 0.6 * box.w * box.h) ?? null;
   const scrims: Scrim[] = [];
@@ -525,7 +550,7 @@ function attempt(layout: ZoneLayout, content: Content, canvas: Canvas, corner0: 
   const kept = [...groups.map((group) => group.room), ...marks.map((mark) => mark.box)];
   const empty = (strip: Px) => kept.every((box) => across(box, strip) * down(box, strip) === 0);
   for (const shot of shots) {
-    if (shot.kind === "person") continue;
+    if (shot.kind === "person" || shot.kind === "chart") continue;
     const box = shot.box;
     const [right, bottom] = [box.x + box.w, box.y + box.h];
     if (box.y > 0 && box.y < 0.1 * H && empty({ x: box.x, y: 0, w: box.w, h: box.y })) { box.h += box.y; box.y = 0; }

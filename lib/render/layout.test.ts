@@ -10,7 +10,7 @@ const read = (change: Record<string, unknown> = {}): Blueprint => {
 };
 const canvas: Canvas = { w: 1080, h: 1350, u: 10.8, pad: { top: 69, right: 69, bottom: 69, left: 69 } };
 const content = (more: Partial<Content> = {}): Content => ({
-  family: "stack", headline: true, body: true, cta: true, eyebrow: false, stat: false, source: false, byline: false, note: false, event: false, picture: true, screen: false, person: false,
+  family: "stack", headline: true, body: true, cta: true, eyebrow: false, stat: false, source: false, byline: false, note: false, event: false, picture: true, chart: false, screen: false, person: false,
   chars: { headline: 48, body: 90, label: 0 }, ...more,
 });
 const zone = (id: string, role: string, box: [number, number, number, number], type: unknown = null, align = "left") => ({ id, role, left: box[0], top: box[1], right: box[2], bottom: box[3], z: 1, align, anchor: "top", colorRole: "fg", type });

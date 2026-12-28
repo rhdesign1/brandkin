@@ -23,7 +23,7 @@ export function editGroups(variant: GeneratedVariant): EditGroup[] {
   const main: EditField[] = [];
   const groups: EditGroup[] = [{ title: null, fields: main }];
   const group = (title: string, fields: EditField[]) => { groups.push({ title, fields }); };
-  const { stat, quote, note, before, after, table, items, details, messages, event, post, eyebrow } = extras;
+  const { stat, quote, note, before, after, table, items, details, messages, event, post, eyebrow, chart } = extras;
 
   if ((family === "announcement" || family === "cover") && eyebrow !== undefined) main.push(field("eyebrow", "Small label", eyebrow));
   if (family === "stat" && stat) {
@@ -36,6 +36,7 @@ export function editGroups(variant: GeneratedVariant): EditGroup[] {
   // The card takes the button's place.
   if (cta && !(family === "photo_card" && note)) main.push(field("cta", "Button", variant.cta));
 
+  if (chart && FAMILIES[family].picture) group("Chart", [field("chart.figure", "Number", chart.figure), field("chart.label", "What it measures", chart.label), field("chart.base", "The level line", chart.base)]);
   switch (family) {
     case "quote":
       if (quote) group("Who said it", [field("quote.name", "Name", quote.name), field("quote.role", "Role", quote.role), field("quote.company", "Company", quote.company)]);
@@ -95,7 +96,7 @@ export function withField(variant: GeneratedVariant, id: string, value: string):
   }
   const next: AdDesign = { ...design, extras: put(design.extras, id.split("."), value) as AdExtras };
   // Another number is not the one that was verified.
-  if (id === "stat.figure") delete next.proofs;
+  if (id === "stat.figure" || id === "chart.figure") delete next.proofs;
   return { design: next };
 }
 

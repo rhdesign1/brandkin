@@ -84,13 +84,14 @@ const SCHEMA = {
   },
 };
 
-export type PlanAd = { family: FamilyId; type: number; reference: ReferenceAd | null; /** Which of the brand's own pictures the layout shows. */ shows?: "screen" | "picture" | "object" | null };
+export type PlanAd = { family: FamilyId; type: number; reference: ReferenceAd | null; /** Which of the brand's own pictures the layout shows. */ shows?: "screen" | "picture" | "object" | "chart" | null };
 export type PlanInput = { brief: string; facts: string; proofs: BrandProof[]; ads: PlanAd[]; tilt?: string | null; direction?: string | null; /** The brand's own pictures, by key. */ visuals?: KeyedVisual[]; /** Pictures are made by an image model. */ made?: boolean; /** How the brand's own ads look, for the set to keep. */ house?: string | null };
 
 const SHOWS = {
   screen: "It shows one of the brand's product screens, in a frame: name which in visual, an S key.",
   picture: "It shows one of the brand's own pictures: name which in visual, a V key.",
   object: "It shows one made picture of a single object on the brand's colour, and nothing else: say which object in scene.",
+  chart: "In place of a picture it shows a simple line chart of one of the brand's numbers: choose that number as its proof, a different one for each such ad, and build the angle on what the change means. It has no scene.",
 };
 
 /** Short keys for the proofs, so the plan can name one without copying it. */

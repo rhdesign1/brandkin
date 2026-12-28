@@ -23,7 +23,7 @@ const answer = (variant: GeneratedVariant, check: AdCheck, missing: { missingFon
 /** The ad a new one follows: its picture for the critic and its words to keep out. */
 async function followed(userId: string, basedOn: VariantReference | null | undefined) {
   if (!basedOn) return { words: [], follows: null };
-  const { references, words } = await pickedStarts(userId, [basedOn.href?.startsWith("/radar") ? `radar-${basedOn.id}` : basedOn.id]).catch(() => ({ references: [], words: [] }));
+  const { references, words } = await pickedStarts(userId, [basedOn.href?.startsWith("/radar") ? `radar-${basedOn.id}` : basedOn.id], false).catch(() => ({ references: [], words: [] }));
   const picture = references[0]?.storageKey ? await storedPicture({ storageKey: references[0].storageKey }).catch(() => null) : null;
   return { words, follows: words[0] ? { picture: picture?.bytes ?? null, source: words[0] } : null };
 }

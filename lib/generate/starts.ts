@@ -1,8 +1,12 @@
-import { knownBlueprints } from "@/lib/blueprint/store";
+import { readOne } from "@/lib/blueprint/batch";
+import { readable } from "@/lib/blueprint/plan";
+import type { Blueprint } from "@/lib/blueprint/shape";
+import { knownBlueprints, type BlueprintRow } from "@/lib/blueprint/store";
 import { embed } from "@/lib/embed";
 import { defaultFilters } from "@/lib/filters";
 import { pickedRadarReferences } from "@/lib/generate/competitor-refs";
 import type { Guard } from "@/lib/generate/concept";
+import { judgeReady } from "@/lib/generate/judge";
 import { namesCompany, namesOf, type LeakSource } from "@/lib/generate/leak";
 import type { Stock } from "@/lib/generate/readiness";
 import { pickReferences, readBlueprint, toReference, type AdRequest, type ReferenceAd } from "@/lib/generate/references";
@@ -12,12 +16,28 @@ import { supabaseConfigured } from "@/lib/auth";
 import type { Tilt } from "@/lib/radar/category";
 import { canOpenAd } from "@/lib/search";
 import { loadAds } from "@/lib/store";
+import type { Ad } from "@/lib/types";
 import { supabaseRest } from "@/lib/supabase-rest";
 
 /** The ads a run may start from: the ones the person picked, or the library's best for a type. */
 
+/** Reading a picture takes about 15 seconds. The person picked this very ad, so the run waits for it, but no longer than this. */
+const READ_WAIT_MS = 26_000;
+
+/**
+ * How a picked library ad is built. One nobody has read yet is read now: without it the new ads could follow only its
+ * tags, and an ad tagged "before / after" that is one line over a chart came back as two columns of points.
+ */
+export async function builtOf(ad: Ad, known: Map<string, BlueprintRow>, read: typeof readOne = readOne): Promise<Blueprint | null> {
+  const kept = readBlueprint(known.get(ad.id));
+  // A reading a person marked as wrong stays wrong: it is not asked for again here.
+  if (kept || known.get(ad.id)?.status === "wrong" || known.get(ad.id)?.status === "rejected") return kept;
+  if (!readable([ad]).length || !judgeReady()) return null;
+  return Promise.race([read(ad, known, READ_WAIT_MS), new Promise<null>((resolve) => setTimeout(() => resolve(null), READ_WAIT_MS + 2_000))]).catch(() => null);
+}
+
 /** Ads the person picked, each lending its structure: library ids, and `radar-<id>` for competitors' ads. In the picked order. */
-export async function pickedStarts(userId: string, ids: string[]): Promise<{ references: ReferenceAd[]; words: LeakSource[] }> {
+export async function pickedStarts(userId: string, ids: string[], /** Read now how an unread ad is built. Off where only its picture and words are wanted. */ readNow = true): Promise<{ references: ReferenceAd[]; words: LeakSource[] }> {
   if (!ids.length) return { references: [], words: [] };
   const [radar, { ads }, blueprints] = await Promise.all([
     pickedRadarReferences(userId, ids.filter((id) => id.startsWith("radar-")).map((id) => id.slice(6))).catch(() => ({ references: [], words: [] })),
@@ -25,10 +45,11 @@ export async function pickedStarts(userId: string, ids: string[]): Promise<{ ref
     knownBlueprints(),
   ]);
   const own = ids.filter((id) => !id.startsWith("radar-")).flatMap((id) => ads.find((ad) => ad.id === id && canOpenAd(ad, defaultFilters())) ?? []);
+  const built = new Map(await Promise.all(own.map(async (ad) => [ad.id, readNow ? await builtOf(ad, blueprints) : readBlueprint(blueprints.get(ad.id))] as const)));
   return {
     references: ids.flatMap((id): ReferenceAd[] => {
       if (id.startsWith("radar-")) return radar.references.filter((item) => item.id === id.slice(6));
-      return own.filter((ad) => ad.id === id).map((ad) => toReference(ad, readBlueprint(blueprints.get(ad.id))));
+      return own.filter((ad) => ad.id === id).map((ad) => toReference(ad, built.get(ad.id) ?? null));
     }),
     words: [...radar.words, ...own.map((ad) => ({ company: ad.company, texts: [ad.hook, ad.ocrText, ad.introText] }))],
   };

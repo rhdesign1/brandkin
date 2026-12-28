@@ -8,7 +8,7 @@ import { generateSupportingImage } from "@/lib/generate/providers";
 import { rewriteCopy } from "@/lib/generate/run";
 import { palette } from "@/lib/generate/templates";
 import type { AdCheck, BrandKit, GeneratedVariant } from "@/lib/generate/types";
-import type { Issue } from "@/lib/render/check";
+import type { Issue, IssueCode } from "@/lib/render/check";
 import { adSpec, designOf } from "@/lib/render/design";
 import { FAMILIES, type RenderParams } from "@/lib/render/families";
 import { drawAd, LostPicture } from "@/lib/render/server";
@@ -41,13 +41,33 @@ type Look = { variant: GeneratedVariant; png: Buffer | null; issues: Issue[]; cr
 const blocking = (issues: Issue[]) => issues.filter((issue) => issue.blocking);
 const good = (look: Look) => !blocking(look.issues).length && look.critique?.passed !== false;
 
-/** The first size is the one the critic sees; the others are checked by code. */
-async function draw(variant: GeneratedVariant, input: InspectInput): Promise<Pick<Look, "png" | "issues" | "missingFonts">> {
+/** Faults that come from where things stand, not from what the ad says. */
+const PLACE_FAULTS = new Set<IssueCode>(["overflow", "small_text", "safe_zone", "contrast"]);
+
+/**
+ * The first size is the one the critic sees; the others are checked by code. The places of the followed ad may hold the ad
+ * in its first size and not in every other shape (a story is not a square). Such a size is drawn as its family and the rest
+ * keep the places: one size that does not work no longer costs the whole ad the layout it follows.
+ */
+async function draw(variant: GeneratedVariant, input: InspectInput): Promise<Pick<Look, "variant" | "png" | "issues" | "missingFonts">> {
   const sizes = variant.formats?.length ? variant.formats : [variant.format];
-  const spec = adSpec(variant, input.kit);
-  const drawn = await Promise.all(sizes.map((size) => drawAd({ spec, size, userId: input.userId, check: true, title: variant.headline })));
+  const one = (ad: GeneratedVariant, size: (typeof sizes)[number]) => drawAd({ spec: adSpec(ad, input.kit), size, userId: input.userId, check: true, title: ad.headline });
+  let shown = variant;
+  let drawn = await Promise.all(sizes.map((size) => one(variant, size)));
+  const design = designOf(variant);
+  const off = (item: (typeof drawn)[number]) => item.seen.drawn === "zones" && item.issues.some((issue) => issue.blocking && PLACE_FAULTS.has(issue.code));
+  if (design.layout && !off(drawn[0])) {
+    const out = sizes.filter((_, index) => index > 0 && off(drawn[index]));
+    if (out.length) {
+      const not = [...new Set([...(design.layout.not ?? []), ...out.map((size) => Math.round((size.width / size.height) * 1000) / 1000)])];
+      const plain: GeneratedVariant = { ...variant, design: { ...design, layout: { ...design.layout, not } } };
+      shown = plain;
+      drawn = await Promise.all(sizes.map((size, index) => (out.includes(size) ? one(plain, size) : drawn[index])));
+    }
+  }
   const seen = new Set<string>();
   return {
+    variant: shown,
     png: drawn[0].png,
     missingFonts: drawn[0].missingFonts,
     issues: drawn.flatMap((item) => item.issues).filter((issue) => (seen.has(issue.code) ? false : seen.add(issue.code))),
@@ -161,7 +181,8 @@ export async function inspectAd(given: InspectInput): Promise<Inspected> {
       ? await judge({ png: drawn.png, reference: input.follows?.picture ?? null, source: input.follows?.source ?? null, family, params, picture: Boolean(variant.imageUrl && variant.imagePrompt), type: typeName(variant.archetypeNo), brand: brandLine(input.kit), brief: input.brief }, Math.min(45_000, left() - 4_000))
       : null;
     usd += critique?.usd ?? 0;
-    return { variant, critique, ...drawn };
+    // The ad as it was drawn: a size that left the followed ad's places says so in its design.
+    return { critique, ...drawn };
   };
 
   let first: Look;

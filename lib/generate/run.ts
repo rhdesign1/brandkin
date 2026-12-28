@@ -1,6 +1,6 @@
 import { adIcons } from "@/lib/generate/ad-icons";
 import { phaseLabel, type BuildPhase } from "@/lib/generate/build";
-import { briefProof, chooseAlone, copySystem, NO_GUARD, numberSources, ownDraft, quoteParts, readDraft, statOf, typeName, vetted, vettedExtras, wordsOf, type Draft, type Guard } from "@/lib/generate/concept";
+import { briefProof, chartOf, chooseAlone, copySystem, NO_GUARD, numberSources, ownDraft, quoteParts, readDraft, statOf, typeName, vetted, vettedExtras, wordsOf, type Draft, type Guard } from "@/lib/generate/concept";
 import { ctaChoices, pickCta } from "@/lib/generate/cta";
 import { chooseTogether } from "@/lib/generate/director";
 import { layoutHasImage, setRule, withoutHeadline, type AdLayout } from "@/lib/generate/layouts";
@@ -180,7 +180,7 @@ export type RunPlan = {
 };
 
 /** `wanted` is the layout of the ad it follows; `layout` the one the brand can fill. */
-export type AdPlan = { reference: ReferenceAd | null; archetypeNo: number; wanted: AdLayout; layout: AdLayout; params: RenderParams; /** Where the followed ad has its parts, when it was read and the new ad stays close to it. */ places: ZoneLayout | null; /** The ad shows a made picture of one object on the brand's colour. */ object?: boolean; /** The ad it is where no such picture can be made. */ instead?: AdPlan };
+export type AdPlan = { reference: ReferenceAd | null; archetypeNo: number; wanted: AdLayout; layout: AdLayout; params: RenderParams; /** Where the followed ad has its parts, when it was read and the new ad stays close to it. */ places: ZoneLayout | null; /** The ad shows a made picture of one object on the brand's colour. */ object?: boolean; /** The ad it is where no such picture can be made. */ instead?: AdPlan; /** The followed ad shows a chart, so this one shows one of the brand's numbers as a chart. */ chart?: boolean };
 
 /** The colour an ad stands on, as people would name it. */
 function groundColour(ground: Ground, kit: BrandKit | null): string | null {
@@ -209,10 +209,13 @@ export function planAds(input: Pick<RunPlan, "references" | "archetypeNo" | "fou
     // An ad found for a type whose own layout is made for another type (its tag and its reading disagree) lends its hook, not its layout.
     const follows = reference && !(input.found && input.archetypeNo != null && !FAMILIES[reference.family].types.includes(input.archetypeNo)) ? reference.family : null;
     const wanted = nth(input.layouts, index) ?? follows ?? nth(ready.length ? ready : own, index) ?? "split";
-    const layout = fitting(wanted, stock, input.brief);
+    // The followed ad shows a chart. With a number of its own the brand shows one too, where that ad has its picture: one
+    // chart for each number it has, so no number is drawn twice. The rest of the set keeps the layout and shows a picture.
+    const chart = Boolean(reference && follows && fidelity === "close" && !nth(input.layouts, index) && reference.built.blueprint?.visual.kind === "data_viz" && index < stock.numbers.length);
+    const layout = chart ? (wanted === "split" ? "split" : "stack") : fitting(wanted, stock, input.brief);
     const params = reference && follows ? paramsOf(layout, reference.built, fidelity) : defaultParams(layout);
     const places = reference && follows && fidelity === "close" ? layoutOf(reference.built.blueprint, layout) : null;
-    return { reference, archetypeNo, wanted, layout, params: { ...params, ground: apartFrom(input.tilt?.colour ?? null, params.ground, input.kit) }, places };
+    return { reference, archetypeNo, wanted, layout, params: { ...params, ground: apartFrom(input.tilt?.colour ?? null, params.ground, input.kit) }, places, ...(chart ? { chart } : {}) };
   });
   // A layout the person chose, or the one ad they asked to stay close to, is left as it is.
   const kept = (index: number) => Boolean(nth(input.layouts, index)) || (input.references.length === 1 && input.tightness !== "looser");
@@ -234,7 +237,7 @@ const objectsOn = () => madeObjects() && providerStatus().image !== "mock";
 export function withMadeObjects(plans: AdPlan[], kept: (index: number) => boolean, kit: BrandKit | null, on = objectsOn()): AdPlan[] {
   const wanted = on ? Math.floor(plans.length / 4) : 0;
   if (!wanted) return plans;
-  const free = plans.map((_, index) => index).filter((index) => !kept(index));
+  const free = plans.map((_, index) => index).filter((index) => !kept(index) && !plans[index].chart);
   const order = [...free.filter((index) => TYPE_ALONE.includes(plans[index].layout)).reverse(), ...free.filter((index) => SHOWS_PICTURE.includes(plans[index].layout)).reverse()];
   const slots = order.slice(0, wanted);
   const house = houseOf(kit);
@@ -327,17 +330,19 @@ export function adPrompt(input: RunPlan, plan: AdPlan, index: number, count: num
   ].filter(Boolean).join(" ");
 }
 
-type Written = Draft & { writer: string | null; stat: BrandProof | null; quote: { proof: BrandProof; text: string } | null; angle: string | null; /** The brand's picture the plan chose, by key. */ visual?: string | null };
+type Written = Draft & { writer: string | null; stat: BrandProof | null; quote: { proof: BrandProof; text: string } | null; angle: string | null; /** The brand's picture the plan chose, by key. */ visual?: string | null; /** The number the ad's chart is drawn from. */ chart?: BrandProof | null };
 
 /** Construction steps for the canvas: the copy of every ad side by side, one choice across the set, then the pictures. */
 export async function* streamBuild(input: RunPlan & {
   /** Puts a picture where it stays and gives its address. Without it, the picture travels inside the ad. */
   keepImage?: (url: string) => Promise<string>;
+  /** When the request began, where time was already spent before the build (an ad to build on was read first). The build ends as much sooner. */
+  startedAt?: number;
 }): AsyncGenerator<BuildEvent> {
   const [format] = input.formats;
   const status = providerStatus();
   const runId = input.runId || Date.now().toString(36);
-  const started = Date.now();
+  const started = Math.min(Date.now(), input.startedAt ?? Date.now());
   const left = () => IMAGE_BUDGET_MS - (Date.now() - started);
   const proofs = input.proofs ?? mergeProofs(input.kit, null);
   const stock = stockOf(input.kit, proofs);
@@ -361,7 +366,7 @@ export async function* streamBuild(input: RunPlan & {
       brief: input.brief,
       facts: brandFacts(input.kit, proofs),
       proofs: stock.facts,
-      ads: plans.map((plan) => ({ family: plan.layout, type: plan.archetypeNo, reference: plan.reference, shows: plan.object ? "object" as const : shownBy(plan.layout, layoutHasImage(plan.layout), stock) })),
+      ads: plans.map((plan) => ({ family: plan.layout, type: plan.archetypeNo, reference: plan.reference, shows: plan.chart ? "chart" as const : plan.object ? "object" as const : shownBy(plan.layout, layoutHasImage(plan.layout), stock) })),
       visuals: keyed,
       made,
       tilt: input.tilt?.line ?? null,
@@ -393,6 +398,8 @@ export async function* streamBuild(input: RunPlan & {
     // A number the person typed comes first; then the one the plan chose for what was asked; then each in turn.
     const stat = layout === "stat" ? (asked && index === 0 ? asked : numbers.find((item) => item.id === angle?.proofId) ?? nth(numbers, index)) : null;
     const proof = stock.facts.find((item) => item.id === angle?.proofId) ?? null;
+    // The number a chart is drawn from: the one the plan chose for this ad where it is a number, else each in turn.
+    const charted = plan.chart ? numbers.find((item) => item.id === angle?.proofId) ?? nth(numbers, index) : null;
     const ask = (timeoutMs: number) => composeText(
       copySystem(layout, buttons, !plan.object),
       [
@@ -400,6 +407,7 @@ export async function* streamBuild(input: RunPlan & {
         plan.object && angle?.scene ? `The ad shows one made picture and nothing else: ${angle.scene.replace(/[.\s]+$/, "")}. The headline goes with that object: it may name it or play on it, and it never speaks of anything else in a picture.` : "",
         seen ? `Beside the words the ad shows the brand's own ${seen.kind === "screen" ? "product screen" : "picture"}: ${seen.label}${seen.feature ? ` (${seen.feature})` : ""}. The words go with what it shows and never describe something it does not show.` : "",
         angle ? "" : setRule(layouts, index),
+        charted ? `In place of a picture the ad shows a simple line chart of this fact: "${charted.text}". Its number, ${charted.value}, stands at the end of the line, and stat.label says in two to five words what the number measures, without the number, so that the two read as one ("higher response rates", "fewer inbound calls"). The headline says what that change means for the buyer's work in words of its own; it does not repeat the number.` : "",
         stat ? `The ad is this fact: "${stat.text}". Its number, ${stat.value}, stands very large, and stat.label reads on from it. The headlines are one more line under the two: they say what the fact means for the buyer's work, and repeat neither the number nor the words of the fact. Someone who reads only the number, the label and that line must know what was measured: where the fact's own words leave it out (which work took the days, what rose by the percent), the label names it, and if the label cannot, the headline does. ${stat.value} is the only number shown large: where the plan speaks of another number of the same fact, the label and the line still say what ${stat.value} measures.` : "",
       ].filter(Boolean).join(" "),
       { json: true, task: "copy", thinking: modelChoice().copyEffort ?? "LOW", timeoutMs },
@@ -431,6 +439,7 @@ export async function* streamBuild(input: RunPlan & {
       quote: null,
       angle: said,
       visual: angle?.visual ?? null,
+      chart: charted,
     };
   }
 
@@ -486,9 +495,11 @@ export async function* streamBuild(input: RunPlan & {
     const { reference, archetypeNo, layout, params, object } = plans[index];
     yield { index, phase: "copy", status: phaseLabel("copy") };
     // An ad about named channels or tools shows those. Any other gets a picture of the moment it is about.
-    const named = !object && !keyed.length && draft.headlines.some((line) => adIcons(line, layout, input.kit).length);
+    // A chart of the brand's number, where the followed ad shows a chart and the number has words for what it measures.
+    const chart = plans[index].chart && draft.chart ? chartOf(draft.chart, draft.statLabel || undefined, input.kit) : null;
+    const named = !object && !chart && !keyed.length && draft.headlines.some((line) => adIcons(line, layout, input.kit).length);
     // Which of the brand's pictures this ad shows: where the layout has none of its own, one for the place the followed ad has.
-    const own = object || layout === "ui_crop" ? null : pictureFor(layoutHasImage(layout) ? layout : "split", stock, index, draft.visual ?? null);
+    const own = object || chart || layout === "ui_crop" ? null : pictureFor(layoutHasImage(layout) ? layout : "split", stock, index, draft.visual ?? null);
     const { quote, stat } = draft;
     const face = quote && personOf(quote.proof, stock);
     const post = layout === "post" ? { name: input.kit?.name ?? "", role: "" } : null;
@@ -497,6 +508,7 @@ export async function* streamBuild(input: RunPlan & {
       ...(stat ? { stat: statOf(stat, draft.statLabel || draft.extras.stat?.label, input.kit) } : {}),
       ...(quote ? { quote: { name: quote.proof.person, role: quote.proof.role, company: quote.proof.company } } : {}),
       ...(post?.name ? { post } : {}),
+      ...(chart ? { chart } : {}),
       ...(draft.extras.table ? { table: { ...draft.extras.table, us: input.kit?.name || draft.extras.table.us } } : {}),
     };
     const focal = own && focalOf(own);
@@ -508,11 +520,12 @@ export async function* streamBuild(input: RunPlan & {
     const longest = draft.headlines.reduce((long, line) => (line.length > long.length ? line : long), "");
     const roomy = held(longest, true);
     const shown = roomy !== null && showsPicture(roomy, { family: layout, headline: longest, body: draft.body, cta: draft.cta, extras, media, picture: true }, format);
-    const early = named ? null : picture(index, draft.scene, roomy, shown, own);
+    // A chart is drawn, so nothing is made for its place.
+    const early = named || chart ? null : picture(index, draft.scene, roomy, shown, own);
     const headline = (await chosen)[index];
     yield { index, phase: "visual", status: phaseLabel("visual") };
     const icons = named ? adIcons(headline, layout, input.kit) : [];
-    const image = icons.length ? noImage : await (early ?? picture(index, draft.scene, roomy, shown, own));
+    const image = icons.length || chart ? noImage : await (early ?? picture(index, draft.scene, roomy, shown, own));
     yield { index, phase: "review", status: phaseLabel("review") };
     const places = held(headline, Boolean(image.url) || icons.length > 0);
     // The object did not come: the ad is type alone on the same ground, which its words already fit.
@@ -525,7 +538,7 @@ export async function* streamBuild(input: RunPlan & {
     const body = withoutHeadline(draft.body, headline);
     // Which proofs the finished ad stands on, worked out from what it says rather than asked for.
     const said = numbersIn(wordsOf({ headline, body, cta: draft.cta, extras: design.extras }).join(" . ")).map((item) => item.value);
-    const used = [stat, quote?.proof, ...stock.facts.filter((proof) => numbersIn(proof.text).some((item) => said.includes(item.value)))].flatMap((proof) => (proof && proof.id !== "brief" ? [proof.id] : []));
+    const used = [stat, chart ? draft.chart : null, quote?.proof, ...stock.facts.filter((proof) => numbersIn(proof.text).some((item) => said.includes(item.value)))].flatMap((proof) => (proof && proof.id !== "brief" ? [proof.id] : []));
     if (used.length) design.proofs = [...new Set(used)];
     const variant: GeneratedVariant = {
       id: `gen-${runId}-${index + 1}`,
@@ -546,7 +559,7 @@ export async function* streamBuild(input: RunPlan & {
       ...(draft.headlines.length > 1 && !quote ? { lines: draft.headlines.filter((line) => line !== headline) } : {}),
       ...(quote ? { quoteBy: quoteByline({ text: quote.text, name: quote.proof.person, role: quote.proof.role, company: quote.proof.company }) } : {}),
       ...(draft.angle ? { angle: draft.angle } : {}),
-      providers: { copy: quote ? "customer" : draft.writer ?? "mock", image: icons.length ? "icons" : image.url ? image.provider : "mock" },
+      providers: { copy: quote ? "customer" : draft.writer ?? "mock", image: icons.length ? "icons" : chart ? "chart" : image.url ? image.provider : "mock" },
       basedOn: reference?.company ? referenceOf(reference) : null,
     };
     yield { index, phase: "done", status: phaseLabel("done"), variant };

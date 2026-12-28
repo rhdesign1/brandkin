@@ -91,17 +91,23 @@ export function familyOf(ad: Built): FamilyId {
   const type = ad.blueprint?.archetypeNo ?? ad.archetypeNo;
   const layout = ad.blueprint?.layoutCode ?? ad.layout ?? "";
   const roles = new Set(ad.blueprint?.zones.map((zone) => zone.role));
+  // Two columns of points and a table are their content. An ad that was read and holds neither is not one of them, whatever
+  // its type: a "before / after" that is one line over a chart goes by how it is laid out. Unread, its type is all there is.
+  const columns = (family: FamilyId): FamilyId => {
+    if (!ad.blueprint || roles.has("comparison_column") || roles.has("list") || BY_LAYOUT[layout] === "before_after") return family;
+    return BY_LAYOUT[layout] ?? (["photo", "illustration", "ui_shot", "device"].some((role) => roles.has(role as never)) ? "stack" : "headline");
+  };
   switch (type) {
     // An outcome scene is a result or a message seen on a scene. Over a photo that is the card in front of it, which a
     // plain photo with a headline lacks; the layouts that show the outcome in another way keep theirs.
     case 1:
       if (layout === "chat_thread" || roles.has("chat_bubble")) return "chat";
       return layout === "full_bleed_photo" || layout === "video_frame_other" || layout === "native_post_mimic" || layout === "floating_card" || layout === "portrait_row" ? "photo_card" : BY_LAYOUT[layout] ?? "photo_card";
-    case 2: return "before_after";
+    case 2: return columns("before_after");
     case 3: return "stat";
     case 4: return "quote";
     case 5: return "ui_crop";
-    case 6: return "comparison";
+    case 6: return columns("comparison");
     case 8: return roles.has("quote") ? "quote" : "photo_overlay";
     case 9: return layout === "modular_grid" ? "grid" : "checklist";
     case 10:

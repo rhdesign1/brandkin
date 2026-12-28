@@ -1,7 +1,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { storedPicture } from "@/lib/blueprint/picture";
 import { askFor, BLUEPRINT_RULES, BLUEPRINT_SCHEMA, conceptText, layoutText, readBlueprint, type Blueprint } from "@/lib/blueprint/shape";
-import { addBatch, closeBatch, saveBlueprints, type BatchRow, type BlueprintRow } from "@/lib/blueprint/store";
+import { addBatch, closeBatch, forgetBlueprints, saveBlueprints, type BatchRow, type BlueprintRow } from "@/lib/blueprint/store";
 import { claude, claudeAnswer, claudeCost, claudeModels, claudeParams, imageBlock } from "@/lib/claude";
 import { embed, EMBEDDING_MODEL } from "@/lib/embed";
 import { askJudge } from "@/lib/generate/judge";
@@ -115,6 +115,26 @@ export async function readNow(ads: Ad[], known: Map<string, BlueprintRow>): Prom
   });
   const { vectors } = await saveReadings(read, failed, by ?? "none", known);
   return { ok: read.length, failed: failed.length, usd, by, vectors, problems: failed.map((item) => `${item.ad.id}: ${item.error}`) };
+}
+
+/**
+ * One ad that a run is waiting for: the person picked this very ad to build on, and nobody has read how it is built.
+ * Read within `waitMs` and kept, so the next run has it for free. Null when it cannot be read in that time; a reading
+ * that failed is not written down, so the next run tries again.
+ */
+export async function readOne(ad: Ad, known: Map<string, BlueprintRow>, waitMs: number): Promise<Blueprint | null> {
+  const picture = await storedPicture(ad).catch(() => null);
+  if (!picture) return null;
+  const answer = await askJudge({ role: "reader", system: BLUEPRINT_RULES, text: askFor(picture), images: [picture.bytes], schema: BLUEPRINT_SCHEMA, effort: "low", maxTokens: 10_000 }, { timeoutMs: waitMs }).catch(() => null);
+  const reading = answer?.value ? readBlueprint(answer.value, picture, leakSource(ad)) : null;
+  if (!reading?.blueprint) {
+    console.warn(`[blueprint] ${ad.id} could not be read for the run that waits for it: ${reading?.problem ?? answer?.problem ?? "no answer in time"}`);
+    return null;
+  }
+  const { blueprint } = reading;
+  // Kept while the run goes on. The run does not wait for it.
+  void saveReadings([{ ad, blueprint, model: answer?.by || undefined }], [], answer?.by ?? "none", known).then(forgetBlueprints).catch((error) => console.error("[blueprint] a reading could not be kept:", error));
+  return blueprint;
 }
 
 /** Saves a finished batch. Null while the model is still reading. */

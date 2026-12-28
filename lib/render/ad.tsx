@@ -6,7 +6,7 @@ import { adLogo } from "@/lib/generate/ad-logo";
 import { contrast, luminance } from "@/lib/generate/kit-shape";
 import { safeGradient } from "@/lib/generate/paint";
 import { darkGround, INK, safeTracking } from "@/lib/generate/templates";
-import type { AdSpec, Screen } from "@/lib/render/design";
+import type { AdSpec, Chart, Screen } from "@/lib/render/design";
 import { FAMILIES, type FamilyId } from "@/lib/render/families";
 import { arrange, canvasOf, contentOf, near, type Group, type Part, type Px, type Tone, type Under, type ZoneLayout } from "@/lib/render/layout";
 import { isTall } from "@/lib/render/zones";
@@ -216,6 +216,7 @@ function Decoration({ c, ground }: { c: Ctx; ground: Ground }) {
 /** The generated picture, or the channels and tools the ad names as icons. The brand's colour where there is neither. */
 function Picture({ c, style }: { c: Ctx; style?: CSSProperties }) {
   const { icons, image, colors } = c.spec;
+  if (c.spec.extras.chart) return <ChartView c={c} chart={c.spec.extras.chart} style={style} />;
   if (icons.length) {
     const { background, markup } = iconPicture(icons, colors);
     return <div data-shot="Picture" aria-hidden="true" style={{ position: "relative", overflow: "hidden", containerType: "size", background, ...style }} dangerouslySetInnerHTML={{ __html: markup }} />;
@@ -226,7 +227,53 @@ function Picture({ c, style }: { c: Ctx; style?: CSSProperties }) {
 }
 
 /** The picture did not come: the words get the whole ad, not half of it beside an empty panel. */
-const bare = (c: Ctx) => !c.spec.image && !c.spec.icons.length;
+const bare = (c: Ctx) => !c.spec.image && !c.spec.icons.length && !c.spec.extras.chart;
+
+/**
+ * One true number as a line: the brand's line goes up or down to it, and how things were stays level beside it. There are
+ * no axes and no other values, so the drawing says only what the number says. It stands on the ad's own ground. The lines
+ * are one picture in an exported file; the number and its words stay text.
+ */
+function ChartView({ c, chart, style }: { c: Ctx; chart: Chart; style?: CSSProperties }) {
+  const ground = c.ground;
+  const up = chart.shape !== "down";
+  const line = contrast(ground.accent, ground.base) >= 2.4 ? ground.accent : ground.ink;
+  const quiet = mix(ground.ink, ground.base, 0.46);
+  const small = Math.max(2.5 * c.u, c.px(26));
+  const dot = 2.2 * c.u;
+  const stroke = Math.max(3, 0.62 * c.u);
+  // Shares of the plot. Both lines start together; the brand's ends at the far edge, where its number stands.
+  const [high, low] = [5, 95];
+  const brand = up ? `M0 ${low} C52 ${low} 80 ${low - 22} 100 ${high}` : `M0 ${high} C20 ${high + 52} 48 ${low} 100 ${low}`;
+  const level = up ? low : high;
+  const end = up ? high : low;
+  const caps: CSSProperties = { fontFamily: fontStack(c.spec.brand.text?.family), fontSize: small, lineHeight: 1.25, fontWeight: 500, letterSpacing: "0.06em", textTransform: "uppercase" };
+  const number = (
+    <div style={{ flex: "0 0 auto", display: "flex", flexDirection: "column", alignItems: "flex-end", textAlign: "right", gap: 0.6 * c.u, minWidth: 0 }}>
+      <div data-role="stat" data-zone="chart.figure" style={{ fontFamily: fontStack(c.spec.brand.display?.family ?? c.spec.brand.text?.family), fontSize: 7.4 * c.u, lineHeight: 1, fontWeight: heavy(c, 500), letterSpacing: "-0.02em", color: ground.ink, whiteSpace: "nowrap" }}>{chart.figure}</div>
+      {chart.label ? <div data-role="eyebrow" data-zone="chart.label" style={{ ...caps, color: contrast(line, ground.base) >= 4.5 ? line : ground.ink, maxWidth: "24em" }}>{chart.label}</div> : null}
+    </div>
+  );
+  const before = chart.base ? <div data-role="eyebrow" data-zone="chart.base" style={{ ...caps, flex: "0 0 auto", alignSelf: "flex-start", color: soft(ground, 0.7) }}>{chart.base}</div> : null;
+  const mark = (y: number, color: string, filled: boolean) => <div aria-hidden="true" style={{ position: "absolute", right: -dot / 2, top: `calc(${y}% - ${dot / 2}px)`, width: dot, height: dot, borderRadius: "50%", boxSizing: "border-box", background: filled ? color : ground.base, border: `${Math.max(2, 0.3 * c.u)}px solid ${color}` }} />;
+  return (
+    <div data-chart={chart.shape} style={{ display: "flex", flexDirection: "column", gap: 1.6 * c.u, minWidth: 0, minHeight: 0, boxSizing: "border-box", paddingRight: dot / 2, ...style, borderRadius: 0 }}>
+      {up ? number : before}
+      <div style={{ position: "relative", flex: "1 1 0", minHeight: 0 }}>
+        <div data-shot="Chart" aria-hidden="true" style={{ position: "absolute", inset: 0 }}>
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", overflow: "visible", display: "block" }}>
+            <path d={`M0 ${end} H100`} stroke={mix(ground.ink, ground.base, 0.2)} strokeWidth={Math.max(1.5, 0.16 * c.u)} strokeDasharray={`${0.3 * c.u} ${0.9 * c.u}`} fill="none" vectorEffect="non-scaling-stroke" />
+            <path d={`M0 ${level} H100`} stroke={quiet} strokeWidth={Math.max(2, 0.34 * c.u)} strokeDasharray={`${1.4 * c.u} ${1.1 * c.u}`} strokeLinecap="round" fill="none" vectorEffect="non-scaling-stroke" />
+            <path d={brand} stroke={line} strokeWidth={stroke} strokeLinecap="round" fill="none" vectorEffect="non-scaling-stroke" />
+          </svg>
+          {mark(level, quiet, false)}
+          {mark(end, line, true)}
+        </div>
+      </div>
+      {up ? before : number}
+    </div>
+  );
+}
 
 function Mark({ c, kind, color, size = 4.4 }: { c: Ctx; kind: "yes" | "no"; color: string; size?: number }) {
   const side = size * c.u;
@@ -897,6 +944,7 @@ function zoned(c: Ctx, layout: ZoneLayout): ReactNode | null {
           const side = Math.min(shot.box.w, shot.box.h);
           return media.person ? <img key={`shot${index}`} data-what="portrait" src={media.person} alt="" style={{ position: "absolute", left: shot.box.x + (shot.box.w - side) / 2, top: shot.box.y + (shot.box.h - side) / 2, width: side, height: side, borderRadius: "50%", objectFit: "cover" }} /> : null;
         }
+        // A chart is drawn by Picture too: the ad's extras say so, wherever the picture stands.
         return <Picture key={`shot${index}`} c={c} style={{ ...at(shot.box), borderRadius: shot.bleed ? 0 : round }} />;
       })}
       {plan.scrims.map((scrim, index) => {
