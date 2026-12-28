@@ -29,12 +29,16 @@ export function AdCanvas({ spec, width, height, onFit }: { spec: AdSpec; width: 
     return () => observer.disconnect();
   }, []);
 
-  // Text is fitted at the real size, again once the brand's fonts are in.
-  useBeforePaint(() => {
-    if (sheet.current) told.current?.(!fitAd(sheet.current));
-  });
+  // Text is fitted at the real size, again once the brand's fonts are in. The fitting is done whether or not anyone asked
+  // how it went: called inside `told.current?.(…)` it was skipped for every preview that passed no onFit.
+  const fit = () => {
+    if (!sheet.current) return;
+    const fits = !fitAd(sheet.current);
+    told.current?.(fits);
+  };
+  useBeforePaint(fit);
   useEffect(() => {
-    const refit = () => { if (sheet.current) told.current?.(!fitAd(sheet.current)); };
+    const refit = () => fit();
     void document.fonts.ready.then(refit);
     document.fonts.addEventListener("loadingdone", refit);
     return () => document.fonts.removeEventListener("loadingdone", refit);
