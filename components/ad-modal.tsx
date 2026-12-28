@@ -254,7 +254,7 @@ export function AdModal({
 
                 <div className="flex w-(--detail-panel) shrink-0 flex-col">
                   <div className="flex min-h-0 flex-1 flex-col gap-ws-12 overflow-y-auto p-ws-14">
-                    <div className="flex items-start gap-ws-7">
+                    <div className="detail-head flex items-start gap-ws-7">
                       <div className="flex min-w-0 flex-1 items-center gap-ws-5 pt-ws-4">
                         <BrandMark company={ad.company} />
                         <p className="typography-body-md truncate">

@@ -3438,6 +3438,13 @@ p.ask-text {
   flex-direction: column;
   margin-top: 28px;
 }
+/* The cross and the edit button at the top of an ad's detail are as large as its buttons at the foot: 40 px, the icon 20 px.
+   The name beside them stands in the middle of their height, and they keep the panel's edge. */
+.detail-head.detail-head { align-items: center; }
+.detail-head.detail-head > .flex { padding-top: 0; }
+.detail-head.detail-head [data-slot="icon-button"][data-slot] { width: 40px; height: 40px; }
+.detail-head.detail-head [data-slot="icon-button"] svg { width: 20px; height: 20px; }
+.detail-head.detail-head > [data-slot="icon-button"]:last-child { margin-right: -10px; }
 /* The actions at the foot of an ad's detail are as large as the setup's buttons: 40 px tall, the icon ones 40 px square. */
 .detail-foot.detail-foot [data-slot="button"][data-slot] { height: 40px; padding-inline: 16px; font-size: 15px; line-height: 20px; }
 .detail-foot.detail-foot [data-slot="icon-button"][data-slot] { width: 40px; height: 40px; }
