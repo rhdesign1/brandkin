@@ -2529,14 +2529,17 @@ html:root {
   flex: none;
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 0 12px 0 16px;
+  gap: 0;
+  /* The marks are 40 px squares, so 6 px here leaves the last one 16 px from the edge, as before. */
+  padding: 0 6px 0 16px;
   border-bottom: 1px solid #f0f0f0;
 }
+/* As large under the pointer as the sidebar's mark at the other end of the top bar: 40 px with 10 px corners. That
+   also sets the marks 40 px apart. */
 .ask-icon.ask-icon {
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
   color: var(--ws-muted);
 }
 /* The chat's bar continues the top bar, so its marks are the top bar's: 20 px, which draws their line at 1.25 px. */
