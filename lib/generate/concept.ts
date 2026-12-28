@@ -116,7 +116,9 @@ export function readDraft(text: string | null | undefined): Draft | null {
   const stat = raw.stat && typeof raw.stat === "object" ? (raw.stat as Record<string, unknown>) : null;
   // A body keeps its line breaks until a signature under it is taken off.
   const body = typeof raw.body === "string" ? clean(unsigned(raw.body), 240) : "";
-  return { headlines, body, cta: clean(raw.cta, 32), extras: asExtras(raw), scene: scene.length >= 20 ? scene : null, statLabel: clean(stat?.label, 120) };
+  // A chart is the builder's, drawn from a fact. One a writer made up is not a chart of anything.
+  const { chart: _made, ...extras } = asExtras(raw);
+  return { headlines, body, cta: clean(raw.cta, 32), extras, scene: scene.length >= 20 ? scene : null, statLabel: clean(stat?.label, 120) };
 }
 
 /** Everything written on an ad. */
@@ -148,8 +150,8 @@ export function vetted(headlines: string[], id: FamilyId, sources: string[], gua
 export function vettedExtras(extras: AdExtras, sources: string[], guard: Guard): AdExtras {
   const fine = (value: unknown) => wordsOf({ headline: "", extras: value as AdExtras }).every((line) => !lineProblem(line, sources, guard));
   const out: AdExtras = { ...extras };
-  // A chart is drawn from a fact by the code that builds the ad. One a writer made up is not a chart of anything.
-  delete out.chart;
+  // A chart is drawn from a fact by the code that builds the ad, and stays with the ad while its words pass like any others.
+  if (out.chart && !fine(out.chart)) delete out.chart;
   if (out.items) {
     const items = out.items.filter(fine);
     if (items.length >= 3) out.items = items;

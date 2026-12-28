@@ -26,10 +26,13 @@ function ink(color: string): string | null {
 /** How a text stands out from what is behind it: the contrast nine tenths of its area reach. */
 async function textContrast(bare: Buffer, text: SeenText, size: Size): Promise<number | null> {
   const color = ink(text.color);
+  // A button's own edge lies on the first and last row of its text's box, half blended with what the button stands on.
+  // Those rows are left out: they are not what the words are read against.
+  const edge = text.rect.h >= 16 ? 2 : 0;
   const left = Math.max(0, Math.floor(text.rect.x));
-  const top = Math.max(0, Math.floor(text.rect.y));
+  const top = Math.max(0, Math.floor(text.rect.y) + edge);
   const width = Math.min(size.width - left, Math.ceil(text.rect.w));
-  const height = Math.min(size.height - top, Math.ceil(text.rect.h));
+  const height = Math.min(size.height - top, Math.ceil(text.rect.h) - 2 * edge);
   if (!color || width < 4 || height < 4) return null;
   const { data, info } = await sharp(bare).extract({ left, top, width, height }).removeAlpha().resize(24, 12, { fit: "fill", kernel: "cubic" }).raw().toBuffer({ resolveWithObject: true });
   const found: number[] = [];

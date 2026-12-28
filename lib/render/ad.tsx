@@ -957,7 +957,7 @@ function zoned(c: Ctx, layout: ZoneLayout): ReactNode | null {
         const ground = groundAt(group.under);
         const items = group.align === "center" ? "center" : group.align === "right" ? "flex-end" : "flex-start";
         return (
-          <div key={`group${index}`} data-fit-box="" style={{ ...at(group.room), display: "flex", flexDirection: "column", justifyContent: group.anchor === "bottom" ? "flex-end" : "flex-start", color: ground.ink, minWidth: 0 }}>
+          <div key={`group${index}`} data-fit-box="" style={{ ...at(group.room), display: "flex", flexDirection: "column", justifyContent: group.anchor === "bottom" ? "flex-end" : group.anchor === "middle" ? "center" : "flex-start", color: ground.ink, minWidth: 0 }}>
             <div data-fit-inner="" style={{ display: "flex", flexDirection: "column", alignItems: items, minWidth: 0 }}>
               {group.parts.map((part, order) => <div key={`${part.kind}${order}`} style={{ marginTop: order ? part.gap : 0, maxWidth: part.width, minWidth: 0, display: "flex", flexDirection: "column", alignItems: items }}>{draw(part, group, ground)}</div>)}
             </div>

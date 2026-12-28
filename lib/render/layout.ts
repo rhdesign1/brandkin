@@ -122,7 +122,7 @@ export type Under = "ground" | "photo" | "accent" | "muted";
 export type PartKind = "eyebrow" | "headline" | "minor" | "body" | "stat" | "label" | "source" | "attribution" | "event" | "note" | "cta";
 export type Part = { kind: PartKind; /** Font size to start from, in pixels. */ size: number; /** Room above it. */ gap: number; /** The widest it is set. */ width: number; heavy: boolean; upper: boolean; tone: Tone };
 /** Texts that stand under one another and move together when one of them grows. */
-export type Group = { room: Px; anchor: "top" | "bottom"; align: "left" | "center" | "right"; under: Under; parts: Part[] };
+export type Group = { room: Px; /** "middle" is for a line that was given the whole strip it stands in. */ anchor: "top" | "middle" | "bottom"; align: "left" | "center" | "right"; under: Under; parts: Part[] };
 export type Mark = { kind: "logo" | "cta" | "note"; box: Px; align: "left" | "center" | "right"; under: Under };
 export type Shot = { /** A chart is drawn on the ad's own ground: nothing stands on it and no veil is laid over it. */ kind: "picture" | "screen" | "person" | "chart"; box: Px; /** It runs to an edge of the ad. */ bleed: boolean };
 export type Panel = { box: Px; tone: "accent" | "muted" };
@@ -486,7 +486,7 @@ function attempt(layout: ZoneLayout, content: Content, canvas: Canvas, corner0: 
     const slackAbove = own.y - above;
     const slackBelow = under0 - (own.y + own.h);
     // A group that stood at the foot of its room keeps its foot; any other keeps its head, also when something now ends its room early.
-    const anchor: Group["anchor"] = slackBelow >= 0 && slackBelow < Math.min(0.05 * H, slackAbove * 0.5) ? "bottom" : "top";
+    let anchor: Group["anchor"] = slackBelow >= 0 && slackBelow < Math.min(0.05 * H, slackAbove * 0.5) ? "bottom" : "top";
     const main = stack.find((member) => member.kind === "headline" || member.kind === "stat" || member.kind === "minor") ?? stack[0];
     const align = main.zone?.align ?? "left";
     const leftEdge = holder ? Math.max(pad.left, holder.x + (holder.x > 0 ? gapPx : 0)) : pad.left;
@@ -523,7 +523,13 @@ function attempt(layout: ZoneLayout, content: Content, canvas: Canvas, corner0: 
     });
     const x = Math.min(...spans.map((span) => span.x));
     const w = Math.max(...spans.map((span) => span.x + span.w)) - x;
-    const room: Px = anchor === "top" ? { x, y: own.y, w, h: under0 - own.y } : { x, y: above, w, h: own.y + own.h - above };
+    let room: Px = anchor === "top" ? { x, y: own.y, w, h: under0 - own.y } : { x, y: above, w, h: own.y + own.h - above };
+    // A short line set close to an edge, or to what stands over it, has less room than any text needs.
+    // The strip it stands in is often enough. It gets all of it and stands in its middle, which is level with what stands beside it.
+    if (room.h < 8 * u && under0 - above >= 8 * u) {
+      room = { x, y: above, w, h: under0 - above };
+      anchor = "middle";
+    }
     if (room.h < 8 * u || room.w < 20 * u) return no("a group has no room");
     // The words at the smallest size still worth setting them in. Where even that does not fit, this layout is not for this ad.
     const tall = (letters: number, size: number, width: number, leading: number) => Math.max(1, Math.ceil((letters * 0.52 * size) / Math.max(width, 1))) * size * leading;

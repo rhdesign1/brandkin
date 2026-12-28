@@ -8,7 +8,7 @@ import { editFields, withField } from "@/lib/render/edit";
 import { familyOf } from "@/lib/render/families";
 import { arrange, asLayout, canvasOf, contentOf, layoutOf, near } from "@/lib/render/layout";
 import type { Ad } from "@/lib/types";
-import { chartOf, showsChange, vettedExtras, NO_GUARD } from "./concept";
+import { chartOf, readDraft, showsChange, vettedExtras, NO_GUARD } from "./concept";
 import { toReference } from "./references";
 import { planAds, type RunPlan } from "./run";
 import { builtOf } from "./starts";
@@ -64,6 +64,22 @@ assert.equal(arrange(places, contentOf({ ...said, extras: {}, picture: true }), 
 // A chart is only for a layout that shows a picture.
 assert.equal(contentOf({ ...said, family: "headline", extras: { chart } }).chart, false);
 
+// A short closing line set near the foot, with the chart close above it, gets the strip it stands in and stands in its middle,
+// level with the button beside it. That is how the ad this was found on was read: its line had less room than any text needs.
+{
+  const raw = rawChartBlueprint();
+  const tight = read({ ...raw, zones: (raw.zones as Record<string, unknown>[]).map((zone) => (zone.id === "g" ? { ...zone, top: 876, bottom: 905 } : zone)).concat([{ id: "i", role: "stat_label", left: 82, top: 795, right: 485, bottom: 816, z: 2, align: "left", anchor: "top", colorRole: "accent", type: { capHeight: 14, weight: "regular", case: "upper", lines: 1, tracking: "wide" } }]) }, CHART_SIZE);
+  const plan = arrange(layoutOf(tight, "stack")!, content, canvas);
+  assert.ok(plan, "the places still hold the ad");
+  const foot = plan.groups.find((group) => group.parts.some((part) => part.kind === "body"));
+  assert.equal(foot?.anchor, "middle");
+  assert.ok(foot && foot.room.h >= 8 * canvas.u);
+  // Two sentences where the followed ad has five words do not fit: the ad then keeps the layout and gives up that text.
+  const long = contentOf({ ...said, body: "One welcome automation replaces the handoffs between tools, with hundreds of hours saved.", extras: { chart } });
+  assert.equal(arrange(layoutOf(tight, "stack")!, long, canvas), null);
+  assert.ok(arrange(layoutOf(tight, "stack")!, contentOf({ ...said, body: "", extras: { chart } }), canvas));
+}
+
 // 3. One size the places do not hold leaves them; the others keep them. It is kept with the ad.
 assert.equal(near(places, 1080, 1080), true);
 assert.equal(near({ ...places, not: [0.563] }, 1080, 1920), false);
@@ -81,8 +97,11 @@ assert.equal(chartOf(proof("99.7% average delivery rate", "99.7%"), "average del
 for (const text of ["32% increase in sales from email", "Response rates have increased by 196%", "Close the month 3x faster", "Survey response: 30% → 85%", "From 11 days to 4", "Costs cut by a third, 33%", "Saves 12 hours a week", "+14 NPS points", "Inbound calls down by 50%", "Replies up 30% in a quarter"]) assert.equal(showsChange(text), true, text);
 for (const text of ["99.7% average delivery rate", "Join 10,000+ making the switch", "More than 4,000 teams", "Up to 5 seats", "Less than 2 minutes to set up", "£249 a month", "A cutting-edge inbox for 5 channels", "Download in 3 clicks"]) assert.equal(showsChange(text), false, text);
 // A writer cannot make one up: it is taken out of what a model wrote, and kept where the builder put it.
-assert.equal(vettedExtras({ chart }, [], NO_GUARD).chart, undefined);
+assert.equal(readDraft(JSON.stringify({ headlines: ["One inbox for every channel"], body: "", cta: "", chart })) ?.extras.chart, undefined);
 assert.deepEqual(asExtras({ chart: { ...chart, shape: "sideways" } }).chart, chart);
+// The check of a finished ad keeps the chart while its number is one the brand can stand behind, and drops it with any other.
+assert.deepEqual(vettedExtras({ chart }, ["196% higher response rates"], NO_GUARD).chart, chart);
+assert.equal(vettedExtras({ chart: { ...chart, figure: "210%" } }, ["196% higher response rates"], NO_GUARD).chart, undefined);
 
 // 5. The set: a chart for each number the brand has, in the followed ad's places; the rest keep the layout.
 const ad = { id: "lib-1", company: "Other", archetypeNo: 2, layout: "left_text_block", hook: "A line", hookType: "contrast_pair", format: "image", storageKey: "ads/x.jpg", mediaAvailable: true, reviewStatus: "approved", visualTags: [] } as unknown as Ad;

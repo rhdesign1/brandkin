@@ -339,9 +339,23 @@ export function adPrompt(input: RunPlan, plan: AdPlan, index: number, count: num
     angle ? `What this ad says: ${angle.angle.replace(/[.\s]+$/, "")}.` : "",
     proof && plan.layout !== "stat" ? `It stands on this fact: "${proof.text.replace(/[.\s]+$/, "")}".` : "",
     angle?.opening ? `How the headline opens: ${angle.opening.replace(/[.\s]+$/, "")}.` : "",
+    closingRoom(plan),
     `Variation ${index + 1} of ${count}.`,
     input.direction ? `Direction: ${DIRECTIONS[input.direction] ?? input.direction}.` : "",
   ].filter(Boolean).join(" ");
+}
+
+/**
+ * How much text the followed ad has under its headline, where the new ad is set in its places. A writer who does not know
+ * writes two sentences for a place that holds five words, and the ad then loses either the text or the layout.
+ */
+function closingRoom(plan: AdPlan): string {
+  const zone = plan.places ? plan.reference?.built.blueprint?.zones.find((item) => item.role === "subhead" || item.role === "body") : null;
+  if (!zone) return "";
+  const lines = Math.min(4, Math.max(1, zone.type?.maxLines ?? 1));
+  // About what one line of reading text holds in that width, at the size an ad is read at.
+  const letters = Math.min(180, Math.max(24, Math.round(zone.box.w * lines * 90)));
+  return `Under the headline this ad has room for ${lines === 1 ? "one short line" : `${lines} short lines`}: body is at most ${letters} letters, one plain thought, or empty.`;
 }
 
 type Written = Draft & { writer: string | null; stat: BrandProof | null; quote: { proof: BrandProof; text: string } | null; angle: string | null; /** The brand's picture the plan chose, by key. */ visual?: string | null; /** The number the ad's chart is drawn from. */ chart?: BrandProof | null };
@@ -549,7 +563,7 @@ export async function* streamBuild(input: RunPlan & {
     // The followed ad's places are kept only where they hold what this ad says, in the size it is made in. With the longest
     // line written for it they are tried before a picture is made for them, and with the chosen line once it is known.
     const given = plans[index].places;
-    const held = (line: string, pictured: boolean) => (given && holds(given, { family: layout, headline: line, body: draft.body, cta: draft.cta, extras, media, picture: pictured }, format) ? given : null);
+    const held = (line: string, pictured: boolean, text = draft.body) => (given && holds(given, { family: layout, headline: line, body: text, cta: draft.cta, extras, media, picture: pictured }, format) ? given : null);
     const longest = draft.headlines.reduce((long, line) => (line.length > long.length ? line : long), "");
     const roomy = held(longest, true);
     const shown = roomy !== null && showsPicture(roomy, { family: layout, headline: longest, body: draft.body, cta: draft.cta, extras, media, picture: true }, format);
@@ -560,7 +574,11 @@ export async function* streamBuild(input: RunPlan & {
     const icons = named ? adIcons(headline, layout, input.kit) : [];
     const image = icons.length || chart ? noImage : await (early ?? picture(index, draft.scene, roomy, shown, own));
     yield { index, phase: "review", status: phaseLabel("review") };
-    const places = held(headline, Boolean(image.url) || icons.length > 0);
+    const pictured = Boolean(image.url) || icons.length > 0;
+    // Text written longer than the followed ad's closing line costs the ad that text, not the layout it follows.
+    const whole = held(headline, pictured);
+    const lean = !whole && draft.body ? held(headline, pictured, "") : null;
+    const places = whole ?? lean;
     // The object did not come: the ad is type alone on the same ground, which its words already fit.
     const bare = Boolean(object) && !image.url;
     const family: AdLayout = bare ? "poster" : layout;
@@ -568,7 +586,7 @@ export async function* streamBuild(input: RunPlan & {
     // The words stand on the object's calm top as they are, in the ink that reads there.
     if (object && image.url && image.plain) media.plain = image.plain;
     const design: AdDesign = { family, params: media.screen ? { ...drawn, frame: fitFrame(drawn.frame, media.screen) } : drawn, ...(places ? { layout: places } : {}), extras, media };
-    const body = withoutHeadline(draft.body, headline);
+    const body = lean ? "" : withoutHeadline(draft.body, headline);
     // Which proofs the finished ad stands on, worked out from what it says rather than asked for.
     const said = numbersIn(wordsOf({ headline, body, cta: draft.cta, extras: design.extras }).join(" . ")).map((item) => item.value);
     const used = [stat, chart ? draft.chart : null, quote?.proof, ...stock.facts.filter((proof) => numbersIn(proof.text).some((item) => said.includes(item.value)))].flatMap((proof) => (proof && proof.id !== "brief" ? [proof.id] : []));
