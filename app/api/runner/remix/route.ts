@@ -33,6 +33,15 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as { ref?: unknown; kit?: unknown; confirmed?: unknown; formats?: unknown };
   const ref = text(body.ref, 80);
   if (!ref) return Response.json({ error: "Name the ad to remix." }, { status: 400 });
+  try {
+    return await remix(userId, ref, body);
+  } catch (error) {
+    console.error("[runner] the remix failed:", error);
+    return Response.json({ error: error instanceof Error ? error.message.slice(0, 300) : "The remix failed." }, { status: 500 });
+  }
+}
+
+async function remix(userId: string, ref: string, body: { kit?: unknown; confirmed?: unknown; formats?: unknown }): Promise<Response> {
   const began = Date.now();
   const given = coerceBrandKit(body.kit);
   const kit = given ?? (await runKit(userId, null));
