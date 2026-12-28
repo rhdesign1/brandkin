@@ -61,6 +61,27 @@ assert.ok(button && button.box.y > 0.8 * 1080 && button.box.x + button.box.w > 0
 // Without a picture and without a chart the layout is nothing; with a made picture it shows that instead.
 assert.equal(arrange(places, contentOf({ ...said, extras: {} }), canvas), null);
 assert.equal(arrange(places, contentOf({ ...said, extras: {}, picture: true }), canvas)?.shots[0].kind, "picture");
+// The brand's screen in that place is a card in the text's column, not a band from edge to edge: the place stops at the margin
+// the headline and the button keep. It takes the unused number's room too, so more of the screen shows.
+{
+  const screenAd = arrange(layoutOf(chartAd, "ui_crop")!, contentOf({ ...said, family: "ui_crop", extras: {}, media: { screen: { src: "x", width: 1600, height: 1000, focus: null } } }), canvas);
+  assert.ok(screenAd);
+  const [screen] = screenAd.shots;
+  assert.deepEqual([screen.kind, screen.bleed], ["screen", false]);
+  assert.ok(screen.box.x > 0.05 * 1080 && screen.box.x + screen.box.w < 0.96 * 1080, "inside the column");
+  assert.ok(screen.box.y <= 0.45 * 1080, "up to the foot of the headline");
+  // The text beside the button stops short of the button as it is drawn, whose words may need more than the followed ad's did.
+  const foot = screenAd.groups.find((group) => group.parts.some((part) => part.kind === "body"));
+  const press = screenAd.marks.find((mark) => mark.kind === "cta");
+  assert.ok(foot && press && foot.parts[0].width <= press.box.x - foot.room.x && press.box.w >= said.cta.length * 0.55 * 3.4 * canvas.u);
+}
+// A photo that only just misses the edge, with no text column to line up with, still runs to it.
+{
+  const raw = rawBlueprint();
+  const photo = read({ ...raw, zones: (raw.zones as Record<string, unknown>[]).map((zone) => (zone.id === "d" ? { ...zone, left: 30, right: 970 } : zone)) }, FIXTURE_SIZE);
+  const plan = arrange(layoutOf(photo, "stack")!, contentOf({ ...said, extras: {}, picture: true }), canvasOf(1080, 1350));
+  assert.ok(plan && plan.shots[0].box.x === 0 && plan.shots[0].bleed);
+}
 // A chart is only for a layout that shows a picture.
 assert.equal(contentOf({ ...said, family: "headline", extras: { chart } }).chart, false);
 

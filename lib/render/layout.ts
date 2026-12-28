@@ -148,7 +148,7 @@ export type Content = {
   screen: boolean;
   person: boolean;
   /** How long the texts are, in letters: a place is taken only when the words fit it at a size worth reading. */
-  chars: { headline: number; body: number; label: number };
+  chars: { headline: number; body: number; label: number; /** The button's label. Left out, a usual one is assumed. */ cta?: number };
 };
 export type Canvas = { w: number; h: number; u: number; pad: { top: number; right: number; bottom: number; left: number } };
 
@@ -188,7 +188,7 @@ export function contentOf(said: Said): Content {
     chart,
     screen: family === "ui_crop" && Boolean(media.screen),
     person: family === "quote" && Boolean(media.person),
-    chars: { headline: said.headline.length, body: said.body.length, label: (stat?.label || said.headline).length },
+    chars: { headline: said.headline.length, body: said.body.length, label: (stat?.label || said.headline).length, cta: said.cta.length },
   };
 }
 
@@ -276,10 +276,11 @@ function attempt(layout: ZoneLayout, content: Content, canvas: Canvas, corner0: 
   // Pictures. One made picture and one screen at most: each goes in the largest place meant for it.
   const shots: Shot[] = [];
   const taken = new Set<LayoutZone>();
-  const put = (zone: LayoutZone | null, kind: Shot["kind"]): boolean => {
+  /** `grown` is the same place with the room of what stood at it in the followed ad and stands nowhere in this one. */
+  const put = (zone: LayoutZone | null, kind: Shot["kind"], grown: LayoutZone | null = zone): boolean => {
     if (!zone) return false;
     // A chart keeps the margins text keeps; a picture may run to the edge.
-    const box = kind === "chart" ? inside(px(zone.box)) : surface(zone.box);
+    const box = kind === "chart" ? inside(px((grown ?? zone).box)) : surface((grown ?? zone).box);
     taken.add(zone);
     shots.push({ kind, box, bleed: kind !== "chart" && (box.x <= 0 || box.y <= 0 || box.x + box.w >= W || box.y + box.h >= H) });
     return true;
@@ -307,10 +308,13 @@ function attempt(layout: ZoneLayout, content: Content, canvas: Canvas, corner0: 
     const bottom = Math.max(box.y + box.h, ...own.map((item) => item.box.y + item.box.h));
     return { ...zone, box: { ...box, y: top, h: bottom - top } };
   };
-  if (content.chart && !put(withFigure(largest(open("illustration", "photo"))), "chart") && !put(withFigure(largest(open("ui_shot", "device"))), "chart")) return no("no place for the chart");
+  const grow = (zone: LayoutZone | null, kind: Shot["kind"]) => put(zone, kind, content.stat ? zone : withFigure(zone));
+  if (content.chart && !grow(largest(open("illustration", "photo")), "chart") && !grow(largest(open("ui_shot", "device")), "chart")) return no("no place for the chart");
   // The brand's screen is the one picture of its ad, so it takes the largest place for any picture.
-  if (content.screen && !put(largest(open(...PICTURES)), "screen")) return no("no place for the screen");
-  if (content.picture && !put(largest(open("photo", "illustration")), "picture") && !put(largest(open("ui_shot", "device")), "picture") && FAMILIES[content.family].picture) return no("no place for the picture");
+  // A screen or a picture that stands where the followed ad has a chart with its number takes that number's room too: a wide
+  // strip alone shows too little of a screen.
+  if (content.screen && !grow(largest(open(...PICTURES)), "screen")) return no("no place for the screen");
+  if (content.picture && !grow(largest(open("photo", "illustration")), "picture") && !grow(largest(open("ui_shot", "device")), "picture") && FAMILIES[content.family].picture) return no("no place for the picture");
 
   // Texts, each in the zone of its kind.
   const members: Member[] = [];
@@ -345,7 +349,10 @@ function attempt(layout: ZoneLayout, content: Content, canvas: Canvas, corner0: 
   const button = content.cta ? of("cta")[0] : undefined;
   if (button) {
     const box = px(button.box);
-    const [w, h] = [Math.min(box.w, 0.34 * W), Math.min(box.h, 0.09 * H)];
+    // As wide as its own words need, which may be more than the followed ad's button took: text beside it then stops short of
+    // the button that is drawn, not of the one that was read.
+    const words = Math.min(0.5 * W, (content.chars.cta ?? 14) * 0.55 * 3.4 * u + 5 * u);
+    const [w, h] = [Math.max(Math.min(box.w, 0.34 * W), words), Math.min(box.h, 0.09 * H)];
     const x = button.align === "right" ? box.x + box.w - w : button.align === "center" ? box.x + (box.w - w) / 2 : box.x;
     members.push({ kind: "cta", zone: button, box: inside({ x, y: box.y + (box.h - h) / 2, w, h }) });
     has.cta = true;
@@ -552,17 +559,20 @@ function attempt(layout: ZoneLayout, content: Content, canvas: Canvas, corner0: 
     if (!under) return no("a mark on a screen");
     marks.push({ kind, box, align: place(box), under });
   }
-  // A picture that stops just short of an edge, with nothing in the strip it leaves, runs to the edge.
+  // A picture that stops just short of an edge, with nothing in the strip it leaves, runs to the edge. Not where it stops at
+  // the margin the ad's text keeps: there it was set in the column on purpose, and a band from edge to edge is another layout.
   const kept = [...groups.map((group) => group.room), ...marks.map((mark) => mark.box)];
   const empty = (strip: Px) => kept.every((box) => across(box, strip) * down(box, strip) === 0);
+  const columns = of("headline", "quote", "subhead", "body", "cta", "logo").map((zone) => px(zone.box));
+  const lined = (at: number, side: "left" | "right") => columns.some((box) => Math.abs((side === "left" ? box.x : box.x + box.w) - at) <= 0.025 * W);
   for (const shot of shots) {
     if (shot.kind === "person" || shot.kind === "chart") continue;
     const box = shot.box;
     const [right, bottom] = [box.x + box.w, box.y + box.h];
     if (box.y > 0 && box.y < 0.1 * H && empty({ x: box.x, y: 0, w: box.w, h: box.y })) { box.h += box.y; box.y = 0; }
     if (bottom < H && H - bottom < 0.1 * H && empty({ x: box.x, y: bottom, w: box.w, h: H - bottom })) box.h = H - box.y;
-    if (box.x > 0 && box.x < 0.1 * W && empty({ x: 0, y: box.y, w: box.x, h: box.h })) { box.w += box.x; box.x = 0; }
-    if (right < W && W - right < 0.1 * W && empty({ x: right, y: box.y, w: W - right, h: box.h })) box.w = W - box.x;
+    if (box.x > 0 && box.x < 0.1 * W && !lined(box.x, "left") && empty({ x: 0, y: box.y, w: box.x, h: box.h })) { box.w += box.x; box.x = 0; }
+    if (right < W && W - right < 0.1 * W && !lined(right, "right") && empty({ x: right, y: box.y, w: W - right, h: box.h })) box.w = W - box.x;
     shot.bleed = box.x <= 0 || box.y <= 0 || box.x + box.w >= W || box.y + box.h >= H;
   }
   // Two things in one place: the reading of the followed ad was off, or its parts do not suit this ad.
