@@ -16,6 +16,7 @@ import { proofsFor } from "@/lib/proof/store";
 import { LEANS, tiltOf, type Lean } from "@/lib/radar/category";
 import { asFamily } from "@/lib/render/design";
 import { ARCHETYPE_FULL } from "@/lib/taxonomy";
+import { asBriefAds } from "@/lib/brief/parse";
 import { AD_FORMATS, formatById } from "@/lib/generate/types";
 
 const COUNT = 4;
@@ -63,12 +64,15 @@ export async function POST(request: Request) {
     uploads?: unknown;
     /** Only counts where no kit is saved for the account. */
     kit?: unknown;
+    /** Ads a brief spells out, one to four: each new ad is one of them, with its words as they are. */
+    rows?: unknown;
   };
   const ask = readRequest(body.request);
-  const ids = [...new Set(texts(body.from, 80))].slice(0, COUNT);
-  const uploads = ids.length ? [] : readUploads(body.uploads);
+  const given = asBriefAds(body.rows, COUNT);
+  const ids = given.length ? [] : [...new Set(texts(body.from, 80))].slice(0, COUNT);
+  const uploads = ids.length || given.length ? [] : readUploads(body.uploads);
   const direction = clip(body.direction, 40);
-  if (!hasSource({ archetypeNo: ask.archetypeNo, from: ids, uploads: uploads.length })) return Response.json({ error: PICK_A_START, code: "needs_type" }, { status: 400 });
+  if (!given.length && !hasSource({ archetypeNo: ask.archetypeNo, from: ids, uploads: uploads.length })) return Response.json({ error: PICK_A_START, code: "needs_type" }, { status: 400 });
 
   const [saved, picked, watched] = await Promise.all([runKit(actor.userId, body.kit), pickedStarts(actor.userId, ids), watchedCategory(actor.userId, ask.archetypeNo)]);
   if (ids.length && !picked.references.length && ask.archetypeNo == null) return Response.json({ error: "That ad is not available any more. Pick another one to build on." }, { status: 404 });
@@ -84,7 +88,10 @@ export async function POST(request: Request) {
   const own = [...picked.references, ...uploads.slice(0, COUNT).map(uploadReference)];
   const tilt = tiltOf(watched.category, LEANS.includes(body.lean as Lean) ? (body.lean as Lean) : null);
   // Without ads of the person's choice, a type builds on the library's best ads of that type.
-  const { references, words } = own.length
+  // A brief says what each ad is: it follows no other ad.
+  const { references, words } = given.length
+    ? { references: [], words: [] }
+    : own.length
     ? { references: own, words: picked.words }
     : await libraryStarts({ brief: said, kit, stock: stockOf(kit, proofs), format: formats[0], request: ask, count: COUNT, seed: `${said}:${runId}`, tilt, taste });
   const layouts = texts(body.layouts, 20).flatMap((id) => asFamily(id) ?? []).slice(0, COUNT);
@@ -93,9 +100,10 @@ export async function POST(request: Request) {
     kit,
     proofs,
     formats,
-    count: COUNT,
+    count: given.length || COUNT,
     runId,
     references,
+    ...(given.length ? { given } : {}),
     tightness: body.tightness === "closer" || body.tightness === "looser" ? body.tightness : "match",
     archetypeNo: ask.archetypeNo,
     found: !own.length,

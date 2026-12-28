@@ -11,6 +11,7 @@ import {
   CheckmarkCircle02Icon,
   Clock01Icon,
   CloudUploadIcon,
+  File01Icon,
   InformationCircleIcon,
   Linkedin01Icon,
   Loading03Icon,
@@ -39,6 +40,8 @@ import { changeOf, hasSource, PICK_A_START, sourceOf, type RunChange } from "@/l
 import { storedKit } from "@/lib/generate/stored-kit";
 import { STYLE_IMAGE_EDGE, STYLE_IMAGE_LIMIT, type UploadedAd } from "@/lib/generate/style-read";
 import { formatById, type VisualStyle } from "@/lib/generate/types";
+import type { Brief, BriefAd } from "@/lib/brief/parse";
+import { BriefPick } from "@/components/home/brief-pick";
 
 const SendIcon = hi(ArrowUp02Icon);
 const RemoveIcon = hi(Cancel01Icon);
@@ -51,7 +54,11 @@ const MAX_FILES = 50;
 /** Videos can be large; anything past this is skipped with a note instead of stalling the page. */
 const MAX_BYTES = 100 * 1024 * 1024;
 
-type Attachment = { id: string; file: File; url: string; kind: "image" | "video" };
+/** An ad to follow, or a brief: a document whose ads are made with its own words. */
+type Attachment = { id: string; file: File; url: string; kind: "image" | "video" | "doc" };
+/** A brief comes as a Word file or as text. A PDF is taken too, so that the person is told why it cannot be read. */
+const isDoc = (file: File) => /\.(docx|txt|md|markdown|pdf)$/i.test(file.name) || file.type === "application/pdf" || file.type === "text/plain" || file.type === "text/markdown" || file.type === "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+const DOC_TYPES = ".docx,.txt,.md,.pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown,application/pdf";
 /** Width over height for each format, so the waiting cards already have the ad's shape. */
 const FORMAT_RATIO: Record<string, string> = {
   "meta-1-1": "1 / 1",
@@ -73,14 +80,19 @@ function fileKey(file: File): string {
 }
 
 function pick(files: FileList | File[] | null | undefined): File[] {
-  return Array.from(files ?? []).filter((file) => file.type.startsWith("image/") || file.type.startsWith("video/"));
+  return Array.from(files ?? []).filter((file) => file.type.startsWith("image/") || file.type.startsWith("video/") || isDoc(file));
 }
 
 function Thumb({ item, onRemove, size = "md" }: { item: Attachment; onRemove?: () => void; size?: "sm" | "md" }) {
   const box = size === "sm" ? "size-ws-16 rounded-ws-container-sm" : "size-[72px] rounded-[8px]";
   return (
     <div className={`group relative ${box} shrink-0 overflow-hidden border border-ws-static-subtle bg-ws-static-background`}>
-      {item.kind === "image" ? (
+      {item.kind === "doc" ? (
+        <span title={item.file.name} className="flex size-full flex-col items-center justify-center gap-ws-2 px-ws-2 text-ws-static-strong">
+          <Hi icon={File01Icon} size={size === "sm" ? 16 : 20} />
+          {size === "sm" ? null : <span className="w-full truncate text-center text-[11px] leading-[14px] text-ws-static-subtle">{item.file.name}</span>}
+        </span>
+      ) : item.kind === "image" ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={item.url} alt={item.file.name} className="size-full object-cover" />
       ) : (
@@ -161,7 +173,8 @@ type ChatLine =
   | { id: string; from: "step"; text: string; done: boolean }
   | { id: string; from: "sources"; refs: Source[] }
   | { id: string; from: "kit" }
-  | { id: string; from: "type"; text: string };
+  | { id: string; from: "type"; text: string }
+  | { id: string; from: "brief" };
 
 /** A chat line before it has an id; distributes over the union so each kind keeps its own fields. */
 type Said = ChatLine extends infer Line ? (Line extends ChatLine ? Omit<Line, "id"> & { id?: string } : never) : never;
@@ -209,11 +222,25 @@ async function readUploads(files: Attachment[]): Promise<UploadRead | null> {
   return payload.style || payload.ads?.length ? { style: payload.style ?? null, ads: payload.ads ?? [] } : null;
 }
 
+type BriefRead = { name: string; brief: Brief };
+
+/** A brief as the server read it, or why it could not be read. */
+async function readBrief(file: File): Promise<BriefRead | { error: string }> {
+  const form = new FormData();
+  form.set("file", file);
+  const response = await fetch("/api/generate/brief", { method: "POST", body: form }).catch(() => null);
+  const payload = (await response?.json().catch(() => ({}))) as Partial<BriefRead> & { error?: string } | undefined;
+  if (!response?.ok || !payload?.brief) return { error: payload?.error || "The brief could not be read just now. Try again." };
+  return { name: payload.name ?? file.name, brief: payload.brief };
+}
+
 function RunView({ run, onBack }: { run: Sent; onBack: () => void }) {
   // Chosen on Home, or here when the prompt came without one.
   const [type, setType] = useState(run.type);
   const images = run.files.filter((item) => item.kind === "image").length;
-  const videos = run.files.length - images;
+  const videos = run.files.filter((item) => item.kind === "video").length;
+  const doc = run.files.find((item) => item.kind === "doc") ?? null;
+  const [briefRead, setBriefRead] = useState<BriefRead | null>(null);
   const estimate = estimateRun({ images, videos });
   const shapes = run.format === ALL_FORMATS ? EVERY_SHAPE : [run.format];
   const tags = [labelOf(TYPE_OPTIONS, type), labelOf(GOAL_OPTIONS, run.goal), labelOf(FORMAT_OPTIONS, run.format)].filter(Boolean);
@@ -258,8 +285,9 @@ function RunView({ run, onBack }: { run: Sent; onBack: () => void }) {
     return (how && changeOf(made, how)) ?? sourceOf(made);
   }
 
-  async function generate(extra: string | null, chosen = type) {
-    const change = extra ? changing(extra) : {};
+  /** The ads a brief spells out, made as they are: nothing is read, picked or written for them. */
+  async function generate(extra: string | null, chosen = type, rows: BriefAd[] | null = null) {
+    const change = extra && !rows ? changing(extra) : {};
     const archetypeNo = change.archetypeNo ?? (chosen ? Number(chosen) : undefined);
     const kit = storedKit();
     if (!kit) {
@@ -269,7 +297,7 @@ function RunView({ run, onBack }: { run: Sent; onBack: () => void }) {
     setBusy(true);
     const round = counter.current++;
     try {
-      if (!uploads.current) {
+      if (!uploads.current && !rows) {
         if (images) {
           const step = say({ from: "step", text: `Reading the style and layout of your ${images === 1 ? "ad" : `${images} ads`}`, done: false });
           const read = await readUploads(run.files);
@@ -280,18 +308,18 @@ function RunView({ run, onBack }: { run: Sent; onBack: () => void }) {
           say({ from: "step", done: true, text: "Style from your website and brand kit." });
         }
       }
-      const { read } = uploads.current;
-      if (!hasSource({ archetypeNo, from: change.from, uploads: read?.ads.length })) {
+      const read = rows ? null : uploads.current?.read ?? null;
+      if (!rows && !hasSource({ archetypeNo, from: change.from, uploads: read?.ads.length })) {
         say({ id: "type", from: "type", text: "What kind of ads should these be?" });
         return;
       }
       // Without ads to follow, the type is built on the library's best ads of that type.
-      const follows = Boolean(change.from?.length) || Boolean(read?.ads.length);
+      const follows = Boolean(rows) || Boolean(change.from?.length) || Boolean(read?.ads.length);
       const picking = follows ? null : say({ id: `refs-${round}`, from: "step", text: "Picking reference ads from the library", done: false });
       const formats = shapes.map(formatById);
       // A new brief is a new set in Recents; a change to the last round adds to the same set.
-      if (!extra) startSession(run.prompt.trim() || "Ads in your brand");
-      const made = beginRun(estimate.variants, formats[0]);
+      if (!extra) startSession(run.prompt.trim() || (rows ? briefRead?.brief.title || "Ads from your brief" : "Ads in your brand"));
+      const made = beginRun(rows ? rows.length : estimate.variants, formats[0]);
       setIds(made);
       const brief = [run.prompt.trim() || "Ads for our product, in our brand.", extra ? `Change from the last round: ${extra}` : ""].filter(Boolean).join(" ");
       const response = await fetch("/api/generate/stream", {
@@ -309,6 +337,7 @@ function RunView({ run, onBack }: { run: Sent; onBack: () => void }) {
           layouts: change.layouts,
           messages: change.messages,
           direction: change.direction,
+          rows: rows ?? undefined,
         }),
       });
       if (!response.ok) {
@@ -357,11 +386,34 @@ function RunView({ run, onBack }: { run: Sent; onBack: () => void }) {
     void generate(null, String(archetypeNo));
   }
 
+  /** A brief is read first, and the person says which of its ads to make. */
+  async function openBrief(file: File) {
+    setBusy(true);
+    const step = say({ from: "step", text: "Reading your brief", done: false });
+    const read = await readBrief(file);
+    setBusy(false);
+    if ("error" in read) {
+      say({ id: step, from: "step", done: true, text: "The brief could not be read." });
+      say({ from: "adkin", text: read.error });
+      return;
+    }
+    setBriefRead(read);
+    const groups = read.brief.personas.length;
+    say({ id: step, from: "step", done: true, text: `Read your brief: ${read.brief.ads.length} ${read.brief.ads.length === 1 ? "ad" : "ads"}${groups > 1 ? ` for ${groups} audiences` : ""}` });
+    say({ id: "brief", from: "brief" });
+  }
+
+  function makeRows(rows: BriefAd[]) {
+    say({ from: "you", text: rows.map((row) => row.kind || row.onImage).join(", ") });
+    void generate(null, type, rows);
+  }
+
   // Sending from Home is the go-ahead: style, references and generation all run without another question.
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    void generate(null);
+    if (doc) void openBrief(doc.file);
+    else void generate(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -403,7 +455,7 @@ function RunView({ run, onBack }: { run: Sent; onBack: () => void }) {
             {tags.length ? <p className="typography-caption-md text-ws-static-subtle">{tags.join(" · ")}</p> : null}
           </div>
           <p className="typography-body-md text-ws-static-base">
-            {estimate.variants} ads in your brand, about {formatCost(estimate.total)}.
+            {doc ? "Ads from your brief, with its words as they are. Reading it costs nothing." : `${estimate.variants} ads in your brand, about ${formatCost(estimate.total)}.`}
           </p>
           {lines.map((line) => {
             if (line.from === "step") {
@@ -441,6 +493,9 @@ function RunView({ run, onBack }: { run: Sent; onBack: () => void }) {
                   <TypeChoice onChoose={choose} />
                 </div>
               );
+            }
+            if (line.from === "brief") {
+              return briefRead ? <BriefPick key={line.id} name={briefRead.name} brief={briefRead.brief} busy={busy} onMake={makeRows} /> : null;
             }
             if (line.from === "kit") {
               return (
@@ -521,25 +576,29 @@ export function HomeView({ admin, pending, clerk, profile }: { admin: boolean; p
 
   const counts = useMemo(() => {
     const images = files.filter((item) => item.kind === "image").length;
-    return { images, videos: files.length - images };
+    return { images, videos: files.filter((item) => item.kind === "video").length, docs: files.filter((item) => item.kind === "doc").length };
   }, [files]);
 
   function add(incoming: File[]) {
     if (!incoming.length) return;
-    setFiles((current) => {
+    setFiles((before) => {
+      // One brief at a time: a new one takes the place of the one before.
+      const brief = incoming.findLast(isDoc);
+      const current = brief ? before.filter((item) => item.kind !== "doc") : before;
       const seen = new Set(current.map((item) => fileKey(item.file)));
       const room = MAX_FILES - current.length;
       let tooBig = 0;
       let skipped = 0;
       const next: Attachment[] = [];
       for (const file of incoming) {
+        if (isDoc(file) && file !== brief) continue;
         if (seen.has(fileKey(file))) continue;
         if (file.size > MAX_BYTES) { tooBig += 1; continue; }
         if (next.length >= room) { skipped += 1; continue; }
         seen.add(fileKey(file));
         const url = URL.createObjectURL(file);
         urls.current.add(url);
-        next.push({ id: `${fileKey(file)}:${Math.random().toString(36).slice(2)}`, file, url, kind: file.type.startsWith("video/") ? "video" : "image" });
+        next.push({ id: `${fileKey(file)}:${Math.random().toString(36).slice(2)}`, file, url, kind: isDoc(file) ? "doc" : file.type.startsWith("video/") ? "video" : "image" });
       }
       const notes: string[] = [];
       if (skipped) notes.push(`Kept the first ${MAX_FILES} files. ${skipped} more were left out.`);
@@ -568,8 +627,8 @@ export function HomeView({ admin, pending, clerk, profile }: { admin: boolean; p
 
   function submit() {
     if (!ready) return;
-    // An uploaded ad gives the new ones their layout; without one the type has to say what they are.
-    if (!type && !counts.images) {
+    // An uploaded ad gives the new ones their layout, and a brief says what each ad is; without either the type has to.
+    if (!type && !counts.images && !counts.docs) {
       setNote(PICK_A_START);
       return;
     }
@@ -618,7 +677,7 @@ export function HomeView({ admin, pending, clerk, profile }: { admin: boolean; p
                 ref={picker}
                 type="file"
                 multiple
-                accept="image/*,video/*"
+                accept={`image/*,video/*,${DOC_TYPES}`}
                 className="sr-only"
                 tabIndex={-1}
                 aria-hidden="true"
@@ -636,7 +695,7 @@ export function HomeView({ admin, pending, clerk, profile }: { admin: boolean; p
                   <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center rounded-[24px] bg-ws-static-container">
                     <span className="flex items-center gap-ws-5 typography-label-md text-ws-static-strong">
                       <Hi icon={Upload01Icon} size={16} />
-                      Drop ads to add them, up to {MAX_FILES}
+                      Drop ads you like or a brief
                     </span>
                   </div>
                 ) : null}
@@ -664,7 +723,7 @@ export function HomeView({ admin, pending, clerk, profile }: { admin: boolean; p
                     rows={3}
                     resize="none"
                     size="md"
-                    placeholder="Describe the ad you want, or drop in a folder of ads you like"
+                    placeholder="Describe the ad you want, or drop in ads you like or a brief"
                     className="composer-bare home-field min-h-0 w-full"
                     contentClassName="px-ws-0"
                     onChange={(event) => setDraft(event.target.value)}
@@ -681,10 +740,10 @@ export function HomeView({ admin, pending, clerk, profile }: { admin: boolean; p
                 <div className="flex items-center gap-ws-3 px-[16px] pb-[16px]">
                   <Tooltip size="sm" delayDuration={300}>
                     <Tooltip.Trigger asChild>
-                      <IconButton type="button" icon={AddIcon} aria-label="Add ads you like" size="sm" preset="border" variant="secondary" className="home-plus" onClick={() => picker.current?.click()} />
+                      <IconButton type="button" icon={AddIcon} aria-label="Add ads you like or a brief" size="sm" preset="border" variant="secondary" className="home-plus" onClick={() => picker.current?.click()} />
                     </Tooltip.Trigger>
                     <Tooltip.Content side="bottom">
-                      <Tooltip.Label>Add ads you like, up to {MAX_FILES}</Tooltip.Label>
+                      <Tooltip.Label>Add ads you like, or a brief as a Word file</Tooltip.Label>
                     </Tooltip.Content>
                   </Tooltip>
                   {/* On a phone the three choices scroll sideways instead of shrinking to one letter. */}

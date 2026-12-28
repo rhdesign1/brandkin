@@ -52,6 +52,22 @@ function ZoneField({ id, field }: { id: string; field: EditField }) {
   );
 }
 
+/** A text a brief gives to post beside the ad: shown as it is, with one click to copy it. It is not part of the picture. */
+function PostText({ label, text }: { label: string; text: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="flex flex-col gap-ws-3">
+      <div className="flex items-center justify-between gap-ws-5">
+        <p className="text-[13px] leading-[16px] font-medium text-ws-ink">{label}</p>
+        <Button type="button" size="xs" preset="ghost" variant="secondary" aria-label={`Copy the ${label.toLowerCase()}`} onClick={() => { void navigator.clipboard?.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1600); }).catch(() => undefined); }}>
+          {copied ? "Copied" : "Copy"}
+        </Button>
+      </div>
+      <p className="typography-body-sm whitespace-pre-wrap text-ws-static-base">{text}</p>
+    </div>
+  );
+}
+
 const COLOR_NAMES = { bg: "Background", fg: "Text", accent: "Accent" } as const;
 
 /** The generated ad, laid out like a library ad's detail: the ad on the left, its copy and actions on the right. */
@@ -205,6 +221,16 @@ export function VariantEditor({ id, onMore, onCampaign }: { id: string; onMore: 
                     <div className="flex flex-col gap-ws-7">{group.fields.map((field) => <ZoneField key={field.id} id={id} field={field} />)}</div>
                   </fieldset>
                 ) : group.fields.map((field) => <ZoneField key={field.id} id={id} field={field} />))}
+                {variant.post ? (
+                  <fieldset className="flex flex-col">
+                    <legend className="mt-ws-5 mb-ws-7 typography-subtitle-sm text-ws-static-strong">To post with this ad</legend>
+                    <div className="flex flex-col gap-ws-7">
+                      {variant.post.caption ? <PostText label="Caption" text={variant.post.caption} /> : null}
+                      {variant.post.headline ? <PostText label="Headline under the ad" text={variant.post.headline} /> : null}
+                      {variant.post.button ? <PostText label="Button" text={variant.post.button} /> : null}
+                    </div>
+                  </fieldset>
+                ) : null}
                 {variant.lines?.length ? (
                   <div className="flex flex-col gap-ws-4">
                     <p className="text-[13px] leading-[16px] font-medium text-ws-ink">Other headlines for this ad</p>

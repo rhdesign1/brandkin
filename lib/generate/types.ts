@@ -630,6 +630,8 @@ export type GeneratedVariant = AdCopy & {
   lines?: string[];
   /** The one thing the ad was planned to say, when the set was planned. */
   angle?: string;
+  /** What a brief gives to post with the ad: the text over it, the line under it and the platform's button. Not drawn on the ad. */
+  post?: { caption: string; headline: string; button: string };
 };
 
 /** What the checks said about an ad before it was shown. Kept in the log, never shown as a grade. */

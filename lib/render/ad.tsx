@@ -476,7 +476,8 @@ const DRAW: Record<FamilyId, (c: Ctx) => ReactNode> = {
             {/* The number and what it measures say nothing yet of what it means for the buyer: the headline does. */}
             {stat.label && c.spec.headline && c.spec.headline !== stat.label ? <Text c={c} role="body" zone="headline" size={4.3} style={{ textAlign: params.align, color: soft(c.ground), lineHeight: 1.3, maxWidth: "24em", alignSelf: params.align === "center" ? "center" : undefined }}>{c.spec.headline}</Text> : null}
           </Fit>
-          <div style={{ flex: "0 0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 4 * c.u, borderTop: `${Math.max(2, 0.18 * c.u)}px solid ${hairline(c.ground, 0.24)}`, paddingTop: 3 * c.u }}>
+          {/* A foot with neither a source nor a button is an empty rule: it is left out. */}
+          <div style={{ flex: "0 0 auto", display: stat.source || c.spec.cta ? "flex" : "none", alignItems: "center", justifyContent: "space-between", gap: 4 * c.u, borderTop: `${Math.max(2, 0.18 * c.u)}px solid ${hairline(c.ground, 0.24)}`, paddingTop: 3 * c.u }}>
             {stat.source ? <div data-role="source" data-zone="stat.source" style={{ fontFamily: fontStack(c.spec.brand.text?.family), fontSize: Math.max(2.5 * c.u, c.px(24)), lineHeight: 1.3, color: soft(c.ground) }}>Source: {stat.source}</div> : <span />}
             <Cta c={c} />
           </div>

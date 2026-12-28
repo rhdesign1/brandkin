@@ -26,6 +26,7 @@ import type { AdDesign } from "@/lib/render/design";
 import { defaultParams, FAMILIES, paramsOf, type FamilyId, type RenderParams } from "@/lib/render/families";
 import { holds, layoutOf, showsPicture, type ZoneLayout } from "@/lib/render/layout";
 import { ARCHETYPE_FULL, ARCHETYPE_NOTE } from "@/lib/taxonomy";
+import { shapeOf, type BriefAd } from "@/lib/brief/parse";
 
 const ARCHETYPES = [1, 4, 3, 10, 7];
 
@@ -177,6 +178,11 @@ export type RunPlan = {
   tilt?: Tilt | null;
   /** Other companies' names and lines, for checking what was written. Never sent to a model. */
   guard?: Guard;
+  /**
+   * Ads a brief asks for, one per new ad, with their words. They are printed as the brief has them: nothing is written,
+   * planned or chosen for such an ad, and no picture is made for it.
+   */
+  given?: BriefAd[];
 };
 
 /** `wanted` is the layout of the ad it follows; `layout` the one the brand can fill. */
@@ -197,10 +203,18 @@ function apartFrom(colour: string | null, ground: Ground, kit: BrandKit | null):
 const nth = <T,>(items: T[] | undefined, index: number): T | null => (items?.length ? items[index % items.length] : null);
 
 /** Which ad each new one follows, and so its type and its layout. Nothing here changes a layout to make a set look varied. */
-export function planAds(input: Pick<RunPlan, "references" | "archetypeNo" | "found" | "layouts" | "kit" | "count" | "proofs" | "tightness" | "tilt"> & { brief?: string }, stock: Stock = stockOf(input.kit, input.proofs ?? mergeProofs(input.kit, null))): AdPlan[] {
+export function planAds(input: Pick<RunPlan, "references" | "archetypeNo" | "found" | "layouts" | "kit" | "count" | "proofs" | "tightness" | "tilt" | "given"> & { brief?: string }, stock: Stock = stockOf(input.kit, input.proofs ?? mergeProofs(input.kit, null))): AdPlan[] {
   const count = Math.min(8, Math.max(1, input.count ?? 4));
   const fidelity = input.tightness === "looser" ? "inspired" : "close";
   const plans = Array.from({ length: count }, (_, index) => {
+    // A row of a brief says what the ad is. A number or a customer's words on the picture are that layout, whatever the brand has on file.
+    const row = input.given?.[index];
+    if (row) {
+      const shape = shapeOf(row);
+      const made = familiesFor(shape.archetypeNo);
+      const layout: AdLayout = shape.layout === "stat" || shape.layout === "quote" ? shape.layout : fitting(shape.layout ?? made.find((id) => fitting(id, stock, row.onImage) === id) ?? "headline", stock, row.onImage);
+      return { reference: null, archetypeNo: shape.archetypeNo, wanted: layout, layout, params: { ...defaultParams(layout), ground: apartFrom(input.tilt?.colour ?? null, defaultParams(layout).ground, input.kit) }, places: null };
+    }
     const reference = nth(input.references, index);
     const archetypeNo = reference?.archetypeNo ?? input.archetypeNo ?? 1;
     // Without an ad to follow, the layouts made for the type that this brand can fill, one after another.
@@ -217,8 +231,8 @@ export function planAds(input: Pick<RunPlan, "references" | "archetypeNo" | "fou
     const places = reference && follows && fidelity === "close" ? layoutOf(reference.built.blueprint, layout) : null;
     return { reference, archetypeNo, wanted, layout, params: { ...params, ground: apartFrom(input.tilt?.colour ?? null, params.ground, input.kit) }, places, ...(chart ? { chart } : {}) };
   });
-  // A layout the person chose, or the one ad they asked to stay close to, is left as it is.
-  const kept = (index: number) => Boolean(nth(input.layouts, index)) || (input.references.length === 1 && input.tightness !== "looser");
+  // A layout the person chose, the one ad they asked to stay close to, or an ad a brief spells out is left as it is.
+  const kept = (index: number) => Boolean(input.given?.[index]) || Boolean(nth(input.layouts, index)) || (input.references.length === 1 && input.tightness !== "looser");
   const house = houseOf(input.kit);
   return withMadeObjects(inHouseLook(withOwnPictures(plans, stock, kept, house?.picture ?? null), house, input.tilt?.colour ?? null, input.kit), kept, input.kit);
 }
@@ -360,7 +374,7 @@ export async function* streamBuild(input: RunPlan & {
   const house = houseOf(input.kit);
 
   // What each ad says is decided first, with the whole set and all the brand's facts in view. A follow-up already has its message.
-  const planned: Promise<(AdAngle | null)[] | null> = status.copy === "mock" || input.messages?.length
+  const planned: Promise<(AdAngle | null)[] | null> = status.copy === "mock" || input.messages?.length || input.given?.length
     ? Promise.resolve(null)
     : planSet({
       brief: input.brief,
@@ -384,7 +398,21 @@ export async function* streamBuild(input: RunPlan & {
     return angles;
   });
 
+  /** An ad a brief spells out: its words as they are. Its number and its customer's words are the brief's, signed off by whoever wrote it. */
+  function fromBrief(row: BriefAd, layout: AdLayout): Written {
+    const shape = shapeOf(row);
+    const proof = (more: Partial<BrandProof>): BrandProof => ({ id: "brief", kind: "number", text: row.onImage, value: "", person: "", role: "", company: "", sourceUrl: "", sourceNote: "", verified: true, ...more });
+    // The button a brief names is the platform's, under the ad. The image carries what the brief puts on the image.
+    const base = { body: "", cta: "", extras: {}, scene: null, statLabel: "", writer: "brief", stat: null, quote: null, angle: row.kind || null, visual: null };
+    if (layout === "stat" && shape.layout === "stat") return { ...base, headlines: [shape.label], statLabel: shape.label, stat: proof({ value: shape.figure }) };
+    if (layout === "quote" && shape.layout === "quote") return { ...base, headlines: [shape.text], quote: { proof: proof({ kind: "quote", text: shape.text, person: shape.name, role: shape.role, company: shape.company }), text: shape.text } };
+    // Several results on one image, each led by its arrow, stand on lines of their own.
+    return { ...base, headlines: [(row.onImage || row.headline).replace(/([.!?])\s+(?=[▲▼↑↓△▽])/g, "$1\n")] };
+  }
+
   async function write(index: number): Promise<Written> {
+    const given = input.given?.[index];
+    if (given) return fromBrief(given, plans[index].layout);
     const angle = (await settled)?.[index] ?? null;
     const plan = plans[index];
     const { layout } = plan;
@@ -449,7 +477,8 @@ export async function* streamBuild(input: RunPlan & {
   // The whole set is in view when each ad gets its headline.
   const chosen = Promise.all(written).then(async (drafts) => {
     const alone = chooseAlone(drafts.map((draft) => draft.headlines));
-    const together = await chooseTogether({ brief: input.brief, facts: brandFacts(input.kit, proofs), ads: drafts.map((draft, index) => ({ family: layouts[index], type: typeName(plans[index].archetypeNo), headlines: draft.headlines, angle: draft.angle })) }, Math.min(CHOICE_MS, left() - 30_000));
+    // A set a brief spells out has one line for each ad: nothing to choose.
+    const together = input.given?.length ? null : await chooseTogether({ brief: input.brief, facts: brandFacts(input.kit, proofs), ads: drafts.map((draft, index) => ({ family: layouts[index], type: typeName(plans[index].archetypeNo), headlines: draft.headlines, angle: draft.angle })) }, Math.min(CHOICE_MS, left() - 30_000));
     return drafts.map((draft, index) => draft.headlines[together?.[index] ?? alone[index]] ?? draft.headlines[0]);
   });
 
@@ -480,7 +509,7 @@ export async function* streamBuild(input: RunPlan & {
     // The brand's own picture is shown as it is. Nothing is made beside it or in its place.
     if (own) return layoutHasImage(layout) || shown ? { url: own.src, provider: "brand", prompt: "" } : noImage;
     // A layout without a picture still gets one where the ad it follows has a place that will show it.
-    if (!made || status.image === "mock" || !(layoutHasImage(layout) || shown)) return noImage;
+    if (!made || input.given?.[index] || status.image === "mock" || !(layoutHasImage(layout) || shown)) return noImage;
     const prompt = picturePrompt(scene, layout, params, input.kit, places);
     const making = generateSupportingImage(prompt, pictureRatio(layout, params, input.formats, places))
       .then(async (made) => ({ ...made, url: made.url && input.keepImage ? await input.keepImage(made.url) : made.url, prompt }))
@@ -495,9 +524,11 @@ export async function* streamBuild(input: RunPlan & {
     const { reference, archetypeNo, layout, params, object } = plans[index];
     yield { index, phase: "copy", status: phaseLabel("copy") };
     // An ad about named channels or tools shows those. Any other gets a picture of the moment it is about.
+    const row = input.given?.[index] ?? null;
     // A chart of the brand's number, where the followed ad shows a chart and the number has words for what it measures.
     const chart = plans[index].chart && draft.chart ? chartOf(draft.chart, draft.statLabel || undefined, input.kit) : null;
-    const named = !object && !chart && !keyed.length && draft.headlines.some((line) => adIcons(line, layout, input.kit).length);
+    // A brief asks for real pictures and screens: no icons stand in for them, and nothing is made.
+    const named = !row && !object && !chart && !keyed.length && draft.headlines.some((line) => adIcons(line, layout, input.kit).length);
     // Which of the brand's pictures this ad shows: where the layout has none of its own, one for the place the followed ad has.
     const own = object || chart || layout === "ui_crop" ? null : pictureFor(layoutHasImage(layout) ? layout : "split", stock, index, draft.visual ?? null);
     const { quote, stat } = draft;
@@ -505,7 +536,8 @@ export async function* streamBuild(input: RunPlan & {
     const post = layout === "post" ? { name: input.kit?.name ?? "", role: "" } : null;
     const extras: AdDesign["extras"] = {
       ...draft.extras,
-      ...(stat ? { stat: statOf(stat, draft.statLabel || draft.extras.stat?.label, input.kit) } : {}),
+      // A brief's number comes with no source, and the brand's site is not one.
+      ...(stat ? { stat: { ...statOf(stat, draft.statLabel || draft.extras.stat?.label, input.kit), ...(input.given?.[index] ? { source: "" } : {}) } } : {}),
       ...(quote ? { quote: { name: quote.proof.person, role: quote.proof.role, company: quote.proof.company } } : {}),
       ...(post?.name ? { post } : {}),
       ...(chart ? { chart } : {}),
@@ -559,6 +591,7 @@ export async function* streamBuild(input: RunPlan & {
       ...(draft.headlines.length > 1 && !quote ? { lines: draft.headlines.filter((line) => line !== headline) } : {}),
       ...(quote ? { quoteBy: quoteByline({ text: quote.text, name: quote.proof.person, role: quote.proof.role, company: quote.proof.company }) } : {}),
       ...(draft.angle ? { angle: draft.angle } : {}),
+      ...(row && (row.caption || row.headline || row.cta) ? { post: { caption: row.caption, headline: row.headline, button: row.cta } } : {}),
       providers: { copy: quote ? "customer" : draft.writer ?? "mock", image: icons.length ? "icons" : chart ? "chart" : image.url ? image.provider : "mock" },
       basedOn: reference?.company ? referenceOf(reference) : null,
     };
