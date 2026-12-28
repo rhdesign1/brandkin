@@ -1,6 +1,6 @@
 import { adIcons } from "@/lib/generate/ad-icons";
 import { phaseLabel, type BuildPhase } from "@/lib/generate/build";
-import { briefProof, chartOf, chooseAlone, copySystem, NO_GUARD, numberSources, ownDraft, quoteParts, readDraft, statOf, typeName, vetted, vettedExtras, wordsOf, type Draft, type Guard } from "@/lib/generate/concept";
+import { briefProof, chartOf, chooseAlone, copySystem, NO_GUARD, showsChange, numberSources, ownDraft, quoteParts, readDraft, statOf, typeName, vetted, vettedExtras, wordsOf, type Draft, type Guard } from "@/lib/generate/concept";
 import { ctaChoices, pickCta } from "@/lib/generate/cta";
 import { chooseTogether } from "@/lib/generate/director";
 import { layoutHasImage, setRule, withoutHeadline, type AdLayout } from "@/lib/generate/layouts";
@@ -225,7 +225,7 @@ export function planAds(input: Pick<RunPlan, "references" | "archetypeNo" | "fou
     const wanted = nth(input.layouts, index) ?? follows ?? nth(ready.length ? ready : own, index) ?? "split";
     // The followed ad shows a chart. With a number of its own the brand shows one too, where that ad has its picture: one
     // chart for each number it has, so no number is drawn twice. The rest of the set keeps the layout and shows a picture.
-    const chart = Boolean(reference && follows && fidelity === "close" && !nth(input.layouts, index) && reference.built.blueprint?.visual.kind === "data_viz" && index < stock.numbers.length);
+    const chart = Boolean(reference && follows && fidelity === "close" && !nth(input.layouts, index) && reference.built.blueprint?.visual.kind === "data_viz" && index < stock.numbers.filter((proof) => showsChange(proof.text)).length);
     const layout = chart ? (wanted === "split" ? "split" : "stack") : fitting(wanted, stock, input.brief);
     const params = reference && follows ? paramsOf(layout, reference.built, fidelity) : defaultParams(layout);
     const places = reference && follows && fidelity === "close" ? layoutOf(reference.built.blueprint, layout) : null;
@@ -427,7 +427,8 @@ export async function* streamBuild(input: RunPlan & {
     const stat = layout === "stat" ? (asked && index === 0 ? asked : numbers.find((item) => item.id === angle?.proofId) ?? nth(numbers, index)) : null;
     const proof = stock.facts.find((item) => item.id === angle?.proofId) ?? null;
     // The number a chart is drawn from: the one the plan chose for this ad where it is a number, else each in turn.
-    const charted = plan.chart ? numbers.find((item) => item.id === angle?.proofId) ?? nth(numbers, index) : null;
+    const changed = numbers.filter((item) => showsChange(item.text));
+    const charted = plan.chart ? changed.find((item) => item.id === angle?.proofId) ?? nth(changed, index) : null;
     const ask = (timeoutMs: number) => composeText(
       copySystem(layout, buttons, !plan.object),
       [

@@ -220,14 +220,22 @@ export function briefProof(brief: string): BrandProof | null {
 }
 
 /** An ad from the brand's own lines, for when the copy model does not answer. Never the person's request. */
-/** Words in a fact that say its number went down. Anything else is drawn going up. */
-const WENT_DOWN = /\b(decreas|reduc|fewer|less|lower|drop|declin|cut|down|shorter|sav)\w*/i;
+/** Words in a fact that say its number went down, and words that say it went up. */
+const WENT_DOWN = /\b(decreas\w*|reduc\w*|fewer|less(?! than)|lower\w*|drop\w*|declin\w*|cuts?|cutting(?!-)|down\s+(?:by\s+)?\d+|shorter|sav(?:e|es|ed|ing|ings))\b/i;
+const WENT_UP = /\b(increas\w*|gr[eo]w\w*|gain\w*|ris(?:e|es|en|ing)|rose|rais\w*|higher|more(?! than)|boost\w*|improv\w*|lift\w*|up\s+(?:by\s+)?\d+|faster|doubl\w*|tripl\w*)\b|\d\s?[x×](?![\p{L}\p{N}])|\+\s?\d|→|\bfrom\b.+\bto\b/iu;
+
+/**
+ * Whether a fact says that something changed. Only such a number is drawn as a line that goes up or down from how things
+ * were: a level ("99.7% delivery rate", "10,000 customers") has no before, and a line to it would claim one.
+ */
+export const showsChange = (text: string) => WENT_DOWN.test(text) || WENT_UP.test(text);
 
 /**
  * A fact as a line chart: its number at the end of the brand's line, what it measures, and the level it started from.
  * Null when nothing says what the number measures: a line to a bare number says nothing.
  */
 export function chartOf(proof: BrandProof, label: string | undefined, kit: BrandKit | null): Chart | null {
+  if (!showsChange(proof.text)) return null;
   const stat = statOf(proof, label, kit);
   // Words, not the number said again.
   if (!stat.figure || stat.label.replace(stat.figure, "").replace(/[^\p{L}]/gu, "").length < 3) return null;

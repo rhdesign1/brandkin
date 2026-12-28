@@ -8,7 +8,7 @@ import { editFields, withField } from "@/lib/render/edit";
 import { familyOf } from "@/lib/render/families";
 import { arrange, asLayout, canvasOf, contentOf, layoutOf, near } from "@/lib/render/layout";
 import type { Ad } from "@/lib/types";
-import { chartOf, vettedExtras, NO_GUARD } from "./concept";
+import { chartOf, showsChange, vettedExtras, NO_GUARD } from "./concept";
 import { toReference } from "./references";
 import { planAds, type RunPlan } from "./run";
 import { builtOf } from "./starts";
@@ -75,8 +75,11 @@ const proof = (text: string, value: string): BrandProof => ({ id: "p1", kind: "n
 const kit = coerceBrandKit({ name: "Cue", website: "https://cuedesk.com", colors: [{ hex: "#ffffff", role: "background", surface: "light", textOn: "#111111" }, { hex: "#4c3df5", role: "accent", usage: "cta" }], proof: ["196% higher response rates", "50% fewer inbound calls"] })!;
 assert.deepEqual(chartOf(proof("196% higher response rates", "196%"), "higher response rates", kit), { figure: "196%", label: "higher response rates", base: "Before Cue", shape: "up" });
 assert.equal(chartOf(proof("50% decrease in inbound calls", "50%"), "fewer inbound calls", kit)?.shape, "down");
-// A number nothing explains is not drawn.
-assert.equal(chartOf(proof("196%", "196%"), undefined, kit), null);
+// A number nothing explains is not drawn. Nor is a level: it has no before, and a line to it would claim one.
+assert.equal(chartOf(proof("196% up", "196%"), undefined, kit), null);
+assert.equal(chartOf(proof("99.7% average delivery rate", "99.7%"), "average delivery rate", kit), null);
+for (const text of ["32% increase in sales from email", "Response rates have increased by 196%", "Close the month 3x faster", "Survey response: 30% → 85%", "From 11 days to 4", "Costs cut by a third, 33%", "Saves 12 hours a week", "+14 NPS points", "Inbound calls down by 50%", "Replies up 30% in a quarter"]) assert.equal(showsChange(text), true, text);
+for (const text of ["99.7% average delivery rate", "Join 10,000+ making the switch", "More than 4,000 teams", "Up to 5 seats", "Less than 2 minutes to set up", "£249 a month", "A cutting-edge inbox for 5 channels", "Download in 3 clicks"]) assert.equal(showsChange(text), false, text);
 // A writer cannot make one up: it is taken out of what a model wrote, and kept where the builder put it.
 assert.equal(vettedExtras({ chart }, [], NO_GUARD).chart, undefined);
 assert.deepEqual(asExtras({ chart: { ...chart, shape: "sideways" } }).chart, chart);
