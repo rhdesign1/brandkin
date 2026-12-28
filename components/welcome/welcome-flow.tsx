@@ -8,7 +8,7 @@ import { FigmaIcon, MoreHorizontalIcon } from "@hugeicons/core-free-icons";
 import { hi } from "@/components/hugeicon";
 import { Confetti } from "@/components/onboarding-stage";
 import { ProductMark } from "@/components/product-mark";
-import { AboutStep, AssetsStep, CompetitorsStep, Footer, HeadingOut, HeardStep } from "@/components/onboarding-business";
+import { AboutStep, AssetsStep, CompetitorsStep, Footer, HeadingOut, HeardStep, SkipLink } from "@/components/onboarding-business";
 import { AnswerRows, answerRows } from "@/components/onboarding-bento";
 import { WelcomeArt, type WelcomeArtName } from "@/components/welcome/welcome-art";
 import type { BrandKit, BusinessProfile } from "@/lib/generate/types";
@@ -175,7 +175,7 @@ export function WelcomeFlow({ preview = false, clerk = false, account }: { previ
                   <div className="grid gap-ws-5" aria-busy="true" aria-label="Finding competitors">
                     {Array.from({ length: 4 }, (_, index) => <div key={index} className="onboarding-shimmer h-[64px] rounded-[10px]" />)}
                   </div>
-                  <Footer onBack={goBack} onNext={goNext} nextLabel="Skip for now" />
+                  <Footer onBack={goBack} onNext={goNext} nextLabel="Confirm" nextDisabled aside={<SkipLink onClick={goNext} />} />
                 </div>
               </div>
             ) : null}

@@ -153,7 +153,7 @@ const row = (y: number, wait: number, tone: number, wide: number, checked: boole
 
 /** A list of companies, ticked off one by one. */
 const rivals = (
-  <P as="card" x={20} y={11} w={100} h={88} enter="rise">
+  <P as="card" x={20} y={8} w={100} h={94} enter="rise">
     {row(10, 180, 0.2, 34, true)}
     <P as="rule" x={9} y={32} w={80} h={1} />
     {row(39, 300, 0.12, 28, true)}

@@ -222,7 +222,7 @@ export function RadarDetail({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-ws-5 border-t border-ws-static-subtle px-ws-14 py-ws-9">
+                  <div className="detail-foot flex items-center gap-ws-5 border-t border-ws-static-subtle px-ws-14 py-ws-9">
                     {allowGenerate ? (
                       <Button type="button" size="md" preset="filled" variant="primary" className="flex-1" disabled={remixing} onClick={() => onRemix(ad)}>
                         <Button.Icon icon={RemixIcon} />

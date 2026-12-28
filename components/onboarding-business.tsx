@@ -700,6 +700,15 @@ function suggestCompetitors(kit: BrandKit, first = false): Promise<Suggested> {
 
 const SelectAllIcon = hi(TickDouble02Icon);
 
+/** The way past a step that should not be skipped lightly: a quiet line under the button, as "I don't run ads yet" is. */
+export function SkipLink({ onClick }: { onClick: () => void }) {
+  return (
+    <LinkButton asChild underlined variant="secondary" className="text-[14px] leading-[20px] font-medium text-ws-static-subtle">
+      <button type="button" onClick={onClick}>Skip for now</button>
+    </LinkButton>
+  );
+}
+
 /** Step: competitors the model suggests, confirmed or turned down, plus the ones the person adds. */
 export function CompetitorsStep({ kit, onChange, onBack, onNext, chips = false }: {
   kit: BrandKit;
@@ -834,7 +843,12 @@ export function CompetitorsStep({ kit, onChange, onBack, onNext, chips = false }
           Add a competitor
         </button>
       )}
-      <Footer onBack={onBack} onNext={onNext} nextLabel={confirmed ? `Confirm ${confirmed}` : "Skip for now"} nextDisabled={loading} />
+      {chips ? (
+        // Nobody is led past this step: the button waits for a pick, and skipping is a quiet line under it.
+        <Footer onBack={onBack} onNext={onNext} nextLabel={confirmed ? `Confirm ${confirmed}` : "Confirm"} nextDisabled={loading || !confirmed} aside={confirmed ? null : <SkipLink onClick={onNext} />} />
+      ) : (
+        <Footer onBack={onBack} onNext={onNext} nextLabel={confirmed ? `Confirm ${confirmed}` : "Skip for now"} nextDisabled={loading} />
+      )}
     </div>
   );
 }

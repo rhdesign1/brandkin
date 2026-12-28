@@ -311,8 +311,8 @@ export function AdModal({
 
                   </div>
 
-                  {/* No line above the buttons (Robin, 26 Dec 2026); they stand 32 px from the bottom edge, as far as from the sides. */}
-                  <div className="flex items-center gap-ws-5 px-ws-14 pt-ws-9 pb-ws-14">
+                  {/* No line above the buttons (Robin, 26 Dec 2026); they stand 32 px from the bottom edge, as far as from the sides. As large as the setup's buttons, 40 px (Robin, 28 Dec 2026). */}
+                  <div className="detail-foot flex items-center gap-ws-5 px-ws-14 pt-ws-9 pb-ws-14">
                     {allowSimilar || allowGenerate ? (
                       <Button
                         type="button"

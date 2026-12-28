@@ -3438,6 +3438,9 @@ p.ask-text {
   flex-direction: column;
   margin-top: 28px;
 }
+/* The actions at the foot of an ad's detail are as large as the setup's buttons: 40 px tall, the icon ones 40 px square. */
+.detail-foot.detail-foot [data-slot="button"][data-slot] { height: 40px; padding-inline: 16px; font-size: 15px; line-height: 20px; }
+.detail-foot.detail-foot [data-slot="icon-button"][data-slot] { width: 40px; height: 40px; }
 /* The switch (Upload / Paste a link) as everywhere in the app (Figma 232:561): a 32 px track with 5 px corners and a
    hairline, the picked option a white chip with 4 px corners and a soft shadow, labels 13/16 medium. The track is the
    app's tint taken against this grey page. */
