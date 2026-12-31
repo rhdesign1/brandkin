@@ -11,6 +11,7 @@ import { ProductMark } from "@/components/product-mark";
 import { AboutStep, AssetsStep, CompetitorsStep, Footer, HeadingOut, HeardStep, SkipLink } from "@/components/onboarding-business";
 import { AnswerRows, answerRows } from "@/components/onboarding-bento";
 import { WelcomeArt, type WelcomeArtName } from "@/components/welcome/welcome-art";
+import { storedKit } from "@/lib/generate/stored-kit";
 import type { BrandKit, BusinessProfile } from "@/lib/generate/types";
 import { addressProblem, changeBrand, draftKit, finishSetup, resetReading, startReading, useReading } from "@/lib/welcome/reading";
 
@@ -85,6 +86,20 @@ export function WelcomeFlow({ preview = false, clerk = false, account }: { previ
     router.push("/");
   }
 
+  /** Out of the setup without a brand. The app then lets the person in as they are, and asks for the brand when ads need it. */
+  function leave() {
+    if (!preview && !storedKit()) {
+      try {
+        localStorage.setItem("brandkin.onboarding.status", "skipped");
+      } catch {
+        // Blocked storage: the app sends them here once more, which is no worse than before.
+      }
+      // Nothing is saved for someone who left, so the site need not be read on.
+      resetReading();
+    }
+    router.push("/");
+  }
+
   const setBusiness = (next: BusinessProfile) => changeBrand((current) => ({ ...current, business: { ...current.business, goals: next.goals, platforms: next.platforms, sellsTo: next.sellsTo } }));
   const goNext = () => setStep(ORDER[ORDER.indexOf(step) + 1] ?? step);
   function goBack() {
@@ -117,7 +132,7 @@ export function WelcomeFlow({ preview = false, clerk = false, account }: { previ
           </DropdownMenu.Trigger>
           <DropdownMenu.Content align="end">
             {step !== "source" ? <DropdownMenu.Item onSelect={changeSite}>Read a different site</DropdownMenu.Item> : null}
-            <DropdownMenu.Item onSelect={() => router.push("/")}>Leave setup</DropdownMenu.Item>
+            <DropdownMenu.Item onSelect={leave}>Leave setup</DropdownMenu.Item>
             {clerk ? <SignOutItem /> : null}
           </DropdownMenu.Content>
         </DropdownMenu>

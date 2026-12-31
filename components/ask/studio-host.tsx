@@ -2,7 +2,9 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { brandSaved, brandSkipped, loadStudio, moreLike } from "@/lib/ask/runs";
+import { SETUP } from "@/lib/setup-choice";
 import { hydrateStudio, setEditing, setOnboarding, useEditingId, useOnboardingOpen } from "@/lib/generate/canvas-store";
 import { storedKit } from "@/lib/generate/stored-kit";
 
@@ -21,10 +23,18 @@ export function StudioHost() {
     hydrateStudio();
     void loadStudio();
   }, []);
-  useEffect(() => { if (onboarding) setAsked(true); }, [onboarding]);
+  const router = useRouter();
+  const classic = SETUP === "classic";
+  useEffect(() => {
+    if (!onboarding) return;
+    if (classic) return setAsked(true);
+    // The setup in use is a page of its own. The set that waits for the brand stays in the chat and starts when the brand is saved there.
+    setOnboarding(false);
+    router.push("/onboarding");
+  }, [onboarding, classic, router]);
   return (
     <>
-      {asked ? (
+      {classic && asked ? (
         <OnboardingKit
           open={onboarding}
           savedKit={storedKit()}

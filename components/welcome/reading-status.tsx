@@ -46,7 +46,7 @@ export function ReadingStatus() {
             </span>
           )}
         </Toast.Message>
-        {failed ? <Toast.Action asChild><Link href="/onboarding/next">Try again</Link></Toast.Action> : null}
+        {failed ? <Toast.Action asChild><Link href="/onboarding">Try again</Link></Toast.Action> : null}
       </Toast>
     </div>
   );
