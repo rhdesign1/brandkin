@@ -380,19 +380,23 @@ html[data-sidebar="open"] .side-link {
   background: rgb(0 0 0 / 0.05);
   color: var(--ws-ink);
 }
-/* A mark stands on a small tile in its section's colour: 20 px with 6 px corners, tinted from 8 % to 24 % of the hue
-   and edged at 32 %, the glyph 14 px in the hue itself. The recipe is app.audienceful.com's .app-nav-icon. */
+/* A mark stands on a small tile in its section's colour: 20 px with 6 px corners in one flat tint of the hue, with no
+   edge and no gradient, the glyph 14 px in the hue itself (Figma 335:434, the variant Robin chose on 31 Dec 2026).
+   The tint is 14 % of the hue on white, which is what the Figma tiles measure. */
 .side-tile {
+  --tile: color-mix(in srgb, var(--hue) 14%, #fff);
   display: grid;
   place-items: center;
   width: 20px;
   height: 20px;
   flex: none;
-  border: 1px solid color-mix(in srgb, var(--hue) 32%, #fff);
   border-radius: 6px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--hue) 8%, #fff), color-mix(in srgb, var(--hue) 24%, #fff));
-  box-shadow: inset 0 1px rgb(255 255 255 / 0.7);
+  background: var(--tile);
   color: var(--hue);
+}
+/* What is cut out of a filled mark shows the tile through, not white. */
+.side-tile svg [stroke="#fff"] {
+  stroke: var(--tile);
 }
 .side-icon {
   position: relative;
