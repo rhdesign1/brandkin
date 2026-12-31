@@ -125,7 +125,7 @@ export function AccountPreview({
             <div className="mt-ws-9">
               <FormField label="Password">
                 <TextInput size="lg">
-                  <TextInput.Input aria-label="Password" type={shown ? "text" : "password"} placeholder="At least 8 characters" />
+                  <TextInput.Input aria-label="Password" type={shown ? "text" : "password"} placeholder="Create a password" />
                   <TextInput.Suffix inner>
                     <TextInput.IconButton type="button" icon={shown ? HideIcon : ShowIcon} aria-label={shown ? "Hide password" : "Show password"} onClick={() => setShown(!shown)} />
                   </TextInput.Suffix>

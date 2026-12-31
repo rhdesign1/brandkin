@@ -229,5 +229,7 @@ export const brandkinClerkLocalization = {
   formFieldLabel__password: "Password",
   formFieldInputPlaceholder__emailAddress: "you@company.com",
   formFieldInputPlaceholder__password: "Password",
-  formFieldInputPlaceholder__signUpPassword: "At least 8 characters",
+  // No number here: how long a password must be is set on the Clerk instance, and Clerk says it under the field. A number
+  // written here once disagreed with it (the field promised 8 while the rule was 15).
+  formFieldInputPlaceholder__signUpPassword: "Create a password",
 };
