@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { MARK_PATH } from "@/components/product-mark";
+import { MARK_BOX, MARK_PATH } from "@/components/product-mark";
 
 const ADS = [
   "008_claude-for-business.jpg",
@@ -51,10 +51,8 @@ function Back() {
   return (
     <span className="auth-tile-back">
       <span className="auth-tile-upright">
-      <svg viewBox="40 40 463 417" fill="currentColor" className="auth-tile-mark">
-        <g transform="translate(0 497) scale(0.1 -0.1)">
-          <path d={MARK_PATH} />
-        </g>
+      <svg viewBox={MARK_BOX} fill="currentColor" className="auth-tile-mark">
+        <path d={MARK_PATH} />
       </svg>
       </span>
     </span>
