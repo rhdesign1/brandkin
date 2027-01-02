@@ -3874,7 +3874,8 @@ p.ask-text {
 .brand-row-who:hover .brand-row-name { text-decoration: underline; text-underline-offset: 3px; }
 .brand-row-ads { display: flex; flex: none; gap: 8px; }
 .brand-row-ad {
-  display: block;
+  display: grid;
+  place-items: center;
   width: 72px;
   height: 72px;
   flex: none;
@@ -3883,12 +3884,23 @@ p.ask-text {
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.06);
   background: #f5f5f5;
 }
-.brand-row-go { flex: none; }
+/* What is left after the ads shown: a square like theirs with the number in it. */
+.brand-row-more {
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: rgb(0 0 0 / 0.64);
+  font-variant-numeric: tabular-nums;
+  transition: background 120ms ease-out, color 120ms ease-out;
+}
+.brand-row-ads:hover .brand-row-more { background: #ececec; color: #1c1c1c; }
 @media (max-width: 900px) {
   .brands-head { flex-direction: column; }
   .brands-search { width: 100%; }
   .brands-letters { flex-wrap: wrap; justify-content: flex-start; }
-  .brand-row-ads { display: none; }
+  .brand-row-ad:not(.brand-row-more) { display: none; }
 }
 
 /* An ad opened large. Sizes are read from saas.design's ad view, the model Robin gave on 2 Jan 2027: 24 px around, the

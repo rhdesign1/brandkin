@@ -50,8 +50,11 @@ function commonest(values: (string | null | undefined)[]): string | null {
   return best;
 }
 
+/** The most ads a brand is shown with beside its name. */
+export const MAX_SAMPLES = 8;
+
 /** The library's ads by brand, A to Z. */
-export function libraryBrands(ads: Ad[], samples = 4): Brand[] {
+export function libraryBrands(ads: Ad[], samples = MAX_SAMPLES): Brand[] {
   const groups = new Map<string, { name: string; ads: Ad[] }>();
   for (const ad of ads) {
     if (!ad.company?.trim()) continue;

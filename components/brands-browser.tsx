@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, type ChangeEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { BrandMark } from "@/components/brand-mark";
 import { SearchIcon } from "@/components/filter-column-icons";
 import { RefThumb } from "@/components/ref-thumb";
-import { LinkButton, SegmentedControl, TextInput } from "@/components/ws";
-import type { Brand } from "@/lib/brands";
+import { SegmentedControl, TextInput } from "@/components/ws";
+import { MAX_SAMPLES, type Brand } from "@/lib/brands";
 import { valueLabel } from "@/lib/taxonomy";
 
 const LETTERS = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ", "#"];
@@ -35,8 +35,42 @@ function about(brand: Brand): string {
   ].filter(Boolean).join(" · ");
 }
 
-/** Every brand in the library, A to Z, each with a few of its ads and the way into all of them. */
+/**
+ * A brand's ads beside it: as many as the row has room for, then a square that says how many more there are. All of it
+ * leads to the brand's ads in the library.
+ */
+function BrandAds({ brand, room, serveMedia }: { brand: Brand; room: number; serveMedia: boolean }) {
+  const shown = serveMedia ? brand.samples.slice(0, room) : [];
+  const more = brand.count - shown.length;
+  if (!shown.length && more <= 0) return null;
+  return (
+    <Link href={libraryHref(brand)} aria-label={`All ${brand.count} ads of ${brand.name}`} className="brand-row-ads">
+      {shown.map((sample) => (
+        <RefThumb key={sample.id} src={`/api/media/preview/${encodeURIComponent(sample.storageKey)}`} company={brand.name} className="brand-row-ad" />
+      ))}
+      {more > 0 ? <span className="brand-row-ad brand-row-more">+{more}</span> : null}
+    </Link>
+  );
+}
+
+/** How wide one ad and its gap are in a row, and what the brand's name keeps for itself. */
+const AD_STEP = 80;
+const NAME_ROOM = 320;
+
+/** Every brand in the library, A to Z, each with its ads beside it and the way into all of them. */
 export function BrandsBrowser({ brands, serveMedia }: { brands: Brand[]; serveMedia: boolean }) {
+  const page = useRef<HTMLDivElement>(null);
+  // Every row shows the same number of ads: what the page is wide enough for, eight at most.
+  const [room, setRoom] = useState(6);
+  useEffect(() => {
+    const node = page.current;
+    if (!node) return;
+    const settle = () => setRoom(Math.max(0, Math.min(MAX_SAMPLES, Math.floor((node.clientWidth - 48 - NAME_ROOM - AD_STEP) / AD_STEP))));
+    settle();
+    const sizes = new ResizeObserver(settle);
+    sizes.observe(node);
+    return () => sizes.disconnect();
+  }, []);
   const [query, setQuery] = useState("");
   const [stage, setStage] = useState<(typeof STAGES)[number][0]>("all");
   const shown = useMemo(() => {
@@ -54,7 +88,7 @@ export function BrandsBrowser({ brands, serveMedia }: { brands: Brand[]; serveMe
   const present = new Set(groups.map((group) => group.letter));
 
   return (
-    <div className="brands-page">
+    <div ref={page} className="brands-page">
       <header className="brands-head">
         <div className="min-w-0">
           <h1 className="typography-title-md text-ws-static-strong">Brands</h1>
@@ -98,14 +132,7 @@ export function BrandsBrowser({ brands, serveMedia }: { brands: Brand[]; serveMe
                     <span className="brand-row-about">{about(brand)}</span>
                   </span>
                 </Link>
-                {serveMedia && brand.samples.length ? (
-                  <Link href={libraryHref(brand)} aria-hidden tabIndex={-1} className="brand-row-ads">
-                    {brand.samples.map((sample) => (
-                      <RefThumb key={sample.id} src={`/api/media/preview/${encodeURIComponent(sample.storageKey)}`} company={brand.name} className="brand-row-ad" />
-                    ))}
-                  </Link>
-                ) : null}
-                <LinkButton href={libraryHref(brand)} variant="secondary" size="sm" className="brand-row-go">Explore ads</LinkButton>
+                <BrandAds brand={brand} room={room} serveMedia={serveMedia} />
               </li>
             ))}
           </ul>
