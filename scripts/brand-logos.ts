@@ -292,8 +292,14 @@ async function compose({ data, px }: Pixels, tint?: string, art = false): Promis
     const crop = Math.max(8, Math.round(side * 0.95));
     const x0 = Math.max(0, Math.min(SIZE - crop, Math.round(cx - crop / 2))), y0 = Math.max(0, Math.min(SIZE - crop, Math.round(cy - crop / 2)));
     const grown = await image(filled).extract({ left: x0, top: y0, width: Math.min(crop, SIZE - x0), height: Math.min(crop, SIZE - y0) }).resize(SIZE, SIZE, { fit: "fill" }).png().toBuffer();
-    const whole = sharp(ground).composite([{ input: grown }]);
-    const png = small ? await redraw(await whole.raw().toBuffer(), brand) : await whole.png().toBuffer();
+    const whole = await sharp(ground).composite([{ input: grown }]).raw().toBuffer();
+    // A badge in two colours (its ground and one more) is drawn again as a clean shape: the soft rim of the plate, which
+    // would show as a ring inside the tile, goes with it, and the logo gets a hard edge. One in more colours stays a picture.
+    const far: [number, number, number][] = [];
+    for (let i = 0; i < whole.length; i += 4) if (Math.hypot(whole[i] - brand[0], whole[i + 1] - brand[1], whole[i + 2] - brand[2]) > 70) far.push([whole[i], whole[i + 1], whole[i + 2]]);
+    const second = dominant(far);
+    const plain = second ? far.filter(([r, g, b]) => Math.hypot(r - second[0], g - second[1], b - second[2]) < 70).length / Math.max(1, far.length) > 0.8 : true;
+    const png = small || plain ? await redraw(whole, brand) : await image(whole).png().toBuffer();
     return { png, color: hex(...brand), how: "badge" };
   }
 
