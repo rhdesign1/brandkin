@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { LibraryBrowser } from "@/components/library-browser";
 import { ActiveFilterBar } from "@/components/active-filters";
+import { CatalogContext } from "@/components/library-catalog";
 import { clearFacet, defaultFilters, facetPatch, facetSelected, filterKey, parseFilters, serialize } from "@/lib/filters";
 import { queryAds } from "@/lib/search";
 import { valueLabel } from "@/lib/taxonomy";
@@ -140,7 +141,9 @@ export function LibraryQuery({
 
   return (
     <SelectionContext.Provider value={selection}>
-      <ResultsContext.Provider value={results}>{children}</ResultsContext.Provider>
+      <ResultsContext.Provider value={results}>
+        <CatalogContext.Provider value={catalog}>{children}</CatalogContext.Provider>
+      </ResultsContext.Provider>
     </SelectionContext.Provider>
   );
 }

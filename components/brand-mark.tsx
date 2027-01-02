@@ -64,6 +64,14 @@ const DOMAINS: Record<string, string> = {
   zeely: "zeely.ai",
 };
 
+/**
+ * The brand's site, only where it is known to be the brand's: a tile could be made from it, so the address answered
+ * with the brand's own icon. A guessed name.com that nobody checked is not shown as a fact.
+ */
+export function brandSite(company: string): string | null {
+  return TILES[brandName(company).toLowerCase()] ? companyDomain(company) : null;
+}
+
 export function companyDomain(company: string): string | null {
   const text = company.trim();
   if (!text) return null;

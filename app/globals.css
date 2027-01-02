@@ -3890,3 +3890,92 @@ p.ask-text {
   .brands-letters { flex-wrap: wrap; justify-content: flex-start; }
   .brand-row-ads { display: none; }
 }
+
+/* An ad opened large. Sizes are read from saas.design's ad view, the model Robin gave on 2 Jan 2027: 24 px around, the
+   panel 362 px wide with 16 px corners, 20 px inside and 24 px between its parts, rows 14 px with a hairline under each,
+   the ad with 12 px corners, round 40 px buttons, 56 px for the open ad among the brand's others. */
+.ad-detail { position: fixed; inset: 0; z-index: 50; }
+.ad-detail-veil { position: absolute; inset: 0; background: rgb(240 240 240 / 0.82); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); }
+.ad-detail-frame { position: absolute; inset: 0; display: flex; gap: 20px; padding: 24px; pointer-events: none; }
+.ad-detail-stage { position: relative; display: flex; min-width: 0; flex: 1; flex-direction: column; }
+.ad-detail-round.ad-detail-round {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 9999px;
+  background: #fff;
+  box-shadow: inset 0 -1px 0 rgb(0 0 0 / 0.08), inset 0 0 0 1px rgb(151 145 130 / 0.25);
+  pointer-events: auto;
+}
+.ad-detail-round.ad-detail-round:hover:not(:disabled) { background: #f5f5f5; }
+.ad-detail-round.ad-detail-round:disabled { opacity: 0.45; }
+.ad-detail-round.ad-detail-round svg { width: 20px; height: 20px; }
+.ad-detail-close { position: absolute; top: 0; left: 0; z-index: 1; }
+/* The ad takes what the stage leaves it and keeps its own shape: as wide as the room, or as wide as its height allows. */
+.ad-detail-media { display: grid; min-height: 0; flex: 1; place-items: center; margin: 16px 52px 0; container-type: size; }
+.ad-detail-ad {
+  width: min(100cqw, calc(100cqh * var(--ratio)));
+  overflow: hidden;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 0 0 1px #fff, 0 0 0 2px rgb(119 119 113 / 0.16), 0 0 32px 8px rgb(0 0 0 / 0.04), 0 1px 1px rgb(0 0 0 / 0.05), 0 3px 3px -1.5px rgb(0 0 0 / 0.06), 0 6px 6px -3px rgb(0 0 0 / 0.07), 0 12px 12px -6px rgb(0 0 0 / 0.08);
+  pointer-events: auto;
+}
+.ad-detail-rail { display: flex; height: 56px; flex: none; align-items: center; justify-content: space-between; gap: 16px; margin-top: 28px; }
+.ad-detail-thumbs { display: flex; min-width: 0; align-items: center; gap: 10px; overflow: hidden; padding: 4px; pointer-events: auto; }
+.ad-detail-thumb {
+  display: block;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #fff;
+  opacity: 0.6;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.08);
+  transition: opacity 160ms ease-out, width 200ms ease-out, height 200ms ease-out;
+}
+.ad-detail-thumb:hover { opacity: 1; }
+.ad-detail-thumb[aria-current="true"] { width: 56px; height: 56px; opacity: 1; box-shadow: 0 0 0 1px #fff, 0 0 0 3px #1c1c1c; cursor: default; }
+.ad-detail-thumb-image { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ad-detail-thumb-blank { display: grid; width: 100%; height: 100%; place-items: center; overflow: hidden; padding: 3px; font-size: 7px; line-height: 9px; color: rgb(0 0 0 / 0.56); text-align: center; }
+.ad-detail-panel {
+  display: flex;
+  width: 362px;
+  flex: none;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.04);
+  color: #1c1c1c;
+  pointer-events: auto;
+}
+.ad-detail-scroll { display: flex; min-height: 0; flex: 1; flex-direction: column; gap: 24px; overflow-y: auto; padding: 20px; }
+.ad-detail-block { display: flex; flex: none; flex-direction: column; gap: 16px; }
+.ad-detail-block + .ad-detail-block { border-top: 1px solid #ebebeb; padding-top: 24px; }
+.ad-detail-brand { display: flex; align-items: center; gap: 10px; }
+.ad-detail-brand .brand-logo { --logo-size: 28px; }
+/* The edit mark is as large as the close one, 40 px with a 20 px icon (Robin, 31 Dec 2026). */
+.ad-detail-brand [data-slot="icon-button"][data-slot] { width: 40px; height: 40px; margin: -6px -10px -6px 0; }
+.ad-detail-brand [data-slot="icon-button"] svg { width: 20px; height: 20px; }
+.ad-detail-name { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 20px; line-height: 28px; font-weight: 500; }
+.ad-detail-rows > div { display: flex; align-items: baseline; gap: 4px; margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid #ebebeb; }
+.ad-detail-rows > div:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
+.ad-detail-rows dt { width: 44%; flex: none; font-size: 14px; line-height: 24px; color: #686868; }
+.ad-detail-rows dd { min-width: 0; flex: 1; font-size: 14px; line-height: 24px; font-weight: 500; overflow-wrap: anywhere; }
+.ad-detail-rows dd a { text-decoration: underline; text-underline-offset: 3px; }
+.ad-detail-explore.ad-detail-explore { width: 100%; height: 36px; border-radius: 9999px; }
+.ad-detail-title { font-size: 14px; line-height: 22px; font-weight: 500; }
+.ad-detail-intro { display: -webkit-box; margin-top: 4px; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 6; font-size: 14px; line-height: 22px; color: #4a4a4a; white-space: pre-line; }
+.ad-detail-note { display: flex; flex: none; flex-direction: column; gap: 4px; border-radius: 10px; background: #f7f7f7; padding: 12px; }
+.ad-detail-foot { display: flex; flex: none; align-items: center; gap: 8px; padding: 12px 20px 20px; }
+@media (max-width: 900px) {
+  .ad-detail-frame { flex-direction: column; overflow-y: auto; padding: 12px; pointer-events: auto; }
+  .ad-detail-stage { min-height: 62vh; flex: none; }
+  .ad-detail-media { margin: 52px 0 0; }
+  .ad-detail-panel { width: 100%; }
+  .ad-detail-scroll { overflow: visible; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ad-detail-thumb { transition: none; }
+}

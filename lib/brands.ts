@@ -24,6 +24,11 @@ export function brandSlug(name: string): string {
   return name.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "brand";
 }
 
+/** Whether two advertiser names are one brand. */
+export function sameBrand(a: string, b: string): boolean {
+  return brandName(a).toLowerCase() === brandName(b).toLowerCase();
+}
+
 export type BrandSample = { id: string; storageKey: string };
 
 export type Brand = {

@@ -10,6 +10,9 @@ import { BookmarkSolid, solidIcon } from "@/components/side-icons";
 import { useColumns } from "@/components/use-columns";
 import { VirtualColumn } from "@/components/virtual-column";
 import { AdModal, mediaSrc } from "@/components/ad-modal";
+import { useCatalog } from "@/components/library-catalog";
+import { useFilterSelection } from "@/components/library-query";
+import { brandName, sameBrand } from "@/lib/brands";
 import { BrandMark } from "@/components/brand-mark";
 import { Creative } from "@/components/creative";
 import { GeneratedCard } from "@/components/generated-card";
@@ -456,19 +459,40 @@ export function LibraryBrowser({
   }, [shown, columns, ratioOf]);
 
   const openAd = opened;
-  const index = openAd ? ads.findIndex((ad) => ad.id === openAd.id) : -1;
-
-  const step = useCallback(async (delta: number) => {
-    if (!opened) return;
-    const current = adsRef.current.findIndex((ad) => ad.id === opened.id);
-    if (current < 0) return;
-    const target = current + delta;
-    if (target >= adsRef.current.length && delta > 0 && adsRef.current.length < total) {
-      await loadMore();
-    }
-    const next = adsRef.current[target];
-    if (next) openNow(next);
-  }, [opened, loadMore, openNow, total]);
+  // The open ad's brand: its other ads stand under it, and previous and next move through them. They come from the whole
+  // library where the browser holds it; where it pages through the server instead, the brand's ads are asked for.
+  const catalog = useCatalog();
+  const openBrand = opened ? brandName(opened.company) : "";
+  const [fetched, setFetched] = useState<{ brand: string; ads: Ad[] } | null>(null);
+  useEffect(() => {
+    if (!openBrand || catalog) return;
+    let cancel = false;
+    const params = new URLSearchParams({ company: openBrand, counts: "0" });
+    fetch(`/api/library?${params.toString()}`)
+      .then(async (response) => (response.ok ? ((await response.json()) as { ads?: Ad[] }).ads ?? [] : []))
+      .then((found) => { if (!cancel) setFetched({ brand: openBrand, ads: found }); })
+      .catch(() => {});
+    return () => { cancel = true; };
+  }, [openBrand, catalog]);
+  const siblings = useMemo(() => {
+    if (!opened) return [];
+    const pool = catalog ?? [...(fetched?.brand === openBrand ? fetched.ads : []), ...ads];
+    const seen = new Set<string>();
+    return pool.filter((ad) => {
+      if (seen.has(ad.id) || !sameBrand(ad.company, opened.company) || ad.reviewStatus === "rejected") return false;
+      seen.add(ad.id);
+      return true;
+    });
+  }, [opened, catalog, fetched, openBrand, ads]);
+  const selection = useFilterSelection();
+  const explore = useCallback((brand: string) => {
+    setOpened(null);
+    pushed.current = false;
+    // The address drops the open ad first: the filters keep whatever ad the address still names.
+    window.history.replaceState(null, "", href(filters, { ad: null, page: 1 }, path));
+    if (selection) selection.patch({ company: brand, ad: null });
+    else window.location.assign(href(filters, { company: brand, ad: null, page: 1 }, path));
+  }, [selection, filters, path]);
 
   return (
     <>
@@ -556,9 +580,9 @@ export function LibraryBrowser({
       ) : null}
       <AdModal
         ad={openAd}
-        index={index}
-        total={ads.length}
-        canNext={index >= 0 && (index < ads.length - 1 || ads.length < total)}
+        siblings={siblings}
+        onOpen={openNow}
+        onExplore={onlySaved || onlyGenerated ? undefined : explore}
         serveMedia={serveMedia}
         allowSimilar={allowSimilar}
         allowGenerate={allowGenerate}
@@ -571,7 +595,6 @@ export function LibraryBrowser({
           setOpened((current) => current && current.id === next.id ? { ...current, ...next } : current);
         }}
         onClose={closeNow}
-        onStep={(delta) => void step(delta)}
       />
       {removeError ? <p className="pb-2 text-sm text-destructive">{removeError}</p> : null}
       {undo ? (
