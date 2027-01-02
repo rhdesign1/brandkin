@@ -496,6 +496,8 @@ const MARKS: Record<string, Mark> = {
   "libra-by-wolters-kluwer": { ground: "#cae3b2", room: 1 },
   lokalise: { ground: "#fcb9b0", ink: "#131e29", room: 0.65 },
   nasdaq: { ground: "#0090ba", ink: "#ffffff", room: 0.56 },
+  // Not small, but its one solid shape was taken for a plate and only a corner of it showed.
+  personio: { ground: "#000000", ink: "#ffffff", room: 0.56 },
   recurly: { ground: "#ffd706", ink: "#0a0a0a", room: 0.72 },
   slack: { ground: "#521753", room: 0.66 },
   tinybird: { ground: "#27f795", ink: "#25283d", room: 0.59 },

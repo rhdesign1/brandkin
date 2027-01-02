@@ -9,6 +9,6 @@ only, without the name beside it. The logos belong to their brands.
 | --- | --- |
 | The logo on the brand's own site, 2 Jan 2027 | 360Learning, Airwallex, Attio, Broadridge, Buena, Culture Amp, Fin AI, Infisical, Lokalise, Recurly, Slack, Tinybird |
 | Simple Icons 16.42.0 (CC0) | Airtable, Asana, Claude for Business (the file `anthropic`), Dataiku, Docker, Fastly, Grammarly, Intercom, Toptal, VEED, Zendesk |
-| Drawn over the brand's small icon | Nasdaq, Libra by Wolters Kluwer (nine squares) |
+| Drawn over the brand's own icon | Nasdaq, Personio (Simple Icons still has its old logo), Libra by Wolters Kluwer (nine squares) |
 
 Breathe, Drata, Proxify, Sprinto and accessiBe have no vector here: their small icon is smoothed by the script.
