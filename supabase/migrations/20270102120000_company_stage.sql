@@ -1,6 +1,6 @@
 -- The Stage filter: how large the company behind an ad is.
 --
--- The facet advertiser_stage has been in the schema since v0.3 but no ad ever had a value. On 1 Jan 2027 Robin asked for
+-- The facet advertiser_stage has been in the schema since v0.3 but no ad ever had a value. On 2 Jan 2027 Robin asked for
 -- a filter by company size (Early-stage, Scale-up, Late-stage / Enterprise), with every ad in the library classified.
 -- The stage is a fact about the company, so it is kept per company in data/company-stages.json and written here to every
 -- ad of that company that has none. A value someone set by hand in the ad editor is left alone.

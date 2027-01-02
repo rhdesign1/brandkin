@@ -3762,7 +3762,7 @@ p.ask-text {
 .welcome-card :is(.mt-\[28px\], .mt-ws-14):has(> .flex > [data-slot="button"]) { margin-top: 24px; }
 
 /* The strip of brands over the library and the brands page. Sizes are read from saas.design's own stylesheet, the model
-   Robin gave on 1 Jan 2027: a 48 px app icon with 13.091 px corners in a 96 px column, columns 8 px apart, the name
+   Robin gave on 2 Jan 2027: a 48 px app icon with 13.091 px corners in a 96 px column, columns 8 px apart, the name
    13/16 medium at 72 % black, the title 14/16.8 medium, 16 px over the row. */
 .brand-strip { display: flex; flex-direction: column; gap: 16px; margin-bottom: 20px; }
 .brand-strip-title { font-size: 14px; line-height: 16.8px; font-weight: 500; color: #1c1c1c; }
