@@ -225,7 +225,7 @@ export async function LibraryView({
   const tools = caps.filters && active !== "generated" && !(onlySaved && catalog?.length === 0);
   // The library itself opens with its best-stocked brands; Bookmarks and Generated are the person's own shelves.
   const strip: StripBrand[] = tools && active === "library"
-    ? topBrands(libraryBrands((await queryLibrary(defaultFilters(), { all: true, counts: false })).ads, 0)).map((brand) => ({
+    ? topBrands(libraryBrands((await queryLibrary(defaultFilters(), { all: true, counts: false })).ads, 0), 30).map((brand) => ({
         name: brand.name,
         count: brand.count,
         href: href(filters, { company: brand.name, ad: null }, path),

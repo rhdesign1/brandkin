@@ -19,6 +19,11 @@ export function brandName(company: string): string {
   return ALIASES[short.toLowerCase()] ?? short;
 }
 
+/** The file name of a brand's tile in public/brand-logos. */
+export function brandSlug(name: string): string {
+  return name.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "brand";
+}
+
 export type BrandSample = { id: string; storageKey: string };
 
 export type Brand = {

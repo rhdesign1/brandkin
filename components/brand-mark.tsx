@@ -1,7 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { brandName } from "@/lib/brands";
+import tiles from "@/data/brand-logos.json";
+import { brandName, brandSlug } from "@/lib/brands";
+
+/** Brands with a tile made by scripts/brand-logos.ts: the brand in lower case, and its colour. */
+const TILES = tiles as Record<string, string>;
 
 /** Where a company's site is when it is not its name with ".com": the logo is asked for by domain. */
 const DOMAINS: Record<string, string> = {
@@ -81,22 +85,12 @@ export function BrandMark({ company, size = "sm" }: { company: string; size?: "s
   const [failed, setFailed] = useState(!domain);
   const letter = (company.trim().charAt(0) || "?").toUpperCase();
   if (size === "app") {
+    // The brand's own colour edge to edge with its logo in the middle; a brand without a tile shows its initial.
+    const brand = brandName(company);
+    const color = TILES[brand.toLowerCase()];
     return (
-      <span aria-hidden className="brand-logo">
-        {failed || !domain ? <span className="brand-logo-letter">{letter}</span> : (
-          <img
-            src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`}
-            alt=""
-            width={48}
-            height={48}
-            loading="lazy"
-            decoding="async"
-            onError={() => setFailed(true)}
-            onLoad={(event) => {
-              if (event.currentTarget.naturalWidth > 0 && event.currentTarget.naturalWidth <= 16) setFailed(true);
-            }}
-          />
-        )}
+      <span aria-hidden className="brand-logo" style={color ? { background: color } : undefined}>
+        {color ? <img src={`/brand-logos/${brandSlug(brand)}.webp`} alt="" width={48} height={48} loading="lazy" decoding="async" /> : <span className="brand-logo-letter">{letter}</span>}
       </span>
     );
   }
