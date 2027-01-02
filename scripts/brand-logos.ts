@@ -25,6 +25,7 @@ const ROOT = path.resolve(__dirname, "..");
 const OUT = path.join(ROOT, "public", "brand-logos");
 const LIST = path.join(ROOT, "data", "brand-logos.json");
 const NAMES = path.join(ROOT, "data", "brand-names.json");
+const MARK_FILES = path.join(ROOT, "data", "brand-marks");
 const SIZE = 192;
 const UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
 
@@ -139,17 +140,55 @@ function dominant(pixels: [number, number, number][]): [number, number, number] 
   return best ? [best.r / best.n, best.g / best.n, best.b / best.n] : null;
 }
 
+/** How much finer than the tile a smoothed shape is worked out. */
+const FINE = 4;
+
+/**
+ * The outline of a logo taken from a small icon, smoothed. Enlarged four times, every pixel of the source is a step on a
+ * curve, and a hard edge drawn along it is jagged (Robin, 2 Jan 2027). The shape is enlarged further, softened by a little
+ * over half a source pixel, which is as much as the source knows, and cut where it is half covered. SIZE * FINE across.
+ */
+async function smooth(cover: Float32Array, px: number): Promise<Buffer> {
+  const wide = SIZE * FINE;
+  const grey = Buffer.alloc(SIZE * SIZE);
+  for (let spot = 0; spot < grey.length; spot++) grey[spot] = Math.round(255 * Math.min(1, Math.max(0, cover[spot])));
+  // Nothing lies past the edge of the source. Said outright, or a logo that touches the edge is softened against itself
+  // and grows a hook there.
+  const pad = 64, all = wide + 2 * pad;
+  const large = await sharp(grey, { raw: { width: SIZE, height: SIZE, channels: 1 } }).resize(wide, wide, { kernel: "cubic" }).extractChannel(0).raw().toBuffer();
+  const set = Buffer.alloc(all * all);
+  for (let y = 0; y < wide; y++) large.copy(set, (y + pad) * all + pad, y * wide, (y + 1) * wide);
+  const soft = await sharp(await sharp(set, { raw: { width: all, height: all, channels: 1 } }).blur((wide / px) * 0.62).extractChannel(0).raw().toBuffer(), { raw: { width: all, height: all, channels: 1 } })
+    .extract({ left: pad, top: pad, width: wide, height: wide }).extractChannel(0).raw().toBuffer();
+  for (let spot = 0; spot < soft.length; spot++) soft[spot] = Math.round(255 * Math.min(1, Math.max(0, (soft[spot] / 255 - 0.46) / 0.08)));
+  return soft;
+}
+
+/** A logo in one colour on a ground of another: where the shape covers, the logo's colour. */
+async function paint(shape: Buffer, width: number, ground: [number, number, number], logo: [number, number, number]): Promise<Buffer> {
+  const out = Buffer.alloc(shape.length * 4);
+  for (let spot = 0; spot < shape.length; spot++) { out[spot * 4] = logo[0]; out[spot * 4 + 1] = logo[1]; out[spot * 4 + 2] = logo[2]; out[spot * 4 + 3] = shape[spot]; }
+  const mark = await sharp(out, { raw: { width, height: width, channels: 4 } }).resize(SIZE, SIZE, { kernel: "lanczos3" }).png().toBuffer();
+  return sharp({ create: { width: SIZE, height: SIZE, channels: 4, background: { r: ground[0], g: ground[1], b: ground[2], alpha: 1 } } }).composite([{ input: mark }]).png().toBuffer();
+}
+
 /**
  * A small icon redrawn in its two colours: the ground, and the logo as a clean shape in the logo's own colour. Enlarged
- * as a picture it would be a blur; as a shape with a hard edge it is sharp at any size.
+ * as a picture it would be a blur; as a shape with a hard edge it is sharp at any size. `px` is given for a small source,
+ * whose outline is smoothed first.
  */
-async function redraw(flat: Buffer, ground: [number, number, number]): Promise<Buffer> {
+async function redraw(flat: Buffer, ground: [number, number, number], px?: number): Promise<Buffer> {
   const far: [number, number, number][] = [];
   const gap = (i: number) => Math.hypot(flat[i] - ground[0], flat[i + 1] - ground[1], flat[i + 2] - ground[2]);
   for (let i = 0; i < flat.length; i += 4) if (gap(i) > 70) far.push([flat[i], flat[i + 1], flat[i + 2]]);
   const logo = dominant(far);
   if (!logo || far.length < SIZE * SIZE * 0.01) return sharp(flat, { raw: { width: SIZE, height: SIZE, channels: 4 } }).png().toBuffer();
   const reach = Math.max(1, Math.hypot(logo[0] - ground[0], logo[1] - ground[1], logo[2] - ground[2]));
+  if (px) {
+    const cover = new Float32Array(SIZE * SIZE);
+    for (let spot = 0; spot < cover.length; spot++) cover[spot] = gap(spot * 4) / reach;
+    return paint(await smooth(cover, px), SIZE * FINE, ground, logo);
+  }
   const out = Buffer.alloc(flat.length);
   for (let i = 0; i < flat.length; i += 4) {
     const t = Math.min(1, Math.max(0, (gap(i) / reach - 0.32) / 0.36));
@@ -289,7 +328,7 @@ async function compose({ data, px }: Pixels, tint?: string, art = false): Promis
     // A small icon in two colours is drawn again sharp. One in more colours stays a picture: drawn again it would lose
     // them (Wolters Kluwer's disc of blue, green and red squares came out as two greens).
     const pixels = await flat.ensureAlpha().raw().toBuffer();
-    const png = small && twoTone(pixels, edge) ? await redraw(pixels, edge) : await flat.png().toBuffer();
+    const png = small && twoTone(pixels, edge) ? await redraw(pixels, edge, px) : await flat.png().toBuffer();
     return { png, color: hex(...edge), how: "tile" };
   }
 
@@ -374,7 +413,7 @@ async function compose({ data, px }: Pixels, tint?: string, art = false): Promis
     const whole = await sharp(ground).composite([{ input: grown }]).raw().toBuffer();
     // A badge in two colours (its ground and one more) is drawn again as a clean shape, so a soft logo gets a hard edge.
     // One in more colours stays a picture, however small its source.
-    const png = twoTone(whole, brand) ? await redraw(whole, brand) : await image(whole).png().toBuffer();
+    const png = twoTone(whole, brand) ? await redraw(whole, brand, small ? px : undefined) : await image(whole).png().toBuffer();
     return { png, color: hex(...brand), how: "badge" };
   }
 
@@ -388,18 +427,28 @@ async function compose({ data, px }: Pixels, tint?: string, art = false): Promis
 
   // 5. A bare logo: its shape in white (near-black on a light colour), 56 % of the tile at most, in the middle.
   const shade = light ? 17 : 255;
-  const shape = Buffer.alloc(area * 4);
-  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
-    const value = ink[(top + y) * SIZE + left + x];
-    const i = (y * width + x) * 4;
-    shape[i] = shade; shape[i + 1] = shade; shape[i + 2] = shade; shape[i + 3] = Math.round(255 * Math.min(1, Math.max(0, (value - 0.12) / 0.76)));
-  }
   const room = Math.round(SIZE * 0.56);
   const scale = Math.min(room / width, room / height);
-  const sized = await sharp(shape, { raw: { width, height, channels: 4 } }).resize(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)), { kernel: "lanczos3" }).raw().toBuffer({ resolveWithObject: true });
-  // A small source is soft at this size: its edge is drawn hard again.
-  if (small) for (let i = 3; i < sized.data.length; i += 4) { const t = Math.min(1, Math.max(0, (sized.data[i] / 255 - 0.3) / 0.4)); sized.data[i] = Math.round(255 * t * t * (3 - 2 * t)); }
-  const mark = await sharp(sized.data, { raw: { width: sized.info.width, height: sized.info.height, channels: 4 } }).png().toBuffer();
+  const fit = [Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale))] as const;
+  if (small) {
+    const fine = await smooth(ink, px);
+    const wide = SIZE * FINE, tinted = Buffer.alloc(wide * wide * 4, shade);
+    for (let spot = 0; spot < fine.length; spot++) tinted[spot * 4 + 3] = fine[spot];
+    const mark = await sharp(tinted, { raw: { width: wide, height: wide, channels: 4 } })
+      .extract({ left: left * FINE, top: top * FINE, width: width * FINE, height: height * FINE }).resize(fit[0], fit[1], { kernel: "lanczos3" }).png().toBuffer();
+    return { png: await sharp(ground).composite([{ input: mark, gravity: "centre" }]).png().toBuffer(), color: hex(...brand), how: "mark" };
+  }
+  // The edge as measured is almost a yes or no for each pixel, which leaves steps on it. It is softened by less than a
+  // pixel, with room around the logo for it, and nothing is cut: a part drawn half see-through (Legora, Qwilr) stays so.
+  const margin = 3, all = SIZE + 2 * margin;
+  const grey = Buffer.alloc(all * all);
+  for (let y = top; y <= bottom; y++) for (let x = left; x <= right; x++) grey[(y + margin) * all + x + margin] = Math.round(255 * Math.min(1, Math.max(0, (ink[y * SIZE + x] - 0.12) / 0.76)));
+  const eased = await sharp(grey, { raw: { width: all, height: all, channels: 1 } }).blur(0.75).extractChannel(0).raw().toBuffer();
+  const shape = Buffer.alloc(all * all * 4, shade);
+  for (let spot = 0; spot < eased.length; spot++) shape[spot * 4 + 3] = eased[spot];
+  const mark = await sharp(shape, { raw: { width: all, height: all, channels: 4 } })
+    .extract({ left, top, width: width + 2 * margin, height: height + 2 * margin })
+    .resize(Math.round((width + 2 * margin) * scale), Math.round((height + 2 * margin) * scale), { fit: "fill", kernel: "lanczos3" }).png().toBuffer();
   const png = await sharp(ground).composite([{ input: mark, gravity: "centre" }]).png().toBuffer();
   return { png, color: hex(...brand), how: "mark" };
 }
@@ -413,7 +462,97 @@ const NO_SITE = new Set(["birdie", "blockmann", "juno ai", "pancake ai", "zimmer
 /** Brands whose logo is a small picture in several colours; as one flat shape it would be a blot. */
 const ART = new Set(["clay"]);
 
+type Mark = {
+  ground: string;
+  /** The logo's colour; without it the file's own colours stay. */
+  ink?: string;
+  /** How much of the tile the logo's longer side takes; 1 fills the tile. */
+  room: number;
+  /** The file draws the logo as a hole in a plate: the hole is the logo. */
+  cut?: boolean;
+};
+
+/**
+ * Brands whose site gives an app only a small icon, drawn from a vector of their logo instead (data/brand-marks, where
+ * README.md says what each was taken from). Ground, colour and size are those of the small icon.
+ */
+const MARKS: Record<string, Mark> = {
+  "360learning": { ground: "#4ac994", ink: "#202024", room: 0.7 },
+  airtable: { ground: "#fcb500", ink: "#111111", room: 0.56 },
+  airwallex: { ground: "#f15747", ink: "#ffffff", room: 0.56 },
+  asana: { ground: "#fa6678", ink: "#ffffff", room: 0.56 },
+  attio: { ground: "#191919", ink: "#ffffff", room: 0.56 },
+  broadridge: { ground: "#001f5a", ink: "#ffffff", room: 0.72 },
+  buena: { ground: "#0c0a09", ink: "#ffffff", room: 0.74 },
+  "claude-for-business": { ground: "#1f1f1f", ink: "#ffffff", room: 0.56 },
+  "culture-amp": { ground: "#000000", ink: "#ffffff", room: 0.56 },
+  dataiku: { ground: "#191919", ink: "#ffffff", room: 0.56, cut: true },
+  docker: { ground: "#101010", ink: "#ffffff", room: 0.56 },
+  fastly: { ground: "#ff282d", ink: "#ffffff", room: 0.56 },
+  "fin-ai": { ground: "#111111", ink: "#ffffff", room: 0.56 },
+  grammarly: { ground: "#027e6f", ink: "#ffffff", room: 0.72, cut: true },
+  infisical: { ground: "#f7fe62", ink: "#000000", room: 0.66 },
+  intercom: { ground: "#020202", ink: "#ffffff", room: 0.72, cut: true },
+  "libra-by-wolters-kluwer": { ground: "#cae3b2", room: 1 },
+  lokalise: { ground: "#fcb9b0", ink: "#131e29", room: 0.65 },
+  nasdaq: { ground: "#0090ba", ink: "#ffffff", room: 0.56 },
+  recurly: { ground: "#ffd706", ink: "#0a0a0a", room: 0.72 },
+  slack: { ground: "#521753", room: 0.66 },
+  tinybird: { ground: "#27f795", ink: "#25283d", room: 0.59 },
+  toptal: { ground: "#204ecf", ink: "#ffffff", room: 0.59 },
+  veed: { ground: "#121212", ink: "#99ff1a", room: 0.7 },
+  zendesk: { ground: "#12130e", ink: "#ffffff", room: 0.59 },
+};
+
+/** A tile drawn from a vector: rendered large, cut to what is drawn, and set in the middle of its ground. */
+async function fromMark(slug: string, mark: Mark): Promise<Buffer> {
+  const svg = await fs.readFile(path.join(MARK_FILES, `${slug}.svg`), "utf8");
+  const [, , boxWidth, boxHeight] = (svg.match(/viewBox="([^"]+)"/)?.[1] ?? "0 0 24 24").split(/\s+/).map(Number);
+  const large = 1536 / Math.max(boxWidth, boxHeight);
+  const width = Math.round(boxWidth * large), height = Math.round(boxHeight * large);
+  const data = await sharp(Buffer.from(svg.replace("<svg", `<svg width="${width}" height="${height}"`))).ensureAlpha().raw().toBuffer();
+  if (mark.cut) {
+    // What cannot be reached from the edge without crossing the plate is the hole.
+    const out = new Uint8Array(width * height);
+    const stack: number[] = [];
+    for (let x = 0; x < width; x++) stack.push(x, (height - 1) * width + x);
+    for (let y = 0; y < height; y++) stack.push(y * width, y * width + width - 1);
+    while (stack.length) {
+      const spot = stack.pop() as number;
+      if (out[spot] || data[spot * 4 + 3] > 127) continue;
+      out[spot] = 1;
+      const x = spot % width;
+      if (x > 0) stack.push(spot - 1);
+      if (x < width - 1) stack.push(spot + 1);
+      if (spot >= width) stack.push(spot - width);
+      if (spot < width * (height - 1)) stack.push(spot + width);
+    }
+    for (let spot = 0; spot < out.length; spot++) data[spot * 4 + 3] = !out[spot] && data[spot * 4 + 3] <= 127 ? 255 : 0;
+  }
+  if (mark.ink) {
+    const [r, g, b] = [1, 3, 5].map((from) => parseInt((mark.ink as string).slice(from, from + 2), 16));
+    for (let i = 0; i < data.length; i += 4) { data[i] = r; data[i + 1] = g; data[i + 2] = b; }
+  }
+  let left = width, top = height, right = -1, bottom = -1;
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    if (data[(y * width + x) * 4 + 3] < 64) continue;
+    if (x < left) left = x;
+    if (x > right) right = x;
+    if (y < top) top = y;
+    if (y > bottom) bottom = y;
+  }
+  const room = Math.round(SIZE * mark.room);
+  const logo = await sharp(data, { raw: { width, height, channels: 4 } }).extract({ left, top, width: right - left + 1, height: bottom - top + 1 })
+    .resize(room, room, { fit: "inside", kernel: "lanczos3" }).png().toBuffer();
+  return sharp({ create: { width: SIZE, height: SIZE, channels: 4, background: mark.ground } }).composite([{ input: logo, gravity: "centre" }]).png().toBuffer();
+}
+
 async function make(name: string): Promise<Entry | null> {
+  const slug = brandSlug(name);
+  if (MARKS[slug]) {
+    await fs.writeFile(path.join(OUT, `${slug}.webp`), await sharp(await fromMark(slug, MARKS[slug])).webp({ quality: 92 }).toBuffer());
+    return { color: MARKS[slug].ground, from: "vector", how: "mark", px: 512 };
+  }
   const domain = NO_SITE.has(name.toLowerCase()) ? null : companyDomain(name);
   if (!domain) return null;
   const icons = await iconsOf(domain);
@@ -441,7 +580,7 @@ async function main() {
   try { list = JSON.parse(await fs.readFile(LIST, "utf8")) as Record<string, string>; } catch { /* the first run starts the list */ }
   const queue = [...brands];
   const missing: string[] = [];
-  await Promise.all(Array.from({ length: 8 }, async () => {
+  await Promise.all(Array.from({ length: 24 }, async () => {
     for (let name = queue.shift(); name; name = queue.shift()) {
       const entry = await make(name).catch(() => null);
       if (entry) list[name.toLowerCase()] = entry.color;
