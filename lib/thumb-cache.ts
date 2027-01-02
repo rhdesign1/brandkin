@@ -8,7 +8,7 @@ const memory = new Map<string, Buffer>();
 const MAX = 80;
 
 export function thumbId(key: string, width: number, format: string): string {
-  return createHash("sha1").update(`${key}|${width}|${format}|adkin-thumb-1`).digest("hex");
+  return createHash("sha1").update(`${key}|${width}|${format}|adkin-thumb-2`).digest("hex");
 }
 
 export async function readThumb(id: string): Promise<Buffer | null> {

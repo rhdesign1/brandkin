@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Poster } from "@/components/poster";
 import type { Ad } from "@/lib/types";
+import { previewSrc } from "@/lib/preview";
 
 function scrollRoot(node: HTMLElement): Element | null {
   let current = node.parentElement;
@@ -67,7 +68,7 @@ export function Creative({
   const showFile = Boolean(ad.storageKey && !failed && (serveMedia || ad.mediaAvailable));
   const encoded = ad.storageKey ? encodeURIComponent(ad.storageKey) : "";
   const thumb = priority ? 640 : 480;
-  const src = !encoded ? "" : ad.mediaType === "video" ? `/api/media/${encoded}` : `/api/media/preview/${encoded}?w=${thumb}`;
+  const src = !ad.storageKey ? "" : ad.mediaType === "video" ? `/api/media/${encoded}` : previewSrc(ad.storageKey, thumb);
   const defer = lazy && !priority;
   const { ref: nearRef, near } = useNear(defer);
   const showMedia = showFile && near;

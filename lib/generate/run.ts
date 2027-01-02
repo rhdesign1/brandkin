@@ -27,6 +27,7 @@ import { defaultParams, FAMILIES, paramsOf, type FamilyId, type RenderParams } f
 import { holds, layoutOf, showsPicture, type ZoneLayout } from "@/lib/render/layout";
 import { ARCHETYPE_FULL, ARCHETYPE_NOTE } from "@/lib/taxonomy";
 import { shapeOf, type BriefAd } from "@/lib/brief/parse";
+import { previewSrc } from "@/lib/preview";
 
 const ARCHETYPES = [1, 4, 3, 10, 7];
 
@@ -105,7 +106,7 @@ export function referenceOf(ad: { id: string; company: string; storageKey: strin
   return {
     id: ad.id,
     company: ad.company,
-    thumb: ad.storageKey ? `/api/media/preview/${encodeURIComponent(ad.storageKey)}?w=480` : "",
+    thumb: ad.storageKey ? previewSrc(ad.storageKey) : "",
     ...(ad.href ? { href: ad.href } : {}),
     ...(ad.why ? { why: ad.why } : {}),
   };

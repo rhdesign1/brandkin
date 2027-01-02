@@ -8,10 +8,6 @@ import { sessionUserId } from "@/lib/session";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-const MARK = Buffer.from(
-  `<svg xmlns="http://www.w3.org/2000/svg" width="168" height="28"><text x="0" y="20" fill="#ffffff" fill-opacity="0.7" font-size="14" font-family="Arial, Helvetica, sans-serif">Adkin</text></svg>`,
-);
-
 function caller(request: Request, userId: string): string {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
   return `${userId}:${ip}`;
@@ -74,8 +70,9 @@ export async function GET(request: Request, context: { params: Promise<{ key: st
   try {
     const pipeline = sharp(input, { failOn: "none", animated: false })
       .rotate()
-      .resize({ width, height: width, fit: "inside", withoutEnlargement: true })
-      .composite([{ input: MARK, gravity: "southeast" }]);
+      // No stamp on the preview (Robin, 2 Jan 2027). It used to carry the word "Adkin" in a corner; the server has no
+      // fonts, so the word came out as five small squares on every ad.
+      .resize({ width, height: width, fit: "inside", withoutEnlargement: true });
     const bytes = format === "avif"
       ? await pipeline.avif({ quality: 50 }).toBuffer()
       : await pipeline.webp({ quality: 68 }).toBuffer();

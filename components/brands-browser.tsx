@@ -8,6 +8,7 @@ import { RefThumb } from "@/components/ref-thumb";
 import { SegmentedControl, TextInput } from "@/components/ws";
 import { MAX_SAMPLES, type Brand } from "@/lib/brands";
 import { valueLabel } from "@/lib/taxonomy";
+import { previewSrc } from "@/lib/preview";
 
 const LETTERS = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ", "#"];
 const STAGES = [
@@ -46,7 +47,7 @@ function BrandAds({ brand, room, serveMedia }: { brand: Brand; room: number; ser
   return (
     <Link href={libraryHref(brand)} aria-label={`All ${brand.count} ads of ${brand.name}`} className="brand-row-ads">
       {shown.map((sample) => (
-        <RefThumb key={sample.id} src={`/api/media/preview/${encodeURIComponent(sample.storageKey)}`} company={brand.name} className="brand-row-ad" />
+        <RefThumb key={sample.id} src={previewSrc(sample.storageKey)} company={brand.name} className="brand-row-ad" />
       ))}
       {more > 0 ? <span className="brand-row-ad brand-row-more">+{more}</span> : null}
     </Link>

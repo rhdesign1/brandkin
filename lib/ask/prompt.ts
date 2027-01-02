@@ -7,6 +7,7 @@ import type { RadarAd } from "@/lib/radar/types";
 import { winnerScores } from "@/lib/radar/winners";
 import { ARCHETYPE_FULL } from "@/lib/taxonomy";
 import type { Ad } from "@/lib/types";
+import { previewSrc } from "@/lib/preview";
 
 /** One ad the model may point to. `ref` is its short name in the prompt, so the model cannot invent an ad. */
 export type AskCandidate = {
@@ -80,7 +81,7 @@ export function libraryCandidates(ads: Ad[], input: { question: string; kit: Bra
       ref: `L${index + 1}`,
       id: ad.id,
       company: ad.company,
-      thumb: ad.storageKey ? `/api/media/preview/${encodeURIComponent(ad.storageKey)}?w=480` : "",
+      thumb: ad.storageKey ? previewSrc(ad.storageKey) : "",
       href: `/?ad=${encodeURIComponent(ad.id)}`,
       structure,
       full: [

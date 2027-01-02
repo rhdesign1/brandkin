@@ -1,4 +1,5 @@
 import type { RadarAd } from "@/lib/radar/types";
+import { previewSrc } from "@/lib/preview";
 
 const numberFormat = new Intl.NumberFormat("en");
 
@@ -9,7 +10,7 @@ export function companyKey(value: string): string {
 
 /** Where the card and the detail show the ad's picture: the stored copy, else the provider's link. */
 export function radarImage(ad: RadarAd, width = 480): string | null {
-  if (ad.storageKey) return `/api/media/preview/${encodeURIComponent(ad.storageKey)}?w=${width}`;
+  if (ad.storageKey) return previewSrc(ad.storageKey, width);
   if (ad.mediaUrl && ad.mediaType !== "video") return ad.mediaUrl;
   return null;
 }

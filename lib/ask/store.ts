@@ -8,6 +8,7 @@ import type { RunChange } from "@/lib/generate/run-source";
 import type { Tightness } from "@/lib/generate/structure";
 import type { Category, Lean } from "@/lib/radar/category";
 import type { AskAd, AskAnswer, AskPlan, AskTurn } from "@/lib/ask/types";
+import { previewSrc } from "@/lib/preview";
 
 /** An ad the person put next to a question. */
 export type AskAttachment = { id: string; company: string; thumb: string };
@@ -215,7 +216,7 @@ export function attachmentOf(ad: AdSource): AskAttachment {
   return {
     id: ad.id,
     company: ad.company,
-    thumb: ad.thumb || (ad.storageKey ? `/api/media/preview/${encodeURIComponent(ad.storageKey)}?w=480` : ""),
+    thumb: ad.thumb || (ad.storageKey ? previewSrc(ad.storageKey) : ""),
   };
 }
 

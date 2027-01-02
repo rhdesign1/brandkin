@@ -17,6 +17,7 @@ import { creativeRatio } from "@/lib/feed";
 import { toggleShortlist, useShortlisted } from "@/lib/shortlist";
 import { archetypeLabel, ARCHETYPE_FULL, ARCHETYPE_NOTE, valueLabel, valueTitle } from "@/lib/taxonomy";
 import type { Ad } from "@/lib/types";
+import { previewSrc } from "@/lib/preview";
 
 const spring = { type: "spring" as const, visualDuration: 0.28, bounce: 0.1 };
 const SaveIcon = hi(Bookmark01Icon);
@@ -272,7 +273,7 @@ export function AdModal({
                           onClick={() => { if (item.id !== ad.id) onOpen(item); }}
                         >
                           {item.storageKey && (serveMedia || item.mediaAvailable)
-                            ? <RefThumb src={`/api/media/preview/${encodeURIComponent(item.storageKey)}`} company={item.company} className="ad-detail-thumb-image" />
+                            ? <RefThumb src={previewSrc(item.storageKey)} company={item.company} className="ad-detail-thumb-image" />
                             : <span className="ad-detail-thumb-blank">{cardTitle(item).slice(0, 18)}</span>}
                         </button>
                       </li>

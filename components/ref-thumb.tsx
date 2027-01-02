@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { currentPreview } from "@/lib/preview";
 
 const VIDEO = /\.(mp4|webm|mov)(\?.*)?$/i;
 
@@ -9,8 +10,7 @@ function sourceFor(src: string): { url: string; video: boolean } {
   const path = src.split("#")[0];
   if (!VIDEO.test(decodeURIComponent(path))) {
     // The library grid asks for 480 px previews; the same size comes back from cache.
-    const sized = path.includes("/api/media/preview/") && !/[?&]w=/.test(path) ? `${path}${path.includes("?") ? "&" : "?"}w=480` : path;
-    return { url: sized, video: false };
+    return { url: currentPreview(path), video: false };
   }
   return { url: `${path.replace("/api/media/preview/", "/api/media/").replace(/\?.*$/, "")}#t=0.5`, video: true };
 }

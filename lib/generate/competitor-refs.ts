@@ -5,6 +5,7 @@ import { listRadarAdsWithStructure, listWatched, radarStorage, saveStructure } f
 import { categoryOf, type Category, type ReadAd } from "@/lib/radar/category";
 import { readRadarAd } from "@/lib/radar/reading";
 import type { RadarAd, RadarStructure } from "@/lib/radar/types";
+import { previewSrc } from "@/lib/preview";
 
 /**
  * Competitors' ads the person picked, as references for a run. The Radar never puts one in on its own.
@@ -64,7 +65,7 @@ export async function pickedRadarReferences(userId: string, ids: string[]): Prom
   };
 }
 
-const thumbOf = (key: string) => `/api/media/preview/${encodeURIComponent(key)}?w=480`;
+const thumbOf = (key: string) => previewSrc(key);
 
 /** What this person's competitors do, for one type of ad, and what they say. The lines are for checking new ads against, never for a prompt. */
 export async function watchedCategory(userId: string, type: number | null): Promise<{ category: Category | null; words: LeakSource[] }> {

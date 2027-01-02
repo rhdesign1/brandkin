@@ -72,7 +72,7 @@ Trial accounts receive 403 on both the key routes and the library route.
 
 ## Web media
 
-- Gallery cards load `/api/media/preview/<file>`: WebP, long edge at most 800px, "Adkin" watermark.
+- Gallery cards load `/api/media/preview/<file>`: WebP or AVIF, long edge at most 960px, no stamp (the "Adkin" watermark was taken off on 2 Jan 2027: the server has no fonts and drew it as five small squares).
 - The detail modal loads `/api/media/<file>`, which redirects to a signed Storage URL that lasts 180 seconds.
 - Each signed-in user is limited to 120 media or preview requests per minute, and 60 library list requests per minute, on that server instance.
 - Right-click and drag are disabled on creatives. That is cosmetic. The expiry and the preview size are the real limits.
