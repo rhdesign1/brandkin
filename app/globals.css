@@ -3760,3 +3760,137 @@ p.ask-text {
   flex: 1;
 }
 .welcome-card :is(.mt-\[28px\], .mt-ws-14):has(> .flex > [data-slot="button"]) { margin-top: 24px; }
+
+/* The strip of brands over the library and the brands page. Sizes are read from saas.design's own stylesheet, the model
+   Robin gave on 1 Jan 2027: a 48 px app icon with 13.091 px corners in a 96 px column, columns 8 px apart, the name
+   13/16 medium at 72 % black, the title 14/16.8 medium, 16 px over the row. */
+.brand-strip { display: flex; flex-direction: column; gap: 16px; margin-bottom: 20px; }
+.brand-strip-title { font-size: 14px; line-height: 16.8px; font-weight: 500; color: #1c1c1c; }
+.brand-strip-list {
+  display: flex;
+  gap: 8px;
+  margin: 0 -8px;
+  padding: 2px 8px 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.brand-strip-list::-webkit-scrollbar { display: none; }
+.brand-strip-list > li { flex: none; width: 96px; transition: opacity 160ms ease-out; }
+.brand-strip-list > li.all {
+  position: sticky;
+  right: -8px;
+  width: 120px;
+  margin-left: auto;
+  padding-left: 24px;
+  background: linear-gradient(to right, rgb(255 255 255 / 0), #fff 24px);
+}
+.brand-strip-list > li.dim { opacity: 0.45; }
+.brand-strip-list > li.dim:hover { opacity: 1; }
+.brand-chip {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  border-radius: 12px;
+  outline-offset: 4px;
+}
+.brand-chip-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 500;
+  color: rgb(0 0 0 / 0.72);
+  transition: color 120ms ease-out;
+}
+.brand-chip:hover .brand-chip-name,
+.brand-chip[aria-pressed="true"] .brand-chip-name { color: #1c1c1c; }
+.brand-logo {
+  --logo-size: 48px;
+  display: grid;
+  width: var(--logo-size);
+  height: var(--logo-size);
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  border-radius: calc(var(--logo-size) * 0.2727);
+  background: #fffefc;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 3px 6px rgb(0 0 0 / 0.12), 0 0 0 1.5px #fff, inset 0 4px 4px rgb(255 255 255 / 0.25);
+  transition: transform 160ms ease-out;
+}
+.brand-logo img { width: 100%; height: 100%; object-fit: cover; }
+.brand-logo-letter { font-size: calc(var(--logo-size) * 0.4); line-height: 1; font-weight: 600; color: #1c1c1c; }
+.brand-logo.all {
+  background: #e6e6e6;
+  color: #737373;
+  box-shadow: 0 0 0 2px #fff, inset 0 3px 3px rgb(43 43 43 / 0.07);
+}
+.brand-chip:hover .brand-logo { transform: translateY(-1px); }
+@media (prefers-reduced-motion: reduce) {
+  .brand-strip-list > li, .brand-logo, .brand-chip-name { transition: none; }
+  .brand-chip:hover .brand-logo { transform: none; }
+}
+
+/* Every brand in the library, A to Z (after saas.design's Brands page: the name 24 px, a row of letters, a 40 px icon
+   with the name and a line about the brand, a few of its ads beside it). */
+.brands-page { display: flex; flex-direction: column; padding: 24px 24px 56px; }
+.brands-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
+.brands-search { width: 312px; max-width: 100%; flex: none; }
+.brands-tools { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 24px; }
+.brands-letters {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  margin-top: 24px;
+  padding: 0 0 12px;
+  border-bottom: 1px solid var(--ws-static-subtle-border, #ebebeb);
+}
+.brands-letters > * {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  place-items: center;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: #1c1c1c;
+}
+.brands-letters > a:hover { background: rgb(0 0 0 / 0.05); }
+.brands-letters > span { color: rgb(0 0 0 / 0.24); }
+.brands-group { scroll-margin-top: 16px; }
+.brands-letter { margin: 32px 0 8px; font-size: 24px; line-height: 32px; font-weight: 500; color: #1c1c1c; }
+.brand-row {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--ws-static-subtle-border, #ebebeb);
+}
+.brand-row-who { --logo-size: 40px; display: flex; min-width: 0; flex: 1; align-items: center; gap: 12px; }
+.brand-row-who .brand-logo { --logo-size: 40px; }
+.brand-row-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; line-height: 22px; font-weight: 500; color: #1c1c1c; }
+.brand-row-about { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; line-height: 18px; color: rgb(0 0 0 / 0.56); }
+.brand-row-who:hover .brand-row-name { text-decoration: underline; text-underline-offset: 3px; }
+.brand-row-ads { display: flex; flex: none; gap: 8px; }
+.brand-row-ad {
+  display: block;
+  width: 72px;
+  height: 72px;
+  flex: none;
+  border-radius: 8px;
+  object-fit: cover;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.06);
+  background: #f5f5f5;
+}
+.brand-row-go { flex: none; }
+@media (max-width: 900px) {
+  .brands-head { flex-direction: column; }
+  .brands-search { width: 100%; }
+  .brands-letters { flex-wrap: wrap; justify-content: flex-start; }
+  .brand-row-ads { display: none; }
+}

@@ -9,7 +9,7 @@ import { valueLabel } from "@/lib/taxonomy";
 import type { Ad, FacetKey, Filters, QueryResult } from "@/lib/types";
 
 const FACETS = ["industry_code", "archetype", "hook_type", "format", "color_tags", "platform"] as const;
-const COUNTED_FACETS: FacetKey[] = ["industry_code", "archetype", "hook_type", "format", "color_tags"];
+const COUNTED_FACETS: FacetKey[] = ["industry_code", "advertiser_stage", "archetype", "hook_type", "format", "color_tags"];
 
 type SelectionValue = {
   filters: Filters;

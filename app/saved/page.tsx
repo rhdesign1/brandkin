@@ -15,7 +15,7 @@ import type { FacetKey } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-const SAVED_FACETS: FacetKey[] = ["industry_code", "archetype", "hook_type", "format", "color_tags"];
+const SAVED_FACETS: FacetKey[] = ["industry_code", "advertiser_stage", "archetype", "hook_type", "format", "color_tags"];
 
 export default async function SavedPage({
   searchParams,

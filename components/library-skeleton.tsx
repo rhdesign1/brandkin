@@ -10,6 +10,7 @@ import { defaultFilters, href } from "@/lib/filters";
 
 const GROUPS: { key: string; label: string; icon: (typeof FACET_ICON)[string] }[] = [
   { key: "industry", label: "Industry", icon: FACET_ICON.industry_code },
+  { key: "stage", label: "Stage", icon: FACET_ICON.advertiser_stage },
   { key: "archetype", label: "Archetype", icon: FACET_ICON.archetype },
   { key: "hook", label: "Hook", icon: FACET_ICON.hook_type },
   { key: "format", label: "Format", icon: FACET_ICON.format },

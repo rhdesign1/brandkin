@@ -1,3 +1,4 @@
+import { stageOf } from "@/lib/company-stage";
 import { facetOf, FORMATS, taxonomy } from "@/lib/taxonomy";
 import type { Ad } from "@/lib/types";
 import { normalizeAd } from "@/lib/validate";
@@ -190,7 +191,8 @@ export function candidateToAd(candidate: Candidate): Ad {
     textDensity: singleCode("text_density", tags, TAG_KEYS.textDensity),
     ctaType: singleCode("cta_type", tags, TAG_KEYS.ctaType),
     industryCode: singleCode("industry_code", tags, TAG_KEYS.industryCode),
-    advertiserStage: singleCode("advertiser_stage", tags, TAG_KEYS.advertiserStage),
+    // A scout rarely knows how large the company is; the company list does.
+    advertiserStage: singleCode("advertiser_stage", tags, TAG_KEYS.advertiserStage) ?? stageOf(candidate.company),
     videoStyle: singleCode("video_style", tags, TAG_KEYS.videoStyle),
     aspectRatio: singleCode("aspect_ratio", tags, TAG_KEYS.aspectRatio),
     industry,

@@ -1,10 +1,70 @@
 "use client";
 
 import { useState } from "react";
+import { brandName } from "@/lib/brands";
+
+/** Where a company's site is when it is not its name with ".com": the logo is asked for by domain. */
+const DOMAINS: Record<string, string> = {
+  "aikido security": "aikido.dev",
+  aircall: "aircall.io",
+  akeyless: "akeyless.io",
+  "arcads ai": "arcads.ai",
+  baseten: "baseten.co",
+  "bonsai by zoom": "hellobonsai.com",
+  "booz allen hamilton": "boozallen.com",
+  breathe: "breathehr.com",
+  "claude for business": "claude.com",
+  "common room": "commonroom.io",
+  elastic: "elastic.co",
+  fathom: "fathom.ai",
+  filestage: "filestage.io",
+  "fin ai": "fin.ai",
+  gong: "gong.io",
+  "grafana labs": "grafana.com",
+  granola: "granola.ai",
+  "grok by spacexai": "x.ai",
+  harness: "harness.io",
+  harvey: "harvey.ai",
+  "hera video": "hera.video",
+  ironclad: "ironcladapp.com",
+  jasper: "jasper.ai",
+  krisp: "krisp.ai",
+  "libra by wolters kluwer": "wolterskluwer.com",
+  lindy: "lindy.ai",
+  linear: "linear.app",
+  lovable: "lovable.dev",
+  modulr: "modulrfinance.com",
+  multiplier: "usemultiplier.com",
+  nooks: "nooks.ai",
+  numeric: "numeric.io",
+  "openai for business": "openai.com",
+  outreach: "outreach.io",
+  "peec ai": "peec.ai",
+  pendo: "pendo.io",
+  pleo: "pleo.io",
+  proxify: "proxify.io",
+  rapyd: "rapyd.net",
+  "relyance ai": "relyance.ai",
+  "russell reynolds associates": "russellreynolds.com",
+  sanity: "sanity.io",
+  temso: "temso.ai",
+  tinybird: "tinybird.co",
+  "together ai": "together.ai",
+  "usertesting by auros": "usertesting.com",
+  vasco: "vasco.app",
+  veed: "veed.io",
+  "verizon business": "verizon.com",
+  walnut: "walnut.io",
+  wiz: "wiz.io",
+  "workvivo by zoom": "workvivo.com",
+  zeely: "zeely.ai",
+};
 
 export function companyDomain(company: string): string | null {
   const text = company.trim();
   if (!text) return null;
+  const known = DOMAINS[text.toLowerCase()] ?? DOMAINS[brandName(text).toLowerCase()];
+  if (known) return known;
   const explicit = text.match(/\b((?:[a-z0-9-]+\.)+[a-z]{2,})\b/i);
   if (explicit) return explicit[1].toLowerCase().replace(/^www\./, "");
   const slug = text.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -12,11 +72,34 @@ export function companyDomain(company: string): string | null {
   return `${slug}.com`;
 }
 
-/** A company's logo. "tile" is the larger app-icon style for lists of companies. */
-export function BrandMark({ company, size = "sm" }: { company: string; size?: "sm" | "round" | "tile" }) {
+/**
+ * A company's logo. "tile" is the larger app-icon style for lists of companies. "app" is the raised app icon of the brand
+ * strip and the brands page; its size comes from --logo-size on it or above it.
+ */
+export function BrandMark({ company, size = "sm" }: { company: string; size?: "sm" | "round" | "tile" | "app" }) {
   const domain = companyDomain(company);
   const [failed, setFailed] = useState(!domain);
   const letter = (company.trim().charAt(0) || "?").toUpperCase();
+  if (size === "app") {
+    return (
+      <span aria-hidden className="brand-logo">
+        {failed || !domain ? <span className="brand-logo-letter">{letter}</span> : (
+          <img
+            src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`}
+            alt=""
+            width={48}
+            height={48}
+            loading="lazy"
+            decoding="async"
+            onError={() => setFailed(true)}
+            onLoad={(event) => {
+              if (event.currentTarget.naturalWidth > 0 && event.currentTarget.naturalWidth <= 16) setFailed(true);
+            }}
+          />
+        )}
+      </span>
+    );
+  }
   if (size === "tile" || size === "round") {
     const frame = size === "tile" ? "size-ws-16 rounded-ws-control-lg" : "size-ws-12 rounded-ws-control-full";
     return (

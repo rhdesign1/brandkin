@@ -1275,30 +1275,30 @@
    "code": "advertiser_stage",
    "kind": "single",
    "column": "advertiser_stage",
-   "label_en": "Advertiser stage",
-   "label_cs": "Velikost inzerenta",
+   "label_en": "Company stage",
+   "label_cs": "Velikost firmy",
    "group": "context",
-   "help": "Rough maturity of the brand; useful because startup creative and enterprise creative are different species.",
+   "help": "How large the company behind the ad is; startup creative and enterprise creative are different species.",
    "max_select": null,
    "combine": "any",
    "values": [
     {
      "code": "seed_early",
-     "label_en": "Seed / early",
-     "label_cs": "Seed / early",
-     "definition": ""
+     "label_en": "Early-stage",
+     "label_cs": "Early-stage",
+     "definition": "Up to Series A and under about 100 people."
     },
     {
      "code": "scaleup",
      "label_en": "Scale-up",
      "label_cs": "Scale-up",
-     "definition": ""
+     "definition": "Private and growing: Series B or later, or about 100 to 1,000 people."
     },
     {
      "code": "enterprise",
-     "label_en": "Enterprise / public",
-     "label_cs": "Enterprise",
-     "definition": ""
+     "label_en": "Late-stage / Enterprise",
+     "label_cs": "Late-stage / Enterprise",
+     "definition": "1,000 people or more, public, or part of a large corporation."
     },
     {
      "code": "unknown",

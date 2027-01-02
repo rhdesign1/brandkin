@@ -15,7 +15,7 @@ import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
-const LIBRARY_FACETS: FacetKey[] = ["industry_code", "archetype", "hook_type", "format", "color_tags"];
+const LIBRARY_FACETS: FacetKey[] = ["industry_code", "advertiser_stage", "archetype", "hook_type", "format", "color_tags"];
 
 export default async function Page({
   searchParams,

@@ -12,7 +12,10 @@ import { clerkConfigured } from "@/lib/auth";
 import { pendingCandidateCount } from "@/lib/inbox";
 import { ActiveFilterBar } from "@/components/active-filters";
 import { ClearSimilar, LibraryQuery, LiveLibrary, LivePinned } from "@/components/library-query";
-import { clearFacet, filterKey, hiddenFields, href, toggleString } from "@/lib/filters";
+import { clearFacet, defaultFilters, filterKey, hiddenFields, href, toggleString } from "@/lib/filters";
+import { BrandStrip, type StripBrand } from "@/components/brand-strip";
+import { libraryBrands, topBrands } from "@/lib/brands";
+import { queryLibrary } from "@/lib/store";
 import { Button } from "@wideset/react";
 import { ClassificationEditor } from "@/components/classification-editor";
 import type { AccountProfile } from "@/components/account-menu";
@@ -25,6 +28,7 @@ import { capabilities, type Plan } from "@/lib/plan";
 
 const SIDEBAR: { key: string; label: string; open: boolean; multi: boolean }[] = [
   { key: "industry_code", label: "Industry", open: true, multi: false },
+  { key: "advertiser_stage", label: "Stage", open: true, multi: false },
   { key: "archetype", label: "Archetype", open: true, multi: false },
   { key: "hook_type", label: "Hook", open: true, multi: false },
   { key: "platform", label: "Platform", open: true, multi: false },
@@ -35,7 +39,9 @@ const SIDEBAR: { key: string; label: string; open: boolean; multi: boolean }[] =
 function valuesFor(key: string): { code: string; label: string; title: string }[] {
   if (key === "archetype") return taxonomy.archetypes.map((item) => ({ code: String(item.no), label: archetypeLabel(item.no), title: ARCHETYPE_FULL[item.no] ?? archetypeLabel(item.no) }));
   if (key === "format") return FORMATS.map((format) => ({ code: format, label: valueLabel("format", format), title: valueTitle("format", format) }));
-  return (facetOf(key)?.values ?? []).map((value) => ({ code: value.code, label: valueLabel(key, value.code), title: valueTitle(key, value.code) }));
+  // "Unknown" is a tag an editor can give, not something to filter by.
+  const values = (facetOf(key)?.values ?? []).filter((value) => !(key === "advertiser_stage" && value.code === "unknown"));
+  return values.map((value) => ({ code: value.code, label: valueLabel(key, value.code), title: valueTitle(key, value.code) }));
 }
 
 function selected(filters: Filters, key: string): string[] {
@@ -217,6 +223,14 @@ export async function LibraryView({
 
   // Nothing is saved yet, so there is nothing to sort, search or filter.
   const tools = caps.filters && active !== "generated" && !(onlySaved && catalog?.length === 0);
+  // The library itself opens with its best-stocked brands; Bookmarks and Generated are the person's own shelves.
+  const strip: StripBrand[] = tools && active === "library"
+    ? topBrands(libraryBrands((await queryLibrary(defaultFilters(), { all: true, counts: false })).ads, 0)).map((brand) => ({
+        name: brand.name,
+        count: brand.count,
+        href: href(filters, { company: brand.name, ad: null }, path),
+      }))
+    : [];
   const platform = filters.platform.length === 1 && (filters.platform[0] === "LinkedIn" || filters.platform[0] === "Meta") ? filters.platform[0] : "all";
   const shell = (
       <AppShell
@@ -251,10 +265,11 @@ export async function LibraryView({
                   Meta: href(filters, { platform: ["Meta"], ad: null }, path),
                 }}
               />
-              <FacetSidebar filters={filters} result={result} path={path} keys={["industry_code", "archetype", "hook_type", "format", "color_tags"]} />
+              <FacetSidebar filters={filters} result={result} path={path} keys={["industry_code", "advertiser_stage", "archetype", "hook_type", "format", "color_tags"]} />
             </FilterColumn>
           ) : null}
           <div className={caps.filters ? "flex min-h-0 min-w-0 flex-1 flex-col overflow-auto px-ws-9 pt-ws-9 pb-ws-14" : "flex min-h-full flex-1 flex-col"}>
+          {strip.length ? <BrandStrip brands={strip} company={filters.company} clearHref={href(filters, { company: "", ad: null }, path)} /> : null}
           {tools ? <div className="mb-ws-9"><LibrarySearchBar q={filters.q} hidden={hidden} /></div> : null}
           {active === "generated" ? null : caps.filters ? <LivePinned /> : (
             <ActiveFilterBar

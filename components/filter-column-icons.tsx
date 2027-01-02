@@ -5,6 +5,7 @@ import {
   Building01Icon,
   Calendar01Icon,
   CarouselHorizontalIcon,
+  ChartIncreaseIcon,
   ColorsIcon,
   File01Icon,
   Image01Icon,
@@ -31,6 +32,7 @@ export const FORMAT_ICON: Record<string, ReturnType<typeof hi>> = {
 
 export const FACET_ICON: Record<string, ReturnType<typeof hi>> = {
   industry_code: hi(Building01Icon),
+  advertiser_stage: hi(ChartIncreaseIcon),
   archetype: hi(ShapesIcon),
   hook_type: hi(QuoteUpIcon),
   platform: hi(SmartPhone01Icon),

@@ -11,7 +11,7 @@ import { facetSelected } from "@/lib/filters";
 import type { SortKey } from "@/lib/types";
 
 const FiltersIcon = hi(FilterIcon);
-const FACETS = ["industry_code", "archetype", "hook_type", "format", "color_tags"];
+const FACETS = ["industry_code", "advertiser_stage", "archetype", "hook_type", "format", "color_tags"];
 
 const SORTS = [
   ["relevance", "Relevance"],

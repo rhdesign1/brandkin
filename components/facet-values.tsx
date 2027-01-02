@@ -19,6 +19,9 @@ export type FacetRow = {
 
 const numberFormat = new Intl.NumberFormat("en");
 
+/** Facets whose values are steps of a scale, small to large. */
+const ORDERED = new Set(["advertiser_stage"]);
+
 function markFor(facet: string, code: string) {
   if (facet === "color_tags") {
     const color = SWATCH[code];
@@ -80,7 +83,8 @@ export function FacetValueList({
   const [expanded, setExpanded] = useState(false);
   const selection = useFilterSelection();
   const chosen = new Set(selection ? facetSelected(selection.filters, facet) : rows.filter((row) => row.selected).map((row) => row.code));
-  const ranked = [...rows].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+  // Most facets list their commonest value first. A scale reads in its own order, whatever the counts.
+  const ranked = ORDERED.has(facet) ? rows : [...rows].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
   const top = ranked.slice(0, 10);
   const topCodes = new Set(top.map((row) => row.code));
   const pinned = [...top, ...ranked.filter((row) => chosen.has(row.code) && !topCodes.has(row.code))];
