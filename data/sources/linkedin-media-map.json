@@ -1,0 +1,153 @@
+{
+  "bucket": "ads",
+  "prefix": "linkedin/",
+  "mapped": {
+    "ad-0001": "linkedin/li-1581783076.jpg",
+    "ad-0002": "linkedin/li-1580994956.jpg",
+    "ad-0003": "linkedin/li-1581014396.jpg",
+    "ad-0004": "linkedin/li-1580907366.jpg",
+    "ad-0005": "linkedin/li-1521324423.jpg",
+    "ad-0006": "linkedin/li-1587740026.jpg",
+    "ad-0007": "linkedin/li-1615003546.jpg",
+    "ad-0008": "linkedin/li-1599007986.jpg",
+    "ad-0009": "linkedin/li-1599176206.jpg",
+    "ad-0010": "linkedin/li-1541917654.jpg",
+    "ad-0011": "linkedin/li-1508136683.jpg",
+    "ad-0012": "linkedin/li-1498704006.jpg",
+    "ad-0013": "linkedin/li-1498627906.jpg",
+    "ad-0014": "linkedin/li-1498733266.jpg",
+    "ad-0015": "linkedin/li-1555532174.jpg",
+    "ad-0016": "linkedin/li-1555492044.jpg",
+    "ad-0017": "linkedin/li-1555502204.jpg",
+    "ad-0018": "linkedin/li-1605140446.jpg",
+    "ad-0020": "linkedin/li-1595286764.gif",
+    "ad-0021": "linkedin/li-1640451296.jpg",
+    "ad-0027": "linkedin/li-1577553853.jpg",
+    "ad-0029": "linkedin/li-1591512726.jpg",
+    "ad-0030": "linkedin/li-1225883163.gif",
+    "ad-0031": "linkedin/li-1615168366.jpg",
+    "ad-0032": "linkedin/li-1486178403.jpg",
+    "ad-0033": "linkedin/li-1448149013.jpg",
+    "ad-0034": "linkedin/li-1580967726-02.jpg",
+    "ad-0035": "linkedin/li-1545292244.jpg",
+    "ad-0036": "linkedin/li-1541279384.jpg",
+    "ad-0037": "linkedin/li-1441597583-01.jpg",
+    "ad-0038": "linkedin/li-1476519294.jpg",
+    "ad-0039": "linkedin/li-1528175986.jpg",
+    "ad-0040": "linkedin/li-1528118316.jpg",
+    "ad-0041": "linkedin/li-1563013526.jpg",
+    "ad-0042": "linkedin/li-1483233396-02.jpg",
+    "ad-0043": "linkedin/li-1458335184.jpg"
+  },
+  "mappedCount": 36,
+  "unmapped": [
+    {
+      "id": "ad-0019",
+      "company": "Gong",
+      "linkedinAdId": null,
+      "thumbnail_path": null,
+      "reason": "no archive file and no thumbnail_path"
+    },
+    {
+      "id": "ad-0022",
+      "company": "Rippling",
+      "linkedinAdId": null,
+      "thumbnail_path": null,
+      "reason": "no archive file and no thumbnail_path"
+    },
+    {
+      "id": "ad-0023",
+      "company": "Canva",
+      "linkedinAdId": null,
+      "thumbnail_path": null,
+      "reason": "no archive file and no thumbnail_path"
+    },
+    {
+      "id": "ad-0024",
+      "company": "WalkMe",
+      "linkedinAdId": null,
+      "thumbnail_path": null,
+      "reason": "no archive file and no thumbnail_path"
+    },
+    {
+      "id": "ad-0025",
+      "company": "WalkMe",
+      "linkedinAdId": null,
+      "thumbnail_path": null,
+      "reason": "no archive file and no thumbnail_path"
+    },
+    {
+      "id": "ad-0026",
+      "company": "Bagel AI",
+      "linkedinAdId": null,
+      "thumbnail_path": null,
+      "reason": "no archive file and no thumbnail_path"
+    },
+    {
+      "id": "ad-0028",
+      "company": "OneBill",
+      "linkedinAdId": null,
+      "thumbnail_path": null,
+      "reason": "no archive file and no thumbnail_path"
+    },
+    {
+      "id": "ad-0044",
+      "company": "MinIO",
+      "linkedinAdId": "1529157356",
+      "thumbnail_path": null,
+      "reason": "no archive file and no thumbnail_path"
+    },
+    {
+      "id": "ad-0045",
+      "company": "CUBE",
+      "linkedinAdId": "1459644273",
+      "thumbnail_path": null,
+      "reason": "no archive file and no thumbnail_path"
+    },
+    {
+      "id": "ad-0046",
+      "company": "Brex",
+      "linkedinAdId": "1585246404",
+      "thumbnail_path": null,
+      "reason": "no archive file and no thumbnail_path"
+    },
+    {
+      "id": "ad-0047",
+      "company": "Atlassian",
+      "linkedinAdId": "1537655886",
+      "thumbnail_path": null,
+      "reason": "no archive file and no thumbnail_path"
+    },
+    {
+      "id": "ad-0048",
+      "company": "Autodesk",
+      "linkedinAdId": "1596491196",
+      "thumbnail_path": null,
+      "reason": "no archive file and no thumbnail_path"
+    },
+    {
+      "id": "ad-0049",
+      "company": "Ramp",
+      "linkedinAdId": "1478824963",
+      "thumbnail_path": null,
+      "reason": "no archive file and no thumbnail_path"
+    }
+  ],
+  "orphanArchiveFiles": [
+    "li-1441597583-02.jpg",
+    "li-1441597583-03.jpg",
+    "li-1441597583-04.jpg",
+    "li-1441597583-05.jpg",
+    "li-1462570994.jpg",
+    "li-1483233396-01.jpg",
+    "li-1580967726-01.jpg",
+    "li-1633017726-01.jpg",
+    "li-1633017726-02.jpg",
+    "li-1633017726-03.jpg",
+    "li-1633017726-04.jpg",
+    "li-1633017726-05.jpg"
+  ],
+  "notes": [
+    "ad-0027 used archive file li-1577553853.jpg (no usable thumbnail_path)"
+  ]
+}

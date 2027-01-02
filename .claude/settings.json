@@ -1,0 +1,13 @@
+{
+  "extraKnownMarketplaces": {
+    "hugeicons": {
+      "source": {
+        "source": "github",
+        "repo": "hugeicons/hugeicons"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "hugeicons@hugeicons": true
+  }
+}
