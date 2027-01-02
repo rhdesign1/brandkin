@@ -178,6 +178,81 @@ function reach(solid: (spot: number) => boolean): Uint8Array {
   return outside;
 }
 
+/** How many pixels in from the outside each pixel is (0 for the outside itself), counted up to a limit; 255 beyond it. */
+function depthOf(outside: Uint8Array, limit: number): Uint8Array {
+  const depth = new Uint8Array(SIZE * SIZE).fill(255);
+  let front: number[] = [];
+  for (let spot = 0; spot < outside.length; spot++) if (outside[spot]) { depth[spot] = 0; front.push(spot); }
+  for (let step = 1; step <= limit && front.length; step++) {
+    const next: number[] = [];
+    for (const spot of front) {
+      const x = spot % SIZE, y = (spot - x) / SIZE;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= SIZE || ny >= SIZE) continue;
+        const near = ny * SIZE + nx;
+        if (depth[near] !== 255) continue;
+        depth[near] = step;
+        next.push(near);
+      }
+    }
+    front = next;
+  }
+  return depth;
+}
+
+/**
+ * An icon's plate carried over its own edge and on to the corners of the square. The edge of a disc or of a rounded
+ * square is a pixel or two of its colour going see-through or going white; left in the tile it shows as a ring (Ramp's
+ * yellow disc had a dark one, Robin, 2 Jan 2027). Every pixel outside the plate, or within `rim` pixels of its edge,
+ * takes the colour of the nearest pixel further in, so a flat plate stays flat and a gradient runs on to the corner.
+ */
+function spread(data: Buffer, outside: Uint8Array, rim: number): Buffer {
+  const depth = depthOf(outside, rim);
+  const out = Buffer.from(data);
+  const done = new Uint8Array(SIZE * SIZE);
+  let front: number[] = [];
+  for (let spot = 0; spot < done.length; spot++) if (depth[spot] === 255) { done[spot] = 1; front.push(spot); }
+  if (!front.length || front.length === done.length) return out;
+  // Straight neighbours before diagonal ones, so the colour travels the shorter way.
+  const steps = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+  while (front.length) {
+    const next: number[] = [];
+    for (const [dx, dy] of steps) for (const spot of front) {
+      const x = spot % SIZE + dx, y = (spot - (spot % SIZE)) / SIZE + dy;
+      if (x < 0 || y < 0 || x >= SIZE || y >= SIZE) continue;
+      const near = y * SIZE + x;
+      if (done[near]) continue;
+      done[near] = 1;
+      out[near * 4] = out[spot * 4]; out[near * 4 + 1] = out[spot * 4 + 1]; out[near * 4 + 2] = out[spot * 4 + 2]; out[near * 4 + 3] = 255;
+      next.push(near);
+    }
+    front = next;
+  }
+  return out;
+}
+
+/**
+ * Whether what is drawn on a ground is one more colour and nothing else: every pixel away from the ground lies between
+ * the ground and that colour (its soft edges do), not off to a third.
+ */
+function twoTone(flat: Buffer, ground: [number, number, number]): boolean {
+  const far: [number, number, number][] = [];
+  for (let i = 0; i < flat.length; i += 4) if (Math.hypot(flat[i] - ground[0], flat[i + 1] - ground[1], flat[i + 2] - ground[2]) > 70) far.push([flat[i], flat[i + 1], flat[i + 2]]);
+  if (far.length < SIZE * SIZE * 0.01) return false;
+  const logo = dominant(far);
+  if (!logo) return false;
+  const axis = [logo[0] - ground[0], logo[1] - ground[1], logo[2] - ground[2]];
+  const length = axis[0] ** 2 + axis[1] ** 2 + axis[2] ** 2;
+  if (length < 70 * 70) return false;
+  let between = 0;
+  for (const [r, g, b] of far) {
+    const along = Math.min(1.25, Math.max(0, ((r - ground[0]) * axis[0] + (g - ground[1]) * axis[1] + (b - ground[2]) * axis[2]) / length));
+    if (Math.hypot(r - ground[0] - along * axis[0], g - ground[1] - along * axis[1], b - ground[2] - along * axis[2]) < 42) between++;
+  }
+  return between / far.length > 0.93;
+}
+
 /**
  * A logo cut out of its icon as a see-through hole would vanish once the icon stands on its own colour. Every hole that
  * is closed in by the icon is filled with white, or near-black on a light icon.
@@ -197,6 +272,8 @@ function fillHoles(data: Buffer, outside: Uint8Array, ground: [number, number, n
 
 async function compose({ data, px }: Pixels, tint?: string, art = false): Promise<{ png: Buffer; color: string; how: Entry["how"] } | null> {
   const small = px < 100;
+  // How wide the soft edge of a plate is at this size: a small source is enlarged, and its edge with it.
+  const soft = small ? 7 : 4;
   const at = (x: number, y: number) => { const i = (y * SIZE + x) * 4; return [data[i], data[i + 1], data[i + 2], data[i + 3]] as const; };
   const image = (buffer: Buffer) => sharp(buffer, { raw: { width: SIZE, height: SIZE, channels: 4 } });
 
@@ -206,9 +283,13 @@ async function compose({ data, px }: Pixels, tint?: string, art = false): Promis
   const solid = ring.filter(([r, g, b, a]) => a > 200 && !isWhite(r, g, b));
   if (solid.length >= ring.length * 0.85) {
     const edge = dominant(solid.map(([r, g, b]) => [r, g, b])) ?? [0, 0, 0];
-    const whole = fillHoles(data, reach((spot) => data[spot * 4 + 3] > 127), edge);
+    const beyond = reach((spot) => data[spot * 4 + 3] > 127);
+    const whole = spread(fillHoles(data, beyond, edge), beyond, soft);
     const flat = image(whole).flatten({ background: { r: edge[0], g: edge[1], b: edge[2] } });
-    const png = small ? await redraw(await flat.ensureAlpha().raw().toBuffer(), edge) : await flat.png().toBuffer();
+    // A small icon in two colours is drawn again sharp. One in more colours stays a picture: drawn again it would lose
+    // them (Wolters Kluwer's disc of blue, green and red squares came out as two greens).
+    const pixels = await flat.ensureAlpha().raw().toBuffer();
+    const png = small && twoTone(pixels, edge) ? await redraw(pixels, edge) : await flat.png().toBuffer();
     return { png, color: hex(...edge), how: "tile" };
   }
 
@@ -285,21 +366,15 @@ async function compose({ data, px }: Pixels, tint?: string, art = false): Promis
   const drawn = (holes + white + other) / area;
   // A ring is a logo, not a plate with something on it: what is drawn in a badge takes the smaller part of it.
   if (!given && !art && plate && holes / Math.max(1, inside) < 0.4 && coloured.length / area > 0.45 && drawn > 0.02 && Math.min(width, height) / Math.max(width, height) > 0.85) {
-    const clear = Buffer.from(data);
-    if (onWhite) for (let spot = 0; spot < outside.length; spot++) if (outside[spot]) clear[spot * 4 + 3] = 0;
-    const filled = fillHoles(clear, outside, brand);
-    // A little past its edge, so the soft rim of the badge falls outside the tile.
+    // Holes in the plate are filled, then the plate is carried over its soft edge and out to the corners: no ring is left.
+    const filled = spread(fillHoles(data, outside, brand), outside, soft);
     const crop = Math.max(8, Math.round(side * 0.95));
     const x0 = Math.max(0, Math.min(SIZE - crop, Math.round(cx - crop / 2))), y0 = Math.max(0, Math.min(SIZE - crop, Math.round(cy - crop / 2)));
     const grown = await image(filled).extract({ left: x0, top: y0, width: Math.min(crop, SIZE - x0), height: Math.min(crop, SIZE - y0) }).resize(SIZE, SIZE, { fit: "fill" }).png().toBuffer();
     const whole = await sharp(ground).composite([{ input: grown }]).raw().toBuffer();
-    // A badge in two colours (its ground and one more) is drawn again as a clean shape: the soft rim of the plate, which
-    // would show as a ring inside the tile, goes with it, and the logo gets a hard edge. One in more colours stays a picture.
-    const far: [number, number, number][] = [];
-    for (let i = 0; i < whole.length; i += 4) if (Math.hypot(whole[i] - brand[0], whole[i + 1] - brand[1], whole[i + 2] - brand[2]) > 70) far.push([whole[i], whole[i + 1], whole[i + 2]]);
-    const second = dominant(far);
-    const plain = second ? far.filter(([r, g, b]) => Math.hypot(r - second[0], g - second[1], b - second[2]) < 70).length / Math.max(1, far.length) > 0.8 : true;
-    const png = small || plain ? await redraw(whole, brand) : await image(whole).png().toBuffer();
+    // A badge in two colours (its ground and one more) is drawn again as a clean shape, so a soft logo gets a hard edge.
+    // One in more colours stays a picture, however small its source.
+    const png = twoTone(whole, brand) ? await redraw(whole, brand) : await image(whole).png().toBuffer();
     return { png, color: hex(...brand), how: "badge" };
   }
 
